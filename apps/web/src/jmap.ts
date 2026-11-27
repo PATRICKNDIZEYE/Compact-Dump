@@ -1,0 +1,289 @@
+// Small hand-written typed JMAP client (RFC 8620 / 8621).
+
+export const CORE = 'urn:ietf:params:jmap:core';
+export const MAIL = 'urn:ietf:params:jmap:mail';
+export const SUBMISSION = 'urn:ietf:params:jmap:submission';
+export const DEFAULT_USING = [CORE, MAIL, SUBMISSION];
+
+export type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
+
+export interface Session {
+  username: string;
+  apiUrl: string;
+  downloadUrl: string;
+  uploadUrl: string;
+  eventSourceUrl?: string;
+  primaryAccounts: Record<string, string>;
+  accounts: Record<string, unknown>;
+  [k: string]: unknown;
+}
+
+export interface Credentials {
+  email: string;
+  password: string;
+}
+
+export type EmailAddress = {
+  name?: string | null;
+  email: string;
+};
+
+export interface Mailbox {
+  id: string;
+  name: string;
+  role: string | null;
+  sortOrder: number;
+  totalEmails: number;
+  unreadEmails: number;
+  parentId: string | null;
+}
+
+export interface BodyPart {
+  partId?: string | null;
+  type?: string;
+}
+
+export interface Email {
+  id: string;
+  from?: EmailAddress[] | null;
+  to?: EmailAddress[] | null;
+  subject?: string | null;
+  preview?: string;
+  receivedAt: string;
+  keywords?: Record<string, boolean>;
+  textBody?: BodyPart[];
+  htmlBody?: BodyPart[];
+  bodyValues?: Record<string, { value: string; isTruncated?: boolean }>;
+}
+
+export interface Identity {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export type Invocation = [method: string, args: Record<string, Json>, callId: string];
+
+export interface JmapRequest {
+  using: string[];
+  methodCalls: Invocation[];
+}
+
+export interface JmapResponse {
+  methodResponses: Invocation[];
+  sessionState?: string;
+}
+
+export class JmapError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+    this.name = 'JmapError';
+  }
+}
+
+/** Replace the scheme+host of an absolute http(s) URL with `origin`. Other strings pass through. */
+export function rewriteOrigin(url: string, origin: string): string {
+  return url.replace(/^https?:\/\/[^/?#]+/i, origin.replace(/\/$/, ''));
+}
+
+/** Rewrite the origin of every absolute URL string anywhere in the session. */
+export function rewriteSession<T>(value: T, origin: string): T {
+  const walk = (v: unknown): unknown => {
+    if (typeof v === 'string') return rewriteOrigin(v, origin);
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    }
+    return v;
+  };
+  return walk(value) as T;
+}
+
+export function basicAuth({ email, password }: Credentials): string {
+  const bytes = new TextEncoder().encode(`${email}:${password}`);
+  let bin = '';
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return `Basic ${btoa(bin)}`;
+}
+
+export function buildRequest(methodCalls: Invocation[], using: string[] = DEFAULT_USING): JmapRequest {
+  return { using, methodCalls };
+}
+
+export async function fetchSession(creds: Credentials, origin = window.location.origin): Promise<Session> {
+  const res = await fetch('/.well-known/jmap', { headers: { Authorization: basicAuth(creds) } });
+  if (res.status === 401 || res.status === 403) throw new JmapError('Wrong email or password.', res.status);
+  if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
+  return rewriteSession((await res.json()) as Session, origin);
+}
+
+/** Pull the args of the response with the given callId; throws on a JMAP `error` response. */
+export function getResponse<T = Record<string, unknown>>(resp: JmapResponse, callId: string): T {
+  const inv = resp.methodResponses.find((r) => r[2] === callId);
+  if (!inv) throw new JmapError(`Missing response for ${callId}`);
+  if (inv[0] === 'error') {
+    const a = inv[1] as { type?: string; description?: string };
+    throw new JmapError(`${a.type ?? 'error'}${a.description ? `: ${a.description}` : ''}`);
+  }
+  return inv[1] as unknown as T;
+}
+
+export interface SendParams {
+  accountId: string;
+  identityId: string;
+  from: EmailAddress;
+  to: EmailAddress[];
+  subject: string;
+  body: string;
+  draftsId: string;
+  sentId: string;
+}
+
+/** Draft create + submission + move-to-Sent in a single request. */
+export function buildSendCalls(p: SendParams): Invocation[] {
+  return [
+    [
+      'Email/set',
+      {
+        accountId: p.accountId,
+        create: {
+          draft: {
+            mailboxIds: { [p.draftsId]: true },
+            keywords: { $draft: true, $seen: true },
+            from: [p.from],
+            to: p.to,
+            subject: p.subject,
+            textBody: [{ partId: 'body', type: 'text/plain' }],
+            bodyValues: { body: { value: p.body } },
+          },
+        },
+      },
+      'd',
+    ],
+    [
+      'EmailSubmission/set',
+      {
+        accountId: p.accountId,
+        create: { sub: { identityId: p.identityId, emailId: '#draft' } },
+        onSuccessUpdateEmail: {
+          '#sub': {
+            [`mailboxIds/${p.draftsId}`]: null,
+            [`mailboxIds/${p.sentId}`]: true,
+            'keywords/$draft': null,
+          },
+        },
+      },
+      's',
+    ],
+  ];
+}
+
+export function parseAddresses(input: string): EmailAddress[] {
+  return input
+    .split(/[,;]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((email) => ({ email }));
+}
+
+export const LIST_PROPS = ['from', 'subject', 'preview', 'receivedAt', 'keywords'];
+
+export class JmapClient {
+  readonly accountId: string;
+
+  constructor(
+    public readonly session: Session,
+    private readonly creds: Credentials,
+  ) {
+    const id = session.primaryAccounts[MAIL];
+    if (!id) throw new JmapError('No mail account in session.');
+    this.accountId = id;
+  }
+
+  async call(methodCalls: Invocation[]): Promise<JmapResponse> {
+    const res = await fetch(this.session.apiUrl, {
+      method: 'POST',
+      headers: { Authorization: basicAuth(this.creds), 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildRequest(methodCalls)),
+    });
+    if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
+    const json = (await res.json()) as JmapResponse;
+    if (!json.methodResponses) throw new JmapError('Malformed JMAP response.');
+    return json;
+  }
+
+  async mailboxes(): Promise<Mailbox[]> {
+    const r = await this.call([['Mailbox/get', { accountId: this.accountId }, 'm']]);
+    return getResponse<{ list: Mailbox[] }>(r, 'm').list;
+  }
+
+  async identities(): Promise<Identity[]> {
+    const r = await this.call([['Identity/get', { accountId: this.accountId }, 'i']]);
+    return getResponse<{ list: Identity[] }>(r, 'i').list;
+  }
+
+  /** Query + get batched in one request via a result reference. */
+  async list(mailboxId: string, limit = 50): Promise<Email[]> {
+    const r = await this.call([
+      [
+        'Email/query',
+        {
+          accountId: this.accountId,
+          filter: { inMailbox: mailboxId },
+          sort: [{ property: 'receivedAt', isAscending: false }],
+          limit,
+        },
+        'q',
+      ],
+      [
+        'Email/get',
+        {
+          accountId: this.accountId,
+          '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' },
+          properties: LIST_PROPS,
+        },
+        'g',
+      ],
+    ]);
+    return getResponse<{ list: Email[] }>(r, 'g').list;
+  }
+
+  async read(id: string): Promise<Email> {
+    const r = await this.call([
+      [
+        'Email/get',
+        {
+          accountId: this.accountId,
+          ids: [id],
+          properties: ['from', 'to', 'subject', 'receivedAt', 'keywords', 'bodyValues', 'textBody', 'htmlBody'],
+          fetchTextBodyValues: true,
+          fetchHTMLBodyValues: true,
+        },
+        'g',
+      ],
+    ]);
+    const e = getResponse<{ list: Email[] }>(r, 'g').list[0];
+    if (!e) throw new JmapError('Message not found.');
+    return e;
+  }
+
+  async markSeen(id: string): Promise<void> {
+    const r = await this.call([
+      ['Email/set', { accountId: this.accountId, update: { [id]: { 'keywords/$seen': true } } }, 's'],
+    ]);
+    getResponse(r, 's');
+  }
+
+  async send(p: Omit<SendParams, 'accountId'>): Promise<void> {
+    const r = await this.call(buildSendCalls({ ...p, accountId: this.accountId }));
+    for (const id of ['d', 's']) {
+      const res = getResponse<{ notCreated?: Record<string, { type: string; description?: string }> }>(r, id);
+      const nc = res.notCreated && Object.values(res.notCreated)[0];
+      if (nc) throw new JmapError(`${nc.type}${nc.description ? `: ${nc.description}` : ''}`);
+    }
+  }
+}
+
+export function roleId(boxes: Mailbox[], role: string): string | undefined {
+  return boxes.find((b) => b.role === role)?.id;
+}

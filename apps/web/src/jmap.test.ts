@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { basicAuth, buildRequest, buildSendCalls, getResponse, parseAddresses, rewriteOrigin, rewriteSession } from './jmap';
+
+describe('rewriteOrigin', () => {
+  it('replaces host and keeps path, query and URI templates', () => {
+    expect(rewriteOrigin('http://stalwart.local:8080/jmap/download/{accountId}/{blobId}/{name}?accept={type}', 'http://localhost:5173'))
+      .toBe('http://localhost:5173/jmap/download/{accountId}/{blobId}/{name}?accept={type}');
+  });
+  it('leaves non-URLs alone', () => {
+    expect(rewriteOrigin('amara@fllare.test', 'http://x')).toBe('amara@fllare.test');
+  });
+});
+
+describe('rewriteSession', () => {
+  it('rewrites nested absolute URLs only', () => {
+    const s = rewriteSession(
+      { apiUrl: 'https://mail.example.com/jmap/', nested: { u: ['http://a:1/x'] }, n: 3, name: 'x' },
+      'http://localhost:5173',
+    );
+    expect(s).toEqual({ apiUrl: 'http://localhost:5173/jmap/', nested: { u: ['http://localhost:5173/x'] }, n: 3, name: 'x' });
+  });
+});
+
+describe('request building', () => {
+  it('wraps calls with using', () => {
+    const r = buildRequest([['Mailbox/get', { accountId: 'a' }, 'm']]);
+    expect(r.using).toContain('urn:ietf:params:jmap:mail');
+    expect(r.methodCalls[0]?.[2]).toBe('m');
+  });
+  it('builds draft + submission in one batch moving to Sent', () => {
+    const calls = buildSendCalls({
+      accountId: 'a', identityId: 'i', from: { email: 'amara@fllare.test' },
+      to: parseAddresses('kwame@fllare.test, x@y.z'), subject: 'Hi', body: 'Yo', draftsId: 'D', sentId: 'S',
+    });
+    expect(calls.map((c) => c[0])).toEqual(['Email/set', 'EmailSubmission/set']);
+    const sub = calls[1]?.[1] as unknown as { create: { sub: { emailId: string } }; onSuccessUpdateEmail: Record<string, unknown> };
+    expect(sub.create.sub.emailId).toBe('#draft');
+    expect(sub.onSuccessUpdateEmail['#sub']).toEqual({ 'mailboxIds/D': null, 'mailboxIds/S': true, 'keywords/$draft': null });
+    const draft = (calls[0]?.[1] as unknown as { create: { draft: { mailboxIds: unknown; to: unknown[] } } }).create.draft;
+    expect(draft.mailboxIds).toEqual({ D: true });
+    expect(draft.to).toHaveLength(2);
+  });
+});
+
+describe('helpers', () => {
+  it('encodes basic auth as utf-8', () => {
+    expect(basicAuth({ email: 'a@b', password: 'pä' })).toBe('Basic ' + btoa('a@b:p\xc3\xa4'));
+  });
+  it('throws on error responses', () => {
+    expect(() => getResponse({ methodResponses: [['error', { type: 'serverFail' }, 'x']] }, 'x')).toThrow(/serverFail/);
+  });
+});
