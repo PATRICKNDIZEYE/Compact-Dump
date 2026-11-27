@@ -1,0 +1,136 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fllare brand system</title>
+<link rel="stylesheet" href="fllare.css">
+<style>
+body{background:#E9E8E5;font-family:Geist,system-ui,sans-serif}
+.page{max-width:1360px;margin:0 auto;padding:40px 40px 80px;display:flex;flex-direction:column;gap:24px}
+.sec{border-radius:28px;overflow:hidden;padding:40px 44px}
+.sec h2{font:800 34px/1 'Inter Tight';letter-spacing:-1.4px}
+.sec .sub{font-size:15px;color:var(--text-2);margin-top:8px;max-width:760px;line-height:1.5}
+.k{font:500 12px/1 'Geist Mono';letter-spacing:1px;text-transform:uppercase;color:var(--text-3);margin-bottom:14px}
+.cover{height:560px;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(90% 120% at 90% 0%,#5a1a08 0%,#1c0c06 35%,#0B0B0C 70%)}
+.cover .wm{font-size:190px;color:#EDEDED}
+.cover .meta{display:flex;justify-content:space-between;color:#8A8F98;font:500 13px 'Geist Mono'}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.tile{border-radius:20px;display:flex;align-items:center;justify-content:center;min-height:260px;position:relative}
+.tile .cap{position:absolute;left:18px;bottom:14px;font:500 11px 'Geist Mono';opacity:.55;letter-spacing:.5px}
+.icon{width:132px;height:132px;border-radius:30px;display:grid;place-items:center;box-shadow:0 20px 40px rgba(0,0,0,.18)}
+.tokens{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+.tk{border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.tk .c{height:76px}
+.tk .n{padding:10px 12px;font-size:12px;background:var(--surface)}
+.tk .n b{display:block;font-weight:600;color:var(--text)}
+.tk .n span{font:500 11px 'Geist Mono';color:var(--text-3)}
+.scale div{display:flex;align-items:baseline;gap:24px;padding:14px 0;border-top:1px solid var(--line)}
+.scale small{font:500 11px 'Geist Mono';color:var(--text-3);width:150px;flex:none}
+.comp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+.panel{border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:18px;border:1px solid var(--line)}
+.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.dont{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+.dont div{border-radius:16px;background:var(--surface-2);height:140px;display:grid;place-items:center;position:relative}
+.dont p{position:absolute;bottom:10px;left:12px;font-size:12px;color:var(--text-3)}
+.x{position:absolute;top:10px;right:12px;color:#E5484D;font-weight:700}
+</style><style>.wmd{display:none}.t-dark .wml{display:none}.t-dark .wmd{display:inline}</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="mark" viewBox="0 0 1650 1650"><g transform="translate(439 1570) scale(1 -1)"><path d="M0 0 L356 0 L356 1150 L16 1490 L0 1490 Z" style="fill:var(--m1)"/><path d="M416 0 L772 0 L772 1186 L416 830 Z" style="fill:var(--m1)"/><path d="M416 870 L416 1150 L756 1490 L772 1490 L772 1226 Z" fill="#FF5A1F"/></g></symbol>
+</defs></svg>
+<div class="page">
+
+<!-- COVER -->
+<section class="sec t-dark cover"><div class="meta"><span>FLLARE · BRAND SYSTEM v1</span><span>28 NOV 2026</span></div>
+<div>
+<img src="logo_svg/fllare_wordmark_dark.svg" style="height:170px"></div>
+<div class="meta"><span>Email and workplace, made in Africa for the world</span><span>Light: Daylight · Dark: Signal</span></div></section>
+
+<!-- LOGO -->
+<section class="sec t-light"><div class="k">01 · Logo</div><h2>The lit L</h2>
+<p class="sub">Look between the two Ls: the gap is an envelope flap. The second L is a signal flare with its tip alight. The custom Ls are drawn on Inter Tight ExtraBold in its own units, so they sit naturally with the real f, a, r and e. Full rationale: Fllare_Logo_Concept.html.</p>
+<div class="three">
+<div class="tile" style="background:#F5F5F4"><img src="logo_svg/fllare_mark_light.svg" style="height:200px"><span class="cap">MARK · 45° CUTS · LIT TIP</span></div>
+<div class="tile" style="background:#FFFFFF;border:1px solid #ECECE9"><svg width="110" height="110" style="--m1:#0A0A0A;--m2:#FF5A1F"><use href="#mark"/></svg><span class="cap">MARK ON LIGHT</span></div>
+<div class="tile" style="background:#0B0B0C"><svg width="110" height="110" style="--m1:#EDEDED;--m2:#FF5A1F"><use href="#mark"/></svg><span class="cap" style="color:#EDEDED">MARK ON DARK</span></div>
+</div>
+<div class="two">
+<div class="tile" style="background:#FFFFFF;border:1px solid #ECECE9;gap:16px"><img src="logo_svg/fllare_wordmark_light.svg" style="height:78px"><span class="cap">WORDMARK · LIGHT</span></div>
+<div class="tile" style="background:#0B0B0C;gap:16px"><img src="logo_svg/fllare_wordmark_dark.svg" style="height:78px"><span class="cap" style="color:#EDEDED">WORDMARK · DARK</span></div>
+</div>
+<div class="three">
+<div class="tile" style="background:#F5F5F4"><div class="icon" style="background:#0B0B0C"><svg width="84" height="84" style="--m1:#EDEDED;--m2:#FF5A1F"><use href="#mark"/></svg></div><span class="cap">APP ICON · DEFAULT</span></div>
+<div class="tile" style="background:#F5F5F4"><div class="icon" style="background:#FF5A1F"><svg width="84" height="84" style="--m1:#0B0B0C;--m2:#FFFFFF"><use href="#mark"/></svg></div><span class="cap">APP ICON · FLARE</span></div>
+<div class="tile" style="background:#F5F5F4"><div class="icon" style="background:#FFFFFF"><svg width="84" height="84" style="--m1:#0A0A0A;--m2:#FF5A1F"><use href="#mark"/></svg></div><span class="cap">APP ICON · LIGHT</span></div>
+</div>
+<div class="dont">
+<div><svg width="70" height="70" style="--m1:#3B82F6;--m2:#22C55E"><use href="#mark"/></svg><span class="x">✕</span><p>No other colours</p></div>
+<div><svg width="70" height="70" style="--m1:#0A0A0A;transform:scaleX(-1)"><use href="#mark"/></svg><span class="x">✕</span><p>Never mirror the Ls</p></div>
+<div><span style="font-size:40px;font-family:Georgia">Fllare</span><span class="x">✕</span><p>No other typefaces</p></div>
+<div><span class="wm" style="font-size:40px">fllare</span><span class="x">✕</span><p>Never retype it in a font</p></div>
+</div></section>
+
+<!-- COLOR -->
+<section class="sec t-light"><div class="k">02 · Colour</div><h2>One flare, two modes</h2>
+<p class="sub">Flare is the only brand colour. It marks the most important action and what is unread. Volt is a secondary signal used only for "new" and AI summaries. Everything else is neutral, so the flare always stands out. Every text pairing passes WCAG AA contrast.</p>
+<div class="tokens">
+<div class="tk"><div class="c" style="background:#FF5A1F"></div><div class="n"><b>Flare</b><span>#FF5A1F · fills, icons</span></div></div>
+<div class="tk"><div class="c" style="background:#C93A06"></div><div class="n"><b>Flare ink</b><span>#C93A06 · flare text on light</span></div></div>
+<div class="tk"><div class="c" style="background:#C6F432"></div><div class="n"><b>Volt</b><span>#C6F432 · new, AI</span></div></div>
+<div class="tk"><div class="c" style="background:#FFB59A"></div><div class="n"><b>Ember</b><span>#FFB59A · glows, charts</span></div></div>
+</div>
+<div class="two" style="margin-top:16px">
+<div class="panel t-light" style="background:#fff"><div class="k" style="margin:0">Light · Daylight</div><div class="tokens" style="grid-template-columns:repeat(4,1fr);margin:0">
+<div class="tk"><div class="c" style="background:#F5F5F4"></div><div class="n"><b>bg</b><span>#F5F5F4</span></div></div>
+<div class="tk"><div class="c" style="background:#FFFFFF"></div><div class="n"><b>surface</b><span>#FFFFFF</span></div></div>
+<div class="tk"><div class="c" style="background:#ECECE9"></div><div class="n"><b>line</b><span>#ECECE9</span></div></div>
+<div class="tk"><div class="c" style="background:#0A0A0A"></div><div class="n"><b>text</b><span>#0A0A0A</span></div></div>
+<div class="tk"><div class="c" style="background:#55555A"></div><div class="n"><b>text-2</b><span>#55555A</span></div></div>
+<div class="tk"><div class="c" style="background:#737373"></div><div class="n"><b>text-3</b><span>#737373 · 4.7:1</span></div></div>
+<div class="tk"><div class="c" style="background:#F6FAEA"></div><div class="n"><b>ai</b><span>#F6FAEA</span></div></div>
+<div class="tk"><div class="c" style="background:#5E7A00"></div><div class="n"><b>volt ink</b><span>#5E7A00 · 4.9:1</span></div></div></div></div>
+<div class="panel t-dark"><div class="k" style="margin:0">Dark · Signal</div><div class="tokens" style="grid-template-columns:repeat(4,1fr);margin:0">
+<div class="tk"><div class="c" style="background:#0B0B0C"></div><div class="n"><b>bg</b><span>#0B0B0C</span></div></div>
+<div class="tk"><div class="c" style="background:#111113"></div><div class="n"><b>surface</b><span>#111113</span></div></div>
+<div class="tk"><div class="c" style="background:#1F1F22"></div><div class="n"><b>line</b><span>#1F1F22</span></div></div>
+<div class="tk"><div class="c" style="background:#EDEDED"></div><div class="n"><b>text</b><span>#EDEDED</span></div></div>
+<div class="tk"><div class="c" style="background:#B4B7BD"></div><div class="n"><b>text-2</b><span>#B4B7BD</span></div></div>
+<div class="tk"><div class="c" style="background:#8A8F98"></div><div class="n"><b>text-3</b><span>#8A8F98 · 5.8:1</span></div></div>
+<div class="tk"><div class="c" style="background:#16150F"></div><div class="n"><b>ai</b><span>#16150F</span></div></div>
+<div class="tk"><div class="c" style="background:#FF5A1F"></div><div class="n"><b>accent text</b><span>#FF5A1F · 6.3:1</span></div></div></div></div>
+</div></section>
+
+<!-- TYPE -->
+<section class="sec t-light"><div class="k">03 · Type</div><h2>Inter Tight for voice, Geist for work</h2>
+<p class="sub">Inter Tight at 800 weight with tight spacing carries headlines and the wordmark. Geist runs the product: calm, technical and very readable at small sizes. Geist Mono handles times, codes and keyboard shortcuts. All three are free and open source.</p>
+<div class="scale" style="margin-top:22px">
+<div><small>DISPLAY · INTER TIGHT 800 · 64</small><span style="font:800 64px/1 'Inter Tight';letter-spacing:-3px">Mail that gets seen.</span></div>
+<div><small>H1 · INTER TIGHT 700 · 32</small><span style="font:700 32px/1.1 'Inter Tight';letter-spacing:-1px">Your inbox, owned in Africa</span></div>
+<div><small>TITLE · GEIST 600 · 20</small><span style="font:600 20px Geist;letter-spacing:-.3px">Contract signed: 4,200 seats go live Monday</span></div>
+<div><small>BODY · GEIST 400 · 14 / 1.6</small><span style="font:400 14px/1.6 Geist;max-width:640px">Please find the signed agreement attached. All departments move on Monday. Kindly confirm the migration window.</span></div>
+<div><small>LABEL · GEIST 500 · 12</small><span style="font:500 12px Geist;color:#55555A">Priority · Other · Receipts</span></div>
+<div><small>MONO · GEIST MONO · 12</small><span style="font:500 12px 'Geist Mono';color:#737373">09:41 · ⌘K · RWF 18,500</span></div>
+</div></section>
+
+<!-- COMPONENTS -->
+<section class="sec t-light"><div class="k">04 · Components</div><h2>The same parts in both modes</h2>
+<p class="sub">Components share one structure and switch only their tokens. Buttons are pills. Primary is flare with ink text and appears once per screen. Lists use a thin flare edge for the selected row and a flare dot for unread.</p>
+<div class="comp">
+<div class="panel t-light" style="background:#F5F5F4">
+<div class="line"><span class="btn btn-primary">+ Compose</span><span class="btn btn-solid">Reply</span><span class="btn btn-ghost">Forward</span><span class="btn btn-ghost btn-sm">Later</span></div>
+<div class="search"><span>⌕</span><span class="grow">Search mail, people, files</span><span class="kbd">⌘K</span></div>
+<div class="seg"><span class="on">Priority</span><span>Other</span><span>Receipts</span></div>
+<div class="line"><span class="chip chip-new">New</span><span class="chip chip-flare"><span class="dot"></span>Flagged</span><span class="chip">Finance</span><span class="chip">Lagos team</span><span class="tog"></span><span class="tog off"></span></div>
+<div class="card"><div class="row unread sel" style="border-top:0"><div class="av" style="background:#0A0A0A">M</div><div class="c"><div class="t"><span class="from">Ministry of ICT</span><span class="time">09:41</span></div><div class="subj">Contract signed: 4,200 seats</div><div class="prev">Please confirm the migration window by Friday.</div></div></div>
+<div class="row"><div class="av" style="background:#C93A06">A</div><div class="c"><div class="t"><span class="from">Amara Okafor</span><span class="time">09:12</span></div><div class="subj">Q4 board pack, final</div><div class="prev">Can you check the revenue slide before 3pm?</div></div></div></div>
+<div class="ai"><div class="h">◆ Summary</div>They signed. Confirm the migration window and admin training by Friday.</div>
+<div><span class="toast">Message sent <b>Undo</b></span></div>
+</div>
+<div class="panel t-dark">
+<div class="line"><span class="btn btn-primary">+ Compose</span><span class="btn btn-solid">Reply</span><span class="btn btn-ghost">Forward</span><span class="btn btn-ghost btn-sm">Later</span></div>
+<div class="search"><span>⌕</span><span class="grow">Search mail, people, files</span><span class="kbd">⌘K</span></div>
+<div class="seg"><span class="on">Priority</span><span>Other</span><span>Receipts</span></div>
+<div class="line"><span class="chip chip-new">New</span><span class="chip chip-flare"><span class="dot"></span>Flagged</span><span class="chip">Finance</span><span class="chip">Lagos team</span><span class="tog"></span><span class="tog off"></span></div>
+<div class="card"><div class="row unread sel" style="border-top:0"><div class="av" style="background:#2A2A2E">M</div><div class="c"><div class="t"><span class="from">Ministry of ICT</span><span class="time">09:41</span></div><div class="subj">Contract signed: 4,200 seats</div><div class="prev">Please confirm the migration window by Friday.</div></div></div>
+<div class="row"><div class="av" style="background:#7A2A10">A</div><div class="c"><div class="t"><span class="from">Amara Okafor</span><span class="time">09:12</span></div><div class="subj">Q4 board pack, final</div><div class="prev">Can you check the revenue slide before 3pm?</div></div></div></div>
+<div class="ai"><div class="h">◆ Summary</div>They signed. Confirm the migration window and admin training by Friday.</div>
+<div><span class="toast">Message sent <b>Undo</b></span></div>
+</div></div></section>
+</div></body></html>

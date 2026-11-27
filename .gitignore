@@ -1,0 +1,7 @@
+target/
+node_modules/
+dist/
+dev/stalwart/
+dev/.env
+.env
+*.log

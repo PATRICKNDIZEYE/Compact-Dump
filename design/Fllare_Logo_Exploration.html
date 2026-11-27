@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fllare logo exploration</title>
+<link rel="stylesheet" href="fllare.css">
+<style>
+body{background:#E9E8E5;font-family:Geist,system-ui,sans-serif;color:#0A0A0A}
+.page{max-width:1400px;margin:0 auto;padding:48px 40px 80px}
+h1{font:800 52px/1 'Inter Tight';letter-spacing:-2.4px;font-variant-ligatures:none}
+.intro{font-size:16px;color:#55555A;margin-top:10px;max-width:820px;line-height:1.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:36px}
+.c{background:#fff;border-radius:26px;overflow:hidden}
+.top{display:grid;grid-template-columns:1.3fr 1fr}
+.big{background:#0B0B0C;height:300px;display:grid;place-items:center;position:relative}
+.big .n{position:absolute;left:18px;top:16px;font:500 12px 'Geist Mono';color:#8A8F98}
+.lt{background:#F5F5F4;display:grid;place-items:center;position:relative}
+.sizes{position:absolute;bottom:14px;left:0;right:0;display:flex;gap:14px;justify-content:center;align-items:flex-end}
+.fav{background:#fff;border:1px solid #e3e3e0;border-radius:6px;padding:4px;display:grid;place-items:center}
+.ic{width:56px;height:56px;border-radius:14px;background:#0B0B0C;display:grid;place-items:center}
+.info{padding:18px 22px 22px;display:flex;justify-content:space-between;gap:20px;align-items:center;border-top:1px solid #eee}
+.info h3{font:700 20px 'Inter Tight';letter-spacing:-.5px}
+.info p{font-size:13.5px;color:#55555A;line-height:1.5;margin-top:4px;max-width:360px}
+.lock{display:flex;align-items:center;gap:8px;flex:none}
+.lock .wm{font-size:30px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<!-- 1 Twin flare -->
+<symbol id="m1" viewBox="0 0 64 64"><g transform="translate(14 0) skewX(-14)"><rect x="12" y="20" width="12" height="36" rx="6" style="fill:var(--a)"/><rect x="29" y="6" width="12" height="50" rx="6" fill="#FF5A1F"/></g></symbol>
+<!-- 2 Flare f -->
+<symbol id="m2" viewBox="0 0 64 64"><path d="M24 57V25a12 12 0 0 1 12-12h4" fill="none" stroke-width="11" stroke-linecap="round" style="stroke:var(--a)"/><path d="M13 33H40" stroke="#FF5A1F" stroke-width="11" stroke-linecap="round"/><circle cx="53" cy="33" r="5.5" fill="#FF5A1F"/></symbol>
+<!-- 3 Launch arc -->
+<symbol id="m3" viewBox="0 0 64 64"><path d="M10 56C14 34 26 20 42 15" fill="none" stroke-width="10" stroke-linecap="round" style="stroke:var(--a)"/><circle cx="50" cy="13" r="9" fill="#FF5A1F"/></symbol>
+<!-- 4 Speed signal -->
+<symbol id="m4" viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="11" rx="5.5" fill="#FF5A1F"/><rect x="20" y="27" width="36" height="11" rx="5.5" style="fill:var(--a)"/><rect x="32" y="42" width="24" height="11" rx="5.5" style="fill:var(--a)"/></symbol>
+<!-- 5 Lens flare -->
+<symbol id="m5" viewBox="0 0 64 64"><rect x="2" y="29" width="60" height="6" rx="3" fill="#FF5A1F"/><circle cx="32" cy="32" r="19" style="fill:var(--bgc)"/><circle cx="32" cy="32" r="14" fill="#FF5A1F"/></symbol>
+<!-- 6 Lit envelope -->
+<symbol id="m6" viewBox="0 0 64 64"><path d="M32 4C39 13 42 19 42 24a10 10 0 0 1-20 0c0-5 3-11 10-20Z" fill="#FF5A1F"/><path d="M9 33h12M43 33h12" stroke-width="7" stroke-linecap="round" style="stroke:var(--a)"/><path d="M9 33v18a6 6 0 0 0 6 6h34a6 6 0 0 0 6-6V33" fill="none" stroke-width="7" stroke-linejoin="round" style="stroke:var(--a)"/><path d="M11 37l21 13 21-13" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--a)"/></symbol>
+<!-- 7 Flame of two -->
+<symbol id="m7" viewBox="0 0 64 64"><rect x="17" y="18" width="13" height="40" rx="6.5" transform="rotate(-16 23.5 58)" style="fill:var(--a)"/><rect x="34" y="6" width="13" height="52" rx="6.5" transform="rotate(16 40.5 58)" fill="#FF5A1F"/></symbol>
+<!-- 8 Shared spark -->
+<symbol id="m8" viewBox="0 0 64 64"><rect x="15" y="26" width="12" height="32" rx="6" style="fill:var(--a)"/><rect x="37" y="26" width="12" height="32" rx="6" style="fill:var(--a)"/><circle cx="32" cy="12" r="8" fill="#FF5A1F"/></symbol>
+</defs></svg>
+<div class="page">
+<h1>fllare — logo exploration</h1>
+<p class="intro">Eight directions for the mark, all drawn as vectors in the brand flare colour. Each card shows the mark on dark and light, as an app icon, at 32 px and 16 px browser-tab size, and next to the wordmark. Pick one or two to refine, or say what to combine.</p>
+<div class="grid" id="g"></div></div>
+<script>
+const C=[
+["01","Twin flare","The doubled L as two streaks leaning forward. The taller one is the flare. Directly tied to the name's quirk."],
+["02","Flare f","A lowercase f whose crossbar shoots out as a flare trail with a bright tip. Reads as the initial and as motion."],
+["03","Launch arc","A flare fired upward: the trail curves and the light bursts at the top. Simple story of a message sent out."],
+["04","Speed signal","Three stacked bars, fastest at the top in flare. Says speed and sending. Very strong at tiny sizes."],
+["05","Lens flare","A bright core crossed by the streak a camera catches. Calm, iconic and cosmic."],
+["06","Lit envelope","An open envelope with a flame rising from it. The most literal: mail that is alive."],
+["07","Flame of two","The two Ls lean together into the shape of a flame. Name and fire in one form."],
+["08","Shared spark","Two Ls side by side with one flare dot above them, like a shared spark. Friendly and simple."]];
+const g=document.getElementById('g');
+C.forEach(([n,t,d],i)=>{const id='m'+(i+1);
+g.insertAdjacentHTML('beforeend',`<div class="c"><div class="top">
+<div class="big" style="--a:#EDEDED;--bgc:#0B0B0C"><span class="n">${n}</span><svg width="150" height="150"><use href="#${id}"/></svg></div>
+<div class="lt" style="--a:#0A0A0A;--bgc:#F5F5F4"><svg width="96" height="96" style="margin-bottom:60px"><use href="#${id}"/></svg>
+<div class="sizes"><div class="ic" style="--a:#EDEDED;--bgc:#0B0B0C"><svg width="36" height="36"><use href="#${id}"/></svg></div>
+<div class="fav" style="--bgc:#fff"><svg width="32" height="32"><use href="#${id}"/></svg></div>
+<div class="fav" style="--bgc:#fff"><svg width="16" height="16"><use href="#${id}"/></svg></div></div></div></div>
+<div class="info"><div><h3>${n} · ${t}</h3><p>${d}</p></div><div class="lock" style="--a:#0A0A0A;--bgc:#fff"><svg width="34" height="34"><use href="#${id}"/></svg><span class="wm">fl<span class="l2">l</span>are</span></div></div></div>`)});
+</script></body></html>

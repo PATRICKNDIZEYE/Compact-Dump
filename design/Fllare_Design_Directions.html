@@ -1,0 +1,203 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Fllare: design directions</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#ECEBE8;font-family:Inter,system-ui,sans-serif;color:#111;-webkit-font-smoothing:antialiased}
+.page{max-width:1360px;margin:0 auto;padding:56px 48px 80px}
+.top h1{font-family:'Inter Tight';font-weight:800;font-size:56px;letter-spacing:-2.5px}
+.top p{font-size:17px;color:#55534f;max-width:820px;margin-top:10px;line-height:1.5}
+.dir{border-radius:28px;overflow:hidden;margin-top:48px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;padding:40px 44px 28px}
+.head .k{font-size:13px;letter-spacing:2px;text-transform:uppercase;opacity:.6}
+.head h2{font-size:44px;letter-spacing:-1.5px;margin-top:6px}
+.head .idea{max-width:520px;font-size:16px;line-height:1.5;opacity:.8}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;padding:0 44px 44px}
+.refs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.refs a{display:block;border-radius:14px;overflow:hidden;aspect-ratio:4/3;background:#000}
+.refs img{width:100%;height:100%;object-fit:cover;display:block}
+.cap{font-size:12px;opacity:.55;margin-top:8px}
+.card{border-radius:18px;padding:22px}
+.sw{display:flex;gap:8px}
+.sw div{flex:1;height:86px;border-radius:12px;padding:10px;font-size:11px;display:flex;flex-direction:column;justify-content:flex-end;font-family:Geist,monospace}
+.marks{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.mk{border-radius:16px;height:150px;display:flex;align-items:center;justify-content:center;gap:16px}
+.ui{margin-top:20px;border-radius:22px;padding:34px;position:relative;overflow:hidden}
+.lbl{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;opacity:.55;margin-bottom:10px}
+/* ---------- A: Signal ---------- */
+.A{background:#0B0B0C;color:#EDEDED}
+.A h2,.A .wm{font-family:Geist}
+.A .card{background:#141416;border:1px solid #232326}
+.A .ui{background:radial-gradient(120% 120% at 85% 0%,#4a1407 0%,#1a0b07 35%,#0B0B0C 70%)}
+.win{border-radius:14px;overflow:hidden;display:grid;grid-template-columns:52px 300px 1fr;height:420px}
+.A .win{background:#111113;border:1px solid #26262a;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.A .rail{background:#0d0d0f;border-right:1px solid #1f1f22;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:14px}
+.A .ri{width:26px;height:26px;border-radius:8px;background:#1b1b1e}
+.A .ri.on{background:#FF5A1F}
+.A .list{border-right:1px solid #1f1f22;font-family:Geist}
+.A .cmd{margin:12px;border:1px solid #26262a;border-radius:9px;padding:8px 10px;font-size:12px;color:#8A8F98;display:flex;justify-content:space-between}
+.A .row{padding:11px 14px;border-top:1px solid #19191c;font-size:12.5px}
+.A .row b{font-weight:600;color:#f2f2f2}
+.A .row .s{color:#c9c9cc;margin-top:2px}
+.A .row .m{color:#6f737a;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .row.sel{background:#18181b;box-shadow:inset 2px 0 0 #FF5A1F}
+.A .read{padding:22px 26px;font-family:Geist}
+.A .read h3{font-size:19px;font-weight:600;letter-spacing:-.3px}
+.A .sum{margin:16px 0;border:1px solid #2a2a2e;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#cfcfd3;line-height:1.55}
+.A .sum i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#FF5A1F;margin-right:8px}
+.A .body{font-size:13px;color:#a9adb4;line-height:1.7}
+.A .btn{display:inline-block;margin-top:16px;background:#FF5A1F;color:#0B0B0C;font-weight:600;font-size:12.5px;padding:8px 14px;border-radius:8px}
+/* ---------- B: Daylight ---------- */
+.B{background:#FFFFFF;color:#0A0A0A}
+.B h2,.B .wm{font-family:'Inter Tight';font-weight:800}
+.B .card{background:#F5F5F4}
+.B .ui{background:radial-gradient(90% 120% at 10% 0%,#ecfbb7 0%,#f4f8e8 40%,#f3f3f1 75%)}
+.B .win{background:#fff;border:1px solid #e7e7e4;box-shadow:0 30px 70px rgba(30,40,0,.12)}
+.B .rail{border-right:1px solid #efefec;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:14px}
+.B .ri{width:26px;height:26px;border-radius:8px;background:#f1f1ee}
+.B .ri.on{background:#0A0A0A}
+.B .list{border-right:1px solid #efefec;font-family:'Inter Tight'}
+.B .seg{margin:12px;background:#f3f3f1;border-radius:10px;padding:3px;display:flex;font-size:12px}
+.B .seg span{flex:1;text-align:center;padding:6px;border-radius:8px;color:#6B6B6B}
+.B .seg span.on{background:#fff;color:#0A0A0A;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.B .row{padding:11px 14px;font-size:12.5px;border-top:1px solid #f3f3f1}
+.B .row b{font-weight:700}
+.B .row .s{margin-top:2px}
+.B .row .m{color:#8b8b88;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.B .row.sel{background:#f7f7f5}
+.B .chip{background:#C6F432;color:#0A0A0A;font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 7px;margin-left:6px}
+.B .read{padding:22px 26px;font-family:'Inter Tight'}
+.B .read h3{font-size:20px;font-weight:700;letter-spacing:-.5px}
+.B .sum{margin:16px 0;background:#f6faea;border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.55;color:#2b2f22}
+.B .body{font-size:13px;color:#555;line-height:1.7}
+.B .btn{display:inline-block;margin-top:16px;background:#0A0A0A;color:#fff;font-weight:600;font-size:12.5px;padding:9px 16px;border-radius:99px}
+/* ---------- C: Paper ---------- */
+.C{background:#F4EFE6;color:#1C1A17}
+.C h2,.C .wm{font-family:'Instrument Serif';font-weight:400}
+.C .head h2{font-size:56px;letter-spacing:-1px}
+.C .card{background:#EBE4D7}
+.C .ui{background:#0F3D2E}
+.C .win{background:#FBF8F2;box-shadow:0 30px 70px rgba(0,0,0,.35);grid-template-columns:200px 300px 1fr}
+.C .side{padding:18px 16px;font-size:13px;border-right:1px solid #ebe4d7;font-family:Inter}
+.C .side .wm{font-size:28px;margin-bottom:14px}
+.C .side div.f{padding:6px 8px;border-radius:7px;color:#6B645B;display:flex;justify-content:space-between}
+.C .side div.f.on{background:#EBE4D7;color:#1C1A17;font-weight:600}
+.C .list{border-right:1px solid #ebe4d7}
+.C .row{padding:13px 16px;font-size:12.5px;border-top:1px solid #f0ead f}
+.C .row{border-top:1px solid #efe8dc}
+.C .row b{font-weight:600}
+.C .row .s{font-family:'Instrument Serif';font-size:16px;margin-top:2px}
+.C .row .m{color:#6B645B;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.C .row.sel{background:#F4EFE6}
+.C .flag{color:#C2410C;font-weight:600}
+.C .read{padding:24px 28px}
+.C .read h3{font-family:'Instrument Serif';font-weight:400;font-size:30px;line-height:1.1}
+.C .sum{margin:16px 0;border-left:2px solid #C2410C;padding:4px 0 4px 12px;font-size:12.5px;line-height:1.55;color:#4a453e}
+.C .body{font-family:'Instrument Serif';font-size:17px;color:#2b2823;line-height:1.5}
+.C .btn{display:inline-block;margin-top:16px;background:#0F3D2E;color:#fff;font-weight:600;font-size:12.5px;padding:9px 16px;border-radius:8px;font-family:Inter}
+.typo{display:flex;align-items:baseline;gap:18px;margin-top:12px}
+.credits{font-size:12px;color:#55534f;margin-top:40px;line-height:1.7}
+.credits a{color:#55534f}
+</style></head><body><div class="page">
+
+<div class="top"><h1>fllare — three design directions</h1>
+<p>Each direction is built from real top shots on Dribbble, which are shown and credited below. Pick one direction, one logo mark and anything you want mixed in. The full brand system and screens follow from that choice.</p></div>
+
+<!-- ================= A ================= -->
+<section class="dir A"><div class="head"><div><div class="k">Direction A</div><h2>Signal</h2></div>
+<div class="idea">A dark, precise, pro tool. Ink black with one hot flare red-orange, like a real signal flare at night. Feels like Linear, Raycast and Superhuman. Strongest "out of this universe" energy.</div></div>
+<div class="grid"><div><div class="refs">
+<a href="https://dribbble.com/shots/25532013-Email-Client-Application-Concept-MacOS"><img src="refs/A1.jpg"></a>
+<a href="https://dribbble.com/shots/18829476-Flowmail-Email-Client-App-Dark"><img src="refs/A2.jpg"></a>
+<a href="https://dribbble.com/shots/27689645-R-Letter-Geometric-SaaS-Logomark-in-Color"><img src="refs/A3.jpg"></a>
+<a href="https://dribbble.com/shots/27852001-Abstract-a-Spark-Logo-Concept"><img src="refs/A4.jpg"></a></div>
+<div class="cap">References: dark macOS mail concept · Flowmail dark · geometric red mark on navy · orange spark concept on grid</div></div>
+<div><div class="card"><div class="lbl">Palette</div><div class="sw">
+<div style="background:#0B0B0C;border:1px solid #2a2a2e;color:#aaa">Ink<br>#0B0B0C</div>
+<div style="background:#17181B;color:#aaa">Graphite<br>#17181B</div>
+<div style="background:#FF5A1F;color:#0B0B0C">Flare<br>#FF5A1F</div>
+<div style="background:#FFB59A;color:#0B0B0C">Ember<br>#FFB59A</div>
+<div style="background:#EDEDED;color:#0B0B0C">Frost<br>#EDEDED</div></div>
+<div class="typo"><span style="font-family:Geist;font-weight:600;font-size:40px;letter-spacing:-1.5px">Aa Geist</span><span style="opacity:.6;font-size:13px">One family for brand and product: Geist, sharp and technical</span></div></div>
+<div class="marks">
+<div class="mk" style="background:#141416;border:1px solid #232326"><svg width="74" height="74" viewBox="0 0 64 64"><g transform="skewX(-14) translate(10 0)"><rect x="14" y="20" width="11" height="34" rx="5.5" fill="#EDEDED"/><rect x="31" y="8" width="11" height="46" rx="5.5" fill="#FF5A1F"/></g></svg></div>
+<div class="mk" style="background:#FF5A1F"><span class="wm" style="font-family:Geist;font-weight:700;font-size:40px;letter-spacing:-2px;color:#0B0B0C">fllare</span></div></div>
+<div class="cap">Mark: "Twin flare". The doubled L becomes two rising streaks, and the taller one is the flare.</div></div></div>
+<div style="padding:0 44px 44px"><div class="ui"><div class="win">
+<div class="rail"><div class="ri on"></div><div class="ri"></div><div class="ri"></div><div class="ri"></div></div>
+<div class="list"><div class="cmd"><span>Search or jump to…</span><span>⌘K</span></div>
+<div class="row sel"><b>Ministry of ICT</b><div class="s">Contract signed: 4,200 seats</div><div class="m">Please confirm the migration window by Friday.</div></div>
+<div class="row"><b>Amara Okafor</b><div class="s">Q4 board pack, final</div><div class="m">Can you check the revenue slide before 3pm?</div></div>
+<div class="row"><b>MTN MoMo</b><div class="s">Receipt · RWF 18,500</div><div class="m">Workspace subscription paid.</div></div>
+<div class="row"><b>Kwame Mensah</b><div class="s">Lagos data centre visit</div><div class="m">Rack Centre confirmed Thursday 10:00.</div></div></div>
+<div class="read"><h3>Contract signed: 4,200 seats go live Monday</h3>
+<div class="sum"><i></i>They signed. You need to confirm the migration window and admin training by Friday.</div>
+<div class="body">Hello team, please find the signed agreement attached. All departments move on Monday. Kindly confirm the migration window and the training schedule.</div>
+<span class="btn">Reply</span></div></div></div></div></section>
+
+<!-- ================= B ================= -->
+<section class="dir B"><div class="head"><div><div class="k">Direction B</div><h2>Daylight</h2></div>
+<div class="idea">Bright, airy and fast. Pure white and black with a single electric volt-lime for what needs attention. Friendly enough for a small shop in Kigali, sharp enough for a bank. Feels like Upstream, Attio and Sylvexo.</div></div>
+<div class="grid"><div><div class="refs">
+<a href="https://dribbble.com/shots/27768344-Upstream-AI-Email-Client-Landing-Page"><img src="refs/B1.jpg"></a>
+<a href="https://dribbble.com/shots/18761167-Flowmail-Email-Client-App"><img src="refs/B2.jpg"></a>
+<a href="https://dribbble.com/shots/26866799-brightlite-spark-logo-alternative-concept"><img src="refs/B3.jpg"></a>
+<a href="https://dribbble.com/shots/27464934-Technology-logo-and-brand-identity-Sylvexo"><img src="refs/B4.jpg"></a></div>
+<div class="cap">References: Upstream AI email landing · Flowmail light · lime spark concept · Sylvexo identity</div></div>
+<div><div class="card"><div class="lbl">Palette</div><div class="sw">
+<div style="background:#FFFFFF;border:1px solid #e5e5e2;color:#555">Paper<br>#FFFFFF</div>
+<div style="background:#F5F5F4;color:#555">Mist<br>#F5F5F4</div>
+<div style="background:#C6F432;color:#0A0A0A">Volt<br>#C6F432</div>
+<div style="background:#6B6B6B;color:#fff">Stone<br>#6B6B6B</div>
+<div style="background:#0A0A0A;color:#ddd">Ink<br>#0A0A0A</div></div>
+<div class="typo"><span style="font-family:'Inter Tight';font-weight:800;font-size:40px;letter-spacing:-1.8px">Aa Inter Tight</span><span style="opacity:.6;font-size:13px">Heavy, tight headlines with calm product text</span></div></div>
+<div class="marks">
+<div class="mk" style="background:#0A0A0A"><svg width="74" height="74" viewBox="0 0 64 64"><rect x="4" y="29" width="56" height="6" rx="3" fill="#C6F432"/><circle cx="32" cy="32" r="17" fill="#0A0A0A"/><circle cx="32" cy="32" r="13" fill="#C6F432"/></svg></div>
+<div class="mk" style="background:#F5F5F4"><span class="wm" style="font-size:42px;letter-spacing:-2px">fllare</span><svg width="30" height="30" viewBox="0 0 64 64" style="margin-left:-10px"><rect x="4" y="29" width="56" height="6" rx="3" fill="#0A0A0A"/><circle cx="32" cy="32" r="17" fill="#F5F5F4"/><circle cx="32" cy="32" r="13" fill="#0A0A0A"/></svg></div></div>
+<div class="cap">Mark: "Lens flare". A bright core with the horizontal light streak a camera catches, simple enough for an app icon.</div></div></div>
+<div style="padding:0 44px 44px"><div class="ui"><div class="win">
+<div class="rail"><div class="ri on"></div><div class="ri"></div><div class="ri"></div><div class="ri"></div></div>
+<div class="list"><div class="seg"><span class="on">Priority</span><span>Other</span><span>Receipts</span></div>
+<div class="row sel"><b>Ministry of ICT</b><span class="chip">New</span><div class="s">Contract signed: 4,200 seats</div><div class="m">Please confirm the migration window by Friday.</div></div>
+<div class="row"><b>Amara Okafor</b><div class="s">Q4 board pack, final</div><div class="m">Can you check the revenue slide before 3pm?</div></div>
+<div class="row"><b>MTN MoMo</b><div class="s">Receipt · RWF 18,500</div><div class="m">Workspace subscription paid.</div></div>
+<div class="row"><b>Kwame Mensah</b><div class="s">Lagos data centre visit</div><div class="m">Rack Centre confirmed Thursday 10:00.</div></div></div>
+<div class="read"><h3>Contract signed: 4,200 seats go live Monday</h3>
+<div class="sum"><b>In short:</b> they signed. Confirm the migration window and admin training by Friday.</div>
+<div class="body">Hello team, please find the signed agreement attached. All departments move on Monday. Kindly confirm the migration window and the training schedule.</div>
+<span class="btn">Reply</span></div></div></div></div></section>
+
+<!-- ================= C ================= -->
+<section class="dir C"><div class="head"><div><div class="k">Direction C</div><h2>Paper</h2></div>
+<div class="idea">Warm and editorial, like a beautiful letter. Cream paper, ink, deep forest green and a clay flare for flags. Serif type makes email feel human and premium, and stands far apart from Outlook and Gmail. Feels like Inkwell and Letterbox.</div></div>
+<div class="grid"><div><div class="refs">
+<a href="https://dribbble.com/shots/27869104-Inkwell-mail-app-for-Mac-and-iPhone"><img src="refs/C1.jpg"></a>
+<a href="https://dribbble.com/shots/18749881-Letterbox-Email-client"><img src="refs/C2.jpg"></a>
+<a href="https://dribbble.com/shots/27498473-Trion-Brand-Identity-Tech-Startup-Brand-Guidelines"><img src="refs/C3.jpg"></a>
+<a href="https://dribbble.com/shots/27764997-Desktop-email-app-for-macOS-light-mode"><img src="refs/C4.jpg"></a></div>
+<div class="cap">References: Inkwell mail app · Letterbox email client · Trion brand guidelines · macOS light mail over landscape</div></div>
+<div><div class="card"><div class="lbl">Palette</div><div class="sw">
+<div style="background:#F4EFE6;border:1px solid #ddd3c3;color:#6B645B">Paper<br>#F4EFE6</div>
+<div style="background:#EBE4D7;color:#6B645B">Linen<br>#EBE4D7</div>
+<div style="background:#0F3D2E;color:#e8e2d6">Forest<br>#0F3D2E</div>
+<div style="background:#C2410C;color:#fff">Clay flare<br>#C2410C</div>
+<div style="background:#1C1A17;color:#ccc">Ink<br>#1C1A17</div></div>
+<div class="typo"><span style="font-family:'Instrument Serif';font-size:46px">Aa Instrument Serif</span><span style="opacity:.6;font-size:13px">Serif for headlines and mail, Inter for controls</span></div></div>
+<div class="marks">
+<div class="mk" style="background:#0F3D2E"><svg width="76" height="76" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#F4EFE6"/><text x="30" y="46" text-anchor="middle" font-family="Instrument Serif" font-style="italic" font-size="40" fill="#0F3D2E">f</text><circle cx="44" cy="19" r="4.5" fill="#C2410C"/></svg></div>
+<div class="mk" style="background:#EBE4D7"><span class="wm" style="font-size:52px;letter-spacing:-.5px">Fllare</span><span style="width:9px;height:9px;border-radius:50%;background:#C2410C;margin:-26px 0 0 -14px"></span></div></div>
+<div class="cap">Mark: "Seal". An italic f on a round seal with a clay flare dot, like a wax seal on a letter.</div></div></div>
+<div style="padding:0 44px 44px"><div class="ui"><div class="win">
+<div class="side"><div class="wm">Fllare</div><div class="f on">Inbox <span>12</span></div><div class="f">Screener <span>3</span></div><div class="f">Receipts</div><div class="f">Sent</div><div class="f">Drafts</div></div>
+<div class="list">
+<div class="row sel"><b>Ministry of ICT</b> <span class="flag">· Today</span><div class="s">Contract signed: 4,200 seats</div><div class="m">Please confirm the migration window by Friday.</div></div>
+<div class="row"><b>Amara Okafor</b><div class="s">Q4 board pack, final</div><div class="m">Can you check the revenue slide before 3pm?</div></div>
+<div class="row"><b>MTN MoMo</b><div class="s">Receipt · RWF 18,500</div><div class="m">Workspace subscription paid.</div></div>
+<div class="row"><b>Kwame Mensah</b><div class="s">Lagos data centre visit</div><div class="m">Rack Centre confirmed Thursday 10:00.</div></div></div>
+<div class="read"><h3>Contract signed: 4,200 seats go live Monday</h3>
+<div class="sum">They signed. Confirm the migration window and admin training by Friday.</div>
+<div class="body">Hello team, please find the signed agreement attached. All departments move on Monday. Kindly confirm the migration window and the training schedule.</div>
+<span class="btn">Reply</span></div></div></div></div></section>
+
+<div class="credits"><b>Reference credits.</b> All reference images belong to their designers on Dribbble and are used here only as internal mood references. Each image links to its shot page. Not for publication.</div>
+</div></body></html>
