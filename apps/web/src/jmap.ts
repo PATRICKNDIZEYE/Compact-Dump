@@ -59,6 +59,51 @@ export interface Email {
   messageId?: string[] | null;
   references?: string[] | null;
   mailboxIds?: Record<string, boolean>;
+  hasAttachment?: boolean;
+  attachments?: Attachment[];
+}
+
+export interface Attachment {
+  blobId: string;
+  name?: string | null;
+  type?: string;
+  size?: number;
+  partId?: string | null;
+  disposition?: string | null;
+  cid?: string | null;
+}
+
+/** A parsed Server-Sent Event. */
+export interface SseEvent { event: string; data: string }
+
+/**
+ * Incremental SSE parser. Feed it the buffer so far; it returns complete events
+ * and the unconsumed remainder (an event ends at a blank line).
+ */
+export function parseSse(buffer: string): { events: SseEvent[]; rest: string } {
+  const events: SseEvent[] = [];
+  const norm = buffer.replace(/\r\n/g, '\n');
+  const blocks = norm.split('\n\n');
+  const rest = blocks.pop() ?? '';
+  for (const block of blocks) {
+    let event = 'message';
+    const data: string[] = [];
+    for (const line of block.split('\n')) {
+      if (!line || line.startsWith(':')) continue;
+      const i = line.indexOf(':');
+      const field = i < 0 ? line : line.slice(0, i);
+      const value = i < 0 ? '' : line.slice(i + 1).replace(/^ /, '');
+      if (field === 'event') event = value;
+      else if (field === 'data') data.push(value);
+    }
+    if (data.length || event !== 'message') events.push({ event, data: data.join('\n') });
+  }
+  return { events, rest };
+}
+
+/** Fill a JMAP URL template such as downloadUrl. */
+export function fillTemplate(tpl: string, vars: Record<string, string>): string {
+  return tpl.replace(/\{(\w+)\}/g, (_, k: string) => encodeURIComponent(vars[k] ?? ''));
 }
 
 export interface Identity {
@@ -198,7 +243,7 @@ export function parseAddresses(input: string): EmailAddress[] {
     .map((email) => ({ email }));
 }
 
-export const LIST_PROPS = ['from', 'subject', 'preview', 'receivedAt', 'keywords'];
+export const LIST_PROPS = ['from', 'to', 'subject', 'preview', 'receivedAt', 'keywords', 'hasAttachment'];
 
 export class JmapClient {
   readonly accountId: string;
@@ -269,7 +314,7 @@ export class JmapClient {
         {
           accountId: this.accountId,
           ids: [id],
-          properties: ['from', 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'keywords', 'mailboxIds', 'messageId', 'references', 'bodyValues', 'textBody', 'htmlBody'],
+          properties: ['from', 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'keywords', 'mailboxIds', 'messageId', 'references', 'bodyValues', 'textBody', 'htmlBody', 'attachments'],
           fetchTextBodyValues: true,
           fetchHTMLBodyValues: true,
         },
@@ -286,6 +331,52 @@ export class JmapClient {
       ['Email/set', { accountId: this.accountId, update: { [id]: { 'keywords/$seen': true } } }, 's'],
     ]);
     getResponse(r, 's');
+  }
+
+  /**
+   * Subscribe to JMAP push (RFC 8620 §7.3). Calls `onChange` whenever server state changes.
+   * Uses fetch streaming because EventSource cannot send an Authorization header.
+   * Reconnects with backoff until `signal` aborts. Returns false if push is unavailable.
+   */
+  async subscribe(onChange: () => void, signal: AbortSignal): Promise<boolean> {
+    const tpl = this.session.eventSourceUrl;
+    if (!tpl) return false;
+    const url = fillTemplate(tpl, { types: '*', closeafter: 'no', ping: '60' });
+    let delay = 1000;
+    while (!signal.aborted) {
+      try {
+        const res = await fetch(url, { headers: { Authorization: basicAuth(this.creds), Accept: 'text/event-stream' }, signal });
+        if (!res.ok || !res.body) throw new JmapError(`Push returned ${res.status}.`, res.status);
+        delay = 1000;
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const { events, rest } = parseSse(buf);
+          buf = rest;
+          if (events.some((e) => e.event === 'state')) onChange();
+        }
+      } catch (e) {
+        if (signal.aborted) break;
+        if (e instanceof JmapError && (e.status === 401 || e.status === 403 || e.status === 404)) return false;
+      }
+      await new Promise((r) => setTimeout(r, delay));
+      delay = Math.min(delay * 2, 30000);
+    }
+    return true;
+  }
+
+  /** Download a blob with credentials and return an object URL (caller revokes it). */
+  async blobUrl(a: Attachment): Promise<string> {
+    const url = fillTemplate(this.session.downloadUrl, {
+      accountId: this.accountId, blobId: a.blobId, name: a.name ?? 'attachment', type: a.type ?? 'application/octet-stream',
+    });
+    const res = await fetch(url, { headers: { Authorization: basicAuth(this.creds) } });
+    if (!res.ok) throw new JmapError(`Download failed (${res.status}).`, res.status);
+    return URL.createObjectURL(await res.blob());
   }
 
   /** Move a message from one mailbox to another (archive, delete, restore). */

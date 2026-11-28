@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basicAuth, buildRequest, buildSendCalls, getResponse, parseAddresses, rewriteOrigin, rewriteSession } from './jmap';
+import { basicAuth, buildRequest, buildSendCalls, fillTemplate, getResponse, parseAddresses, parseSse, rewriteOrigin, rewriteSession } from './jmap';
 
 describe('rewriteOrigin', () => {
   it('replaces host and keeps path, query and URI templates', () => {
@@ -48,5 +48,23 @@ describe('helpers', () => {
   });
   it('throws on error responses', () => {
     expect(() => getResponse({ methodResponses: [['error', { type: 'serverFail' }, 'x']] }, 'x')).toThrow(/serverFail/);
+  });
+});
+
+describe('parseSse', () => {
+  it('parses complete events and keeps the remainder', () => {
+    const r = parseSse('event: state\ndata: {"a":1}\n\n: ping\n\nevent: state\nda');
+    expect(r.events).toEqual([{ event: 'state', data: '{"a":1}' }]);
+    expect(r.rest).toBe('event: state\nda');
+  });
+  it('handles CRLF and multi-line data', () => {
+    const r = parseSse('data: a\r\ndata: b\r\n\r\n');
+    expect(r.events).toEqual([{ event: 'message', data: 'a\nb' }]);
+  });
+});
+describe('fillTemplate', () => {
+  it('fills and encodes variables', () => {
+    expect(fillTemplate('/d/{accountId}/{blobId}/{name}?type={type}', { accountId: 'a', blobId: 'b', name: 'my file.pdf', type: 'application/pdf' }))
+      .toBe('/d/a/b/my%20file.pdf?type=application%2Fpdf');
   });
 });

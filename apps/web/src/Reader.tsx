@@ -1,15 +1,16 @@
-import DOMPurify from 'dompurify';
-import { Archive, ArrowLeft, Reply, ReplyAll, Trash2 } from 'lucide-react';
-import { useMemo } from 'react';
-import type { EmailAddress, Email } from './jmap';
+import { Archive, ArrowLeft, Download, Paperclip, Reply, ReplyAll, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { Attachment, EmailAddress, Email } from './jmap';
+import { HtmlMail } from './MailBody';
 import { displayName, fullTime, initials } from './util';
 
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A') {
-    node.setAttribute('target', '_blank');
-    node.setAttribute('rel', 'noopener noreferrer');
-  }
-});
+function size(n?: number): string {
+  if (!n) return '';
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+const ext = (a: Attachment) => (a.name?.split('.').pop() ?? a.type?.split('/').pop() ?? 'file').slice(0, 4).toUpperCase();
 
 function bodyOf(e: Email): { html?: string; text?: string } {
   const values = e.bodyValues ?? {};
@@ -30,11 +31,17 @@ interface Props {
   onReplyAll: () => void;
   onArchive?: () => void;
   onDelete?: () => void;
+  onDownload: (a: Attachment) => Promise<void>;
 }
 
-export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete }: Props) {
+export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete, onDownload }: Props) {
   const body = useMemo(() => bodyOf(email), [email]);
-  const clean = useMemo(() => (body.html ? DOMPurify.sanitize(body.html, { FORBID_TAGS: ['style'] }) : ''), [body.html]);
+  const files = (email.attachments ?? []).filter((a) => a.disposition !== 'inline' || !a.cid);
+  const [busy, setBusy] = useState<string | null>(null);
+  const download = async (a: Attachment) => {
+    setBusy(a.blobId);
+    try { await onDownload(a); } finally { setBusy(null); }
+  };
   const name = displayName(email.from);
   const addr = email.from?.[0]?.email ?? '';
   const many = (email.to?.length ?? 0) + (email.cc?.length ?? 0) > 1;
@@ -62,9 +69,23 @@ export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete
           </div>
           <time className="meta-time" dateTime={email.receivedAt}>{fullTime(email.receivedAt)}</time>
         </div>
-        {body.html
-          ? <div className="mail html-body" dangerouslySetInnerHTML={{ __html: clean }} />
-          : <div className="mail plain">{body.text}</div>}
+        {body.html ? <HtmlMail html={body.html} /> : <div className="mail plain">{body.text}</div>}
+        {files.length > 0 && (
+          <section className="files" aria-label="Attachments">
+            <h3><Paperclip size={14} /> {files.length} attachment{files.length > 1 ? 's' : ''}</h3>
+            <ul>
+              {files.map((a) => (
+                <li key={a.blobId}>
+                  <span className="file-ext">{ext(a)}</span>
+                  <span className="file-txt"><b>{a.name || 'Untitled'}</b><small>{size(a.size)}</small></span>
+                  <button className="icon-btn" onClick={() => void download(a)} disabled={busy === a.blobId} aria-label={`Download ${a.name ?? 'attachment'}`}>
+                    <Download size={16} className={busy === a.blobId ? 'spin' : undefined} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </article>
   );

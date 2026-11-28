@@ -1,5 +1,5 @@
 import {
-  Archive, Ban, ChevronDown, FileText, Folder, Inbox, LogOut, Menu, Moon, PenSquare, RotateCw, Search, Send, Sun, Trash2, X,
+  Archive, Ban, ChevronDown, FileText, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Sun, Trash2, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Compose, type ComposeInit } from './Compose';
@@ -15,7 +15,9 @@ interface Props {
   onLogout: () => void;
 }
 
-const POLL_MS = 15000;
+const POLL_MS = 15000;          // fallback when push is unavailable
+const POLL_WITH_PUSH_MS = 120000; // safety net when push is live
+const UNDO_MS = 5000;
 const ROLE_ORDER = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
 const ROLE_ICON: Record<string, ComponentType<{ size?: number; strokeWidth?: number }>> = {
   inbox: Inbox, drafts: FileText, sent: Send, archive: Archive, junk: Ban, trash: Trash2,
@@ -34,7 +36,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [readState, setReadState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [compose, setCompose] = useState<ComposeInit | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const [live, setLive] = useState(false);
+  const pendingRef = useRef<{ timer: ReturnType<typeof setTimeout>; draft: ComposeInit } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
@@ -65,12 +69,26 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   useEffect(() => {
     void refresh();
     client.identities().then((l) => setIdentity(l[0] ?? null)).catch(() => undefined);
-    const t = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(t);
+  }, [client, refresh]);
+
+  // Live updates via JMAP push; debounce bursts of state changes into one refresh.
+  useEffect(() => {
+    const ctl = new AbortController();
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    setLive(true);
+    client.subscribe(() => { clearTimeout(debounce); debounce = setTimeout(() => void refresh(), 250); }, ctl.signal)
+      .then((ok) => { if (!ok && !ctl.signal.aborted) setLive(false); })
+      .catch(() => setLive(false));
+    return () => { ctl.abort(); clearTimeout(debounce); };
   }, [client, refresh]);
 
   useEffect(() => {
-    if (!toast) return;
+    const t = setInterval(() => void refresh(), live ? POLL_WITH_PUSH_MS : POLL_MS);
+    return () => clearInterval(t);
+  }, [live, refresh]);
+
+  useEffect(() => {
+    if (!toast || toast.undo) return;
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
@@ -110,7 +128,10 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     }
   }, [client]);
 
-  const send = async (c: { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[] }) => {
+  type Outgoing = { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[] };
+
+  /** Actually deliver. Kept separate so "Undo send" can hold a message back for a few seconds. */
+  const deliver = async (c: Outgoing) => {
     const draftsId = roleId(boxes, 'drafts');
     const sentId = roleId(boxes, 'sent');
     if (!draftsId || !sentId) throw new Error('Your Drafts or Sent folder is missing. Ask your admin to check the account.');
@@ -121,9 +142,33 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       to: parseAddresses(c.to), cc: parseAddresses(c.cc), subject: c.subject, body: c.body,
       draftsId, sentId, inReplyTo: c.inReplyTo, references: c.references,
     });
+  };
+
+  const send = async (c: Outgoing) => {
+    // Validate up front so errors stay in the composer, not after the undo window.
+    if (!roleId(boxes, 'drafts') || !roleId(boxes, 'sent')) throw new Error('Your Drafts or Sent folder is missing. Ask your admin to check the account.');
+    if (!identity) throw new Error('No sending address is set up for this account.');
+    const draft: ComposeInit = { ...(compose ?? {}), to: c.to, cc: c.cc, subject: c.subject, body: c.body };
     setCompose(null);
-    setToast('Message sent');
-    void refresh();
+    const timer = setTimeout(() => {
+      pendingRef.current = null;
+      setToast({ text: 'Sending…' });
+      deliver(c)
+        .then(() => { setToast({ text: 'Message sent' }); void refresh(); })
+        .catch((e) => { setToast({ text: `Not sent: ${msg(e)}` }); setCompose(draft); });
+    }, UNDO_MS);
+    pendingRef.current = { timer, draft };
+    setToast({
+      text: 'Sending in a few seconds',
+      undo: () => {
+        const p = pendingRef.current;
+        if (!p) return;
+        clearTimeout(p.timer);
+        pendingRef.current = null;
+        setToast(null);
+        setCompose(p.draft);
+      },
+    });
   };
 
   const reply = useCallback((e: Email, all: boolean) => {
@@ -145,15 +190,15 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const moveOpen = useCallback(async (role: 'archive' | 'trash') => {
     if (!open || !boxIdRef.current) return;
     const to = roleId(boxes, role);
-    if (!to) { setToast(role === 'archive' ? 'No Archive folder on this account' : 'No Trash folder on this account'); return; }
+    if (!to) { setToast({ text: role === 'archive' ? 'No Archive folder on this account' : 'No Trash folder on this account' }); return; }
     const id = open.id, from = boxIdRef.current;
     try {
       await client.move(id, from, to);
       setEmails((l) => l?.filter((m) => m.id !== id) ?? l);
       closeReader();
-      setToast(role === 'archive' ? 'Archived' : 'Moved to Trash');
+      setToast({ text: role === 'archive' ? 'Archived' : 'Moved to Trash' });
       void refresh();
-    } catch (e) { setToast(msg(e)); }
+    } catch (e) { setToast({ text: msg(e) }); }
   }, [open, boxes, client, refresh]);
 
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
@@ -204,7 +249,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
               <button key={b.id} className={`folder${on ? ' on' : ''}`} onClick={() => pickBox(b.id)} aria-current={on ? 'page' : undefined}>
                 <Icon size={16} strokeWidth={1.75} />
                 <span className="folder-name">{folderLabel(b)}</span>
-                {b.unreadEmails > 0 && b.role !== 'sent' && b.role !== 'trash' && <span className="folder-count">{b.unreadEmails}</span>}
+                {b.unreadEmails > 0 && b.role !== 'sent' && b.role !== 'trash' && <span className={`folder-count${b.role === 'junk' ? ' muted' : ''}`}>{b.unreadEmails}</span>}
               </button>
             );
           })}
@@ -234,6 +279,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         <header className="list-head">
           <button className="icon-btn only-phone" onClick={() => setDrawer(true)} aria-label="Open folders"><Menu size={18} /></button>
           <h1>{title}</h1>
+          <span className={`live${live ? ' on' : ''}`} title={live ? 'Live: new mail appears instantly' : 'Checking for mail every 15 seconds'}><i />{live ? 'Live' : 'Polling'}</span>
           <button className={`icon-btn${refreshing ? ' spinning' : ''}`} onClick={() => void refresh()} aria-label="Refresh" title="Refresh"><RotateCw size={16} /></button>
         </header>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(query); }}>
@@ -261,7 +307,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
                 <span className="unread-dot" aria-label={isUnread ? 'Unread' : undefined} />
                 <span className="row-main">
                   <span className="row-top"><span className="row-from">{who}</span><time className="row-time">{shortTime(m.receivedAt)}</time></span>
-                  <span className="row-subj">{m.subject || '(no subject)'}</span>
+                  <span className="row-subj">{m.hasAttachment && <Paperclip size={12} className="row-clip" aria-label="Has attachment" />}{m.subject || '(no subject)'}</span>
                   <span className="row-prev">{m.preview}</span>
                 </span>
               </button>
@@ -281,6 +327,15 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             onReplyAll={() => reply(open, true)}
             onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
             onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
+            onDownload={async (a) => {
+              try {
+                const url = await client.blobUrl(a);
+                const link = document.createElement('a');
+                link.href = url; link.download = a.name || 'attachment';
+                document.body.appendChild(link); link.click(); link.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 30000);
+              } catch (e) { setToast({ text: msg(e) }); }
+            }}
           />
         )}
         {readState === 'idle' && !(open && selId === open.id) && (
@@ -292,7 +347,12 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       </section>
 
       {compose && <Compose init={compose} from={me} onSend={send} onClose={() => setCompose(null)} />}
-      {toast && <div className="toast-bar" role="status">{toast}</div>}
+      {toast && (
+        <div className="toast-bar" role="status">
+          <span>{toast.text}</span>
+          {toast.undo && <button className="toast-undo" onClick={toast.undo}>Undo</button>}
+        </div>
+      )}
     </div>
   );
 }
