@@ -372,7 +372,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             const isUnread = !m.keywords?.$seen && !m.keywords?.$draft;
             return (
               <button key={m.id} role="listitem" className={`row${isUnread ? ' unread' : ''}${m.id === selId ? ' sel' : ''}`} onClick={() => void openEmail(m.id)} aria-current={m.id === selId ? 'true' : undefined}>
-                <span className="unread-dot" aria-label={isUnread ? 'Unread' : undefined} />
+                <span className="unread-dot" aria-hidden="true" />{isUnread && <span className="sr-only">Unread. </span>}
                 <span className="row-main">
                   <span className="row-top"><span className="row-from">{who}{(m.threadSize ?? 1) > 1 && <span className="row-count">{m.threadSize}</span>}</span><span className="row-right">{m.keywords?.$flagged && <Flag size={12} className="row-flag" aria-label="Flagged" />}<time className="row-time">{shortTime(m.receivedAt)}</time></span></span>
                   <span className="row-subj">{m.hasAttachment && <Paperclip size={12} className="row-clip" aria-label="Has attachment" />}{m.subject || '(no subject)'}</span>
