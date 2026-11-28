@@ -1,0 +1,44 @@
+# Fllare
+
+Sovereign email and workplace for African organisations. The Rust gateway, the Stalwart mail engine and a React web app run together.
+
+## Run it locally
+Requirements: Docker Desktop, Rust (stable), Node 20+ and pnpm.
+
+```
+./scripts/dev.sh
+```
+1. Starts the `fllare-stalwart` container.
+2. Builds the web app.
+3. Runs the gateway on http://127.0.0.1:4000.
+
+Dev accounts are `amara@fllare.test` (workspace admin) and `kwame@fllare.test`, both with the password `fllare-dev-1`. Secrets live in `dev/.env`, which is never committed.
+
+## How it fits together
+```
+browser ──▶ fllare-gateway (Rust, axum, :4000) ──▶ Stalwart (Rust, JMAP/SMTP/IMAP, :8081)
+             · serves the web app                  · mail storage, delivery, spam filtering
+             · cookie sessions (no password in      · config/data/logs bind-mounted in dev/stalwart
+               the browser), CSRF, lockout
+             · security headers, body limits
+             · workspace admin API + audit log
+```
+- `services/gateway`: the Rust gateway. `CONTRACT.md` is the API spec.
+- `apps/web`: Vite, React and TypeScript, speaking JMAP to Stalwart through the gateway.
+- `design/`: approved brand tokens and logo files. Use these and never retype the wordmark.
+- `scripts/`: `dev.sh` starts everything, `e2e_send.py` tests JMAP send and receive, and `smtp_inject.py` delivers a realistic HTML newsletter with an attachment.
+
+## Test it
+```
+cargo test && cargo clippy --all-targets -- -D warnings      # gateway
+cd apps/web && pnpm test && pnpm build                       # web unit tests + typecheck
+node qa/e2e.mjs            # mail flow: send, receive, attachments, flags, reply, search, sessions
+node qa/e2e_settings.mjs   # signature, out-of-office auto-reply
+node qa/e2e_admin.mjs      # workspace admin: add, sign in, reset, remove, DNS
+node qa/shots.mjs /tmp/fllare_qa   # screenshots in both themes, desktop and phone
+```
+
+## Product rules
+- **Flat, serious UI:** no shadows, glows or gradients. Structure comes from borders and type.
+- **Flare `#FF5A1F`:** the only brand colour. Volt is used only for "new" and AI.
+- **Credentials:** the browser never stores a password. HTML mail renders in a sandbox with remote images blocked by default.
