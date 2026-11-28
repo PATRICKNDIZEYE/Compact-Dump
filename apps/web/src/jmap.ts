@@ -437,6 +437,26 @@ export class JmapClient {
     return list.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
   }
 
+  /** People you correspond with, ranked by how often they appear in recent mail. */
+  async contacts(limit = 300): Promise<{ name: string; email: string }[]> {
+    const r = await this.call([
+      ['Email/query', { accountId: this.accountId, sort: [{ property: 'receivedAt', isAscending: false }], limit }, 'q'],
+      ['Email/get', { accountId: this.accountId, '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' }, properties: ['from', 'to', 'cc'] }, 'g'],
+    ]);
+    const me = this.session.username.toLowerCase();
+    const score = new Map<string, { name: string; email: string; n: number }>();
+    for (const e of getResponse<{ list: Email[] }>(r, 'g').list) {
+      for (const a of [...(e.from ?? []), ...(e.to ?? []), ...(e.cc ?? [])]) {
+        const key = a.email.toLowerCase();
+        if (!key || key === me) continue;
+        const cur = score.get(key);
+        if (cur) { cur.n++; if (!cur.name && a.name) cur.name = a.name; }
+        else score.set(key, { name: a.name ?? '', email: a.email, n: 1 });
+      }
+    }
+    return [...score.values()].sort((x, y) => y.n - x.n).map(({ name, email }) => ({ name, email }));
+  }
+
   /** Mark several messages seen at once. */
   async markSeenMany(ids: string[]): Promise<void> {
     if (!ids.length) return;

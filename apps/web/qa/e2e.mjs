@@ -71,6 +71,16 @@ await a.page.waitForTimeout(1500);
 const hits = await a.page.locator('.row').count();
 if (hits < 1) fail('search found nothing');
 console.log(`6. Search for the subject returned ${hits} result(s)`);
+// Autocomplete: typing part of a name suggests a known correspondent
+await a.page.click('.compose-btn'); await a.page.waitForSelector('.sheet');
+await a.page.locator('.sheet-row input >> nth=0').pressSequentially('kwa');
+await a.page.waitForSelector('.recip-list [role=option]:has-text("kwame@fllare.test")', { timeout: 5000 }).catch(() => fail('no autocomplete suggestion'));
+await a.page.keyboard.press('Enter');
+const toVal = await a.page.inputValue('.sheet-row input >> nth=0');
+if (!toVal.startsWith('kwame@fllare.test')) fail('autocomplete did not fill To: ' + toVal);
+a.page.once('dialog', (d) => d.accept());
+await a.page.click('.sheet-head .icon-btn');
+console.log('6b. Recipient autocomplete suggests and fills a known contact');
 // 4. Sessions: password never stored, cookie is HttpOnly, reload restores, sign-out ends it
 const stored = await a.page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
 if (/fllare-dev-1/.test(stored)) fail('password found in browser storage');

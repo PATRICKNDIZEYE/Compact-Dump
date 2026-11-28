@@ -1,6 +1,7 @@
 import { Paperclip, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { parseAddresses } from './jmap';
+import { RecipientInput, type Contact } from './RecipientInput';
 import { useFocusTrap } from './useFocusTrap';
 
 export interface ComposeInit {
@@ -24,12 +25,13 @@ interface Props {
   from: string;
   onSend: (c: { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[] }) => Promise<void>;
   onUpload: (f: File) => Promise<Uploaded>;
+  contacts: Contact[];
   onClose: () => void;
 }
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-export function Compose({ init, from, onSend, onUpload, onClose }: Props) {
+export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Props) {
   const [to, setTo] = useState(init.to ?? '');
   const [cc, setCc] = useState(init.cc ?? '');
   const [showCc, setShowCc] = useState(Boolean(init.cc));
@@ -111,12 +113,12 @@ export function Compose({ init, from, onSend, onUpload, onClose }: Props) {
         <div className="sheet-row"><span className="sheet-label">From</span><span className="sheet-static">{from}</span></div>
         <label className="sheet-row">
           <span className="sheet-label">To</span>
-          <input ref={toRef} value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@company.com" autoComplete="off" spellCheck={false} />
+          <RecipientInput ref={toRef} value={to} onChange={setTo} contacts={contacts} placeholder="name@company.com" ariaLabel="To" />
           {!showCc && <button type="button" className="text-btn" onClick={() => setShowCc(true)}>Cc</button>}
         </label>
         {showCc && (
           <label className="sheet-row"><span className="sheet-label">Cc</span>
-            <input value={cc} onChange={(e) => setCc(e.target.value)} autoComplete="off" spellCheck={false} />
+            <RecipientInput value={cc} onChange={setCc} contacts={contacts} ariaLabel="Cc" />
           </label>
         )}
         <label className="sheet-row"><span className="sheet-label">Subject</span>

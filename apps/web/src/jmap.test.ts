@@ -77,3 +77,17 @@ describe('authHeaders', () => {
     expect(authHeaders({ email: 'a@b.c', password: 'p' }).Authorization).toMatch(/^Basic /);
   });
 });
+
+import { matchContacts } from './RecipientInput';
+describe('matchContacts', () => {
+  const cs = [{ name: 'Grace Uwase', email: 'grace@rdb.example' }, { name: 'Jean Bosco', email: 'bosco@kcb.example' }, { name: '', email: 'thabo@jhb.example' }];
+  it('matches by first name, last name or email word', () => {
+    expect(matchContacts(cs, 'gr', []).map((c) => c.email)).toEqual(['grace@rdb.example']);
+    expect(matchContacts(cs, 'uwa', []).map((c) => c.email)).toEqual(['grace@rdb.example']);
+    expect(matchContacts(cs, 'jhb', []).map((c) => c.email)).toEqual(['thabo@jhb.example']);
+  });
+  it('excludes already chosen recipients and empty queries', () => {
+    expect(matchContacts(cs, 'grace', ['GRACE@rdb.example'])).toEqual([]);
+    expect(matchContacts(cs, '  ', [])).toEqual([]);
+  });
+});

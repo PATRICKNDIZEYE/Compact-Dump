@@ -56,6 +56,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [view, setView] = useState<'mail' | 'admin'>('mail');
   const [org, setOrg] = useState<{ isAdmin: boolean; domain: string } | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
   useEffect(() => {
     const up = () => { setOnline(true); void refresh(); };
     const down = () => setOnline(false);
@@ -91,6 +92,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   }, [client]);
 
   useEffect(() => { admin.me().then(setOrg).catch(() => setOrg(null)); }, [client]);
+  // Refresh suggestions whenever a composer opens, so new correspondents show up.
+  useEffect(() => { if (compose) client.contacts().then(setContacts).catch(() => undefined); }, [client, compose !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void refresh();
@@ -455,7 +458,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
 
       </>)}
       {settings && <Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} />}
-      {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} onClose={() => setCompose(null)} />}
+      {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)} />}
       {!online && <div className="offline-bar" role="status">You’re offline. Showing what’s already loaded; new mail will appear when you reconnect.</div>}
       {toast && (
         <div className="toast-bar" role="status">
