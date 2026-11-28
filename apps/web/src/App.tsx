@@ -17,6 +17,7 @@ export function App() {
   useEffect(() => {
     localStorage.setItem(THEME_KEY, theme);
     document.body.className = theme;
+    document.documentElement.classList.toggle('dark', theme === 't-dark'); // shadcn/ui dark mode
   }, [theme]);
 
   const adopt = useCallback((c: JmapClient) => {
