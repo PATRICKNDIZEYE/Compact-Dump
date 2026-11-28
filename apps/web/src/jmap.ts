@@ -374,7 +374,12 @@ export class JmapClient {
 
   /** Query + get batched in one request via a result reference. */
   /** List a mailbox, newest first. With `text`, searches all mail instead. */
-  async list(mailboxId: string, limit = 50, text?: string): Promise<Email[]> {
+  async list(mailboxId: string, limit = 50, text?: string, position = 0): Promise<Email[]> {
+    return (await this.page(mailboxId, limit, text, position)).emails;
+  }
+
+  /** One page of conversations plus the total, for infinite scroll. */
+  async page(mailboxId: string, limit = 50, text?: string, position = 0): Promise<{ emails: Email[]; total: number }> {
     const filter: Record<string, Json> = text && text.trim() ? { text: text.trim() } : { inMailbox: mailboxId };
     const r = await this.call([
       [
@@ -384,6 +389,8 @@ export class JmapClient {
           filter,
           sort: [{ property: 'receivedAt', isAscending: false }],
           collapseThreads: true,
+          calculateTotal: true,
+          position,
           limit,
         },
         'q',
@@ -406,7 +413,8 @@ export class JmapClient {
     const list = getResponse<{ list: Email[] }>(r, 'g').list;
     const threads = getResponse<{ list: { id: string; emailIds: string[] }[] }>(r, 't').list;
     const size = new Map(threads.map((t) => [t.id, t.emailIds.length]));
-    return list.map((e) => ({ ...e, threadSize: e.threadId ? size.get(e.threadId) ?? 1 : 1 }));
+    const total = getResponse<{ total?: number }>(r, 'q').total ?? list.length;
+    return { emails: list.map((e) => ({ ...e, threadSize: e.threadId ? size.get(e.threadId) ?? 1 : 1 })), total };
   }
 
   /** Every message in a conversation, oldest first, with bodies. */

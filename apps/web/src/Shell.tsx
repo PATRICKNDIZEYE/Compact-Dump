@@ -33,6 +33,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [boxes, setBoxes] = useState<Mailbox[]>([]);
   const [boxId, setBoxId] = useState<string | null>(null);
   const [emails, setEmails] = useState<Email[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [open, setOpen] = useState<Email | null>(null);   // the conversation's row in this folder
@@ -74,7 +77,11 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       setBoxes(bs);
       const id = boxIdRef.current ?? roleId(bs, 'inbox') ?? bs[0]?.id ?? null;
       if (id !== boxIdRef.current) setBoxId(id);
-      if (id) setEmails(await client.list(id, 50, queryRef.current));
+      if (id) {
+        const keep = Math.max(50, emailsRef.current?.length ?? 0);
+        const p = await client.page(id, keep, queryRef.current);
+        setEmails(p.emails); setTotal(p.total);
+      }
       setListError(null);
     } catch (e) {
       setListError(msg(e));
@@ -122,14 +129,14 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     setEmails(null);
     closeReader();
     setDrawer(false);
-    client.list(id).then((l) => { if (boxIdRef.current === id) { setEmails(l); setListError(null); } }).catch((e) => setListError(msg(e)));
+    client.page(id).then((p) => { if (boxIdRef.current === id) { setEmails(p.emails); setTotal(p.total); setListError(null); } }).catch((e) => setListError(msg(e)));
   };
 
   const runSearch = (q: string) => {
     setActiveQuery(q.trim()); queryRef.current = q.trim();
     setEmails(null); closeReader();
     if (!boxIdRef.current) return;
-    client.list(boxIdRef.current, 50, q).then((l) => { setEmails(l); setListError(null); }).catch((e) => setListError(msg(e)));
+    client.page(boxIdRef.current, 50, q).then((p) => { setEmails(p.emails); setTotal(p.total); setListError(null); }).catch((e) => setListError(msg(e)));
   };
 
   const openEmail = useCallback(async (id: string) => {
@@ -194,6 +201,29 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       },
     });
   };
+
+  const loadMore = useCallback(async () => {
+    const id = boxIdRef.current, have = emailsRef.current?.length ?? 0;
+    if (!id || loadingMore || have >= total) return;
+    setLoadingMore(true);
+    try {
+      const p = await client.page(id, 50, queryRef.current, have);
+      if (boxIdRef.current === id) {
+        setEmails((cur) => { const seen = new Set((cur ?? []).map((m) => m.id)); return [...(cur ?? []), ...p.emails.filter((m) => !seen.has(m.id))]; });
+        setTotal(p.total);
+      }
+    } catch (e) { setToast({ text: msg(e) }); }
+    finally { setLoadingMore(false); }
+  }, [client, loadingMore, total]);
+
+  // Load the next page when the end of the list scrolls into view.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) void loadMore(); }, { rootMargin: '400px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore, emails]);
 
   const sigBlock = identity?.textSignature?.trim() ? `\n\n-- \n${identity.textSignature.trim()}` : '';
   const newMessage = useCallback(() => setCompose({ body: sigBlock }), [sigBlock]);
@@ -381,6 +411,10 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
               </button>
             );
           })}
+          {emails && emails.length > 0 && emails.length < total && (
+            <div ref={sentinel} className="more">{loadingMore ? 'Loading more…' : <button className="text-btn" onClick={() => void loadMore()}>Load more</button>}</div>
+          )}
+          {emails && emails.length > 0 && emails.length >= total && total > 20 && <div className="more end">That’s everything in {title}.</div>}
         </div>
       </section>
 
