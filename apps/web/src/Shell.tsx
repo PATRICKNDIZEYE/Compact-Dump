@@ -1,7 +1,9 @@
 import {
-  Archive, Ban, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
+  Archive, Ban, Building2, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Admin } from './Admin';
+import { admin } from './adminApi';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
@@ -48,6 +50,16 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
+  const [view, setView] = useState<'mail' | 'admin'>('mail');
+  const [org, setOrg] = useState<{ isAdmin: boolean; domain: string } | null>(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const up = () => { setOnline(true); void refresh(); };
+    const down = () => setOnline(false);
+    window.addEventListener('online', up); window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const boxIdRef = useRef<string | null>(null);
   const queryRef = useRef('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -70,6 +82,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       setRefreshing(false);
     }
   }, [client]);
+
+  useEffect(() => { admin.me().then(setOrg).catch(() => setOrg(null)); }, [client]);
 
   useEffect(() => {
     void refresh();
@@ -101,6 +115,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const closeReader = () => { setSelId(null); setOpen(null); setThread(null); setReadState('idle'); };
 
   const pickBox = (id: string) => {
+    setView('mail');
     setBoxId(id);
     boxIdRef.current = id;
     setQuery(''); setActiveQuery(''); queryRef.current = '';
@@ -243,7 +258,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (compose || settings || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
+      if (compose || settings || view === 'admin' || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
       const list = emails ?? [];
       const idx = list.findIndex((m) => m.id === selId);
       if (ev.key === 'c') { ev.preventDefault(); newMessage(); }
@@ -259,7 +274,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compose, settings, emails, selId, open, latest, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread, newMessage]);
+  }, [compose, settings, view, emails, selId, open, latest, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread, newMessage]);
 
   const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
@@ -285,7 +300,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         <nav className="folders">
           {sorted.map((b) => {
             const Icon = (b.role && ROLE_ICON[b.role]) || Folder;
-            const on = b.id === boxId && !activeQuery;
+            const on = b.id === boxId && !activeQuery && view === 'mail';
             return (
               <button key={b.id} className={`folder${on ? ' on' : ''}`} onClick={() => pickBox(b.id)} aria-current={on ? 'page' : undefined}>
                 <Icon size={16} strokeWidth={1.75} />
@@ -295,6 +310,14 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             );
           })}
         </nav>
+        {org?.isAdmin && (
+          <div className="side-section">
+            <span className="side-label">Admin</span>
+            <button className={`folder${view === 'admin' ? ' on' : ''}`} onClick={() => { setView('admin'); setDrawer(false); closeReader(); }} aria-current={view === 'admin' ? 'page' : undefined}>
+              <Building2 size={16} strokeWidth={1.75} /><span className="folder-name">Workspace</span>
+            </button>
+          </div>
+        )}
         <div className="side-foot">
           <div className="residency"><i aria-hidden="true" />Stored in Rwanda</div>
           <div className="account">
@@ -317,6 +340,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       </aside>
       {drawer && <div className="scrim only-phone" onClick={() => setDrawer(false)} />}
 
+      {view === 'admin' && org ? (
+        <Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} />
+      ) : (<>
       <section className="list" aria-label={title}>
         <header className="list-head">
           <button className="icon-btn only-phone" onClick={() => setDrawer(true)} aria-label="Open folders"><Menu size={18} /></button>
@@ -391,8 +417,10 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         )}
       </section>
 
+      </>)}
       {settings && <Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} />}
       {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} onClose={() => setCompose(null)} />}
+      {!online && <div className="offline-bar" role="status">You’re offline. Showing what’s already loaded; new mail will appear when you reconnect.</div>}
       {toast && (
         <div className="toast-bar" role="status">
           <span>{toast.text}</span>

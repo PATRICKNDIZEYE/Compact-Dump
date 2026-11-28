@@ -1,0 +1,27 @@
+// PWA check: manifest served, service worker registers, app shell opens offline.
+import { chromium } from '@playwright/test';
+const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
+const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
+const browser = await chromium.launch({ channel: 'chrome' });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+const page = await ctx.newPage();
+const man = await page.request.get(BASE + '/manifest.webmanifest');
+if (!man.ok()) fail('manifest ' + man.status());
+console.log('1. Manifest served:', man.headers()['content-type']);
+await page.goto(BASE + '/');
+await page.fill('#email', 'kwame@fllare.test'); await page.fill('#password', 'fllare-dev-1');
+await page.click('button[type=submit]'); await page.waitForSelector('.list-head h1');
+const reg = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.scriptURL; });
+if (!reg?.endsWith('/sw.js')) fail('service worker not active: ' + reg);
+console.log('2. Service worker active');
+await page.waitForTimeout(800);
+await ctx.setOffline(true);
+await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+await page.waitForSelector('.offline-bar', { timeout: 3000 }).catch(() => fail('no offline banner'));
+console.log('3. Offline banner shown');
+await page.reload().catch(() => {});
+const shell = await page.locator('#root').count();
+if (!shell) fail('app shell did not load offline');
+console.log('4. App shell loads with no network');
+await browser.close();
+console.log('PASS');
