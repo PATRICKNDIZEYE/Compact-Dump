@@ -125,6 +125,21 @@ export interface Vacation {
 }
 
 export const VACATION = 'urn:ietf:params:jmap:vacationresponse';
+export const CALENDARS = 'urn:ietf:params:jmap:calendars';
+
+export interface CalendarInfo { id: string; name: string; color?: string | null; isDefault?: boolean }
+export interface CalEvent {
+  id: string;
+  calendarIds: Record<string, boolean>;
+  title?: string;
+  start: string;            // local wall-clock, e.g. 2026-11-30T09:00:00
+  timeZone?: string | null; // IANA zone; null = floating
+  duration?: string;        // ISO 8601
+  showWithoutTime?: boolean;
+  location?: string | null;
+  description?: string | null;
+}
+export type CalEventInput = Omit<CalEvent, 'id'> & { id?: string };
 export const QUOTA = 'urn:ietf:params:jmap:quota';
 
 export type Invocation = [method: string, args: Record<string, Json>, callId: string];
@@ -455,6 +470,38 @@ export class JmapClient {
       }
     }
     return [...score.values()].sort((x, y) => y.n - x.n).map(({ name, email }) => ({ name, email }));
+  }
+
+  async calendars(): Promise<CalendarInfo[]> {
+    const r = await this.call([['Calendar/get', { accountId: this.accountId }, 'c']], [CORE, CALENDARS]);
+    return getResponse<{ list: CalendarInfo[] }>(r, 'c').list;
+  }
+
+  /** Events overlapping [after, before) (UTC ISO strings). */
+  async events(after: string, before: string): Promise<CalEvent[]> {
+    const r = await this.call([
+      ['CalendarEvent/query', { accountId: this.accountId, filter: { after, before } }, 'q'],
+      ['CalendarEvent/get', { accountId: this.accountId, '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
+        properties: ['title', 'start', 'timeZone', 'duration', 'showWithoutTime', 'location', 'description', 'calendarIds'] }, 'g'],
+    ], [CORE, CALENDARS]);
+    return getResponse<{ list: CalEvent[] }>(r, 'g').list;
+  }
+
+  async saveEvent(ev: CalEventInput): Promise<string> {
+    const { id, ...body } = ev;
+    const args = id ? { update: { [id]: body } } : { create: { n: { '@type': 'Event', ...body } } };
+    const r = await this.call([['CalendarEvent/set', JSON.parse(JSON.stringify({ accountId: this.accountId, ...args })) as Record<string, Json>, 's']], [CORE, CALENDARS]);
+    const res = getResponse<{ created?: Record<string, { id: string }>; notCreated?: Record<string, { type: string; description?: string }>; notUpdated?: Record<string, { type: string; description?: string }> }>(r, 's');
+    const bad = (res.notCreated && Object.values(res.notCreated)[0]) || (res.notUpdated && Object.values(res.notUpdated)[0]);
+    if (bad) throw new JmapError(bad.description || bad.type);
+    return id ?? res.created?.n?.id ?? '';
+  }
+
+  async deleteEvent(id: string): Promise<void> {
+    const r = await this.call([['CalendarEvent/set', { accountId: this.accountId, destroy: [id] }, 'd']], [CORE, CALENDARS]);
+    const res = getResponse<{ notDestroyed?: Record<string, { type: string; description?: string }> }>(r, 'd');
+    const bad = res.notDestroyed && Object.values(res.notDestroyed)[0];
+    if (bad) throw new JmapError(bad.description || bad.type);
   }
 
   /** Mark several messages seen at once. */

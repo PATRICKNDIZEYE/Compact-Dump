@@ -1,8 +1,9 @@
 import {
-  Archive, Ban, Building2, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
+  Archive, Ban, Building2, CalendarDays, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Admin } from './Admin';
+import { Calendar } from './Calendar';
 import { admin } from './adminApi';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
@@ -53,7 +54,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
-  const [view, setView] = useState<'mail' | 'admin'>('mail');
+  const [view, setView] = useState<'mail' | 'calendar' | 'admin'>('mail');
   const [org, setOrg] = useState<{ isAdmin: boolean; domain: string } | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
@@ -329,7 +330,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (compose || settings || view === 'admin' || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
+      if (compose || settings || view !== 'mail' || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
       const list = emails ?? [];
       const idx = list.findIndex((m) => m.id === selId);
       if (ev.key === 'c') { ev.preventDefault(); newMessage(); }
@@ -381,6 +382,12 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             );
           })}
         </nav>
+        <div className="side-section">
+          <span className="side-label">Workplace</span>
+          <button className={`folder${view === 'calendar' ? ' on' : ''}`} onClick={() => { setView('calendar'); setDrawer(false); closeReader(); }} aria-current={view === 'calendar' ? 'page' : undefined}>
+            <CalendarDays size={16} strokeWidth={1.75} /><span className="folder-name">Calendar</span>
+          </button>
+        </div>
         {org?.isAdmin && (
           <div className="side-section">
             <span className="side-label">Admin</span>
@@ -411,7 +418,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       </aside>
       {drawer && <div className="scrim only-phone" onClick={() => setDrawer(false)} />}
 
-      {view === 'admin' && org ? (
+      {view === 'calendar' ? (
+        <Calendar client={client} onOpenNav={() => setDrawer(true)} />
+      ) : view === 'admin' && org ? (
         <Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} />
       ) : (<>
       <section className="list" aria-label={title}>
