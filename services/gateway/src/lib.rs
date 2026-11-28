@@ -58,6 +58,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/health", get(health))
         .route("/.well-known/jmap", any(proxy::handler))
         .route("/jmap", any(proxy::handler))
+        .route("/jmap/", any(proxy::handler))
         .route("/jmap/{*rest}", any(proxy::handler))
         .route("/api/v1/accounts", get(accounts::list).post(accounts::create))
         .route("/api/{*rest}", any(api_not_found))

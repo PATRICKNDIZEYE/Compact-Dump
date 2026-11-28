@@ -11,7 +11,7 @@ Updated 28 Nov 2026, night 1.
   - The temporary admin password is saved in `dev/.env`. That file is not committed.
 - **Gateway:** `services/gateway` (Rust, axum) is being built by an agent. Check `git log`.
 
-## Blocked: Stalwart first-run setup
+## Resolved: Stalwart first-run setup (done by founder, 28 Nov)
 The web setup wizard at http://127.0.0.1:8081/admin resets its fields when driven by browser automation.
 
 **Fix (2 minutes, by hand):** sign in as `admin` with the password from `dev/.env`, then fill in:
@@ -34,3 +34,10 @@ cd apps/web && pnpm install && pnpm dev   # port 5173
 1. Finish the Stalwart setup and create the two users.
 2. Run the end-to-end flow: Amara sends to Kwame, and Kwame receives it.
 3. Fix the integration bugs this turns up, then add reply, search and push.
+
+## v0 verified working (28 Nov 2026, 02:15)
+- Accounts amara@ and kwame@fllare.test were created through the gateway's `POST /api/v1/accounts`, which uses Stalwart's v1.x management calls.
+- `python3 scripts/e2e_send.py`: Amara sends to Kwame over JMAP through the gateway, and the message arrives in 1 s.
+- Web app served by the gateway at http://127.0.0.1:4000. Kwame signs in, reads Amara's email, writes a reply in Compose and sends it, and Amara receives it.
+- Bug fixed: the gateway did not route `POST /jmap/` (empty wildcard), which caused a 405. Added the `/jmap/` route.
+- Note: Stalwart's config is in the container at `/etc/stalwart` and its data at `/var/lib/stalwart`, not in the mounted volume. The data survives restarts but not `docker rm`. Fix this before anything real.
