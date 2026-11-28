@@ -180,7 +180,7 @@ export function Calendar({ client, onOpenNav }: Props) {
             <div className="cal-body" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0,1fr))`, height: HOUR * 24 }}>
               <div className="cal-gutter">{Array.from({ length: 24 }, (_, h) => <span key={h} style={{ top: h * HOUR }}>{h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}</span>)}</div>
               {days.map((d, i) => (
-                <div key={i} className="cal-col" role="button" tabIndex={-1} aria-label={`Create event on ${d.toDateString()}`}
+                <div key={i} className="cal-col"
                   onClick={(e) => { if (e.target !== e.currentTarget) return; const y = e.nativeEvent.offsetY; openNew(d, (y / HOUR) * 60); }}>
                   {events === null && i === 0 && <span className="cal-loading">Loading…</span>}
                   {perDay[i]!.map((p) => (

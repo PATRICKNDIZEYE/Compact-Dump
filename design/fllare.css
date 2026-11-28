@@ -3,8 +3,8 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--flare:#FF5A1F;--flare-ink:#C93A06;--ember:#FFB59A;--volt:#C6F432;--volt-ink:#5E7A00;--ok:#16A34A;--err:#E5484D;
 --r-s:8px;--r-m:12px;--r-l:16px;--r-xl:22px;--font:Geist,system-ui,sans-serif;--display:'Inter Tight',Geist,sans-serif;--mono:'Geist Mono',monospace}
-.t-light{--bg:#F5F5F4;--surface:#FFFFFF;--surface-2:#F7F7F5;--sunk:#F1F1EE;--line:#ECECE9;--line-2:#E2E2DE;--text:#0A0A0A;--text-2:#55555A;--text-3:#686868;--on-accent:#0B0B0C;--accent-text:var(--flare-ink);--sel:#F7F7F5;--ai:#F6FAEA;--ai-line:#E3F0B8;--shadow:0 1px 2px rgba(0,0,0,.05),0 12px 40px rgba(20,20,0,.08);--invert:#0A0A0A;--on-invert:#FFFFFF}
-.t-dark{--bg:#0B0B0C;--surface:#111113;--surface-2:#17181B;--sunk:#0D0D0F;--line:#1F1F22;--line-2:#2A2A2E;--text:#EDEDED;--text-2:#B4B7BD;--text-3:#8A8F98;--on-accent:#0B0B0C;--accent-text:var(--flare);--sel:#18181B;--ai:#16150F;--ai-line:#2E3313;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 30px 80px rgba(0,0,0,.55);--invert:#EDEDED;--on-invert:#0B0B0C}
+.t-light{--err-text:#B42318;--bg:#F5F5F4;--surface:#FFFFFF;--surface-2:#F7F7F5;--sunk:#F1F1EE;--line:#ECECE9;--line-2:#E2E2DE;--text:#0A0A0A;--text-2:#55555A;--text-3:#686868;--on-accent:#0B0B0C;--accent-text:var(--flare-ink);--sel:#F7F7F5;--ai:#F6FAEA;--ai-line:#E3F0B8;--shadow:0 1px 2px rgba(0,0,0,.05),0 12px 40px rgba(20,20,0,.08);--invert:#0A0A0A;--on-invert:#FFFFFF}
+.t-dark{--err-text:#FF7A7E;--bg:#0B0B0C;--surface:#111113;--surface-2:#17181B;--sunk:#0D0D0F;--line:#1F1F22;--line-2:#2A2A2E;--text:#EDEDED;--text-2:#B4B7BD;--text-3:#8A8F98;--on-accent:#0B0B0C;--accent-text:var(--flare);--sel:#18181B;--ai:#16150F;--ai-line:#2E3313;--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 30px 80px rgba(0,0,0,.55);--invert:#EDEDED;--on-invert:#0B0B0C}
 .t-light,.t-dark{background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:8px;font:600 13px/1 var(--font);padding:10px 16px;border-radius:99px;border:1px solid transparent;white-space:nowrap}
