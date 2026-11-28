@@ -22,6 +22,13 @@ Every agent builds against this file. Change it only by agreement.
 - `GET /api/v1/accounts` and `POST /api/v1/accounts` (body: `{ "email", "password", "name" }`) list and create mail accounts through Stalwart's management API, using the admin credentials from the environment.
   - These routes are admin-only. Protect them with the header `x-fllare-admin-token` set to the value of env `FLLARE_ADMIN_TOKEN`.
 - `GET /*` serves the built web app from `apps/web/dist`, with a single-page-app fallback to `index.html`.
+- Hardening (all responses):
+  - Security headers: `X-Content-Type-Options: nosniff` everywhere; `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a `Permissions-Policy` that disables camera, microphone and geolocation. A `Content-Security-Policy` (see `services/gateway/src/middleware.rs`) is sent on everything except proxied JMAP responses. The web app must not use inline scripts or third-party origins other than Google Fonts.
+  - Body limits: 50 MB for `/jmap/upload/*`, 1 MB for other `/jmap` requests, 16 KB for `/api`. Larger bodies get `413`.
+  - Sign-in lockout: proxied requests that carry `Authorization` and get `401` from Stalwart count as failures per connecting IP (`X-Forwarded-For` is ignored). 10 failures in 10 minutes lock the IP out of the proxy for 10 minutes: `429` with `Retry-After` and `{"error":{"code":"too_many_attempts",..}}`. A `2xx` with credentials resets the count. State is in memory.
+  - Access log: one line per request (method, path without query, status, duration, upstream time). Headers are never logged.
+  - Shutdown: SIGINT and SIGTERM drain in-flight requests for up to 10 seconds.
+- Dev: `scripts/dev.sh` starts Stalwart, builds the web app and runs the gateway in the foreground.
 - Environment: `STALWART_URL` (default `http://127.0.0.1:8081`), `STALWART_ADMIN_USER`, `STALWART_ADMIN_PASSWORD`, `FLLARE_ADMIN_TOKEN` and `FLLARE_WEB_DIST`. A `.env` file at the repo root or in `dev/.env` is loaded if present.
 
 ## Web app → backend

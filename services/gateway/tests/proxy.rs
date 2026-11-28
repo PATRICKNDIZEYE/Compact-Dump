@@ -14,7 +14,9 @@ use tokio::{net::TcpListener, sync::Notify};
 async fn serve(app: Router) -> String {
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    tokio::spawn(async move {
+        axum::serve(l, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.unwrap()
+    });
     format!("http://{addr}")
 }
 

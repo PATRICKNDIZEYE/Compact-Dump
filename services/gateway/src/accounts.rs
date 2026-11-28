@@ -14,11 +14,19 @@ use crate::{
 
 pub const ADMIN_HEADER: &str = "x-fllare-admin-token";
 
-fn ct_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
+/// Constant-time comparison. Running time depends only on the length of
+/// `given` (attacker-controlled), never on the contents or length of `expected`.
+fn ct_eq(given: &[u8], expected: &[u8]) -> bool {
+    use subtle::ConstantTimeEq;
+    if expected.is_empty() {
         return false;
     }
-    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    let mut diff = 0u8;
+    for (i, g) in given.iter().enumerate() {
+        diff |= g ^ expected[i % expected.len()];
+    }
+    let same_len = (given.len() as u64).ct_eq(&(expected.len() as u64));
+    bool::from(diff.ct_eq(&0) & same_len)
 }
 
 /// Verify the admin token header against the configured token.
@@ -89,6 +97,16 @@ mod tests {
             m.insert(ADMIN_HEADER, HeaderValue::from_str(v).unwrap());
         }
         m
+    }
+
+    #[test]
+    fn ct_eq_cases() {
+        assert!(ct_eq(b"secret", b"secret"));
+        assert!(!ct_eq(b"secreT", b"secret"));
+        assert!(!ct_eq(b"secretsecret", b"secret"), "repeated token must not match");
+        assert!(!ct_eq(b"sec", b"secret"));
+        assert!(!ct_eq(b"", b"secret"));
+        assert!(!ct_eq(b"", b""));
     }
 
     #[test]

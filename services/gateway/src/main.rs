@@ -1,11 +1,17 @@
+use std::{future::IntoFuture, net::SocketAddr, time::Duration};
+
 use fllare_gateway::{build_router, config, AppState};
 use tracing_subscriber::EnvFilter;
+
+/// How long in-flight requests (including open event streams) get to finish.
+const DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[tokio::main]
 async fn main() {
     config::load_dotenv();
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info,tower_http=info".into()))
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
         .init();
 
     if let Err(e) = run().await {
@@ -24,7 +30,47 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     tracing::info!(stalwart = %cfg.stalwart_url, dist = %cfg.web_dist.display(), bind = %cfg.bind, "starting fllare-gateway");
     let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
-    let app = build_router(AppState::new(cfg)?);
-    axum::serve(listener, app).await?;
+    let app = build_router(AppState::new(cfg)?).into_make_service_with_connect_info::<SocketAddr>();
+
+    let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
+    let server = axum::serve(listener, app).with_graceful_shutdown(async {
+        let _ = stop_rx.await;
+    });
+    let mut server = std::pin::pin!(server.into_future());
+    tokio::select! {
+        res = &mut server => res?,
+        sig = shutdown_signal() => {
+            tracing::info!(signal = sig, "shutting down; draining connections");
+            let _ = stop_tx.send(());
+            match tokio::time::timeout(DRAIN_TIMEOUT, server).await {
+                Ok(res) => res?,
+                Err(_) => tracing::warn!("drain timed out; closing remaining connections"),
+            }
+        }
+    }
+    tracing::info!("stopped");
     Ok(())
+}
+
+async fn shutdown_signal() -> &'static str {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+        "SIGINT"
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+        "SIGTERM"
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<&'static str>();
+    tokio::select! {
+        s = ctrl_c => s,
+        s = term => s,
+    }
 }

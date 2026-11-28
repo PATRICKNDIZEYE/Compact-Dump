@@ -1,11 +1,17 @@
+use std::{
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    time::Instant,
+};
+
 use axum::{
     body::Body,
-    extract::State,
-    http::{header, HeaderMap, HeaderName, Request, Response, StatusCode},
+    extract::{ConnectInfo, State},
+    http::{header, HeaderMap, HeaderName, HeaderValue, Request, Response, StatusCode},
+    response::IntoResponse,
 };
 use futures_util::TryStreamExt;
 
-use crate::{error::ApiError, AppState};
+use crate::{error::ApiError, middleware::UpstreamTime, ratelimit::retry_after_secs, AppState};
 
 /// Request headers forwarded to Stalwart (everything else is dropped).
 fn forward_request() -> [HeaderName; 6] {
@@ -51,11 +57,39 @@ pub fn filter_response_headers(src: &HeaderMap) -> HeaderMap {
     out
 }
 
+/// The connecting socket's IP. `X-Forwarded-For` is deliberately ignored.
+/// Without connect info (a misconfigured server) every client shares one
+/// bucket, which fails closed rather than disabling the limiter.
+fn client_ip(req: &Request<Body>) -> IpAddr {
+    req.extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|c| c.0.ip())
+        .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
+}
+
+fn locked_out(retry_after: std::time::Duration) -> Response<Body> {
+    let secs = retry_after_secs(retry_after);
+    let mut resp = ApiError::new(
+        StatusCode::TOO_MANY_REQUESTS,
+        "too_many_attempts",
+        format!("too many failed sign-in attempts; try again in {secs} seconds"),
+    )
+    .into_response();
+    resp.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(secs));
+    resp
+}
+
 pub async fn handler(
     State(state): State<AppState>,
     req: Request<Body>,
 ) -> Result<Response<Body>, ApiError> {
+    let ip = client_ip(&req);
+    if let Err(retry_after) = state.limiter.check(ip) {
+        return Ok(locked_out(retry_after));
+    }
     let (parts, body) = req.into_parts();
+    // Only requests that present credentials count as sign-in attempts.
+    let has_auth = parts.headers.contains_key(header::AUTHORIZATION);
     let pq = parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
     let url = format!("{}{}", state.config.stalwart_url, pq);
 
@@ -67,19 +101,32 @@ pub async fn handler(
         rb = rb.body(reqwest::Body::wrap_stream(body.into_data_stream()));
     }
 
+    let started = Instant::now();
     let upstream = rb.send().await.map_err(|e| {
-        tracing::warn!(error = %e, %url, "proxy upstream request failed");
-        ApiError::upstream(format!("cannot reach Stalwart: {e}"))
+        // Log the path only: query strings are not logged anywhere.
+        tracing::warn!(error = %e.without_url(), path = parts.uri.path(), "proxy upstream request failed");
+        ApiError::upstream("cannot reach Stalwart")
     })?;
+    let upstream_time = started.elapsed();
 
     let status = StatusCode::from_u16(upstream.status().as_u16())
         .map_err(|_| ApiError::upstream("invalid upstream status"))?;
+    if has_auth {
+        if status == StatusCode::UNAUTHORIZED {
+            if state.limiter.record_failure(ip).is_some() {
+                tracing::warn!(%ip, "too many failed sign-in attempts; locking out");
+            }
+        } else if status.is_success() {
+            state.limiter.record_success(ip);
+        }
+    }
     let headers = filter_response_headers(upstream.headers());
     let stream = upstream.bytes_stream().map_err(std::io::Error::other);
 
     let mut resp = Response::new(Body::from_stream(stream));
     *resp.status_mut() = status;
     *resp.headers_mut() = headers;
+    resp.extensions_mut().insert(UpstreamTime(upstream_time));
     Ok(resp)
 }
 
