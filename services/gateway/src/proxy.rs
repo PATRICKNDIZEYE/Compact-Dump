@@ -11,7 +11,7 @@ use axum::{
 };
 use futures_util::TryStreamExt;
 
-use crate::{error::ApiError, middleware::UpstreamTime, ratelimit::retry_after_secs, AppState};
+use crate::{auth, error::ApiError, middleware::UpstreamTime, ratelimit::retry_after_secs, session, AppState};
 
 /// Request headers forwarded to Stalwart (everything else is dropped).
 fn forward_request() -> [HeaderName; 6] {
@@ -60,14 +60,14 @@ pub fn filter_response_headers(src: &HeaderMap) -> HeaderMap {
 /// The connecting socket's IP. `X-Forwarded-For` is deliberately ignored.
 /// Without connect info (a misconfigured server) every client shares one
 /// bucket, which fails closed rather than disabling the limiter.
-fn client_ip(req: &Request<Body>) -> IpAddr {
+pub fn client_ip(req: &Request<Body>) -> IpAddr {
     req.extensions()
         .get::<ConnectInfo<SocketAddr>>()
         .map(|c| c.0.ip())
         .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
 }
 
-fn locked_out(retry_after: std::time::Duration) -> Response<Body> {
+pub fn locked_out(retry_after: std::time::Duration) -> Response<Body> {
     let secs = retry_after_secs(retry_after);
     let mut resp = ApiError::new(
         StatusCode::TOO_MANY_REQUESTS,
@@ -88,15 +88,23 @@ pub async fn handler(
         return Ok(locked_out(retry_after));
     }
     let (parts, body) = req.into_parts();
-    // Only requests that present credentials count as sign-in attempts.
+    // Only requests that present credentials themselves count as sign-in
+    // attempts; credentials injected from a session do not.
     let has_auth = parts.headers.contains_key(header::AUTHORIZATION);
+    let mut headers = filter_request_headers(&parts.headers);
+    if !has_auth {
+        if let Some(id) = session::cookie_from_headers(&parts.headers) {
+            if !session::csrf_ok(&parts.method, &parts.headers) {
+                return Err(auth::csrf_rejected());
+            }
+            let creds = state.sessions.get(id).ok_or_else(auth::session_expired)?;
+            headers.insert(header::AUTHORIZATION, creds.basic_auth());
+        }
+    }
     let pq = parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
     let url = format!("{}{}", state.config.stalwart_url, pq);
 
-    let mut rb = state
-        .http
-        .request(parts.method.clone(), &url)
-        .headers(filter_request_headers(&parts.headers));
+    let mut rb = state.http.request(parts.method.clone(), &url).headers(headers);
     if !matches!(parts.method, axum::http::Method::GET | axum::http::Method::HEAD) {
         rb = rb.body(reqwest::Body::wrap_stream(body.into_data_stream()));
     }

@@ -40,6 +40,7 @@ fn cfg(upstream: &str) -> Config {
         admin_token: Some("tok".into()),
         web_dist: std::env::temp_dir().join("fllare-no-such-dist"),
         bind: "127.0.0.1:0".into(),
+        cookie_secure: false,
     }
 }
 

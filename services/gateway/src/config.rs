@@ -8,6 +8,8 @@ pub struct Config {
     pub admin_token: Option<String>,
     pub web_dist: PathBuf,
     pub bind: String,
+    /// Add `Secure` to the session cookie (`FLLARE_COOKIE_SECURE=1`).
+    pub cookie_secure: bool,
 }
 
 impl Config {
@@ -21,6 +23,7 @@ impl Config {
             admin_token: get("FLLARE_ADMIN_TOKEN"),
             web_dist: get("FLLARE_WEB_DIST").map(PathBuf::from).unwrap_or_else(default_dist),
             bind: get("FLLARE_GATEWAY_BIND").unwrap_or_else(|| "127.0.0.1:4000".into()),
+            cookie_secure: get("FLLARE_COOKIE_SECURE").is_some_and(|v| v == "1"),
         }
     }
 }

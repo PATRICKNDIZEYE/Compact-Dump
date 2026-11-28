@@ -5,6 +5,8 @@ use tracing_subscriber::EnvFilter;
 
 /// How long in-flight requests (including open event streams) get to finish.
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
+/// How often expired sessions are swept from memory.
+const SESSION_PURGE_EVERY: Duration = Duration::from_secs(10 * 60);
 
 #[tokio::main]
 async fn main() {
@@ -30,7 +32,19 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     tracing::info!(stalwart = %cfg.stalwart_url, dist = %cfg.web_dist.display(), bind = %cfg.bind, "starting fllare-gateway");
     let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
-    let app = build_router(AppState::new(cfg)?).into_make_service_with_connect_info::<SocketAddr>();
+    let state = AppState::new(cfg)?;
+    let sessions = state.sessions.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(SESSION_PURGE_EVERY);
+        loop {
+            tick.tick().await;
+            let n = sessions.purge_expired();
+            if n > 0 {
+                tracing::info!(removed = n, "purged expired sessions");
+            }
+        }
+    });
+    let app = build_router(state).into_make_service_with_connect_info::<SocketAddr>();
 
     let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
     let server = axum::serve(listener, app).with_graceful_shutdown(async {

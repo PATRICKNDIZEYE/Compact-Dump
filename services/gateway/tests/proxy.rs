@@ -28,6 +28,7 @@ fn cfg(upstream: &str, token: Option<&str>) -> Config {
         admin_token: token.map(str::to_string),
         web_dist: std::env::temp_dir().join("fllare-no-such-dist"),
         bind: "127.0.0.1:0".into(),
+        cookie_secure: false,
     }
 }
 

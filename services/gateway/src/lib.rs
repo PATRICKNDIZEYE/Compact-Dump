@@ -1,14 +1,16 @@
 pub mod accounts;
+pub mod auth;
 pub mod config;
 pub mod error;
 pub mod middleware;
 pub mod proxy;
 pub mod ratelimit;
+pub mod session;
 pub mod stalwart;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{extract::State, middleware::from_fn, routing::any, routing::get, Json, Router};
+use axum::{extract::State, middleware::from_fn, routing::any, routing::get, routing::post, Json, Router};
 use serde_json::{json, Value};
 use tower_http::{
     cors::CorsLayer,
@@ -19,12 +21,14 @@ use tower_http::{
 use config::Config;
 use error::ApiError;
 use ratelimit::{AuthLimiter, SystemClock};
+use session::SessionStore;
 
 #[derive(Clone)]
 pub struct AppState {
     pub config: Arc<Config>,
     pub http: reqwest::Client,
     pub limiter: Arc<AuthLimiter>,
+    pub sessions: Arc<SessionStore>,
 }
 
 impl AppState {
@@ -34,11 +38,16 @@ impl AppState {
 
     /// Build with a custom limiter (tests inject a manual clock this way).
     pub fn with_limiter(config: Config, limiter: AuthLimiter) -> Result<Self, reqwest::Error> {
+        Self::with_parts(config, limiter, SessionStore::new(Arc::new(SystemClock)))
+    }
+
+    /// Build with a custom limiter and session store (tests inject clocks).
+    pub fn with_parts(config: Config, limiter: AuthLimiter, sessions: SessionStore) -> Result<Self, reqwest::Error> {
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
             .build()?;
-        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter) })
+        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter), sessions: Arc::new(sessions) })
     }
 }
 
@@ -75,6 +84,9 @@ pub fn build_router(state: AppState) -> Router {
         .layer(RequestBodyLimitLayer::new(middleware::UPLOAD_LIMIT));
     let api = Router::new()
         .route("/api/v1/accounts", get(accounts::list).post(accounts::create))
+        .route("/api/v1/auth/login", post(auth::login))
+        .route("/api/v1/auth/session", get(auth::current))
+        .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
 
