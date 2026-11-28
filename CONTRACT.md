@@ -45,6 +45,22 @@ Every agent builds against this file. Change it only by agreement.
   - Requests that still send `Authorization` keep working, for scripts and tests.
 - **CSRF:** cookie-authenticated requests whose method is not GET or HEAD must carry the header `x-fllare-request: 1`, otherwise 403. `/api/v1/auth/login` is exempt. Together with `SameSite=Strict` this blocks cross-site forms.
 
+## Workspace admin API (v1)
+- **Who is an admin:** a cookie session whose email appears in env `FLLARE_ORG_ADMINS` (comma-separated, case-insensitive). In dev that is `amara@fllare.test`. Stalwart roles replace this later.
+- **Admin scope:** an admin can manage only accounts on the domain of their own email address.
+- **Every route** needs a valid cookie session, the CSRF header for non-GET requests, and admin status. It answers 401 without a session and 403 `{"error":{"code":"not_admin"}}` for non-admins.
+- **Audit trail:** every mutation appends one JSON line to `dev/audit.log` (path from env `FLLARE_AUDIT_LOG`) with ts, actor, action, target and result. Passwords are never written to it.
+- **Routes:**
+  - `GET /api/v1/admin/me` returns `{ "isAdmin": bool, "domain": "fllare.test" }` for any signed-in user. Non-admins get `isAdmin: false`, not 403.
+  - `GET /api/v1/admin/users` returns `[{ "id", "email", "name", "usedBytes"?: number, "quotaBytes"?: number }]`, sorted by email, for the admin's domain only.
+  - `POST /api/v1/admin/users` takes `{ "localPart", "name" }`.
+    - It creates `<localPart>@<admin domain>` with a generated temporary password (20 characters from a CSPRNG, unambiguous alphabet).
+    - It returns 201 `{ "user": {...}, "tempPassword": "..." }`. The password is shown once and never stored by the gateway.
+    - It returns 409 if the account exists and 422 for an invalid local part (allowed: `a-z 0-9 . _ -`, 1–64 characters, no leading or trailing dot).
+  - `POST /api/v1/admin/users/{id}/reset-password` returns 200 `{ "tempPassword" }`.
+  - `DELETE /api/v1/admin/users/{id}` requires the header `x-fllare-confirm: <that user's email>`. It returns 204, or 400 `confirm_mismatch`. An admin cannot delete their own account (400 `cannot_delete_self`).
+  - `GET /api/v1/admin/dns` returns `{ "domain", "records": [{ "type", "name", "value", "purpose" }] }`. It includes MX, SPF (TXT), DMARC (TXT) and DKIM (TXT, using Stalwart's DKIM public key if the management API exposes it). Each record gets a `"status": "ok" | "missing" | "unknown"` from a live DNS lookup with a 3-second timeout, defaulting to `unknown` if resolution fails. This list drives the domain setup wizard.
+
 ## Web app → backend
 - Vite's dev server proxies `/jmap`, `/.well-known`, `/api` and `/health` to `http://127.0.0.1:4000`.
 - Login posts to `/api/v1/auth/login`. On page load the app calls `GET /api/v1/auth/session` to restore the session. JMAP calls rely on the cookie and send `x-fllare-request: 1`. The app never stores the password.

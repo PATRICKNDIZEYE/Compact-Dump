@@ -387,7 +387,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             <button type="button" className="search-clear" onClick={() => { setQuery(''); runSearch(''); }} aria-label="Clear search"><X size={14} /></button>
           ) : <kbd>/</kbd>}
         </form>
-        <div className="rows" role="list">
+        <div className="rows">
           {listError && (
             <div className="state"><b>Couldn’t load messages</b><span>{listError}</span><button className="text-btn" onClick={() => void refresh()}>Try again</button></div>
           )}
@@ -397,7 +397,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
               ? <div className="state"><b>No results</b><span>Nothing matches “{activeQuery}”.</span></div>
               : <div className="state"><b>{title} is empty</b><span>{current?.role === 'inbox' ? 'New mail will appear here.' : 'Nothing in this folder.'}</span></div>
           )}
-          {emails?.map((m) => {
+          {emails && emails.length > 0 && <div role="list" aria-label={`${title} conversations`}>
+          {emails.map((m) => {
             const who = sentLike ? `To: ${displayName(m.to)}` : displayName(m.from);
             const isUnread = !m.keywords?.$seen && !m.keywords?.$draft;
             return (
@@ -411,6 +412,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
               </button>
             );
           })}
+          </div>}
           {emails && emails.length > 0 && emails.length < total && (
             <div ref={sentinel} className="more">{loadingMore ? 'Loading more…' : <button className="text-btn" onClick={() => void loadMore()}>Load more</button>}</div>
           )}

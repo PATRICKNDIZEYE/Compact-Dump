@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, Copy, KeyRound, Menu, MoreHorizontal, Plus, RotateCw, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { admin, LOCAL_PART, type AdminUser, type DnsRecord } from './adminApi';
+import { useFocusTrap } from './useFocusTrap';
 import { initials } from './util';
 
 type Tab = 'users' | 'domain';
@@ -18,8 +19,9 @@ function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) 
 
 /** Shown once after create or reset: the only time the temporary password is visible. */
 function Secret({ title, email, password, onDone }: { title: string; email: string; password: string; onDone: () => void }) {
+  const trap = useFocusTrap<HTMLDivElement>();
   return (
-    <div className="sheet-back"><div className="dialog" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="sheet-back"><div ref={trap} className="dialog" role="dialog" aria-modal="true" aria-label={title}>
       <h2>{title}</h2>
       <p className="dialog-lead">Share this temporary password with <b>{email}</b> through a channel you trust. It won’t be shown again.</p>
       <div className="secret"><code>{password}</code><CopyButton text={password} /></div>
@@ -34,6 +36,7 @@ function AddUser({ domain, onCreated, onClose }: { domain: string; onCreated: (u
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const valid = LOCAL_PART.test(local);
+  const trap = useFocusTrap<HTMLFormElement>();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!valid) { setError('Use letters, numbers, dots, dashes or underscores.'); return; }
@@ -43,7 +46,7 @@ function AddUser({ domain, onCreated, onClose }: { domain: string; onCreated: (u
   };
   return (
     <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form className="dialog" onSubmit={submit} role="dialog" aria-modal="true" aria-label="Add a person" onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}>
+      <form ref={trap} className="dialog" onSubmit={submit} role="dialog" aria-modal="true" aria-label="Add a person" onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}>
         <h2>Add a person</h2>
         <p className="dialog-lead">They get a mailbox on {domain} and a temporary password to sign in.</p>
         <div className="sfield"><label htmlFor="a-name">Full name</label><input id="a-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Grace Uwase" required /></div>
@@ -62,6 +65,7 @@ function AddUser({ domain, onCreated, onClose }: { domain: string; onCreated: (u
 
 function RemoveUser({ user, onRemoved, onClose }: { user: AdminUser; onRemoved: () => void; onClose: () => void }) {
   const [typed, setTyped] = useState('');
+  const trap = useFocusTrap<HTMLFormElement>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
@@ -72,7 +76,7 @@ function RemoveUser({ user, onRemoved, onClose }: { user: AdminUser; onRemoved: 
   };
   return (
     <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form className="dialog" onSubmit={submit} role="alertdialog" aria-modal="true" aria-label="Remove person" onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}>
+      <form ref={trap} className="dialog" onSubmit={submit} role="alertdialog" aria-modal="true" aria-label="Remove person" onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}>
         <h2>Remove {user.name || user.email}?</h2>
         <p className="dialog-lead">Their mailbox and all of its mail will be permanently deleted. This can’t be undone.</p>
         <div className="sfield"><label htmlFor="r-confirm">Type <b>{user.email}</b> to confirm</label><input id="r-confirm" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" /></div>

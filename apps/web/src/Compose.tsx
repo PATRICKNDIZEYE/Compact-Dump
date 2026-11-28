@@ -1,6 +1,7 @@
 import { Paperclip, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { parseAddresses } from './jmap';
+import { useFocusTrap } from './useFocusTrap';
 
 export interface ComposeInit {
   title?: string;
@@ -39,6 +40,7 @@ export function Compose({ init, from, onSend, onUpload, onClose }: Props) {
   const [files, setFiles] = useState<Pending[]>(() => (init.attachments ?? []).map((f) => ({ key: f.blobId, name: f.name, size: f.size, state: 'done', file: f })));
   const [drag, setDrag] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const trap = useFocusTrap<HTMLFormElement>();
   const uploading = files.some((f) => f.state === 'uploading');
 
   const addFiles = (list: FileList | null) => {
@@ -91,6 +93,9 @@ export function Compose({ init, from, onSend, onUpload, onClose }: Props) {
   return (
     <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <form
+        ref={trap}
+        role="dialog"
+        aria-modal="true"
         className={`sheet${drag ? ' dragging' : ''}`}
         onSubmit={submit}
         onKeyDown={onKey}

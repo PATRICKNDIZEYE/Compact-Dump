@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Identity, JmapClient, Vacation } from './jmap';
+import { useFocusTrap } from './useFocusTrap';
 
 type Section = 'profile' | 'signature' | 'away' | 'appearance' | 'shortcuts';
 const SECTIONS: [Section, string][] = [
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export function Settings({ client, identity, theme, onToggleTheme, onIdentity, onClose }: Props) {
+  const trap = useFocusTrap<HTMLDivElement>();
   const [section, setSection] = useState<Section>('profile');
   const [name, setName] = useState(identity?.name ?? '');
   const [sig, setSig] = useState(identity?.textSignature ?? '');
@@ -68,7 +70,7 @@ export function Settings({ client, identity, theme, onToggleTheme, onIdentity, o
 
   return (
     <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="settings" role="dialog" aria-modal="true" aria-label="Settings">
+      <div ref={trap} className="settings" role="dialog" aria-modal="true" aria-label="Settings">
         <header className="sheet-head">
           <h2>Settings</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings"><X size={16} /></button>
