@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Download, Paperclip, Reply, ReplyAll, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, Download, Flag, MailOpen, Paperclip, Reply, ReplyAll, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Attachment, EmailAddress, Email } from './jmap';
 import { HtmlMail } from './MailBody';
@@ -32,9 +32,12 @@ interface Props {
   onArchive?: () => void;
   onDelete?: () => void;
   onDownload: (a: Attachment) => Promise<void>;
+  onToggleFlag: () => void;
+  onMarkUnread: () => void;
 }
 
-export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete, onDownload }: Props) {
+export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete, onDownload, onToggleFlag, onMarkUnread }: Props) {
+  const flagged = Boolean(email.keywords?.$flagged);
   const body = useMemo(() => bodyOf(email), [email]);
   const files = (email.attachments ?? []).filter((a) => a.disposition !== 'inline' || !a.cid);
   const [busy, setBusy] = useState<string | null>(null);
@@ -53,6 +56,9 @@ export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete
         <div className="bar-group">
           {onArchive && <button className="icon-btn" onClick={onArchive} aria-label="Archive" title="Archive (E)"><Archive size={16} /></button>}
           {onDelete && <button className="icon-btn" onClick={onDelete} aria-label="Delete" title="Delete (#)"><Trash2 size={16} /></button>}
+          <span className="bar-sep" aria-hidden="true" />
+          <button className="icon-btn" onClick={onMarkUnread} aria-label="Mark as unread" title="Mark as unread (U)"><MailOpen size={16} /></button>
+          <button className={`icon-btn${flagged ? ' flag-on' : ''}`} onClick={onToggleFlag} aria-pressed={flagged} aria-label={flagged ? 'Remove flag' : 'Flag'} title="Flag (S)"><Flag size={16} /></button>
         </div>
         <div className="bar-group end">
           <button className="text-btn strong" onClick={onReply} title="Reply (R)"><Reply size={15} /> Reply</button>

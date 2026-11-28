@@ -175,6 +175,11 @@ kbd{font:500 10.5px/1 var(--mono);min-width:18px;height:18px;padding:0 4px;borde
 .file-txt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35}
 .file-txt b{font:500 13px var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .file-txt small{font-size:11.5px;color:var(--text-3)}
+.row-right{display:inline-flex;align-items:center;gap:6px}
+.row-flag{color:var(--flare);fill:var(--flare)}
+.flag-on{color:var(--flare)}
+.flag-on svg{fill:var(--flare)}
+.bar-sep{width:1px;height:18px;background:var(--line-2);margin:0 4px}
 .row-clip{display:inline;vertical-align:-1px;margin-right:5px;color:var(--text-3)}
 
 /* states */
@@ -198,6 +203,16 @@ kbd{font:500 10.5px/1 var(--mono);min-width:18px;height:18px;padding:0 4px;borde
 .sheet-row input{flex:1;height:42px;border:0;background:transparent;padding:0;font-size:14px;border-radius:0;outline:none;color:var(--text)}
 .sheet-static{font-size:14px;color:var(--text-2)}
 .sheet-body{flex:1;min-height:280px;border:0;background:transparent;padding:16px 18px;font:14.5px/1.6 var(--font);resize:none;outline:none;border-radius:0;color:var(--text)}
+.sheet.dragging{border-color:var(--flare);outline:1px solid var(--flare)}
+.sheet-files{list-style:none;margin:0;padding:8px 18px 4px;display:flex;flex-wrap:wrap;gap:6px;flex:none}
+.sheet-files li{display:inline-flex;align-items:center;gap:7px;max-width:100%;height:30px;padding:0 4px 0 10px;border:1px solid var(--line-2);border-radius:7px;font-size:12.5px;color:var(--text)}
+.sheet-files li svg{color:var(--text-3);flex:none}
+.sheet-files li.error{border-color:var(--err)}
+.sheet-files li.error .sf-meta{color:var(--err)}
+.sf-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.sf-meta{color:var(--text-3);font-size:11.5px;white-space:nowrap}
+.sf-x{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;color:var(--text-3)}
+.sf-x:hover{background:var(--sunk);color:var(--text)}
 .sheet-error{margin:0 18px 12px;font-size:13px;color:var(--err)}
 .sheet-foot{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--line);flex:none}
 .send-btn{height:34px;padding:0 18px;border-radius:8px;background:var(--flare);color:#0B0B0C;font:600 13.5px var(--font);text-align:center}

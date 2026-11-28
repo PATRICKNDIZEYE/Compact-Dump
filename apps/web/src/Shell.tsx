@@ -1,8 +1,8 @@
 import {
-  Archive, Ban, ChevronDown, FileText, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Sun, Trash2, X,
+  Archive, Ban, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Sun, Trash2, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { Compose, type ComposeInit } from './Compose';
+import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
 import { displayName, folderLabel, initials, quoteBody, replySubject, shortTime } from './util';
@@ -128,7 +128,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     }
   }, [client]);
 
-  type Outgoing = { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[] };
+  type Outgoing = { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[] };
 
   /** Actually deliver. Kept separate so "Undo send" can hold a message back for a few seconds. */
   const deliver = async (c: Outgoing) => {
@@ -140,7 +140,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       identityId: identity.id,
       from: { name: identity.name || null, email: identity.email },
       to: parseAddresses(c.to), cc: parseAddresses(c.cc), subject: c.subject, body: c.body,
-      draftsId, sentId, inReplyTo: c.inReplyTo, references: c.references,
+      draftsId, sentId, inReplyTo: c.inReplyTo, references: c.references, attachments: c.attachments,
     });
   };
 
@@ -148,7 +148,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     // Validate up front so errors stay in the composer, not after the undo window.
     if (!roleId(boxes, 'drafts') || !roleId(boxes, 'sent')) throw new Error('Your Drafts or Sent folder is missing. Ask your admin to check the account.');
     if (!identity) throw new Error('No sending address is set up for this account.');
-    const draft: ComposeInit = { ...(compose ?? {}), to: c.to, cc: c.cc, subject: c.subject, body: c.body };
+    const draft: ComposeInit = { ...(compose ?? {}), to: c.to, cc: c.cc, subject: c.subject, body: c.body, attachments: c.attachments };
     setCompose(null);
     const timer = setTimeout(() => {
       pendingRef.current = null;
@@ -201,6 +201,26 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     } catch (e) { setToast({ text: msg(e) }); }
   }, [open, boxes, client, refresh]);
 
+  const toggleFlag = useCallback(async () => {
+    if (!open) return;
+    const id = open.id, on = !open.keywords?.$flagged;
+    const patch = (m: Email) => (m.id === id ? { ...m, keywords: { ...m.keywords, $flagged: on } } : m);
+    setOpen((o) => (o ? patch(o) : o));
+    setEmails((l) => l?.map(patch) ?? l);
+    try { await client.setKeyword(id, '$flagged', on); }
+    catch (e) { setToast({ text: msg(e) }); void refresh(); }
+  }, [open, client, refresh]);
+
+  const markUnread = useCallback(async () => {
+    if (!open) return;
+    const id = open.id;
+    setEmails((l) => l?.map((m) => (m.id === id ? { ...m, keywords: { ...m.keywords, $seen: false } } : m)) ?? l);
+    setBoxes((bs) => bs.map((b) => (b.id === boxIdRef.current ? { ...b, unreadEmails: b.unreadEmails + 1 } : b)));
+    closeReader();
+    try { await client.setKeyword(id, '$seen', false); }
+    catch (e) { setToast({ text: msg(e) }); void refresh(); }
+  }, [open, client, refresh]);
+
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -214,11 +234,13 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       else if (ev.key === 'r' && open) { ev.preventDefault(); reply(open, false); }
       else if (ev.key === 'e' && open) void moveOpen('archive');
       else if (ev.key === '#' && open) void moveOpen('trash');
+      else if (ev.key === 's' && open) void toggleFlag();
+      else if (ev.key === 'u' && open) void markUnread();
       else if (ev.key === 'Escape') { if (menu) setMenu(false); else if (drawer) setDrawer(false); else closeReader(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compose, emails, selId, open, menu, drawer, openEmail, reply, moveOpen]);
+  }, [compose, emails, selId, open, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread]);
 
   const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
@@ -306,7 +328,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
               <button key={m.id} role="listitem" className={`row${isUnread ? ' unread' : ''}${m.id === selId ? ' sel' : ''}`} onClick={() => void openEmail(m.id)} aria-current={m.id === selId ? 'true' : undefined}>
                 <span className="unread-dot" aria-label={isUnread ? 'Unread' : undefined} />
                 <span className="row-main">
-                  <span className="row-top"><span className="row-from">{who}</span><time className="row-time">{shortTime(m.receivedAt)}</time></span>
+                  <span className="row-top"><span className="row-from">{who}</span><span className="row-right">{m.keywords?.$flagged && <Flag size={12} className="row-flag" aria-label="Flagged" />}<time className="row-time">{shortTime(m.receivedAt)}</time></span></span>
                   <span className="row-subj">{m.hasAttachment && <Paperclip size={12} className="row-clip" aria-label="Has attachment" />}{m.subject || '(no subject)'}</span>
                   <span className="row-prev">{m.preview}</span>
                 </span>
@@ -327,6 +349,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             onReplyAll={() => reply(open, true)}
             onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
             onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
+            onToggleFlag={() => void toggleFlag()}
+            onMarkUnread={() => void markUnread()}
             onDownload={async (a) => {
               try {
                 const url = await client.blobUrl(a);
@@ -346,7 +370,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         )}
       </section>
 
-      {compose && <Compose init={compose} from={me} onSend={send} onClose={() => setCompose(null)} />}
+      {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} onClose={() => setCompose(null)} />}
       {toast && (
         <div className="toast-bar" role="status">
           <span>{toast.text}</span>

@@ -191,6 +191,7 @@ export interface SendParams {
   /** Message-IDs for threading (RFC 5322 In-Reply-To / References). */
   inReplyTo?: string[];
   references?: string[];
+  attachments?: { blobId: string; name: string; type: string; size?: number }[];
 }
 
 /** Draft create + submission + move-to-Sent in a single request. */
@@ -211,6 +212,9 @@ export function buildSendCalls(p: SendParams): Invocation[] {
             ...(p.references && p.references.length ? { references: p.references } : {}),
             subject: p.subject,
             textBody: [{ partId: 'body', type: 'text/plain' }],
+            ...(p.attachments && p.attachments.length
+              ? { attachments: p.attachments.map((a) => ({ blobId: a.blobId, type: a.type, name: a.name, disposition: 'attachment' })) }
+              : {}),
             bodyValues: { body: { value: p.body } },
           },
         },
@@ -367,6 +371,25 @@ export class JmapClient {
       delay = Math.min(delay * 2, 30000);
     }
     return true;
+  }
+
+  /** Upload a file as a JMAP blob (RFC 8620 §6.1). */
+  async upload(file: File): Promise<{ blobId: string; name: string; type: string; size: number }> {
+    const url = fillTemplate(this.session.uploadUrl, { accountId: this.accountId });
+    const type = file.type || 'application/octet-stream';
+    const res = await fetch(url, { method: 'POST', headers: { Authorization: basicAuth(this.creds), 'Content-Type': type }, body: file });
+    if (res.status === 413) throw new JmapError(`${file.name} is too large to attach.`, 413);
+    if (!res.ok) throw new JmapError(`Upload of ${file.name} failed (${res.status}).`, res.status);
+    const j = (await res.json()) as { blobId: string; type?: string; size?: number };
+    return { blobId: j.blobId, name: file.name, type: j.type || type, size: j.size ?? file.size };
+  }
+
+  /** Set or clear a keyword such as $seen or $flagged. */
+  async setKeyword(id: string, keyword: string, on: boolean): Promise<void> {
+    const r = await this.call([
+      ['Email/set', { accountId: this.accountId, update: { [id]: { [`keywords/${keyword}`]: on ? true : null } } }, 'k'],
+    ]);
+    getResponse(r, 'k');
   }
 
   /** Download a blob with credentials and return an object URL (caller revokes it). */
