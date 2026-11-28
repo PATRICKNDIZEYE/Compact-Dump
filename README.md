@@ -29,12 +29,19 @@ browser ──▶ fllare-gateway (Rust, axum, :4000) ──▶ Stalwart (Rust, J
 - `scripts/`: `dev.sh` starts everything, `e2e_send.py` tests JMAP send and receive, and `smtp_inject.py` delivers a realistic HTML newsletter with an attachment.
 
 ## Test it
+With the dev stack running, one command runs everything: the gateway tests and lints, web unit tests and the build, every browser end-to-end test, and the accessibility audit.
+```
+./scripts/test_all.sh
+```
+Or run parts on their own:
 ```
 cargo test && cargo clippy --all-targets -- -D warnings      # gateway
 cd apps/web && pnpm test && pnpm build                       # web unit tests + typecheck
 node qa/e2e.mjs            # mail flow: send, receive, attachments, flags, reply, search, sessions
 node qa/e2e_settings.mjs   # signature, out-of-office auto-reply
 node qa/e2e_admin.mjs      # workspace admin: add, sign in, reset, remove, DNS
+node qa/e2e_calendar.mjs   # calendar: create, persist, overlap, edit, delete
+node qa/a11y.mjs           # axe-core WCAG 2.2 AA audit, every screen, both themes
 node qa/shots.mjs /tmp/fllare_qa   # screenshots in both themes, desktop and phone
 ```
 
