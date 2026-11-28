@@ -52,3 +52,30 @@ cd apps/web && pnpm install && pnpm dev   # port 5173
 - **Features added:** reply, reply-all with threading headers, search, archive and delete, and keyboard shortcuts.
 - **QA tools:** `apps/web/qa/shots.mjs` takes visual screenshots in both themes at desktop and phone sizes. `apps/web/qa/e2e.mjs` runs the full user flow in a real browser and passes.
 - **Stalwart persistence:** fixed. Config, data and logs are now bind-mounted under `dev/stalwart/`. The old container is kept stopped as `fllare-stalwart-backup-20261128`. Both e2e tests pass after the move.
+
+### Later the same night
+- **Live updates:** JMAP push streamed over fetch, with a "Live" indicator. Polling is only a fallback.
+- **Undo send:** a 5-second hold.
+- **Safe HTML mail:** messages render in a sandboxed iframe with remote images blocked until you choose to show them. Attachments can be viewed and downloaded.
+- **Compose:** attachments by picker or drag and drop. Flag and mark-unread, with shortcuts `s` and `u`.
+- **Conversations:** threaded list with counts; the reader stacks messages, collapses older ones and folds quoted text.
+- **Sessions:** the gateway issues an HttpOnly, SameSite=Strict cookie and the browser never stores the password. CSRF header, lockout, 8 h idle and 7 d absolute expiry.
+- **Gateway hardening:** CSP and security headers, body limits, constant-time admin token, access log, `scripts/dev.sh`.
+- **Settings:** profile, signature (added to new messages and replies), out-of-office with dates (verified: a real auto-reply arrives), appearance, shortcuts, storage meter.
+- **Workspace admin:** People (add with a one-time 20-character password, reset, remove by typing the email, self-delete blocked) and Domain setup (real MX, SPF, DKIM and DMARC from Stalwart, with live DNS status). Restricted to `FLLARE_ORG_ADMINS` and the admin's own domain, with an audit log in `dev/audit.log`.
+- **Installable PWA:** manifest, maskable icons, a service worker that caches the app shell only, offline banner.
+- **Paging:** infinite scroll, 50 per page.
+- **Accessibility:** the axe-core WCAG 2.2 AA audit passes on every screen in both themes. Light muted text changed to `#686868`. Focus is trapped in dialogs.
+- **Test suite, all passing:**
+  - `qa/e2e.mjs`: mail, attachments, flags, threads, search, sessions.
+  - `qa/e2e_settings.mjs` and `qa/e2e_admin.mjs`.
+  - `qa/a11y.mjs`, `qa/pwa.mjs`, `qa/paging.mjs`.
+  - Gateway: 69 Rust tests. Web: 12 unit tests.
+- **Known gaps:**
+  - No calendar or contacts UI yet, though Stalwart supports both.
+  - No recipient autocomplete.
+  - Inbound SMTP from outside takes about 40 s in dev because of Stalwart's DNS checks.
+  - Sessions live in memory, so a gateway restart signs everyone out.
+  - The lockout keys on the socket IP, so production behind a proxy needs a trusted-proxy setting.
+  - Org admins come from an env list; Stalwart roles will replace it later.
+- **Commits:** a policy hook blocked long multi-line commit messages, so some commits have short one-line messages without the co-author trailer.

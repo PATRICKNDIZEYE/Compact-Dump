@@ -104,7 +104,12 @@ export function Admin({ me, domain, onBack, onOpenNav }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadUsers = useCallback(() => { setError(null); admin.users().then(setUsers).catch((e) => setError(err(e))); }, []);
-  const loadDns = useCallback(() => { setDns(null); admin.dns().then((d) => setDns(d.records)).catch((e) => setError(err(e))); }, []);
+  const loadDns = useCallback(() => {
+    setDns(null);
+    // Order records the way people set them up: receive (MX), authorise (SPF), sign (DKIM), enforce (DMARC).
+    const rank = (r: DnsRecord) => (r.type === 'MX' ? 0 : /spf1/i.test(r.value) ? 1 : /DKIM1/i.test(r.value) ? 2 : /DMARC1/i.test(r.value) ? 3 : 4);
+    admin.dns().then((d) => setDns([...d.records].sort((a, b) => rank(a) - rank(b)))).catch((e) => setError(err(e)));
+  }, []);
   useEffect(() => { loadUsers(); }, [loadUsers]);
   useEffect(() => { if (tab === 'domain' && dns === null) loadDns(); }, [tab, dns, loadDns]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 3500); return () => clearTimeout(t); }, [notice]);
