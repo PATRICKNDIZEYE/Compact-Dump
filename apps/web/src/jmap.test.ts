@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { basicAuth, buildRequest, buildSendCalls, fillTemplate, getResponse, parseAddresses, parseSse, rewriteOrigin, rewriteSession } from './jmap';
+import { authHeaders, basicAuth, buildRequest, buildSendCalls, fillTemplate, getResponse, parseAddresses, parseSse, rewriteOrigin, rewriteSession } from './jmap';
 
 describe('rewriteOrigin', () => {
   it('replaces host and keeps path, query and URI templates', () => {
@@ -66,5 +66,14 @@ describe('fillTemplate', () => {
   it('fills and encodes variables', () => {
     expect(fillTemplate('/d/{accountId}/{blobId}/{name}?type={type}', { accountId: 'a', blobId: 'b', name: 'my file.pdf', type: 'application/pdf' }))
       .toBe('/d/a/b/my%20file.pdf?type=application%2Fpdf');
+  });
+});
+
+describe('authHeaders', () => {
+  it('uses the cookie session with a CSRF marker by default', () => {
+    expect(authHeaders()).toEqual({ 'x-fllare-request': '1' });
+  });
+  it('uses Basic auth only when credentials are passed explicitly', () => {
+    expect(authHeaders({ email: 'a@b.c', password: 'p' }).Authorization).toMatch(/^Basic /);
   });
 });

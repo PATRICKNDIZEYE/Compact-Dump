@@ -61,6 +61,9 @@ export interface Email {
   mailboxIds?: Record<string, boolean>;
   hasAttachment?: boolean;
   attachments?: Attachment[];
+  threadId?: string;
+  /** Messages in this conversation (list view only). */
+  threadSize?: number;
 }
 
 export interface Attachment {
@@ -160,6 +163,42 @@ export function buildRequest(methodCalls: Invocation[], using: string[] = DEFAUL
   return { using, methodCalls };
 }
 
+/**
+ * Auth for gateway requests: cookie session by default (the browser never holds the password),
+ * Basic auth only when explicit credentials are given (scripts, tests).
+ */
+export function authHeaders(creds?: Credentials): Record<string, string> {
+  return creds ? { Authorization: basicAuth(creds) } : { 'x-fllare-request': '1' };
+}
+
+async function sessionFrom(res: Response, origin: string): Promise<Session> {
+  if (res.status === 401 || res.status === 403) throw new JmapError('Wrong email or password.', res.status);
+  if (res.status === 429) throw new JmapError('Too many attempts.', 429);
+  if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
+  return rewriteSession((await res.json()) as Session, origin);
+}
+
+/** Sign in through the gateway; it sets an HttpOnly session cookie and returns the JMAP session. */
+export async function loginSession(creds: Credentials, origin = window.location.origin): Promise<Session> {
+  const res = await fetch('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: creds.email, password: creds.password }),
+  });
+  return sessionFrom(res, origin);
+}
+
+/** Restore an existing cookie session on page load; null if there is none. */
+export async function restoreSession(origin = window.location.origin): Promise<Session | null> {
+  const res = await fetch('/api/v1/auth/session', { headers: authHeaders() });
+  if (res.status === 401) return null;
+  return sessionFrom(res, origin);
+}
+
+export async function logoutSession(): Promise<void> {
+  await fetch('/api/v1/auth/logout', { method: 'POST', headers: authHeaders() }).catch(() => undefined);
+}
+
 export async function fetchSession(creds: Credentials, origin = window.location.origin): Promise<Session> {
   const res = await fetch('/.well-known/jmap', { headers: { Authorization: basicAuth(creds) } });
   if (res.status === 401 || res.status === 403) throw new JmapError('Wrong email or password.', res.status);
@@ -247,14 +286,18 @@ export function parseAddresses(input: string): EmailAddress[] {
     .map((email) => ({ email }));
 }
 
-export const LIST_PROPS = ['from', 'to', 'subject', 'preview', 'receivedAt', 'keywords', 'hasAttachment'];
+export const LIST_PROPS = ['from', 'to', 'subject', 'preview', 'receivedAt', 'keywords', 'hasAttachment', 'threadId', 'mailboxIds'];
+export const FULL_PROPS = ['from', 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'keywords', 'mailboxIds', 'threadId', 'messageId', 'references', 'bodyValues', 'textBody', 'htmlBody', 'attachments', 'preview'];
 
 export class JmapClient {
   readonly accountId: string;
 
+  /** Called when the server says the session is no longer valid. */
+  onExpired?: () => void;
+
   constructor(
     public readonly session: Session,
-    private readonly creds: Credentials,
+    private readonly creds?: Credentials,
   ) {
     const id = session.primaryAccounts[MAIL];
     if (!id) throw new JmapError('No mail account in session.');
@@ -264,9 +307,10 @@ export class JmapClient {
   async call(methodCalls: Invocation[]): Promise<JmapResponse> {
     const res = await fetch(this.session.apiUrl, {
       method: 'POST',
-      headers: { Authorization: basicAuth(this.creds), 'Content-Type': 'application/json' },
+      headers: { ...authHeaders(this.creds), 'Content-Type': 'application/json' },
       body: JSON.stringify(buildRequest(methodCalls)),
     });
+    if (res.status === 401) { this.onExpired?.(); throw new JmapError('Your session has expired. Sign in again.', 401); }
     if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
     const json = (await res.json()) as JmapResponse;
     if (!json.methodResponses) throw new JmapError('Malformed JMAP response.');
@@ -294,6 +338,7 @@ export class JmapClient {
           accountId: this.accountId,
           filter,
           sort: [{ property: 'receivedAt', isAscending: false }],
+          collapseThreads: true,
           limit,
         },
         'q',
@@ -307,8 +352,54 @@ export class JmapClient {
         },
         'g',
       ],
+      [
+        'Thread/get',
+        { accountId: this.accountId, '#ids': { resultOf: 'g', name: 'Email/get', path: '/list/*/threadId' } },
+        't',
+      ],
     ]);
-    return getResponse<{ list: Email[] }>(r, 'g').list;
+    const list = getResponse<{ list: Email[] }>(r, 'g').list;
+    const threads = getResponse<{ list: { id: string; emailIds: string[] }[] }>(r, 't').list;
+    const size = new Map(threads.map((t) => [t.id, t.emailIds.length]));
+    return list.map((e) => ({ ...e, threadSize: e.threadId ? size.get(e.threadId) ?? 1 : 1 }));
+  }
+
+  /** Every message in a conversation, oldest first, with bodies. */
+  async thread(threadId: string): Promise<Email[]> {
+    const r = await this.call([
+      ['Thread/get', { accountId: this.accountId, ids: [threadId] }, 't'],
+      [
+        'Email/get',
+        {
+          accountId: this.accountId,
+          '#ids': { resultOf: 't', name: 'Thread/get', path: '/list/*/emailIds' },
+          properties: FULL_PROPS,
+          fetchTextBodyValues: true,
+          fetchHTMLBodyValues: true,
+        },
+        'g',
+      ],
+    ]);
+    const list = getResponse<{ list: Email[] }>(r, 'g').list;
+    return list.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+  }
+
+  /** Mark several messages seen at once. */
+  async markSeenMany(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    const update = Object.fromEntries(ids.map((id) => [id, { 'keywords/$seen': true }]));
+    const r = await this.call([['Email/set', { accountId: this.accountId, update }, 's']]);
+    getResponse(r, 's');
+  }
+
+  /** Move several messages between mailboxes. */
+  async moveMany(ids: string[], fromId: string, toId: string): Promise<void> {
+    if (!ids.length) return;
+    const update = Object.fromEntries(ids.map((id) => [id, { [`mailboxIds/${fromId}`]: null, [`mailboxIds/${toId}`]: true }]));
+    const r = await this.call([['Email/set', { accountId: this.accountId, update }, 'm']]);
+    const res = getResponse<{ notUpdated?: Record<string, { type: string; description?: string }> }>(r, 'm');
+    const nu = res.notUpdated && Object.values(res.notUpdated)[0];
+    if (nu) throw new JmapError(`${nu.type}${nu.description ? `: ${nu.description}` : ''}`);
   }
 
   async read(id: string): Promise<Email> {
@@ -318,7 +409,7 @@ export class JmapClient {
         {
           accountId: this.accountId,
           ids: [id],
-          properties: ['from', 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'keywords', 'mailboxIds', 'messageId', 'references', 'bodyValues', 'textBody', 'htmlBody', 'attachments'],
+          properties: FULL_PROPS,
           fetchTextBodyValues: true,
           fetchHTMLBodyValues: true,
         },
@@ -349,7 +440,7 @@ export class JmapClient {
     let delay = 1000;
     while (!signal.aborted) {
       try {
-        const res = await fetch(url, { headers: { Authorization: basicAuth(this.creds), Accept: 'text/event-stream' }, signal });
+        const res = await fetch(url, { headers: { ...authHeaders(this.creds), Accept: 'text/event-stream' }, signal });
         if (!res.ok || !res.body) throw new JmapError(`Push returned ${res.status}.`, res.status);
         delay = 1000;
         const reader = res.body.getReader();
@@ -377,7 +468,7 @@ export class JmapClient {
   async upload(file: File): Promise<{ blobId: string; name: string; type: string; size: number }> {
     const url = fillTemplate(this.session.uploadUrl, { accountId: this.accountId });
     const type = file.type || 'application/octet-stream';
-    const res = await fetch(url, { method: 'POST', headers: { Authorization: basicAuth(this.creds), 'Content-Type': type }, body: file });
+    const res = await fetch(url, { method: 'POST', headers: { ...authHeaders(this.creds), 'Content-Type': type }, body: file });
     if (res.status === 413) throw new JmapError(`${file.name} is too large to attach.`, 413);
     if (!res.ok) throw new JmapError(`Upload of ${file.name} failed (${res.status}).`, res.status);
     const j = (await res.json()) as { blobId: string; type?: string; size?: number };
@@ -397,7 +488,7 @@ export class JmapClient {
     const url = fillTemplate(this.session.downloadUrl, {
       accountId: this.accountId, blobId: a.blobId, name: a.name ?? 'attachment', type: a.type ?? 'application/octet-stream',
     });
-    const res = await fetch(url, { headers: { Authorization: basicAuth(this.creds) } });
+    const res = await fetch(url, { headers: authHeaders(this.creds) });
     if (!res.ok) throw new JmapError(`Download failed (${res.status}).`, res.status);
     return URL.createObjectURL(await res.blob());
   }

@@ -32,7 +32,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [emails, setEmails] = useState<Email[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
-  const [open, setOpen] = useState<Email | null>(null);
+  const [open, setOpen] = useState<Email | null>(null);   // the conversation's row in this folder
+  const [thread, setThread] = useState<Email[] | null>(null); // every message in the conversation
+  const emailsRef = useRef<Email[] | null>(null);
   const [readState, setReadState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [compose, setCompose] = useState<ComposeInit | null>(null);
@@ -48,6 +50,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const queryRef = useRef('');
   const searchRef = useRef<HTMLInputElement>(null);
   boxIdRef.current = boxId;
+  emailsRef.current = emails;
   queryRef.current = activeQuery;
 
   const refresh = useCallback(async () => {
@@ -93,7 +96,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const closeReader = () => { setSelId(null); setOpen(null); setReadState('idle'); };
+  const closeReader = () => { setSelId(null); setOpen(null); setThread(null); setReadState('idle'); };
 
   const pickBox = (id: string) => {
     setBoxId(id);
@@ -116,17 +119,21 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     setSelId(id);
     setReadState('loading');
     try {
-      const e = await client.read(id);
-      setSelId((cur) => { if (cur === id) { setOpen(e); setReadState('idle'); } return cur; });
-      if (!e.keywords?.$seen) {
-        await client.markSeen(id);
+      const row = emailsRef.current?.find((m) => m.id === id);
+      const threadId = row?.threadId ?? (await client.read(id)).threadId;
+      const msgs = threadId ? await client.thread(threadId) : [await client.read(id)];
+      const mine = msgs.find((m) => m.id === id) ?? msgs[msgs.length - 1] ?? null;
+      setSelId((cur) => { if (cur === id) { setOpen(mine); setThread(msgs); setReadState('idle'); } return cur; });
+      const unseen = msgs.filter((m) => !m.keywords?.$seen).map((m) => m.id);
+      if (unseen.length) {
+        await client.markSeenMany(unseen);
         setEmails((l) => l?.map((m) => (m.id === id ? { ...m, keywords: { ...m.keywords, $seen: true } } : m)) ?? l);
-        setBoxes((bs) => bs.map((b) => (b.id === boxIdRef.current ? { ...b, unreadEmails: Math.max(0, b.unreadEmails - 1) } : b)));
+        void refresh();
       }
     } catch {
       setSelId((cur) => { if (cur === id) setReadState('error'); return cur; });
     }
-  }, [client]);
+  }, [client, refresh]);
 
   type Outgoing = { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[] };
 
@@ -173,7 +180,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
 
   const reply = useCallback((e: Email, all: boolean) => {
     const me = identity?.email?.toLowerCase();
-    const target = e.replyTo?.length ? e.replyTo : e.from ?? [];
+    const fromMe = e.from?.[0]?.email?.toLowerCase() === me;
+    // Replying to your own last message continues to the same recipients.
+    const target = fromMe ? e.to ?? [] : e.replyTo?.length ? e.replyTo : e.from ?? [];
     const others = all ? [...(e.to ?? []), ...(e.cc ?? [])].filter((a) => a.email.toLowerCase() !== me) : [];
     const text = e.bodyValues ? Object.values(e.bodyValues).map((v) => v.value).join('\n').replace(/<[^>]+>/g, '') : (e.preview ?? '');
     setCompose({
@@ -191,15 +200,18 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     if (!open || !boxIdRef.current) return;
     const to = roleId(boxes, role);
     if (!to) { setToast({ text: role === 'archive' ? 'No Archive folder on this account' : 'No Trash folder on this account' }); return; }
-    const id = open.id, from = boxIdRef.current;
+    const from = boxIdRef.current;
+    const inFolder = (thread ?? [open]).filter((m) => m.mailboxIds?.[from]).map((m) => m.id);
+    const ids = inFolder.length ? inFolder : [open.id];
+    const tid = open.threadId;
     try {
-      await client.move(id, from, to);
-      setEmails((l) => l?.filter((m) => m.id !== id) ?? l);
+      await client.moveMany(ids, from, to);
+      setEmails((l) => l?.filter((m) => !ids.includes(m.id) && (!tid || m.threadId !== tid)) ?? l);
       closeReader();
       setToast({ text: role === 'archive' ? 'Archived' : 'Moved to Trash' });
       void refresh();
     } catch (e) { setToast({ text: msg(e) }); }
-  }, [open, boxes, client, refresh]);
+  }, [open, thread, boxes, client, refresh]);
 
   const toggleFlag = useCallback(async () => {
     if (!open) return;
@@ -221,6 +233,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     catch (e) { setToast({ text: msg(e) }); void refresh(); }
   }, [open, client, refresh]);
 
+  const latest = thread?.[thread.length - 1] ?? open;
+
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -231,7 +245,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       else if (ev.key === '/') { ev.preventDefault(); searchRef.current?.focus(); }
       else if (ev.key === 'j' && list.length) { const n = list[Math.min(list.length - 1, idx + 1)]; if (n) void openEmail(n.id); }
       else if (ev.key === 'k' && list.length) { const n = list[Math.max(0, idx - 1)]; if (n) void openEmail(n.id); }
-      else if (ev.key === 'r' && open) { ev.preventDefault(); reply(open, false); }
+      else if (ev.key === 'r' && latest) { ev.preventDefault(); reply(latest, false); }
       else if (ev.key === 'e' && open) void moveOpen('archive');
       else if (ev.key === '#' && open) void moveOpen('trash');
       else if (ev.key === 's' && open) void toggleFlag();
@@ -240,7 +254,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compose, emails, selId, open, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread]);
+  }, [compose, emails, selId, open, latest, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread]);
 
   const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
@@ -328,7 +342,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
               <button key={m.id} role="listitem" className={`row${isUnread ? ' unread' : ''}${m.id === selId ? ' sel' : ''}`} onClick={() => void openEmail(m.id)} aria-current={m.id === selId ? 'true' : undefined}>
                 <span className="unread-dot" aria-label={isUnread ? 'Unread' : undefined} />
                 <span className="row-main">
-                  <span className="row-top"><span className="row-from">{who}</span><span className="row-right">{m.keywords?.$flagged && <Flag size={12} className="row-flag" aria-label="Flagged" />}<time className="row-time">{shortTime(m.receivedAt)}</time></span></span>
+                  <span className="row-top"><span className="row-from">{who}{(m.threadSize ?? 1) > 1 && <span className="row-count">{m.threadSize}</span>}</span><span className="row-right">{m.keywords?.$flagged && <Flag size={12} className="row-flag" aria-label="Flagged" />}<time className="row-time">{shortTime(m.receivedAt)}</time></span></span>
                   <span className="row-subj">{m.hasAttachment && <Paperclip size={12} className="row-clip" aria-label="Has attachment" />}{m.subject || '(no subject)'}</span>
                   <span className="row-prev">{m.preview}</span>
                 </span>
@@ -341,12 +355,13 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       <section className="read" aria-label="Message">
         {readState === 'loading' && <div className="state"><span className="muted">Opening…</span></div>}
         {readState === 'error' && <div className="state"><b>Couldn’t open this message</b><button className="text-btn" onClick={() => selId && void openEmail(selId)}>Try again</button></div>}
-        {readState === 'idle' && open && selId === open.id && (
+        {readState === 'idle' && open && thread && latest && selId === open.id && (
           <Reader
-            email={open}
+            messages={thread}
+            flagged={Boolean(open.keywords?.$flagged)}
             onBack={closeReader}
-            onReply={() => reply(open, false)}
-            onReplyAll={() => reply(open, true)}
+            onReply={() => reply(latest, false)}
+            onReplyAll={() => reply(latest, true)}
             onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
             onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
             onToggleFlag={() => void toggleFlag()}
@@ -362,7 +377,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             }}
           />
         )}
-        {readState === 'idle' && !(open && selId === open.id) && (
+        {readState === 'idle' && !(open && thread && selId === open.id) && (
           <div className="state empty-read">
             <span className="muted">No message selected</span>
             <span className="shortcuts"><kbd>J</kbd><kbd>K</kbd> move · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>C</kbd> compose</span>

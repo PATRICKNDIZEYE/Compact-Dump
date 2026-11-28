@@ -31,9 +31,23 @@ Every agent builds against this file. Change it only by agreement.
 - Dev: `scripts/dev.sh` starts Stalwart, builds the web app and runs the gateway in the foreground.
 - Environment: `STALWART_URL` (default `http://127.0.0.1:8081`), `STALWART_ADMIN_USER`, `STALWART_ADMIN_PASSWORD`, `FLLARE_ADMIN_TOKEN` and `FLLARE_WEB_DIST`. A `.env` file at the repo root or in `dev/.env` is loaded if present.
 
+## Sessions (v1): the browser never holds the password
+- `POST /api/v1/auth/login`, body `{ "email", "password" }`.
+  - The gateway calls Stalwart `GET /jmap/session` with Basic auth.
+  - **On 200:** it creates a server-side session (a random 256-bit id from a CSPRNG, stored in memory) and replies 200 with the JMAP session JSON exactly as Stalwart returned it. It also sets `Set-Cookie: fllare_session=<id>; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800`, plus `; Secure` when `FLLARE_COOKIE_SECURE=1`.
+  - **On 401:** it replies 401 `{"error":{"code":"invalid_credentials"}}`. Each 401 counts toward the lockout; a successful login resets it.
+- `GET /api/v1/auth/session` returns 200 with the JMAP session JSON (fetched fresh from Stalwart using the session's credentials) if the cookie is valid, or 401 otherwise. It also extends the idle timer.
+- `POST /api/v1/auth/logout` deletes the session and clears the cookie with `Max-Age=0`. It always returns 204.
+- **Session policy:** 8 hours idle timeout and 7 days absolute. Credentials live only in process memory, never on disk or in logs. A gateway restart signs everyone out, which is acceptable for now.
+- **Proxy:** for `/jmap*` and `/.well-known/jmap`:
+  - If the request has no `Authorization` header but has a valid `fllare_session` cookie, the gateway injects `Authorization: Basic …` from the session.
+  - If the cookie is present but invalid or expired, it replies 401 `{"error":{"code":"session_expired"}}`.
+  - Requests that still send `Authorization` keep working, for scripts and tests.
+- **CSRF:** cookie-authenticated requests whose method is not GET or HEAD must carry the header `x-fllare-request: 1`, otherwise 403. `/api/v1/auth/login` is exempt. Together with `SameSite=Strict` this blocks cross-site forms.
+
 ## Web app → backend
 - Vite's dev server proxies `/jmap`, `/.well-known`, `/api` and `/health` to `http://127.0.0.1:4000`.
-- Login uses an email and password. Use HTTP Basic auth on `GET /.well-known/jmap` to get the JMAP session.
+- Login posts to `/api/v1/auth/login`. On page load the app calls `GET /api/v1/auth/session` to restore the session. JMAP calls rely on the cookie and send `x-fllare-request: 1`. The app never stores the password.
 - The session returns absolute URLs such as `apiUrl` and `downloadUrl` that may point at Stalwart's own hostname. The client must rewrite their origin to `window.location.origin`.
 - The design system lives in `../Fllare_Design/fllare.css` and `../Fllare_Design/logo_svg/`. Copy these into `apps/web` and do not invent new colours.
 

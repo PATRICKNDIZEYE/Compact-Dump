@@ -1,25 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Login } from './Login';
 import { Shell } from './Shell';
-import { fetchSession, JmapClient, type Credentials } from './jmap';
+import { JmapClient, loginSession, logoutSession, restoreSession, type Credentials } from './jmap';
 
 type Theme = 't-dark' | 't-light';
-const CRED_KEY = 'fllare.creds';
 const THEME_KEY = 'fllare.theme';
-
-function loadCreds(): Credentials | null {
-  try {
-    const raw = sessionStorage.getItem(CRED_KEY);
-    return raw ? (JSON.parse(raw) as Credentials) : null;
-  } catch {
-    return null;
-  }
-}
+const LEGACY_CRED_KEY = 'fllare.creds';
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem(THEME_KEY) === 't-light' ? 't-light' : 't-dark'));
   const [client, setClient] = useState<JmapClient | null>(null);
-  const [booting, setBooting] = useState(() => loadCreds() !== null);
+  const [booting, setBooting] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
   const booted = useRef(false);
 
   useEffect(() => {
@@ -27,25 +19,28 @@ export function App() {
     document.body.className = theme;
   }, [theme]);
 
-  const login = useCallback(async (creds: Credentials) => {
-    const session = await fetchSession(creds);
-    const c = new JmapClient(session, creds);
-    sessionStorage.setItem(CRED_KEY, JSON.stringify(creds));
+  const adopt = useCallback((c: JmapClient) => {
+    c.onExpired = () => { setClient(null); setNotice('Your session expired. Sign in again to continue.'); };
+    setNotice(null);
     setClient(c);
   }, []);
+
+  const login = useCallback(async (creds: Credentials) => {
+    adopt(new JmapClient(await loginSession(creds)));
+  }, [adopt]);
 
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
-    const creds = loadCreds();
-    if (!creds) return;
-    login(creds)
-      .catch(() => sessionStorage.removeItem(CRED_KEY))
+    sessionStorage.removeItem(LEGACY_CRED_KEY); // v0 stored credentials here; never again
+    restoreSession()
+      .then((s) => { if (s) adopt(new JmapClient(s)); })
+      .catch(() => undefined)
       .finally(() => setBooting(false));
-  }, [login]);
+  }, [adopt]);
 
   const logout = () => {
-    sessionStorage.removeItem(CRED_KEY);
+    void logoutSession();
     setClient(null);
   };
   const toggle = () => setTheme((t) => (t === 't-dark' ? 't-light' : 't-dark'));
@@ -53,11 +48,11 @@ export function App() {
   return (
     <div className={`${theme} root`}>
       {booting ? (
-        <div className="center muted">Loading…</div>
+        <div className="boot" aria-label="Loading" />
       ) : client ? (
         <Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} />
       ) : (
-        <Login onLogin={login} theme={theme} onToggleTheme={toggle} />
+        <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} />
       )}
     </div>
   );

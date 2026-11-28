@@ -6,6 +6,7 @@ interface Props {
   onLogin: (c: Credentials) => Promise<void>;
   theme: string;
   onToggleTheme: () => void;
+  notice?: string | null;
 }
 
 /** Turn transport failures into sentences a person can act on. */
@@ -13,6 +14,7 @@ function friendly(err: unknown): string {
   if (err instanceof JmapError && (err.status === 401 || err.status === 403)) {
     return "That email and password don't match. Check both and try again.";
   }
+  if (err instanceof JmapError && err.status === 429) return 'Too many sign-in attempts. Wait 10 minutes, then try again.';
   if (err instanceof TypeError) return "Can't reach Fllare. Check your connection and try again.";
   if (err instanceof JmapError && err.status && err.status >= 500) {
     return 'Fllare is having trouble right now. Try again in a minute.';
@@ -26,7 +28,7 @@ const PROOF: [string, string][] = [
   ['Built for any phone', 'Lite mode keeps mail fast on slow and costly networks.'],
 ];
 
-export function Login({ onLogin, theme, onToggleTheme }: Props) {
+export function Login({ onLogin, theme, onToggleTheme, notice }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -59,6 +61,7 @@ export function Login({ onLogin, theme, onToggleTheme }: Props) {
         <form className="auth-form" onSubmit={submit} noValidate={false} aria-describedby={error ? 'auth-error' : undefined}>
           <h1>Sign in</h1>
           <p className="auth-lead">Welcome back. Use your work email to continue.</p>
+          {notice && !error && <div className="auth-notice" role="status">{notice}</div>}
 
           <div className="field">
             <label htmlFor="email">Work email</label>
