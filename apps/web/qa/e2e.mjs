@@ -10,7 +10,7 @@ async function login(user) {
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password');
   await page.fill('#password', 'fllare-dev-1');
   await page.click('button[type=submit]');
-  await page.waitForSelector('.list-head h1');
+  await page.waitForSelector('.mail-list-head h1');
   return { ctx, page };
 }
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
@@ -24,28 +24,28 @@ await a.page.setInputFiles('.sheet input[type=file]', { name: 'Fllare-brief.txt'
 await a.page.waitForSelector('.sheet-files li.done', { timeout: 15000 }).catch(() => fail('attachment did not upload'));
 console.log('1a. Attachment uploaded');
 await a.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
-await a.page.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('no "Message sent" toast'));
+await a.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('no "Message sent" toast'));
 console.log('1. Amara sent:', subject);
 // 2. Kwame receives, opens, replies
 const k = await login('kwame@fllare.test');
 let row;
 for (let i = 0; i < 10; i++) {
-  row = k.page.locator('.row', { hasText: subject });
+  row = k.page.locator('.mail-item', { hasText: subject });
   if (await row.count()) break;
   await k.page.click('button[aria-label=Refresh]'); await k.page.waitForTimeout(1000);
 }
 if (!(await row.count())) fail('Kwame did not receive the message');
-if (!(await row.first().getAttribute('class')).includes('unread')) fail('new message not marked unread');
+if (!(await row.first().getAttribute('data-unread')) === 'true') fail('new message not marked unread');
 console.log('2. Kwame sees it, unread');
 await row.first().click();
-await k.page.waitForSelector(`.reader-subject:has-text("${subject}")`);
+await k.page.waitForSelector(`.mail-subject:has-text("${subject}")`);
 console.log('3. Kwame opened it');
-await k.page.waitForSelector('.files li:has-text("Fllare-brief.txt")', { timeout: 5000 }).catch(() => fail('attachment missing on received message'));
+await k.page.waitForSelector('.mail-files li:has-text("Fllare-brief.txt")', { timeout: 5000 }).catch(() => fail('attachment missing on received message'));
 console.log('3a. Attachment arrived: Fllare-brief.txt');
 await k.page.keyboard.press('s');
-await k.page.waitForSelector(`.row:has-text("${subject}") .row-flag`, { timeout: 5000 }).catch(() => fail('flag not shown'));
+await k.page.waitForSelector(`.mail-item:has-text("${subject}") .mail-flag`, { timeout: 5000 }).catch(() => fail('flag not shown'));
 await k.page.click('button[aria-label=Refresh]'); await k.page.waitForTimeout(1200);
-if (!(await k.page.locator(`.row:has-text("${subject}") .row-flag`).count())) fail('flag did not persist on server');
+if (!(await k.page.locator(`.mail-item:has-text("${subject}") .mail-flag`).count())) fail('flag did not persist on server');
 console.log('3b. Flagged, and the flag persists after refresh');
 await k.page.keyboard.press('r');
 await k.page.waitForSelector('.sheet');
@@ -55,28 +55,28 @@ if (to !== 'amara@fllare.test') fail('reply To is ' + to);
 if (subj !== 'Re: ' + subject) fail('reply subject is ' + subj);
 await k.page.keyboard.type('Received, thanks Amara.');
 await k.page.click('.send-btn');
-await k.page.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('reply not sent'));
+await k.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('reply not sent'));
 console.log('4. Kwame replied (To and Subject prefilled correctly)');
 // 3. Amara gets the reply; search finds it
 for (let i = 0; i < 10; i++) {
   await a.page.click('button[aria-label=Refresh]'); await a.page.waitForTimeout(1000);
-  if (await a.page.locator('.row', { hasText: 'Re: ' + subject }).count()) break;
+  if (await a.page.locator('.mail-item', { hasText: 'Re: ' + subject }).count()) break;
 }
-if (!(await a.page.locator('.row', { hasText: 'Re: ' + subject }).count())) fail('Amara did not get the reply');
+if (!(await a.page.locator('.mail-item', { hasText: 'Re: ' + subject }).count())) fail('Amara did not get the reply');
 console.log('5. Amara received the reply');
 // Forward: Kwame forwards the conversation (with its attachment) to Amara
-await k.page.click(`.row:has-text("${subject}")`);
-await k.page.waitForSelector('.reader-subject');
+await k.page.click(`.mail-item:has-text("${subject}")`);
+await k.page.waitForSelector('.mail-subject');
 await k.page.keyboard.press('f');
 await k.page.waitForSelector('.sheet');
 if ((await k.page.inputValue('.sheet-row input >> nth=1')) !== 'Fwd: Re: ' + subject && (await k.page.inputValue('.sheet-row input >> nth=1')) !== 'Fwd: ' + subject) fail('forward subject wrong: ' + (await k.page.inputValue('.sheet-row input >> nth=1')));
 await k.page.locator('.sheet-row input >> nth=0').fill('amara@fllare.test');
 await k.page.click('.send-btn');
-await k.page.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('forward not sent'));
+await k.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('forward not sent'));
 let fwdRow;
 for (let i = 0; i < 12; i++) {
   await a.page.click('button[aria-label=Refresh]'); await a.page.waitForTimeout(1000);
-  fwdRow = a.page.locator('.row', { hasText: 'Fwd:' }).filter({ hasText: subject });
+  fwdRow = a.page.locator('.mail-item', { hasText: 'Fwd:' }).filter({ hasText: subject });
   if (await fwdRow.count()) break;
 }
 if (!(await fwdRow.count())) fail('Amara did not receive the forward');
@@ -85,11 +85,11 @@ await a.page.keyboard.press('/');
 await a.page.keyboard.type(subject);
 await a.page.keyboard.press('Enter');
 await a.page.waitForTimeout(1500);
-const hits = await a.page.locator('.row').count();
+const hits = await a.page.locator('.mail-item').count();
 if (hits < 1) fail('search found nothing');
 console.log(`6. Search for the subject returned ${hits} result(s)`);
 // Autocomplete: typing part of a name suggests a known correspondent
-await a.page.click('.compose-btn'); await a.page.waitForSelector('.sheet');
+await a.page.click('.nav-compose'); await a.page.waitForSelector('.sheet');
 await a.page.locator('.sheet-row input >> nth=0').pressSequentially('kwa');
 await a.page.waitForSelector('.recip-list [role=option]:has-text("kwame@fllare.test")', { timeout: 5000 }).catch(() => fail('no autocomplete suggestion'));
 await a.page.keyboard.press('Enter');
@@ -108,9 +108,9 @@ if (!sc.httpOnly || sc.sameSite !== 'Strict') fail(`cookie flags wrong: httpOnly
 if (await a.page.evaluate(() => document.cookie.includes('fllare_session'))) fail('session cookie readable from JavaScript');
 console.log('7. No password in browser storage; session cookie is HttpOnly + SameSite=Strict');
 await a.page.reload();
-await a.page.waitForSelector('.list-head h1', { timeout: 10000 }).catch(() => fail('reload did not restore the session'));
+await a.page.waitForSelector('.mail-list-head h1', { timeout: 10000 }).catch(() => fail('reload did not restore the session'));
 console.log('8. Reload restores the session');
-await a.page.click('.account-btn');
+await a.page.click('.nav-account');
 await a.page.click('text=Sign out');
 await a.page.waitForSelector('#email');
 await a.page.reload();

@@ -8,11 +8,11 @@ async function login(user) {
   const page = await ctx.newPage();
   await page.goto(BASE + '/');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
-  await page.click('button[type=submit]'); await page.waitForSelector('.list-head h1');
+  await page.click('button[type=submit]'); await page.waitForSelector('.mail-list-head h1');
   return page;
 }
 async function openSettings(page, section) {
-  await page.click('.account-btn'); await page.click('text=Settings');
+  await page.click('.nav-account'); await page.click('text=Settings');
   await page.waitForSelector('.settings');
   await page.click(`.settings-nav button:has-text("${section}")`);
 }
@@ -28,7 +28,7 @@ await a.click('.settings-pane .send-btn');
 await a.waitForSelector('.saved', { timeout: 5000 }).catch(() => fail('signature not saved'));
 console.log('1. Signature saved');
 await a.keyboard.press('Escape');
-await a.reload(); await a.waitForSelector('.list-head h1');
+await a.reload(); await a.waitForSelector('.mail-list-head h1');
 await a.keyboard.press('c'); await a.waitForSelector('.sheet');
 const body = await a.inputValue('.sheet-body');
 if (!body.includes(`Finance Lead ${stamp}`)) fail('signature not in new message: ' + JSON.stringify(body));
@@ -50,11 +50,11 @@ await a.keyboard.press('c'); await a.waitForSelector('.sheet');
 await a.fill('.sheet-row input >> nth=0', 'kwame@fllare.test');
 await a.fill('.sheet-row input >> nth=1', `Quick question ${stamp}`);
 await a.click('.send-btn');
-await a.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('send failed'));
+await a.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('send failed'));
 let got = false;
 for (let i = 0; i < 30 && !got; i++) {
   await a.click('button[aria-label=Refresh]'); await a.waitForTimeout(1000);
-  got = (await a.locator('.row', { hasText: 'Away this week' }).count()) > 0;
+  got = (await a.locator('.mail-item', { hasText: 'Away this week' }).count()) > 0;
 }
 if (!got) fail('no out-of-office auto-reply arrived');
 console.log('4. Amara received Kwame’s automatic reply');

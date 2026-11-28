@@ -6,8 +6,8 @@ const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezon
 const p = await ctx.newPage();
 await p.goto('http://127.0.0.1:4000/');
 await p.fill('#email', 'kwame@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
-await p.waitForSelector('.list-head h1');
-await p.click('.folder:has-text("Calendar")');
+await p.waitForSelector('.mail-list-head h1');
+await p.click('.nav-item:has-text("Calendar")');
 await p.waitForSelector('.cal-day-head');
 const stamp = Date.now().toString().slice(-5);
 const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
@@ -27,7 +27,7 @@ await p.waitForSelector(`.ev:has-text("${t1}")`, { timeout: 8000 }).catch(() => 
 const txt = await p.textContent(`.ev:has-text("${t1}")`);
 if (!txt.includes('10:00–11:30')) fail('wrong time label: ' + txt);
 console.log('1. Created event shows at 10:00–11:30 with location');
-await p.reload(); await p.waitForSelector('.list-head h1'); await p.click('.folder:has-text("Calendar")');
+await p.reload(); await p.waitForSelector('.mail-list-head h1'); await p.click('.nav-item:has-text("Calendar")');
 await p.waitForSelector(`.ev:has-text("${t1}")`, { timeout: 8000 }).catch(() => fail('event did not persist'));
 console.log('2. Event persists after reload (saved in Stalwart)');
 await create(t2, '11:00', '12:00');

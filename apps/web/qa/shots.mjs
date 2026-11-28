@@ -20,11 +20,11 @@ for (const theme of ['t-dark', 't-light']) {
       await page.waitForTimeout(1500);
       if (process.env.QA_FOLDER) {
         if (vp.isMobile) { await page.click('button[aria-label="Open folders"]'); await page.waitForTimeout(300); }
-        await page.click(`.folder:has-text("${process.env.QA_FOLDER}")`);
+        await page.click(`.nav-item:has-text("${process.env.QA_FOLDER}")`);
         await page.waitForTimeout(1000);
       }
       await page.screenshot({ path: `${out}/inbox_${theme}_${vname}.png` });
-      const first = page.locator('.row').first();
+      const first = page.locator('.mail-item').first();
       if (await first.count()) {
         await first.click();
         await page.waitForTimeout(800);

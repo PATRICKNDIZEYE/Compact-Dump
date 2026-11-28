@@ -1,15 +1,27 @@
-import {
-  Archive, Ban, Building2, CalendarDays, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
-} from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast as sonner } from 'sonner';
 
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { MailDisplay } from '@/mail/MailDisplay';
+import { MailList } from '@/mail/MailList';
+import { MailNav } from '@/mail/MailNav';
 import { admin } from './adminApi';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
-import { Reader } from './Reader';
+import { displayName, folderLabel, forwardSubject, fullTime, quoteBody, replySubject } from './util';
 
-import { displayName, folderLabel, forwardSubject, fullTime, initials, quoteBody, replySubject, shortTime } from './util';
-import { Wordmark } from './Wordmark';
+/** Phone layout below 768px: one pane at a time, folders in a sheet. */
+function useIsPhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia('(max-width: 767px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setPhone(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
 
 interface Props {
   client: JmapClient;
@@ -27,9 +39,6 @@ const POLL_MS = 15000;          // fallback when push is unavailable
 const POLL_WITH_PUSH_MS = 120000; // safety net when push is live
 const UNDO_MS = 5000;
 const ROLE_ORDER = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
-const ROLE_ICON: Record<string, ComponentType<{ size?: number; strokeWidth?: number }>> = {
-  inbox: Inbox, drafts: FileText, sent: Send, archive: Archive, junk: Ban, trash: Trash2,
-};
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -49,7 +58,13 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [readState, setReadState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [compose, setCompose] = useState<ComposeInit | null>(null);
-  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  // One status toast at a time (sonner); a new message replaces the previous one.
+  const setToast = useCallback((t: { text: string; undo?: () => void } | null) => {
+    if (!t) { sonner.dismiss('fllare-status'); return; }
+    sonner(t.text, { id: 'fllare-status', duration: t.undo ? 5500 : 4000, ...(t.undo ? { action: { label: 'Undo', onClick: t.undo } } : {}) });
+  }, []);
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const isPhone = useIsPhone();
   const [live, setLive] = useState(false);
   const pendingRef = useRef<{ timer: ReturnType<typeof setTimeout>; draft: ComposeInit } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -159,11 +174,6 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     return () => clearInterval(t);
   }, [live, refresh]);
 
-  useEffect(() => {
-    if (!toast || toast.undo) return;
-    const t = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   const closeReader = () => { setSelId(null); setOpen(null); setThread(null); setReadState('idle'); };
 
@@ -303,6 +313,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     setCompose({ title: 'Forward', subject: forwardSubject(e.subject), body: `${sigBlock}\n\n${header}\n\n${text}`, attachments: files });
   }, [sigBlock]);
 
+  const quickReplyRef = useRef<(text: string) => Promise<void>>(async () => undefined);
+
   const moveOpen = useCallback(async (role: 'archive' | 'trash') => {
     if (!open || !boxIdRef.current) return;
     const to = roleId(boxes, role);
@@ -373,160 +385,107 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const title = activeQuery ? 'Search' : current ? folderLabel(current) : 'Mail';
   const me = identity?.email ?? client.session.username;
   const myName = identity?.name || me;
-  const reading = selId !== null;
+
+  quickReplyRef.current = async (text: string) => {
+    const e = latest;
+    if (!e) return;
+    const meL = identity?.email?.toLowerCase();
+    const fromMe = e.from?.[0]?.email?.toLowerCase() === meL;
+    const target = fromMe ? e.to ?? [] : e.replyTo?.length ? e.replyTo : e.from ?? [];
+    const v = e.bodyValues ?? {};
+    const orig = (e.textBody ?? []).map((p) => (p.partId ? v[p.partId]?.value ?? '' : '')).join('\n') || e.preview || '';
+    await send({
+      to: target.map((a) => a.email).join(', '), cc: '', subject: replySubject(e.subject),
+      body: text + sigBlock + quoteBody(displayName(e.from), e.receivedAt, orig),
+      inReplyTo: e.messageId ?? undefined, references: [...(e.references ?? []), ...(e.messageId ?? [])],
+    });
+  };
+
+  const download = async (a: Parameters<JmapClient['blobUrl']>[0]) => {
+    try {
+      const url = await client.blobUrl(a);
+      const link = document.createElement('a');
+      link.href = url; link.download = a.name || 'attachment';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (e) { setToast({ text: msg(e) }); }
+  };
+
+  const nav = (
+    <MailNav
+      boxes={sorted} boxId={boxId} view={view} searching={Boolean(activeQuery)} isAdmin={Boolean(org?.isAdmin)}
+      name={myName} email={me} dark={theme === 't-dark'}
+      onCompose={() => { setDrawer(false); newMessage(); }}
+      onPickBox={(id) => { setDrawer(false); pickBox(id); }}
+      onView={(v) => { setView(v); setDrawer(false); closeReader(); }}
+      onSettings={() => { setDrawer(false); setSettings(true); }}
+      onToggleTheme={onToggleTheme}
+      onLogout={onLogout}
+    />
+  );
+  const list = (
+    <MailList
+      ref={sentinel}
+      title={title} emails={emails} error={listError} selectedId={selId} sentLike={sentLike} live={live} refreshing={refreshing}
+      filter={filter} query={query} activeQuery={activeQuery} total={total} loadingMore={loadingMore}
+      emptyHint={current?.role === 'inbox' ? 'New mail will appear here.' : 'Nothing in this folder.'}
+      searchRef={searchRef} showMenu={isPhone} onMenu={() => setDrawer(true)}
+      onFilter={setFilter} onQuery={setQuery} onSearch={runSearch} onRefresh={() => void refresh()}
+      onOpen={(id) => void openEmail(id)} onLoadMore={() => void loadMore()}
+    />
+  );
+  const showing = readState === 'idle' && open && thread && selId === open.id ? thread : null;
+  const display = (
+    <MailDisplay
+      messages={showing} loading={readState === 'loading'} error={readState === 'error'}
+      flagged={Boolean(open?.keywords?.$flagged)} replyToName={latest ? displayName(latest.from) : ''}
+      showBack={isPhone} onBack={closeReader} onRetry={() => selId && void openEmail(selId)}
+      onReply={() => latest && reply(latest, false)} onReplyAll={() => latest && reply(latest, true)} onForward={() => latest && forward(latest)}
+      onQuickReply={(t) => quickReplyRef.current(t)}
+      onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
+      onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
+      onToggleFlag={() => void toggleFlag()} onMarkUnread={() => void markUnread()}
+      onDownload={download}
+    />
+  );
+  const other = view === 'calendar'
+    ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
+    : view === 'admin' && org
+      ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></div></Suspense>
+      : null;
 
   return (
-    <div className={`app${reading ? ' is-reading' : ''}${drawer ? ' drawer-open' : ''}`}>
-      <aside className="side" aria-label="Folders">
-        <div className="side-top">
-          <Wordmark height={20} />
-          <button className="icon-btn only-phone" onClick={() => setDrawer(false)} aria-label="Close folders"><X size={18} /></button>
-        </div>
-        <button className="compose-btn" onClick={() => { setDrawer(false); newMessage(); }}>
-          <PenSquare size={16} strokeWidth={2} /> <span>Compose</span>
-        </button>
-        <nav className="folders">
-          {sorted.map((b) => {
-            const Icon = (b.role && ROLE_ICON[b.role]) || Folder;
-            const on = b.id === boxId && !activeQuery && view === 'mail';
-            return (
-              <button key={b.id} className={`folder${on ? ' on' : ''}`} onClick={() => pickBox(b.id)} aria-current={on ? 'page' : undefined}>
-                <Icon size={16} strokeWidth={1.75} />
-                <span className="folder-name">{folderLabel(b)}</span>
-                {b.unreadEmails > 0 && b.role !== 'sent' && b.role !== 'trash' && <span className={`folder-count${b.role === 'junk' ? ' muted' : ''}`}>{b.unreadEmails}</span>}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="side-section">
-          <span className="side-label">Workplace</span>
-          <button className={`folder${view === 'calendar' ? ' on' : ''}`} onClick={() => { setView('calendar'); setDrawer(false); closeReader(); }} aria-current={view === 'calendar' ? 'page' : undefined}>
-            <CalendarDays size={16} strokeWidth={1.75} /><span className="folder-name">Calendar</span>
-          </button>
-        </div>
-        {org?.isAdmin && (
-          <div className="side-section">
-            <span className="side-label">Admin</span>
-            <button className={`folder${view === 'admin' ? ' on' : ''}`} onClick={() => { setView('admin'); setDrawer(false); closeReader(); }} aria-current={view === 'admin' ? 'page' : undefined}>
-              <Building2 size={16} strokeWidth={1.75} /><span className="folder-name">Workspace</span>
-            </button>
-          </div>
-        )}
-        <div className="side-foot">
-          <div className="account">
-            <button className="account-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu">
-              <span className="avatar sm">{initials(myName)}</span>
-              <span className="account-txt"><b>{myName}</b><small>{me}</small></span>
-              <ChevronDown size={14} />
-            </button>
-            {menu && (
-              <div className="menu" role="menu">
-                <button role="menuitem" onClick={() => { setSettings(true); setMenu(false); setDrawer(false); }}><SettingsIcon size={15} /> Settings</button>
-                <button role="menuitem" onClick={() => { onToggleTheme(); setMenu(false); }}>
-                  {theme === 't-dark' ? <Sun size={15} /> : <Moon size={15} />} {theme === 't-dark' ? 'Light theme' : 'Dark theme'}
-                </button>
-                <button role="menuitem" onClick={onLogout}><LogOut size={15} /> Sign out</button>
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-      {drawer && <div className="scrim only-phone" onClick={() => setDrawer(false)} />}
-
-      {view === 'calendar' ? (
-        <Suspense fallback={<div className="lazy-pane" />}><Calendar client={client} onOpenNav={() => setDrawer(true)} /></Suspense>
-      ) : view === 'admin' && org ? (
-        <Suspense fallback={<div className="lazy-pane" />}><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></Suspense>
-      ) : (<>
-      <section className="list" aria-label={title}>
-        <header className="list-head">
-          <button className="icon-btn only-phone" onClick={() => setDrawer(true)} aria-label="Open folders"><Menu size={18} /></button>
-          <h1>{title}</h1>
-          <span className={`live${live ? ' on' : ''}`} title={live ? 'Live: new mail appears instantly' : 'Checking for mail every 15 seconds'}><i />{live ? 'Live' : 'Polling'}</span>
-          <button className={`icon-btn${refreshing ? ' spinning' : ''}`} onClick={() => void refresh()} aria-label="Refresh" title="Refresh"><RotateCw size={16} /></button>
-        </header>
-        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(query); }}>
-          <Search size={15} aria-hidden="true" />
-          <input ref={searchRef} type="search" placeholder="Search mail" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mail" />
-          {activeQuery ? (
-            <button type="button" className="search-clear" onClick={() => { setQuery(''); runSearch(''); }} aria-label="Clear search"><X size={14} /></button>
-          ) : <kbd>/</kbd>}
-        </form>
-        <div className="rows">
-          {listError && (
-            <div className="state"><b>Couldn’t load messages</b><span>{listError}</span><button className="text-btn" onClick={() => void refresh()}>Try again</button></div>
+    <div className="h-svh overflow-hidden bg-background text-foreground">
+      {isPhone ? (
+        <>
+          <Sheet open={drawer} onOpenChange={setDrawer}>
+            <SheetContent side="left" className="w-72 p-0">
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              {nav}
+            </SheetContent>
+          </Sheet>
+          {other ?? (selId ? display : list)}
+        </>
+      ) : (
+        <ResizablePanelGroup orientation="horizontal">
+          <ResizablePanel defaultSize={248} minSize={208} maxSize={320}>{nav}</ResizablePanel>
+          <ResizableHandle />
+          {other ? (
+            <ResizablePanel minSize={480}>{other}</ResizablePanel>
+          ) : (
+            <>
+              <ResizablePanel defaultSize="34" minSize={320}>{list}</ResizablePanel>
+              <ResizableHandle withHandle />
+              <ResizablePanel minSize={420}>{display}</ResizablePanel>
+            </>
           )}
-          {!listError && emails === null && <div className="skeletons" aria-label="Loading">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="sk-row"><span /><span /><span /></div>)}</div>}
-          {!listError && emails?.length === 0 && (
-            activeQuery
-              ? <div className="state"><b>No results</b><span>Nothing matches “{activeQuery}”.</span></div>
-              : <div className="state"><b>{title} is empty</b><span>{current?.role === 'inbox' ? 'New mail will appear here.' : 'Nothing in this folder.'}</span></div>
-          )}
-          {emails && emails.length > 0 && <div role="list" aria-label={`${title} conversations`}>
-          {emails.map((m) => {
-            const who = sentLike ? `To: ${displayName(m.to)}` : displayName(m.from);
-            const isUnread = !m.keywords?.$seen && !m.keywords?.$draft;
-            return (
-              <button key={m.id} role="listitem" className={`row${isUnread ? ' unread' : ''}${m.id === selId ? ' sel' : ''}`} onClick={() => void openEmail(m.id)} aria-current={m.id === selId ? 'true' : undefined}>
-                <span className="unread-dot" aria-hidden="true" />{isUnread && <span className="sr-only">Unread. </span>}
-                <span className="row-main">
-                  <span className="row-top"><span className="row-from">{who}{(m.threadSize ?? 1) > 1 && <span className="row-count">{m.threadSize}</span>}</span><span className="row-right">{m.keywords?.$flagged && <Flag size={12} className="row-flag" aria-label="Flagged" />}<time className="row-time">{shortTime(m.receivedAt)}</time></span></span>
-                  <span className="row-subj">{m.hasAttachment && <Paperclip size={12} className="row-clip" aria-label="Has attachment" />}{m.subject || '(no subject)'}</span>
-                  <span className="row-prev">{m.preview}</span>
-                </span>
-              </button>
-            );
-          })}
-          </div>}
-          {emails && emails.length > 0 && emails.length < total && (
-            <div ref={sentinel} className="more">{loadingMore ? 'Loading more…' : <button className="text-btn" onClick={() => void loadMore()}>Load more</button>}</div>
-          )}
-          {emails && emails.length > 0 && emails.length >= total && total > 20 && <div className="more end">That’s everything in {title}.</div>}
-        </div>
-      </section>
-
-      <section className="read" aria-label="Message">
-        {readState === 'loading' && <div className="state"><span className="muted">Opening…</span></div>}
-        {readState === 'error' && <div className="state"><b>Couldn’t open this message</b><button className="text-btn" onClick={() => selId && void openEmail(selId)}>Try again</button></div>}
-        {readState === 'idle' && open && thread && latest && selId === open.id && (
-          <Reader
-            messages={thread}
-            flagged={Boolean(open.keywords?.$flagged)}
-            onBack={closeReader}
-            onReply={() => reply(latest, false)}
-            onReplyAll={() => reply(latest, true)}
-            onForward={() => forward(latest)}
-            onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
-            onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
-            onToggleFlag={() => void toggleFlag()}
-            onMarkUnread={() => void markUnread()}
-            onDownload={async (a) => {
-              try {
-                const url = await client.blobUrl(a);
-                const link = document.createElement('a');
-                link.href = url; link.download = a.name || 'attachment';
-                document.body.appendChild(link); link.click(); link.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 30000);
-              } catch (e) { setToast({ text: msg(e) }); }
-            }}
-          />
-        )}
-        {readState === 'idle' && !(open && thread && selId === open.id) && (
-          <div className="state empty-read">
-            <span className="muted">No message selected</span>
-            <span className="shortcuts"><kbd>J</kbd><kbd>K</kbd> move · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>C</kbd> compose</span>
-          </div>
-        )}
-      </section>
-
-      </>)}
+        </ResizablePanelGroup>
+      )}
       {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} /></Suspense>}
       {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)} />}
-      {!online && <div className="offline-bar" role="status">You’re offline. Showing what’s already loaded; new mail will appear when you reconnect.</div>}
-      {toast && (
-        <div className="toast-bar" role="status">
-          <span>{toast.text}</span>
-          {toast.undo && <button className="toast-undo" onClick={toast.undo}>Undo</button>}
+      {!online && (
+        <div role="status" className="fixed inset-x-0 top-3 z-50 mx-auto w-fit max-w-[92vw] rounded-md border bg-background px-3 py-2 text-sm">
+          You’re offline. New mail will appear when you reconnect.
         </div>
       )}
     </div>

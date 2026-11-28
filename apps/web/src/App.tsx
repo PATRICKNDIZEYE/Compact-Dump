@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { Login } from './Login';
 import { Shell } from './Shell';
 import { JmapClient, loginSession, logoutSession, restoreSession, type Credentials } from './jmap';
@@ -47,6 +49,7 @@ export function App() {
   const toggle = () => setTheme((t) => (t === 't-dark' ? 't-light' : 't-dark'));
 
   return (
+    <TooltipProvider delayDuration={300}>
     <div className={`${theme} root`}>
       {booting ? (
         <div className="boot" aria-label="Loading" />
@@ -55,6 +58,8 @@ export function App() {
       ) : (
         <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} />
       )}
+      <Toaster theme={theme === 't-dark' ? 'dark' : 'light'} position="bottom-center" />
     </div>
+    </TooltipProvider>
   );
 }

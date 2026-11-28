@@ -15,8 +15,8 @@ await ctx.addInitScript(() => {
 const p = await ctx.newPage();
 await p.goto('http://127.0.0.1:4000/');
 await p.fill('#email', 'kwame@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
-await p.waitForSelector('.list-head h1');
-await p.click('.account-btn'); await p.click('text=Settings'); await p.click('.settings-nav button:has-text("Notifications")');
+await p.waitForSelector('.mail-list-head h1');
+await p.click('.nav-account'); await p.click('text=Settings'); await p.click('.settings-nav button:has-text("Notifications")');
 await p.click('.toggle-row');
 await p.waitForSelector('text=Desktop notifications are on', { timeout: 5000 }).catch(() => fail('could not enable notifications'));
 await p.keyboard.press('Escape');
