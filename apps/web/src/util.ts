@@ -32,6 +32,12 @@ export function replySubject(s?: string | null): string {
   return /^re:/i.test(base) ? base : `Re: ${base}`.trim();
 }
 
+/** "Fwd: x" without stacking. */
+export function forwardSubject(s?: string | null): string {
+  const base = (s ?? '').trim();
+  return /^fwd?:/i.test(base) ? base : `Fwd: ${base}`.trim();
+}
+
 /** Plain-text quote block for replies. */
 export function quoteBody(fromName: string, iso: string, text: string): string {
   const when = new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });

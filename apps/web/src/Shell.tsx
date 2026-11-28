@@ -9,7 +9,7 @@ import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
 import { Settings } from './Settings';
-import { displayName, folderLabel, initials, quoteBody, replySubject, shortTime } from './util';
+import { displayName, folderLabel, forwardSubject, fullTime, initials, quoteBody, replySubject, shortTime } from './util';
 import { Wordmark } from './Wordmark';
 
 interface Props {
@@ -288,6 +288,17 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     });
   }, [identity, sigBlock]);
 
+  const forward = useCallback((e: Email) => {
+    const values = e.bodyValues ?? {};
+    const text = (e.textBody ?? []).map((p) => (p.partId ? values[p.partId]?.value ?? '' : '')).join('\n')
+      || Object.values(values).map((v) => v.value).join('\n').replace(/<[^>]+>/g, '');
+    const addr = (a?: { name?: string | null; email: string }[] | null) => (a ?? []).map((x) => (x.name ? `${x.name} <${x.email}>` : x.email)).join(', ');
+    const header = ['---------- Forwarded message ----------', `From: ${addr(e.from)}`, `Date: ${fullTime(e.receivedAt)}`, `Subject: ${e.subject ?? ''}`, `To: ${addr(e.to)}`, ...(e.cc?.length ? [`Cc: ${addr(e.cc)}`] : [])].join('\n');
+    const files = (e.attachments ?? []).filter((a) => a.disposition !== 'inline' || !a.cid)
+      .map((a) => ({ blobId: a.blobId, name: a.name || 'attachment', type: a.type || 'application/octet-stream', size: a.size ?? 0 }));
+    setCompose({ title: 'Forward', subject: forwardSubject(e.subject), body: `${sigBlock}\n\n${header}\n\n${text}`, attachments: files });
+  }, [sigBlock]);
+
   const moveOpen = useCallback(async (role: 'archive' | 'trash') => {
     if (!open || !boxIdRef.current) return;
     const to = roleId(boxes, role);
@@ -338,6 +349,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       else if (ev.key === 'j' && list.length) { const n = list[Math.min(list.length - 1, idx + 1)]; if (n) void openEmail(n.id); }
       else if (ev.key === 'k' && list.length) { const n = list[Math.max(0, idx - 1)]; if (n) void openEmail(n.id); }
       else if (ev.key === 'r' && latest) { ev.preventDefault(); reply(latest, false); }
+      else if (ev.key === 'f' && latest) { ev.preventDefault(); forward(latest); }
       else if (ev.key === 'e' && open) void moveOpen('archive');
       else if (ev.key === '#' && open) void moveOpen('trash');
       else if (ev.key === 's' && open) void toggleFlag();
@@ -346,7 +358,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compose, settings, view, emails, selId, open, latest, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread, newMessage]);
+  }, [compose, settings, view, emails, selId, open, latest, menu, drawer, openEmail, reply, forward, moveOpen, toggleFlag, markUnread, newMessage]);
 
   const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
@@ -480,6 +492,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             onBack={closeReader}
             onReply={() => reply(latest, false)}
             onReplyAll={() => reply(latest, true)}
+            onForward={() => forward(latest)}
             onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
             onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
             onToggleFlag={() => void toggleFlag()}

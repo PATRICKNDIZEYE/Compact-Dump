@@ -64,6 +64,23 @@ for (let i = 0; i < 10; i++) {
 }
 if (!(await a.page.locator('.row', { hasText: 'Re: ' + subject }).count())) fail('Amara did not get the reply');
 console.log('5. Amara received the reply');
+// Forward: Kwame forwards the conversation (with its attachment) to Amara
+await k.page.click(`.row:has-text("${subject}")`);
+await k.page.waitForSelector('.reader-subject');
+await k.page.keyboard.press('f');
+await k.page.waitForSelector('.sheet');
+if ((await k.page.inputValue('.sheet-row input >> nth=1')) !== 'Fwd: Re: ' + subject && (await k.page.inputValue('.sheet-row input >> nth=1')) !== 'Fwd: ' + subject) fail('forward subject wrong: ' + (await k.page.inputValue('.sheet-row input >> nth=1')));
+await k.page.locator('.sheet-row input >> nth=0').fill('amara@fllare.test');
+await k.page.click('.send-btn');
+await k.page.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('forward not sent'));
+let fwdRow;
+for (let i = 0; i < 12; i++) {
+  await a.page.click('button[aria-label=Refresh]'); await a.page.waitForTimeout(1000);
+  fwdRow = a.page.locator('.row', { hasText: 'Fwd:' }).filter({ hasText: subject });
+  if (await fwdRow.count()) break;
+}
+if (!(await fwdRow.count())) fail('Amara did not receive the forward');
+console.log('5a. Forward sent and received with Fwd: subject');
 await a.page.keyboard.press('/');
 await a.page.keyboard.type(subject);
 await a.page.keyboard.press('Enter');

@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Download, Flag, MailOpen, Paperclip, Reply, ReplyAll, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, Download, Flag, Forward, MailOpen, Paperclip, Reply, ReplyAll, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Attachment, EmailAddress, Email } from './jmap';
 import { HtmlMail } from './MailBody';
@@ -97,6 +97,7 @@ interface Props {
   onBack: () => void;
   onReply: () => void;
   onReplyAll: () => void;
+  onForward: () => void;
   onArchive?: () => void;
   onDelete?: () => void;
   onDownload: (a: Attachment) => Promise<void>;
@@ -104,7 +105,7 @@ interface Props {
   onMarkUnread: () => void;
 }
 
-export function Reader({ messages, flagged, onBack, onReply, onReplyAll, onArchive, onDelete, onDownload, onToggleFlag, onMarkUnread }: Props) {
+export function Reader({ messages, flagged, onBack, onReply, onReplyAll, onForward, onArchive, onDelete, onDownload, onToggleFlag, onMarkUnread }: Props) {
   const last = messages[messages.length - 1];
   const [open, setOpen] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -129,6 +130,7 @@ export function Reader({ messages, flagged, onBack, onReply, onReplyAll, onArchi
         <div className="bar-group end">
           <button className="text-btn strong" onClick={onReply} title="Reply (R)"><Reply size={15} /> Reply</button>
           {many && <button className="text-btn" onClick={onReplyAll}><ReplyAll size={15} /> Reply all</button>}
+          <button className="text-btn" onClick={onForward} title="Forward (F)"><Forward size={15} /> <span className="hide-phone">Forward</span></button>
         </div>
       </div>
       <div className="reader-body">

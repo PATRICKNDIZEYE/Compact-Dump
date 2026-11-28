@@ -8,7 +8,7 @@ const SECTIONS: [Section, string][] = [
   ['profile', 'Profile'], ['signature', 'Signature'], ['away', 'Out of office'], ['notifications', 'Notifications'], ['appearance', 'Appearance'], ['shortcuts', 'Keyboard shortcuts'],
 ];
 const SHORTCUTS: [string, string][] = [
-  ['C', 'Compose a new message'], ['/', 'Search mail'], ['J / K', 'Next / previous conversation'], ['R', 'Reply'],
+  ['C', 'Compose a new message'], ['/', 'Search mail'], ['J / K', 'Next / previous conversation'], ['R', 'Reply'], ['F', 'Forward'],
   ['E', 'Archive'], ['#', 'Delete'], ['S', 'Flag or unflag'], ['U', 'Mark as unread'], ['Esc', 'Close'], ['⌘ / Ctrl + Enter', 'Send'],
 ];
 
