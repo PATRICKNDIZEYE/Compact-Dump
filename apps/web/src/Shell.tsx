@@ -1,10 +1,11 @@
 import {
-  Archive, Ban, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Sun, Trash2, X,
+  Archive, Ban, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
+import { Settings } from './Settings';
 import { displayName, folderLabel, initials, quoteBody, replySubject, shortTime } from './util';
 import { Wordmark } from './Wordmark';
 
@@ -46,6 +47,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [activeQuery, setActiveQuery] = useState('');
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [settings, setSettings] = useState(false);
   const boxIdRef = useRef<string | null>(null);
   const queryRef = useRef('');
   const searchRef = useRef<HTMLInputElement>(null);
@@ -178,6 +180,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     });
   };
 
+  const sigBlock = identity?.textSignature?.trim() ? `\n\n-- \n${identity.textSignature.trim()}` : '';
+  const newMessage = useCallback(() => setCompose({ body: sigBlock }), [sigBlock]);
+
   const reply = useCallback((e: Email, all: boolean) => {
     const me = identity?.email?.toLowerCase();
     const fromMe = e.from?.[0]?.email?.toLowerCase() === me;
@@ -190,11 +195,11 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       to: target.map((a) => a.email).join(', '),
       cc: others.map((a) => a.email).join(', '),
       subject: replySubject(e.subject),
-      body: quoteBody(displayName(e.from), e.receivedAt, text),
+      body: sigBlock + quoteBody(displayName(e.from), e.receivedAt, text),
       inReplyTo: e.messageId ?? undefined,
       references: [...(e.references ?? []), ...(e.messageId ?? [])],
     });
-  }, [identity]);
+  }, [identity, sigBlock]);
 
   const moveOpen = useCallback(async (role: 'archive' | 'trash') => {
     if (!open || !boxIdRef.current) return;
@@ -238,10 +243,10 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (compose || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
+      if (compose || settings || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
       const list = emails ?? [];
       const idx = list.findIndex((m) => m.id === selId);
-      if (ev.key === 'c') { ev.preventDefault(); setCompose({}); }
+      if (ev.key === 'c') { ev.preventDefault(); newMessage(); }
       else if (ev.key === '/') { ev.preventDefault(); searchRef.current?.focus(); }
       else if (ev.key === 'j' && list.length) { const n = list[Math.min(list.length - 1, idx + 1)]; if (n) void openEmail(n.id); }
       else if (ev.key === 'k' && list.length) { const n = list[Math.max(0, idx - 1)]; if (n) void openEmail(n.id); }
@@ -254,7 +259,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compose, emails, selId, open, latest, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread]);
+  }, [compose, settings, emails, selId, open, latest, menu, drawer, openEmail, reply, moveOpen, toggleFlag, markUnread, newMessage]);
 
   const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
@@ -274,7 +279,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
           <Wordmark height={20} />
           <button className="icon-btn only-phone" onClick={() => setDrawer(false)} aria-label="Close folders"><X size={18} /></button>
         </div>
-        <button className="compose-btn" onClick={() => { setDrawer(false); setCompose({}); }}>
+        <button className="compose-btn" onClick={() => { setDrawer(false); newMessage(); }}>
           <PenSquare size={16} strokeWidth={2} /> <span>Compose</span>
         </button>
         <nav className="folders">
@@ -300,6 +305,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
             </button>
             {menu && (
               <div className="menu" role="menu">
+                <button role="menuitem" onClick={() => { setSettings(true); setMenu(false); setDrawer(false); }}><SettingsIcon size={15} /> Settings</button>
                 <button role="menuitem" onClick={() => { onToggleTheme(); setMenu(false); }}>
                   {theme === 't-dark' ? <Sun size={15} /> : <Moon size={15} />} {theme === 't-dark' ? 'Light theme' : 'Dark theme'}
                 </button>
@@ -385,6 +391,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         )}
       </section>
 
+      {settings && <Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} />}
       {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} onClose={() => setCompose(null)} />}
       {toast && (
         <div className="toast-bar" role="status">

@@ -113,7 +113,19 @@ export interface Identity {
   id: string;
   name: string;
   email: string;
+  textSignature?: string;
 }
+
+export interface Vacation {
+  isEnabled: boolean;
+  fromDate: string | null;
+  toDate: string | null;
+  subject: string | null;
+  textBody: string | null;
+}
+
+export const VACATION = 'urn:ietf:params:jmap:vacationresponse';
+export const QUOTA = 'urn:ietf:params:jmap:quota';
 
 export type Invocation = [method: string, args: Record<string, Json>, callId: string];
 
@@ -304,11 +316,11 @@ export class JmapClient {
     this.accountId = id;
   }
 
-  async call(methodCalls: Invocation[]): Promise<JmapResponse> {
+  async call(methodCalls: Invocation[], using: string[] = DEFAULT_USING): Promise<JmapResponse> {
     const res = await fetch(this.session.apiUrl, {
       method: 'POST',
       headers: { ...authHeaders(this.creds), 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildRequest(methodCalls)),
+      body: JSON.stringify(buildRequest(methodCalls, using)),
     });
     if (res.status === 401) { this.onExpired?.(); throw new JmapError('Your session has expired. Sign in again.', 401); }
     if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
@@ -320,6 +332,39 @@ export class JmapClient {
   async mailboxes(): Promise<Mailbox[]> {
     const r = await this.call([['Mailbox/get', { accountId: this.accountId }, 'm']]);
     return getResponse<{ list: Mailbox[] }>(r, 'm').list;
+  }
+
+  async updateIdentity(id: string, patch: { name?: string; textSignature?: string }): Promise<void> {
+    const r = await this.call([['Identity/set', { accountId: this.accountId, update: { [id]: patch } }, 'u']]);
+    const res = getResponse<{ notUpdated?: Record<string, { type: string; description?: string }> }>(r, 'u');
+    const nu = res.notUpdated && Object.values(res.notUpdated)[0];
+    if (nu) throw new JmapError(nu.description || nu.type);
+  }
+
+  async vacation(): Promise<Vacation> {
+    const r = await this.call([['VacationResponse/get', { accountId: this.accountId, ids: ['singleton'] }, 'v']], [...DEFAULT_USING, VACATION]);
+    const v = getResponse<{ list: Vacation[] }>(r, 'v').list[0];
+    return v ?? { isEnabled: false, fromDate: null, toDate: null, subject: null, textBody: null };
+  }
+
+  async setVacation(v: Vacation): Promise<void> {
+    const r = await this.call(
+      [['VacationResponse/set', { accountId: this.accountId, update: { singleton: { isEnabled: v.isEnabled, fromDate: v.fromDate, toDate: v.toDate, subject: v.subject, textBody: v.textBody } } }, 'v']],
+      [...DEFAULT_USING, VACATION],
+    );
+    const res = getResponse<{ notUpdated?: Record<string, { type: string; description?: string }> }>(r, 'v');
+    const nu = res.notUpdated && Object.values(res.notUpdated)[0];
+    if (nu) throw new JmapError(nu.description || nu.type);
+  }
+
+  /** Storage used and limit in bytes, if the server reports a mail quota. */
+  async storage(): Promise<{ used: number; limit: number } | null> {
+    try {
+      const r = await this.call([['Quota/get', { accountId: this.accountId, ids: null }, 'q']], [...DEFAULT_USING, QUOTA]);
+      const list = getResponse<{ list: { used: number; hardLimit: number; resourceType: string }[] }>(r, 'q').list;
+      const q = list.find((x) => x.resourceType === 'octets') ?? list[0];
+      return q ? { used: q.used, limit: q.hardLimit } : null;
+    } catch { return null; }
   }
 
   async identities(): Promise<Identity[]> {
