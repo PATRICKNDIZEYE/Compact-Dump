@@ -1,6 +1,5 @@
-import { Moon, Sun } from 'lucide-react';
+import { CalendarDays, Moon, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { LoginForm } from '@/components/login-form';
-import { ResidencyMap } from '@/components/residency-map';
 import { Button } from '@/components/ui/button';
 import { JmapError, type Credentials } from './jmap';
 import { Wordmark } from './Wordmark';
@@ -21,7 +20,13 @@ function describeError(err: unknown): string {
   return err instanceof Error ? err.message : "Couldn't sign you in.";
 }
 
-/** Split sign-in: identifier-first form on the left, data-residency story on the right. */
+const POINTS = [
+  { icon: Zap, title: 'Fast by default', text: 'Keyboard-first, and new mail appears the moment it lands.' },
+  { icon: ShieldCheck, title: 'Private by design', text: 'Tracking images are blocked and your password never sits in the browser.' },
+  { icon: CalendarDays, title: 'Mail and calendar together', text: 'Your inbox, schedule and team in one workspace.' },
+];
+
+/** Split sign-in: identifier-first form on the left, brand panel on the right. */
 export function Login({ onLogin, theme, onToggleTheme, notice }: Props) {
   const dark = theme === 't-dark';
   return (
@@ -41,16 +46,26 @@ export function Login({ onLogin, theme, onToggleTheme, notice }: Props) {
             onSignIn={(email, password) => onLogin({ email, password })}
           />
         </div>
-        <p className="text-xs text-muted-foreground">© 2026 Fllare · Email and workplace, made in Kigali</p>
+        <p className="text-xs text-muted-foreground">© 2026 Fllare</p>
       </div>
-      <div className="relative hidden flex-col justify-between border-s bg-muted/40 p-10 lg:flex">
-        <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Data residency</span>
-        <ResidencyMap className="mx-auto max-w-md" />
-        <div className="flex max-w-md flex-col gap-2">
-          <h2 className="text-2xl font-semibold tracking-tight">Your mail stays in Rwanda.</h2>
-          <p className="text-muted-foreground">
-            Every message, attachment and calendar is stored and processed in Fllare&apos;s Kigali region, under Rwandan law.
-          </p>
+      <div className="relative hidden flex-col justify-center border-s bg-muted/40 p-10 lg:flex xl:p-16">
+        <div className="flex max-w-md flex-col gap-10">
+          <img src={dark ? '/fllare_mark_dark.svg' : '/fllare_mark_light.svg'} alt="" className="size-14" />
+          <div className="flex flex-col gap-3">
+            <h2 className="text-4xl font-semibold tracking-tight text-balance">Mail that gets seen.</h2>
+            <p className="text-lg text-muted-foreground text-balance">Email, calendar and workspace for teams that move fast.</p>
+          </div>
+          <ul className="flex flex-col gap-6">
+            {POINTS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background"><Icon className="size-4" aria-hidden="true" /></span>
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium">{title}</span>
+                  <span className="text-sm text-muted-foreground">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </div>

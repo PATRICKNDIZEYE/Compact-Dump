@@ -413,7 +413,6 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
           </div>
         )}
         <div className="side-foot">
-          <div className="residency"><i aria-hidden="true" />Stored in Rwanda</div>
           <div className="account">
             <button className="account-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu">
               <span className="avatar sm">{initials(myName)}</span>

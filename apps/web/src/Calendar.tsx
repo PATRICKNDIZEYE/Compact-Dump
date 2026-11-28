@@ -55,7 +55,7 @@ function EventDialog({ draft, onSave, onDelete, onClose }: {
           <div className="sfield"><label htmlFor="ev-from">Starts</label><input id="ev-from" type="time" step={900} value={d.from} onChange={(e) => setD({ ...d, from: e.target.value })} required /></div>
           <div className="sfield"><label htmlFor="ev-to">Ends</label><input id="ev-to" type="time" step={900} value={d.to} onChange={(e) => setD({ ...d, to: e.target.value })} required /></div>
         </div>
-        <div className="sfield"><label htmlFor="ev-loc">Location</label><input id="ev-loc" value={d.location} onChange={(e) => setD({ ...d, location: e.target.value })} placeholder="Ministry of ICT, Kigali · or a meeting link" /></div>
+        <div className="sfield"><label htmlFor="ev-loc">Location</label><input id="ev-loc" value={d.location} onChange={(e) => setD({ ...d, location: e.target.value })} placeholder="Office, room or meeting link" /></div>
         <div className="sfield"><label htmlFor="ev-desc">Notes</label><textarea id="ev-desc" rows={3} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} /></div>
         <p className="muted small">Times are in {userTimeZone().replace('_', ' ')}.</p>
         {error && <div className="settings-error" role="alert">{error}</div>}

@@ -107,7 +107,7 @@ export function LoginForm({ className, onSignIn, notice, describeError, ...props
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-medium">{email}</span>
-                <span className="truncate text-xs text-muted-foreground">{domain} · Kigali region</span>
+                <span className="truncate text-xs text-muted-foreground">{domain} workspace</span>
               </span>
               <Button type="button" variant="ghost" size="sm" className="ms-auto" onClick={back}>
                 <ArrowLeft /> Change
