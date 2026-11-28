@@ -3,9 +3,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Identity, JmapClient, Vacation } from './jmap';
 import { useFocusTrap } from './useFocusTrap';
 
-type Section = 'profile' | 'signature' | 'away' | 'appearance' | 'shortcuts';
+type Section = 'profile' | 'signature' | 'away' | 'notifications' | 'appearance' | 'shortcuts';
 const SECTIONS: [Section, string][] = [
-  ['profile', 'Profile'], ['signature', 'Signature'], ['away', 'Out of office'], ['appearance', 'Appearance'], ['shortcuts', 'Keyboard shortcuts'],
+  ['profile', 'Profile'], ['signature', 'Signature'], ['away', 'Out of office'], ['notifications', 'Notifications'], ['appearance', 'Appearance'], ['shortcuts', 'Keyboard shortcuts'],
 ];
 const SHORTCUTS: [string, string][] = [
   ['C', 'Compose a new message'], ['/', 'Search mail'], ['J / K', 'Next / previous conversation'], ['R', 'Reply'],
@@ -35,6 +35,18 @@ export function Settings({ client, identity, theme, onToggleTheme, onIdentity, o
   const [storage, setStorage] = useState<{ used: number; limit: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const supported = typeof window !== 'undefined' && 'Notification' in window;
+  const [notify, setNotify] = useState(() => localStorage.getItem('fllare.notify') === '1' && supported && Notification.permission === 'granted');
+  const [perm, setPerm] = useState<string>(() => (supported ? Notification.permission : 'unsupported'));
+  const toggleNotify = async (on: boolean) => {
+    setError(null);
+    if (!on) { localStorage.setItem('fllare.notify', '0'); setNotify(false); return; }
+    if (!supported) { setError('This browser doesn’t support notifications.'); return; }
+    const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    setPerm(p);
+    if (p !== 'granted') { setError('Notifications are blocked for this site. Allow them in your browser’s site settings.'); return; }
+    localStorage.setItem('fllare.notify', '1'); setNotify(true);
+  };
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,6 +141,19 @@ export function Settings({ client, identity, theme, onToggleTheme, onIdentity, o
                   </>
                 )}
               </form>
+            )}
+
+            {section === 'notifications' && (
+              <div>
+                <h3>Notifications</h3>
+                <p className="settings-lead">Get a desktop notification when new mail arrives while Fllare is in the background.</p>
+                <label className="toggle-row">
+                  <input type="checkbox" checked={notify} onChange={(e) => void toggleNotify(e.target.checked)} />
+                  <span className={`tog${notify ? '' : ' off'}`} aria-hidden="true" />
+                  <span>{notify ? 'Desktop notifications are on' : 'Desktop notifications are off'}</span>
+                </label>
+                {perm === 'denied' && <p className="muted small">Your browser is blocking notifications for this site.</p>}
+              </div>
             )}
 
             {section === 'appearance' && (

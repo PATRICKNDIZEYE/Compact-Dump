@@ -57,6 +57,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [org, setOrg] = useState<{ isAdmin: boolean; domain: string } | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
+  const knownIds = useRef<Set<string> | null>(null);
   useEffect(() => {
     const up = () => { setOnline(true); void refresh(); };
     const down = () => setOnline(false);
@@ -92,6 +93,31 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   }, [client]);
 
   useEffect(() => { admin.me().then(setOrg).catch(() => setOrg(null)); }, [client]);
+  // Unread count in the tab title.
+  useEffect(() => {
+    const n = boxes.find((b) => b.role === 'inbox')?.unreadEmails ?? 0;
+    document.title = n > 0 ? `Inbox (${n}) · Fllare` : 'Fllare';
+    return () => { document.title = 'Fllare'; };
+  }, [boxes]);
+
+  // Desktop notifications for new inbox mail while Fllare is in the background (opt-in in Settings).
+  useEffect(() => {
+    if (!emails || activeQuery || current?.role !== 'inbox') { knownIds.current = null; return; }
+    const prev = knownIds.current;
+    knownIds.current = new Set(emails.map((m) => m.id));
+    if (!prev) return; // first load: nothing is "new"
+    const fresh = emails.filter((m) => !prev.has(m.id) && !m.keywords?.$seen);
+    const allowed = localStorage.getItem('fllare.notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
+    if (!fresh.length || !allowed || !document.hidden) return;
+    const show = fresh.slice(0, 3);
+    for (const m of show) {
+      const n = new Notification(displayName(m.from), { body: m.subject || '(no subject)', icon: '/icon-192.png', tag: m.id });
+      n.onclick = () => { window.focus(); void openEmail(m.id); n.close(); };
+    }
+    if (fresh.length > show.length) new Notification('Fllare', { body: `${fresh.length - show.length} more new messages`, icon: '/icon-192.png', tag: 'fllare-more' });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [emails]);
+
   // Refresh suggestions whenever a composer opens, so new correspondents show up.
   useEffect(() => { if (compose) client.contacts().then(setContacts).catch(() => undefined); }, [client, compose !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
