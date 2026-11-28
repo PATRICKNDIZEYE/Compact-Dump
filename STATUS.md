@@ -41,3 +41,8 @@ cd apps/web && pnpm install && pnpm dev   # port 5173
 - Web app served by the gateway at http://127.0.0.1:4000. Kwame signs in, reads Amara's email, writes a reply in Compose and sends it, and Amara receives it.
 - Bug fixed: the gateway did not route `POST /jmap/` (empty wildcard), which caused a 405. Added the `/jmap/` route.
 - Note: Stalwart's config is in the container at `/etc/stalwart` and its data at `/var/lib/stalwart`, not in the mounted volume. The data survives restarts but not `docker rm`. Fix this before anything real.
+
+## Next session: UI craft pass (founder feedback 28 Nov: "looks vibe coded, starting from login")
+- The v0 UI was generated quickly and does not match `design/Fllare_Screens.html` or `design/Fllare_Brand_System.html`.
+- Work screen by screen: Login, then Shell, List, Reader and Compose. Compare each against the approved design at 1440px and on a phone. Get the spacing, type scale, components, empty and error states, and focus states right, and use the logo SVGs exactly.
+- Also move Stalwart's config and data onto the mounted volume.
