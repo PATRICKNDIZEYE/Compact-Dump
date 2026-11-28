@@ -1,14 +1,13 @@
 import {
   Archive, Ban, Building2, CalendarDays, ChevronDown, FileText, Flag, Folder, Inbox, LogOut, Menu, Moon, Paperclip, PenSquare, RotateCw, Search, Send, Settings as SettingsIcon, Sun, Trash2, X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
-import { Admin } from './Admin';
-import { Calendar } from './Calendar';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+
 import { admin } from './adminApi';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
-import { Settings } from './Settings';
+
 import { displayName, folderLabel, forwardSubject, fullTime, initials, quoteBody, replySubject, shortTime } from './util';
 import { Wordmark } from './Wordmark';
 
@@ -18,6 +17,11 @@ interface Props {
   onToggleTheme: () => void;
   onLogout: () => void;
 }
+
+// Rarely-used screens load on demand so the inbox opens fast on slow networks.
+const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
+const Calendar = lazy(() => import('./Calendar').then((m) => ({ default: m.Calendar })));
+const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
 
 const POLL_MS = 15000;          // fallback when push is unavailable
 const POLL_WITH_PUSH_MS = 120000; // safety net when push is live
@@ -431,9 +435,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       {drawer && <div className="scrim only-phone" onClick={() => setDrawer(false)} />}
 
       {view === 'calendar' ? (
-        <Calendar client={client} onOpenNav={() => setDrawer(true)} />
+        <Suspense fallback={<div className="lazy-pane" />}><Calendar client={client} onOpenNav={() => setDrawer(true)} /></Suspense>
       ) : view === 'admin' && org ? (
-        <Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} />
+        <Suspense fallback={<div className="lazy-pane" />}><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></Suspense>
       ) : (<>
       <section className="list" aria-label={title}>
         <header className="list-head">
@@ -517,7 +521,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       </section>
 
       </>)}
-      {settings && <Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} />}
+      {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} /></Suspense>}
       {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)} />}
       {!online && <div className="offline-bar" role="status">You’re offline. Showing what’s already loaded; new mail will appear when you reconnect.</div>}
       {toast && (

@@ -308,6 +308,8 @@ kbd{font:500 10.5px/1 var(--mono);min-width:18px;height:18px;padding:0 4px;borde
 .offline-bar{position:fixed;top:0;left:50%;transform:translateX(-50%);margin-top:10px;background:var(--invert);color:var(--on-invert);font-size:12.5px;padding:8px 14px;border-radius:8px;z-index:60;max-width:92vw;text-align:center}
 
 /* calendar */
+.lazy-pane{grid-column:2 / span 2}
+@media (max-width:860px){.lazy-pane{grid-column:1}}
 .cal{grid-column:2 / span 2;display:flex;flex-direction:column;min-width:0;min-height:0}
 .cal-head{gap:12px}
 .cal-head h1{flex:none;margin-right:8px}
