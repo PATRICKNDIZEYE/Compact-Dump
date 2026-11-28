@@ -60,6 +60,10 @@ Every agent builds against this file. Change it only by agreement.
   - `POST /api/v1/admin/users/{id}/reset-password` returns 200 `{ "tempPassword" }`.
   - `DELETE /api/v1/admin/users/{id}` requires the header `x-fllare-confirm: <that user's email>`. It returns 204, or 400 `confirm_mismatch`. An admin cannot delete their own account (400 `cannot_delete_self`).
   - `GET /api/v1/admin/dns` returns `{ "domain", "records": [{ "type", "name", "value", "purpose" }] }`. It includes MX, SPF (TXT), DMARC (TXT) and DKIM (TXT, using Stalwart's DKIM public key if the management API exposes it). Each record gets a `"status": "ok" | "missing" | "unknown"` from a live DNS lookup with a 3-second timeout, defaulting to `unknown` if resolution fails. This list drives the domain setup wizard.
+- **Directory:** `GET /api/v1/directory` is open to any signed-in cookie session, not only admins. It answers 401 without a session.
+  - It returns `[{ "name", "email" }]` for every individual account on the caller's own email domain, sorted by name (case-insensitive), then email. `name` falls back to the local part.
+  - Like the admin API, it hides the Stalwart server admin account and other Admin-role accounts. It returns no ids, quota or roles.
+  - Results are cached in memory per domain for 60 seconds. Creating or deleting a user through the admin API invalidates that domain's cache.
 
 ## Web app → backend
 - Vite's dev server proxies `/jmap`, `/.well-known`, `/api` and `/health` to `http://127.0.0.1:4000`.

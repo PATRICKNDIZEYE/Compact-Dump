@@ -18,6 +18,8 @@ use fllare_gateway::{
     admin::{TEMP_ALPHABET, TEMP_LEN},
     build_router,
     config::Config,
+    directory::DirectoryCache,
+    ratelimit::ManualClock,
     AppState,
 };
 use serde_json::{json, Value};
@@ -207,6 +209,7 @@ struct T {
     world: Shared,
     audit: PathBuf,
     http: reqwest::Client,
+    clock: Arc<ManualClock>,
 }
 
 async fn setup() -> T {
@@ -223,8 +226,10 @@ async fn setup() -> T {
         org_admins: fllare_gateway::config::parse_admins(" Amara@fllare.test, bob@other.test "),
         audit_log: audit.clone(),
     };
-    let state = AppState::new(config).unwrap();
-    T { gw: serve(build_router(state)).await, world, audit, http: reqwest::Client::new() }
+    let mut state = AppState::new(config).unwrap();
+    let clock = Arc::new(ManualClock::new());
+    state.directory = Arc::new(DirectoryCache::new(clock.clone()));
+    T { gw: serve(build_router(state)).await, world, audit, http: reqwest::Client::new(), clock }
 }
 
 impl T {
@@ -285,6 +290,25 @@ impl T {
         }
         let r = b.send().await.unwrap();
         (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
+    }
+
+    async fn directory(&self, cookie: Option<&str>) -> (u16, Value) {
+        let mut b = self.http.get(format!("{}/api/v1/directory", self.gw));
+        if let Some(c) = cookie {
+            b = b.header("cookie", c);
+        }
+        let r = b.send().await.unwrap();
+        (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
+    }
+
+    fn add_account(&self, id: &str, email: &str, desc: Option<&str>, role: &'static str) {
+        self.world.lock().unwrap().accounts.push(Acct {
+            id: id.into(),
+            email: email.into(),
+            password: PW.into(),
+            description: desc.map(str::to_string),
+            role,
+        });
     }
 
     fn exists(&self, id: &str) -> bool {
@@ -524,4 +548,71 @@ async fn dns_lists_records_from_stalwart_zone() {
         // fllare.test is not a real domain: never "ok".
         assert!(matches!(r["status"].as_str(), Some("missing" | "unknown")), "{r}");
     }
+}
+
+#[tokio::test]
+async fn directory_needs_a_session() {
+    let t = setup().await;
+    assert_eq!(t.directory(None).await.0, 401);
+    assert_eq!(t.directory(Some("fllare_session=bogus")).await.0, 401);
+}
+
+#[tokio::test]
+async fn directory_lists_own_domain_for_non_admins() {
+    let t = setup().await;
+    // A second Admin-role account and a plain user named to sort before Amara.
+    t.add_account("x", "ops@fllare.test", Some("Ops"), "Admin");
+    t.add_account("y", "zed@fllare.test", Some("amara okafor"), "User");
+    let kwame = t.cookie("kwame@fllare.test").await;
+    let (s, v) = t.directory(Some(&kwame)).await;
+    assert_eq!(s, 200);
+    assert_eq!(
+        v,
+        json!([
+            {"name": "Amara Okafor", "email": "amara@fllare.test"},
+            {"name": "amara okafor", "email": "zed@fllare.test"},
+            {"name": "kwame", "email": "kwame@fllare.test"},
+        ])
+    );
+    for entry in v.as_array().unwrap() {
+        let mut keys: Vec<&String> = entry.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["email", "name"]);
+    }
+
+    let bob = t.cookie("bob@other.test").await;
+    assert_eq!(t.directory(Some(&bob)).await.1, json!([{"name": "Bob", "email": "bob@other.test"}]));
+}
+
+#[tokio::test]
+async fn directory_is_cached_and_invalidated_by_admin_changes() {
+    let t = setup().await;
+    let kwame = t.cookie("kwame@fllare.test").await;
+    let emails = |v: &Value| -> Vec<String> {
+        v.as_array().unwrap().iter().map(|e| e["email"].as_str().unwrap().to_string()).collect()
+    };
+    assert_eq!(emails(&t.directory(Some(&kwame)).await.1), ["amara@fllare.test", "kwame@fllare.test"]);
+
+    // Changed behind the gateway's back: the cache still answers within 60 s.
+    t.add_account("z", "zara@fllare.test", None, "User");
+    t.clock.advance(std::time::Duration::from_secs(59));
+    assert_eq!(emails(&t.directory(Some(&kwame)).await.1), ["amara@fllare.test", "kwame@fllare.test"]);
+    t.clock.advance(std::time::Duration::from_secs(1));
+    assert_eq!(
+        emails(&t.directory(Some(&kwame)).await.1),
+        ["amara@fllare.test", "kwame@fllare.test", "zara@fllare.test"]
+    );
+
+    // A create through the admin API shows up immediately.
+    let amara = t.cookie("amara@fllare.test").await;
+    let (s, created) = t.create(&amara, "newbie").await;
+    assert_eq!(s, 201);
+    let v = t.directory(Some(&kwame)).await.1;
+    assert!(emails(&v).contains(&"newbie@fllare.test".to_string()), "{v}");
+
+    // So does a delete.
+    let id = created["user"]["id"].as_str().unwrap();
+    assert_eq!(t.delete(&amara, id, Some("newbie@fllare.test")).await.0, 204);
+    let v = t.directory(Some(&kwame)).await.1;
+    assert!(!emails(&v).contains(&"newbie@fllare.test".to_string()), "{v}");
 }

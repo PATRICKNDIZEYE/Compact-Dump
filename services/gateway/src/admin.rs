@@ -68,12 +68,12 @@ fn not_found() -> ApiError {
     ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such user")
 }
 
-fn domain_of(email: &str) -> &str {
+pub(crate) fn domain_of(email: &str) -> &str {
     email.rsplit_once('@').map_or("", |(_, d)| d)
 }
 
 /// Lower-cased email of the cookie session, or 401.
-fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String, ApiError> {
+pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String, ApiError> {
     let id = session::cookie_from_headers(headers).ok_or_else(|| ApiError::unauthorized("not signed in"))?;
     let creds = state.sessions.get(id).ok_or_else(session_expired)?;
     Ok(creds.email.trim().to_ascii_lowercase())
@@ -99,14 +99,18 @@ fn stalwart(state: &AppState) -> Stalwart<'_> {
     Stalwart { http: &state.http, config: &state.config }
 }
 
+/// A privileged Stalwart role, or the gateway's own Stalwart admin login.
+pub(crate) fn is_hidden(state: &AppState, a: &ManagedAccount) -> bool {
+    let local = a.email.rsplit_once('@').map_or("", |(l, _)| l);
+    a.privileged
+        || a.email.eq_ignore_ascii_case(&state.config.admin_user)
+        || local.eq_ignore_ascii_case(&state.config.admin_user)
+}
+
 /// Plain user on the admin's domain, and not the gateway's own Stalwart
 /// admin login.
 fn in_scope(state: &AppState, admin: &Admin, a: &ManagedAccount) -> bool {
-    let local = a.email.rsplit_once('@').map_or("", |(l, _)| l);
-    domain_of(&a.email) == admin.domain
-        && !a.privileged
-        && !a.email.eq_ignore_ascii_case(&state.config.admin_user)
-        && !local.eq_ignore_ascii_case(&state.config.admin_user)
+    domain_of(&a.email) == admin.domain && !is_hidden(state, a)
 }
 
 async fn scoped_account(state: &AppState, admin: &Admin, id: &str) -> Result<ManagedAccount, ApiError> {
@@ -190,6 +194,9 @@ pub async fn create_user(
         .map_err(|_| ApiError::bad_request("expected {\"localPart\",\"name\"}"))?;
     let target = format!("{local_part}@{}", admin.domain);
     let result = create_inner(&state, &admin, &local_part, name.as_deref().map(str::trim)).await;
+    if result.is_ok() {
+        state.directory.invalidate(&admin.domain);
+    }
     audit(&state, &admin, "user.create", &target, result.as_ref().map(|_| ()));
     let (account, password) = result?;
     Ok(no_store(
@@ -289,6 +296,7 @@ pub async fn delete_user(
             ));
         }
         stalwart(&state).delete_account(&account.id).await?;
+        state.directory.invalidate(&admin.domain);
         state.sessions.remove_by_email(&account.email);
         Ok(())
     }

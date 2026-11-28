@@ -3,6 +3,7 @@ pub mod admin;
 pub mod audit;
 pub mod auth;
 pub mod config;
+pub mod directory;
 pub mod dns;
 pub mod error;
 pub mod middleware;
@@ -22,6 +23,7 @@ use tower_http::{
 };
 
 use config::Config;
+use directory::DirectoryCache;
 use error::ApiError;
 use ratelimit::{AuthLimiter, SystemClock};
 use session::SessionStore;
@@ -32,6 +34,8 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub limiter: Arc<AuthLimiter>,
     pub sessions: Arc<SessionStore>,
+    /// Replaceable in tests to inject a manual clock.
+    pub directory: Arc<DirectoryCache>,
 }
 
 impl AppState {
@@ -50,7 +54,8 @@ impl AppState {
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
             .build()?;
-        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter), sessions: Arc::new(sessions) })
+        let directory = Arc::new(DirectoryCache::new(Arc::new(SystemClock)));
+        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter), sessions: Arc::new(sessions), directory })
     }
 }
 
@@ -95,6 +100,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/users/{id}", delete(admin::delete_user))
         .route("/api/v1/admin/users/{id}/reset-password", post(admin::reset_password))
         .route("/api/v1/admin/dns", get(admin::dns_records))
+        .route("/api/v1/directory", get(directory::list))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
 
