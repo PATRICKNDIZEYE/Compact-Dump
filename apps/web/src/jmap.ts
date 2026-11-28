@@ -54,6 +54,11 @@ export interface Email {
   textBody?: BodyPart[];
   htmlBody?: BodyPart[];
   bodyValues?: Record<string, { value: string; isTruncated?: boolean }>;
+  cc?: EmailAddress[] | null;
+  replyTo?: EmailAddress[] | null;
+  messageId?: string[] | null;
+  references?: string[] | null;
+  mailboxIds?: Record<string, boolean>;
 }
 
 export interface Identity {
@@ -137,6 +142,10 @@ export interface SendParams {
   body: string;
   draftsId: string;
   sentId: string;
+  cc?: EmailAddress[];
+  /** Message-IDs for threading (RFC 5322 In-Reply-To / References). */
+  inReplyTo?: string[];
+  references?: string[];
 }
 
 /** Draft create + submission + move-to-Sent in a single request. */
@@ -152,6 +161,9 @@ export function buildSendCalls(p: SendParams): Invocation[] {
             keywords: { $draft: true, $seen: true },
             from: [p.from],
             to: p.to,
+            ...(p.cc && p.cc.length ? { cc: p.cc } : {}),
+            ...(p.inReplyTo && p.inReplyTo.length ? { inReplyTo: p.inReplyTo } : {}),
+            ...(p.references && p.references.length ? { references: p.references } : {}),
             subject: p.subject,
             textBody: [{ partId: 'body', type: 'text/plain' }],
             bodyValues: { body: { value: p.body } },
@@ -223,13 +235,15 @@ export class JmapClient {
   }
 
   /** Query + get batched in one request via a result reference. */
-  async list(mailboxId: string, limit = 50): Promise<Email[]> {
+  /** List a mailbox, newest first. With `text`, searches all mail instead. */
+  async list(mailboxId: string, limit = 50, text?: string): Promise<Email[]> {
+    const filter: Record<string, Json> = text && text.trim() ? { text: text.trim() } : { inMailbox: mailboxId };
     const r = await this.call([
       [
         'Email/query',
         {
           accountId: this.accountId,
-          filter: { inMailbox: mailboxId },
+          filter,
           sort: [{ property: 'receivedAt', isAscending: false }],
           limit,
         },
@@ -255,7 +269,7 @@ export class JmapClient {
         {
           accountId: this.accountId,
           ids: [id],
-          properties: ['from', 'to', 'subject', 'receivedAt', 'keywords', 'bodyValues', 'textBody', 'htmlBody'],
+          properties: ['from', 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'keywords', 'mailboxIds', 'messageId', 'references', 'bodyValues', 'textBody', 'htmlBody'],
           fetchTextBodyValues: true,
           fetchHTMLBodyValues: true,
         },
@@ -272,6 +286,16 @@ export class JmapClient {
       ['Email/set', { accountId: this.accountId, update: { [id]: { 'keywords/$seen': true } } }, 's'],
     ]);
     getResponse(r, 's');
+  }
+
+  /** Move a message from one mailbox to another (archive, delete, restore). */
+  async move(id: string, fromId: string, toId: string): Promise<void> {
+    const r = await this.call([
+      ['Email/set', { accountId: this.accountId, update: { [id]: { [`mailboxIds/${fromId}`]: null, [`mailboxIds/${toId}`]: true } } }, 'm'],
+    ]);
+    const res = getResponse<{ notUpdated?: Record<string, { type: string; description?: string }> }>(r, 'm');
+    const nu = res.notUpdated && Object.values(res.notUpdated)[0];
+    if (nu) throw new JmapError(`${nu.type}${nu.description ? `: ${nu.description}` : ''}`);
   }
 
   async send(p: Omit<SendParams, 'accountId'>): Promise<void> {

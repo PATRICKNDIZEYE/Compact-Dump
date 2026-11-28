@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Compose } from './Compose';
+import {
+  Archive, Ban, ChevronDown, FileText, Folder, Inbox, LogOut, Menu, Moon, PenSquare, RotateCw, Search, Send, Sun, Trash2, X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { Compose, type ComposeInit } from './Compose';
 import { parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
-import { colorFor, displayName, initials, shortTime } from './util';
+import { displayName, folderLabel, initials, quoteBody, replySubject, shortTime } from './util';
 import { Wordmark } from './Wordmark';
 
 interface Props {
@@ -14,7 +17,12 @@ interface Props {
 
 const POLL_MS = 15000;
 const ROLE_ORDER = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
+const ROLE_ICON: Record<string, ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  inbox: Inbox, drafts: FileText, sent: Send, archive: Archive, junk: Ban, trash: Trash2,
+};
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
 
 export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [boxes, setBoxes] = useState<Mailbox[]>([]);
@@ -25,11 +33,18 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [open, setOpen] = useState<Email | null>(null);
   const [readState, setReadState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [composing, setComposing] = useState(false);
+  const [compose, setCompose] = useState<ComposeInit | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeQuery, setActiveQuery] = useState('');
+  const [drawer, setDrawer] = useState(false);
+  const [menu, setMenu] = useState(false);
   const boxIdRef = useRef<string | null>(null);
+  const queryRef = useRef('');
+  const searchRef = useRef<HTMLInputElement>(null);
   boxIdRef.current = boxId;
+  queryRef.current = activeQuery;
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -38,7 +53,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       setBoxes(bs);
       const id = boxIdRef.current ?? roleId(bs, 'inbox') ?? bs[0]?.id ?? null;
       if (id !== boxIdRef.current) setBoxId(id);
-      if (id) setEmails(await client.list(id));
+      if (id) setEmails(await client.list(id, 50, queryRef.current));
       setListError(null);
     } catch (e) {
       setListError(msg(e));
@@ -56,21 +71,30 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5000);
+    const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  const closeReader = () => { setSelId(null); setOpen(null); setReadState('idle'); };
 
   const pickBox = (id: string) => {
     setBoxId(id);
     boxIdRef.current = id;
+    setQuery(''); setActiveQuery(''); queryRef.current = '';
     setEmails(null);
-    setSelId(null);
-    setOpen(null);
-    setReadState('idle');
+    closeReader();
+    setDrawer(false);
     client.list(id).then((l) => { if (boxIdRef.current === id) { setEmails(l); setListError(null); } }).catch((e) => setListError(msg(e)));
   };
 
-  const openEmail = async (id: string) => {
+  const runSearch = (q: string) => {
+    setActiveQuery(q.trim()); queryRef.current = q.trim();
+    setEmails(null); closeReader();
+    if (!boxIdRef.current) return;
+    client.list(boxIdRef.current, 50, q).then((l) => { setEmails(l); setListError(null); }).catch((e) => setListError(msg(e)));
+  };
+
+  const openEmail = useCallback(async (id: string) => {
     setSelId(id);
     setReadState('loading');
     try {
@@ -84,101 +108,191 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     } catch {
       setSelId((cur) => { if (cur === id) setReadState('error'); return cur; });
     }
-  };
+  }, [client]);
 
-  const send = async (to: string, subject: string, body: string) => {
+  const send = async (c: { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[] }) => {
     const draftsId = roleId(boxes, 'drafts');
     const sentId = roleId(boxes, 'sent');
-    if (!draftsId || !sentId) throw new Error('Drafts or Sent mailbox not found.');
-    if (!identity) throw new Error('No sending identity found.');
+    if (!draftsId || !sentId) throw new Error('Your Drafts or Sent folder is missing. Ask your admin to check the account.');
+    if (!identity) throw new Error('No sending address is set up for this account.');
     await client.send({
       identityId: identity.id,
       from: { name: identity.name || null, email: identity.email },
-      to: parseAddresses(to), subject, body, draftsId, sentId,
+      to: parseAddresses(c.to), cc: parseAddresses(c.cc), subject: c.subject, body: c.body,
+      draftsId, sentId, inReplyTo: c.inReplyTo, references: c.references,
     });
-    setComposing(false);
+    setCompose(null);
     setToast('Message sent');
     void refresh();
   };
 
-  const sorted = [...boxes].sort((a, b) => {
+  const reply = useCallback((e: Email, all: boolean) => {
+    const me = identity?.email?.toLowerCase();
+    const target = e.replyTo?.length ? e.replyTo : e.from ?? [];
+    const others = all ? [...(e.to ?? []), ...(e.cc ?? [])].filter((a) => a.email.toLowerCase() !== me) : [];
+    const text = e.bodyValues ? Object.values(e.bodyValues).map((v) => v.value).join('\n').replace(/<[^>]+>/g, '') : (e.preview ?? '');
+    setCompose({
+      title: all ? 'Reply all' : 'Reply',
+      to: target.map((a) => a.email).join(', '),
+      cc: others.map((a) => a.email).join(', '),
+      subject: replySubject(e.subject),
+      body: quoteBody(displayName(e.from), e.receivedAt, text),
+      inReplyTo: e.messageId ?? undefined,
+      references: [...(e.references ?? []), ...(e.messageId ?? [])],
+    });
+  }, [identity]);
+
+  const moveOpen = useCallback(async (role: 'archive' | 'trash') => {
+    if (!open || !boxIdRef.current) return;
+    const to = roleId(boxes, role);
+    if (!to) { setToast(role === 'archive' ? 'No Archive folder on this account' : 'No Trash folder on this account'); return; }
+    const id = open.id, from = boxIdRef.current;
+    try {
+      await client.move(id, from, to);
+      setEmails((l) => l?.filter((m) => m.id !== id) ?? l);
+      closeReader();
+      setToast(role === 'archive' ? 'Archived' : 'Moved to Trash');
+      void refresh();
+    } catch (e) { setToast(msg(e)); }
+  }, [open, boxes, client, refresh]);
+
+  // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (compose || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
+      const list = emails ?? [];
+      const idx = list.findIndex((m) => m.id === selId);
+      if (ev.key === 'c') { ev.preventDefault(); setCompose({}); }
+      else if (ev.key === '/') { ev.preventDefault(); searchRef.current?.focus(); }
+      else if (ev.key === 'j' && list.length) { const n = list[Math.min(list.length - 1, idx + 1)]; if (n) void openEmail(n.id); }
+      else if (ev.key === 'k' && list.length) { const n = list[Math.max(0, idx - 1)]; if (n) void openEmail(n.id); }
+      else if (ev.key === 'r' && open) { ev.preventDefault(); reply(open, false); }
+      else if (ev.key === 'e' && open) void moveOpen('archive');
+      else if (ev.key === '#' && open) void moveOpen('trash');
+      else if (ev.key === 'Escape') { if (menu) setMenu(false); else if (drawer) setDrawer(false); else closeReader(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [compose, emails, selId, open, menu, drawer, openEmail, reply, moveOpen]);
+
+  const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
-  });
+  }), [boxes]);
   const current = boxes.find((b) => b.id === boxId);
-  const sentLike = current?.role === 'sent' || current?.role === 'drafts';
-  const unread = current?.unreadEmails ?? 0;
+  const sentLike = !activeQuery && (current?.role === 'sent' || current?.role === 'drafts');
+  const title = activeQuery ? 'Search' : current ? folderLabel(current) : 'Mail';
+  const me = identity?.email ?? client.session.username;
+  const myName = identity?.name || me;
+  const reading = selId !== null;
 
   return (
-    <div className="app">
-      <aside className="side">
-        <div className="brand"><Wordmark /></div>
-        <button className="btn btn-primary" onClick={() => setComposing(true)}>+ Compose</button>
-        {sorted.map((b) => (
-          <button key={b.id} className={`nav${b.id === boxId ? ' on' : ''}`} onClick={() => pickBox(b.id)}>
-            <i />{b.name}
-            {b.unreadEmails > 0 && <span className="n">{b.unreadEmails}</span>}
-          </button>
-        ))}
-        <div className="foot">
-          <b>{identity?.email ?? client.session.username}</b>
-          <div className="foot-row">
-            <button className="btn btn-ghost btn-sm" onClick={onToggleTheme}>{theme === 't-dark' ? 'Light mode' : 'Dark mode'}</button>
-            <button className="btn btn-ghost btn-sm" onClick={onLogout}>Sign out</button>
+    <div className={`app${reading ? ' is-reading' : ''}${drawer ? ' drawer-open' : ''}`}>
+      <aside className="side" aria-label="Folders">
+        <div className="side-top">
+          <Wordmark height={20} />
+          <button className="icon-btn only-phone" onClick={() => setDrawer(false)} aria-label="Close folders"><X size={18} /></button>
+        </div>
+        <button className="compose-btn" onClick={() => { setDrawer(false); setCompose({}); }}>
+          <PenSquare size={16} strokeWidth={2} /> <span>Compose</span>
+        </button>
+        <nav className="folders">
+          {sorted.map((b) => {
+            const Icon = (b.role && ROLE_ICON[b.role]) || Folder;
+            const on = b.id === boxId && !activeQuery;
+            return (
+              <button key={b.id} className={`folder${on ? ' on' : ''}`} onClick={() => pickBox(b.id)} aria-current={on ? 'page' : undefined}>
+                <Icon size={16} strokeWidth={1.75} />
+                <span className="folder-name">{folderLabel(b)}</span>
+                {b.unreadEmails > 0 && b.role !== 'sent' && b.role !== 'trash' && <span className="folder-count">{b.unreadEmails}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="side-foot">
+          <div className="residency"><i aria-hidden="true" />Stored in Rwanda</div>
+          <div className="account">
+            <button className="account-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu">
+              <span className="avatar sm">{initials(myName)}</span>
+              <span className="account-txt"><b>{myName}</b><small>{me}</small></span>
+              <ChevronDown size={14} />
+            </button>
+            {menu && (
+              <div className="menu" role="menu">
+                <button role="menuitem" onClick={() => { onToggleTheme(); setMenu(false); }}>
+                  {theme === 't-dark' ? <Sun size={15} /> : <Moon size={15} />} {theme === 't-dark' ? 'Light theme' : 'Dark theme'}
+                </button>
+                <button role="menuitem" onClick={onLogout}><LogOut size={15} /> Sign out</button>
+              </div>
+            )}
           </div>
         </div>
       </aside>
+      {drawer && <div className="scrim only-phone" onClick={() => setDrawer(false)} />}
 
-      <section className="list">
-        <div className="lh">
-          <div className="t">
-            <h3>{current?.name ?? 'Mail'}</h3>
-            <span className="lh-r">
-              {unread > 0 && <span className="chip chip-new">{unread} new</span>}
-              <button className={`ib${refreshing ? ' spin' : ''}`} onClick={() => void refresh()} title="Refresh" aria-label="Refresh">⟳</button>
-            </span>
-          </div>
-        </div>
-        <div className="rows">
-          {listError && <div className="state err-state">{listError} <button className="btn btn-ghost btn-sm" onClick={() => void refresh()}>Retry</button></div>}
-          {!listError && emails === null && <div className="state muted"><span className="pulse" />Loading messages…</div>}
+      <section className="list" aria-label={title}>
+        <header className="list-head">
+          <button className="icon-btn only-phone" onClick={() => setDrawer(true)} aria-label="Open folders"><Menu size={18} /></button>
+          <h1>{title}</h1>
+          <button className={`icon-btn${refreshing ? ' spinning' : ''}`} onClick={() => void refresh()} aria-label="Refresh" title="Refresh"><RotateCw size={16} /></button>
+        </header>
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(query); }}>
+          <Search size={15} aria-hidden="true" />
+          <input ref={searchRef} type="search" placeholder="Search mail" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mail" />
+          {activeQuery ? (
+            <button type="button" className="search-clear" onClick={() => { setQuery(''); runSearch(''); }} aria-label="Clear search"><X size={14} /></button>
+          ) : <kbd>/</kbd>}
+        </form>
+        <div className="rows" role="list">
+          {listError && (
+            <div className="state"><b>Couldn’t load messages</b><span>{listError}</span><button className="text-btn" onClick={() => void refresh()}>Try again</button></div>
+          )}
+          {!listError && emails === null && <div className="skeletons" aria-label="Loading">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="sk-row"><span /><span /><span /></div>)}</div>}
           {!listError && emails?.length === 0 && (
-            <div className="state"><div className="empty-dot" /><b>Nothing here yet</b><span className="muted">New mail will show up in {current?.name ?? 'this mailbox'}.</span></div>
+            activeQuery
+              ? <div className="state"><b>No results</b><span>Nothing matches “{activeQuery}”.</span></div>
+              : <div className="state"><b>{title} is empty</b><span>{current?.role === 'inbox' ? 'New mail will appear here.' : 'Nothing in this folder.'}</span></div>
           )}
           {emails?.map((m) => {
-            const who = sentLike ? displayName(m.to) : displayName(m.from);
-            const addr = (sentLike ? m.to : m.from)?.[0]?.email ?? who;
+            const who = sentLike ? `To: ${displayName(m.to)}` : displayName(m.from);
             const isUnread = !m.keywords?.$seen && !m.keywords?.$draft;
             return (
-              <button key={m.id} className={`row${isUnread ? ' unread' : ''}${m.id === selId ? ' sel' : ''}`} onClick={() => void openEmail(m.id)}>
-                <div className="av" style={{ background: colorFor(addr) }}>{initials(who)}</div>
-                <div className="c">
-                  <div className="t"><span className="from">{who}</span><span className="time">{shortTime(m.receivedAt)}</span></div>
-                  <div className="subj">{m.subject || '(no subject)'}</div>
-                  <div className="prev">{m.preview}</div>
-                </div>
+              <button key={m.id} role="listitem" className={`row${isUnread ? ' unread' : ''}${m.id === selId ? ' sel' : ''}`} onClick={() => void openEmail(m.id)} aria-current={m.id === selId ? 'true' : undefined}>
+                <span className="unread-dot" aria-label={isUnread ? 'Unread' : undefined} />
+                <span className="row-main">
+                  <span className="row-top"><span className="row-from">{who}</span><time className="row-time">{shortTime(m.receivedAt)}</time></span>
+                  <span className="row-subj">{m.subject || '(no subject)'}</span>
+                  <span className="row-prev">{m.preview}</span>
+                </span>
               </button>
             );
           })}
         </div>
       </section>
 
-      <section className="read">
-        {readState === 'loading' && <div className="state muted"><span className="pulse" />Opening…</div>}
-        {readState === 'error' && <div className="state err-state">Could not open this message.</div>}
-        {readState === 'idle' && open && selId === open.id && <Reader email={open} />}
+      <section className="read" aria-label="Message">
+        {readState === 'loading' && <div className="state"><span className="muted">Opening…</span></div>}
+        {readState === 'error' && <div className="state"><b>Couldn’t open this message</b><button className="text-btn" onClick={() => selId && void openEmail(selId)}>Try again</button></div>}
+        {readState === 'idle' && open && selId === open.id && (
+          <Reader
+            email={open}
+            onBack={closeReader}
+            onReply={() => reply(open, false)}
+            onReplyAll={() => reply(open, true)}
+            onArchive={current?.role === 'archive' || !roleId(boxes, 'archive') ? undefined : () => void moveOpen('archive')}
+            onDelete={current?.role === 'trash' ? undefined : () => void moveOpen('trash')}
+          />
+        )}
         {readState === 'idle' && !(open && selId === open.id) && (
-          <div className="state"><div className="empty-dot" /><b>Select a message</b><span className="muted">Pick something from the list to read it.</span></div>
+          <div className="state empty-read">
+            <span className="muted">No message selected</span>
+            <span className="shortcuts"><kbd>J</kbd><kbd>K</kbd> move · <kbd>R</kbd> reply · <kbd>E</kbd> archive · <kbd>C</kbd> compose</span>
+          </div>
         )}
       </section>
 
-      {composing && <Compose from={identity?.email ?? client.session.username} onSend={send} onClose={() => setComposing(false)} />}
-      {toast && (
-        <div className="toast toast-fixed" role="status">
-          {toast}
-          <button className="btn btn-ghost btn-sm" disabled title="Coming soon">Undo</button>
-        </div>
-      )}
+      {compose && <Compose init={compose} from={me} onSend={send} onClose={() => setCompose(null)} />}
+      {toast && <div className="toast-bar" role="status">{toast}</div>}
     </div>
   );
 }

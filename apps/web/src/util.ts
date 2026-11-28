@@ -18,6 +18,31 @@ export function colorFor(s: string): string {
   return COLORS[h % COLORS.length] ?? COLORS[0]!;
 }
 
+/** Human folder names by JMAP role; servers name these inconsistently ("Sent Items", "Junk Mail"). */
+const ROLE_LABEL: Record<string, string> = {
+  inbox: 'Inbox', drafts: 'Drafts', sent: 'Sent', archive: 'Archive', junk: 'Spam', trash: 'Trash',
+};
+export function folderLabel(b: { role: string | null; name: string }): string {
+  return (b.role && ROLE_LABEL[b.role]) || b.name;
+}
+
+/** "Re: x" without stacking "Re: Re: Re:". */
+export function replySubject(s?: string | null): string {
+  const base = (s ?? '').trim();
+  return /^re:/i.test(base) ? base : `Re: ${base}`.trim();
+}
+
+/** Plain-text quote block for replies. */
+export function quoteBody(fromName: string, iso: string, text: string): string {
+  const when = new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const quoted = text.trimEnd().split('\n').map((l) => `> ${l}`).join('\n');
+  return `\n\nOn ${when}, ${fromName} wrote:\n${quoted}`;
+}
+
+export function fullTime(iso: string): string {
+  return new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
 export function shortTime(iso: string, now = new Date()): string {
   const d = new Date(iso);
   const day = 86400000;

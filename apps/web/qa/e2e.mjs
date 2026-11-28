@@ -1,0 +1,65 @@
+// Real-browser end-to-end: Amara composes and sends to Kwame in the UI; Kwame sees it, opens it, replies.
+import { chromium } from '@playwright/test';
+const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
+const subject = `UI e2e ${Date.now()}`;
+const browser = await chromium.launch({ channel: 'chrome' });
+async function login(user) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(BASE + '/');
+  await page.fill('#email', user);
+  await page.fill('#password', 'fllare-dev-1');
+  await page.click('button[type=submit]');
+  await page.waitForSelector('.list-head h1');
+  return { ctx, page };
+}
+const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
+// 1. Amara sends
+const a = await login('amara@fllare.test');
+await a.page.keyboard.press('c');
+await a.page.fill('.sheet-row input >> nth=0', 'kwame@fllare.test');
+await a.page.fill('.sheet-row input >> nth=1', subject);
+await a.page.fill('.sheet-body', 'Sent from the redesigned Fllare web app.');
+await a.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+await a.page.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('no "Message sent" toast'));
+console.log('1. Amara sent:', subject);
+// 2. Kwame receives, opens, replies
+const k = await login('kwame@fllare.test');
+let row;
+for (let i = 0; i < 10; i++) {
+  row = k.page.locator('.row', { hasText: subject });
+  if (await row.count()) break;
+  await k.page.click('button[aria-label=Refresh]'); await k.page.waitForTimeout(1000);
+}
+if (!(await row.count())) fail('Kwame did not receive the message');
+if (!(await row.first().getAttribute('class')).includes('unread')) fail('new message not marked unread');
+console.log('2. Kwame sees it, unread');
+await row.first().click();
+await k.page.waitForSelector(`.reader-subject:has-text("${subject}")`);
+console.log('3. Kwame opened it');
+await k.page.keyboard.press('r');
+await k.page.waitForSelector('.sheet');
+const to = await k.page.inputValue('.sheet-row input >> nth=0');
+const subj = await k.page.inputValue('.sheet-row input >> nth=1');
+if (to !== 'amara@fllare.test') fail('reply To is ' + to);
+if (subj !== 'Re: ' + subject) fail('reply subject is ' + subj);
+await k.page.keyboard.type('Received, thanks Amara.');
+await k.page.click('.send-btn');
+await k.page.waitForSelector('.toast-bar:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('reply not sent'));
+console.log('4. Kwame replied (To and Subject prefilled correctly)');
+// 3. Amara gets the reply; search finds it
+for (let i = 0; i < 10; i++) {
+  await a.page.click('button[aria-label=Refresh]'); await a.page.waitForTimeout(1000);
+  if (await a.page.locator('.row', { hasText: 'Re: ' + subject }).count()) break;
+}
+if (!(await a.page.locator('.row', { hasText: 'Re: ' + subject }).count())) fail('Amara did not get the reply');
+console.log('5. Amara received the reply');
+await a.page.keyboard.press('/');
+await a.page.keyboard.type(subject);
+await a.page.keyboard.press('Enter');
+await a.page.waitForTimeout(1500);
+const hits = await a.page.locator('.row').count();
+if (hits < 1) fail('search found nothing');
+console.log(`6. Search for the subject returned ${hits} result(s)`);
+await browser.close();
+console.log('PASS');

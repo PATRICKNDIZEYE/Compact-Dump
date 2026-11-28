@@ -1,7 +1,8 @@
 import DOMPurify from 'dompurify';
+import { Archive, ArrowLeft, Reply, ReplyAll, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
-import type { Email } from './jmap';
-import { colorFor, displayName, initials, shortTime } from './util';
+import type { EmailAddress, Email } from './jmap';
+import { displayName, fullTime, initials } from './util';
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
@@ -20,27 +21,51 @@ function bodyOf(e: Email): { html?: string; text?: string } {
   return { text: join(e.textBody) };
 }
 
-export function Reader({ email }: { email: Email }) {
+const list = (a?: EmailAddress[] | null) => (a ?? []).map((x) => (x.name ? `${x.name} <${x.email}>` : x.email)).join(', ');
+
+interface Props {
+  email: Email;
+  onBack: () => void;
+  onReply: () => void;
+  onReplyAll: () => void;
+  onArchive?: () => void;
+  onDelete?: () => void;
+}
+
+export function Reader({ email, onBack, onReply, onReplyAll, onArchive, onDelete }: Props) {
   const body = useMemo(() => bodyOf(email), [email]);
-  const clean = useMemo(
-    () => (body.html ? DOMPurify.sanitize(body.html, { FORBID_TAGS: ['style'] }) : ''),
-    [body.html],
-  );
+  const clean = useMemo(() => (body.html ? DOMPurify.sanitize(body.html, { FORBID_TAGS: ['style'] }) : ''), [body.html]);
   const name = displayName(email.from);
   const addr = email.from?.[0]?.email ?? '';
+  const many = (email.to?.length ?? 0) + (email.cc?.length ?? 0) > 1;
+
   return (
-    <div className="rb">
-      <h1>{email.subject || '(no subject)'}</h1>
-      <div className="who">
-        <div className="av" style={{ background: colorFor(addr || name), width: 34, height: 34 }}>{initials(name)}</div>
-        <span><b>{name}</b> · {addr}</span>
-        <span className="time-r">{shortTime(email.receivedAt)}</span>
+    <article className="reader">
+      <div className="reader-bar">
+        <button className="icon-btn only-phone" onClick={onBack} aria-label="Back to list"><ArrowLeft size={18} /></button>
+        <div className="bar-group">
+          {onArchive && <button className="icon-btn" onClick={onArchive} aria-label="Archive" title="Archive (E)"><Archive size={16} /></button>}
+          {onDelete && <button className="icon-btn" onClick={onDelete} aria-label="Delete" title="Delete (#)"><Trash2 size={16} /></button>}
+        </div>
+        <div className="bar-group end">
+          <button className="text-btn strong" onClick={onReply} title="Reply (R)"><Reply size={15} /> Reply</button>
+          {many && <button className="text-btn" onClick={onReplyAll}><ReplyAll size={15} /> Reply all</button>}
+        </div>
       </div>
-      {body.html ? (
-        <div className="mail html-body" dangerouslySetInnerHTML={{ __html: clean }} />
-      ) : (
-        <div className="mail plain">{body.text}</div>
-      )}
-    </div>
+      <div className="reader-body">
+        <h2 className="reader-subject">{email.subject || '(no subject)'}</h2>
+        <div className="reader-meta">
+          <span className="avatar">{initials(name)}</span>
+          <div className="meta-txt">
+            <div className="meta-line"><b>{name}</b>{addr && name !== addr && <span className="addr">{addr}</span>}</div>
+            <div className="meta-sub">To {list(email.to) || 'undisclosed recipients'}{email.cc?.length ? ` · Cc ${list(email.cc)}` : ''}</div>
+          </div>
+          <time className="meta-time" dateTime={email.receivedAt}>{fullTime(email.receivedAt)}</time>
+        </div>
+        {body.html
+          ? <div className="mail html-body" dangerouslySetInnerHTML={{ __html: clean }} />
+          : <div className="mail plain">{body.text}</div>}
+      </div>
+    </article>
   );
 }
