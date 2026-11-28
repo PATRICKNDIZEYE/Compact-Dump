@@ -5,7 +5,7 @@ Every agent builds against this file. Change it only by agreement.
 ## Services and ports (all on 127.0.0.1)
 | Piece | Where | Port |
 |---|---|---|
-| Stalwart mail engine (Docker container `fllare-stalwart`) | `dev/stalwart/` data | HTTP and JMAP and admin **8081** (8080 is taken by VS Code), SMTP 2525→25, submission 1587→587, IMAP 1143→143 |
+| Stalwart mail engine (Docker container `fllare-stalwart`, `--restart unless-stopped`) | config in `dev/stalwart/etc`, data in `dev/stalwart/data`, logs in `dev/stalwart/log` (all bind-mounted) | HTTP and JMAP and admin **8081** (8080 is taken by VS Code), SMTP 2525→25, SMTPS 1465→465, IMAPS 1993→993 |
 | fllare-gateway (Rust, axum) | `services/gateway` | **4000** |
 | Web app (Vite + React + TS) | `apps/web` | **5173** dev server |
 

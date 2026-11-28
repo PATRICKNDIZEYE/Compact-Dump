@@ -46,3 +46,9 @@ cd apps/web && pnpm install && pnpm dev   # port 5173
 - The v0 UI was generated quickly and does not match `design/Fllare_Screens.html` or `design/Fllare_Brand_System.html`.
 - Work screen by screen: Login, then Shell, List, Reader and Compose. Compare each against the approved design at 1440px and on a phone. Get the spacing, type scale, components, empty and error states, and focus states right, and use the logo SVGs exactly.
 - Also move Stalwart's config and data onto the mounted volume.
+
+## Night 2 progress (28 Nov, founder away)
+- **UI redesign:** done and committed (759902e). Flat and serious, with no shadows or glows. Covers login, shell, reader and compose, plus the phone layout.
+- **Features added:** reply, reply-all with threading headers, search, archive and delete, and keyboard shortcuts.
+- **QA tools:** `apps/web/qa/shots.mjs` takes visual screenshots in both themes at desktop and phone sizes. `apps/web/qa/e2e.mjs` runs the full user flow in a real browser and passes.
+- **Stalwart persistence:** fixed. Config, data and logs are now bind-mounted under `dev/stalwart/`. The old container is kept stopped as `fllare-stalwart-backup-20261128`. Both e2e tests pass after the move.
