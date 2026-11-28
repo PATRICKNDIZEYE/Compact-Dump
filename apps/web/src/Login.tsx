@@ -1,5 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
 import { LoginForm } from '@/components/login-form';
+import { ResidencyMap } from '@/components/residency-map';
 import { Button } from '@/components/ui/button';
 import { JmapError, type Credentials } from './jmap';
 import { Wordmark } from './Wordmark';
@@ -20,32 +21,37 @@ function describeError(err: unknown): string {
   return err instanceof Error ? err.message : "Couldn't sign you in.";
 }
 
-/** shadcn/ui login-02 layout. */
+/** Split sign-in: identifier-first form on the left, data-residency story on the right. */
 export function Login({ onLogin, theme, onToggleTheme, notice }: Props) {
   const dark = theme === 't-dark';
   return (
-    <div className="grid min-h-svh bg-background text-foreground lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
+    <div className="grid min-h-svh bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div className="flex flex-col p-6 md:p-10">
         <div className="flex items-center justify-between">
-          <a href="/" aria-label="Fllare home" className="flex items-center">
-            <Wordmark height={22} />
-          </a>
+          <a href="/" aria-label="Fllare home" className="flex items-center"><Wordmark height={22} /></a>
           <Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
             {dark ? <Sun /> : <Moon />}
           </Button>
         </div>
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-xs">
-            <LoginForm
-              notice={notice}
-              describeError={describeError}
-              onSignIn={(email, password) => onLogin({ email, password })}
-            />
-          </div>
+        <div className="flex flex-1 items-center justify-center py-12">
+          <LoginForm
+            className="w-full max-w-sm"
+            notice={notice}
+            describeError={describeError}
+            onSignIn={(email, password) => onLogin({ email, password })}
+          />
         </div>
+        <p className="text-xs text-muted-foreground">© 2026 Fllare · Email and workplace, made in Kigali</p>
       </div>
-      <div className="relative hidden bg-muted lg:flex lg:items-center lg:justify-center">
-        <img src={dark ? '/fllare_mark_dark.svg' : '/fllare_mark_light.svg'} alt="" className="size-24 opacity-90" />
+      <div className="relative hidden flex-col justify-between border-s bg-muted/40 p-10 lg:flex">
+        <span className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Data residency</span>
+        <ResidencyMap className="mx-auto max-w-md" />
+        <div className="flex max-w-md flex-col gap-2">
+          <h2 className="text-2xl font-semibold tracking-tight">Your mail stays in Rwanda.</h2>
+          <p className="text-muted-foreground">
+            Every message, attachment and calendar is stored and processed in Fllare&apos;s Kigali region, under Rwandan law.
+          </p>
+        </div>
       </div>
     </div>
   );

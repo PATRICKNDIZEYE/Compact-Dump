@@ -14,7 +14,7 @@ for (const theme of ['t-dark', 't-light']) {
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${out}/login_${theme}_${vname}.png` });
     if (process.env.QA_LOGIN !== '0') {
-      await page.fill('#email', 'kwame@fllare.test');
+      await page.fill('#email', 'kwame@fllare.test'); await page.click('button[type=submit]'); await page.waitForSelector('#password');
       await page.fill('#password', 'fllare-dev-1');
       await page.click('button[type=submit]');
       await page.waitForTimeout(1500);

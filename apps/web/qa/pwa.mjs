@@ -9,7 +9,7 @@ const man = await page.request.get(BASE + '/manifest.webmanifest');
 if (!man.ok()) fail('manifest ' + man.status());
 console.log('1. Manifest served:', man.headers()['content-type']);
 await page.goto(BASE + '/');
-await page.fill('#email', 'kwame@fllare.test'); await page.fill('#password', 'fllare-dev-1');
+await page.fill('#email', 'kwame@fllare.test'); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
 await page.click('button[type=submit]'); await page.waitForSelector('.list-head h1');
 const reg = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.scriptURL; });
 if (!reg?.endsWith('/sw.js')) fail('service worker not active: ' + reg);

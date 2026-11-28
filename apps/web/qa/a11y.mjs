@@ -16,7 +16,7 @@ for (const theme of ['t-light', 't-dark']) {
   const page = await ctx.newPage();
   await page.goto(BASE + '/'); await page.waitForTimeout(400);
   await audit(page, `${theme} login`);
-  await page.fill('#email', 'kwame@fllare.test'); await page.fill('#password', 'fllare-dev-1');
+  await page.fill('#email', 'kwame@fllare.test'); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
   await page.click('button[type=submit]'); await page.waitForSelector('.list-head h1'); await page.waitForTimeout(800);
   await audit(page, `${theme} inbox`);
   await page.locator('.row').first().click(); await page.waitForTimeout(800);
@@ -36,7 +36,7 @@ for (const theme of ['t-light', 't-dark']) {
   const actx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await actx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
   const ap = await actx.newPage();
-  await ap.goto(BASE + '/'); await ap.fill('#email', 'amara@fllare.test'); await ap.fill('#password', 'fllare-dev-1');
+  await ap.goto(BASE + '/'); await ap.fill('#email', 'amara@fllare.test'); await ap.click('button[type=submit]'); await ap.waitForSelector('#password'); await ap.fill('#password', 'fllare-dev-1');
   await ap.click('button[type=submit]'); await ap.waitForSelector('.list-head h1');
   await ap.click('.folder:has-text("Workspace")'); await ap.waitForSelector('.people tbody tr');
   await audit(ap, `${theme} admin people`);

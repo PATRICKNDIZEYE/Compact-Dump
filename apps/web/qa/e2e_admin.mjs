@@ -7,7 +7,7 @@ async function login(user, pw = 'fllare-dev-1') {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(BASE + '/');
-  await page.fill('#email', user); await page.fill('#password', pw);
+  await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', pw);
   await page.click('button[type=submit]');
   await page.waitForSelector('.list-head h1', { timeout: 15000 });
   return page;

@@ -5,7 +5,7 @@ const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Africa/Kigali' });
 const p = await ctx.newPage();
 await p.goto('http://127.0.0.1:4000/');
-await p.fill('#email', 'kwame@fllare.test'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
+await p.fill('#email', 'kwame@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
 await p.waitForSelector('.list-head h1');
 await p.click('.folder:has-text("Calendar")');
 await p.waitForSelector('.cal-day-head');
