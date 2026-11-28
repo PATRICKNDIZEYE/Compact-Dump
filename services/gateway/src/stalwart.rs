@@ -150,12 +150,161 @@ impl Stalwart<'_> {
         let err = resp.pointer("/notCreated/u");
         let kind = err.and_then(|e| e.get("type")).and_then(Value::as_str).unwrap_or("unknown");
         let desc = err.and_then(|e| e.get("description")).and_then(Value::as_str).unwrap_or("");
-        Err(if kind == "alreadyExists" || desc.contains("exist") {
+        // Stalwart v1.2 reports a duplicate address as `primaryKeyViolation`.
+        Err(if kind == "alreadyExists" || kind == "primaryKeyViolation" || desc.contains("exist") {
             ApiError::new(axum::http::StatusCode::CONFLICT, "conflict", "account already exists")
         } else {
             ApiError::upstream(format!("Stalwart refused account: {kind} {desc}"))
         })
     }
+
+    /// Every user account with quota details (for the workspace admin API).
+    pub async fn list_managed(&self) -> Result<Vec<ManagedAccount>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:Account/query", {}, "q"],
+                ["x:Account/get", {
+                    "#ids": {"resultOf": "q", "name": "x:Account/query", "path": "/ids"},
+                    "properties": MANAGED_PROPS
+                }, "g"]
+            ]))
+            .await?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array);
+        Ok(list.map(|l| l.iter().filter_map(parse_managed).collect()).unwrap_or_default())
+    }
+
+    /// One account by id, or `None` if Stalwart does not know it.
+    pub async fn get_managed(&self, id: &str) -> Result<Option<ManagedAccount>, ApiError> {
+        let r = self
+            .call(json!([["x:Account/get", {"ids": [id], "properties": MANAGED_PROPS}, "g"]]))
+            .await?;
+        Ok(r.first()
+            .and_then(|m| m.pointer("/1/list/0"))
+            .and_then(parse_managed))
+    }
+
+    /// Replace the password of account `id`. The patch targets the existing
+    /// `Password` credential, so other credentials (app passwords) survive.
+    pub async fn set_password(&self, id: &str, password: &str) -> Result<(), ApiError> {
+        let r = self
+            .call(json!([["x:Account/get", {"ids": [id], "properties": ["credentials"]}, "g"]]))
+            .await?;
+        let creds = r
+            .first()
+            .and_then(|m| m.pointer("/1/list/0"))
+            .ok_or_else(|| ApiError::new(axum::http::StatusCode::NOT_FOUND, "not_found", "no such user"))?
+            .get("credentials")
+            .and_then(Value::as_object);
+        let key = creds.and_then(|c| {
+            c.iter()
+                .find(|(_, v)| v.get("@type").and_then(Value::as_str) == Some("Password"))
+                .map(|(k, _)| k.clone())
+        });
+        let patch = match key {
+            Some(k) => json!({ format!("credentials/{k}/secret"): password }),
+            None => json!({"credentials": {"0": {"@type": "Password", "secret": password}}}),
+        };
+        let r = self
+            .call(json!([["x:Account/set", {"update": {id: patch}}, "u"]]))
+            .await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if resp.pointer(&format!("/updated/{id}")).is_some() {
+            return Ok(());
+        }
+        let kind = resp
+            .pointer(&format!("/notUpdated/{id}/type"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        Err(ApiError::upstream(format!("Stalwart refused password change: {kind}")))
+    }
+
+    /// Destroy account `id`.
+    pub async fn delete_account(&self, id: &str) -> Result<(), ApiError> {
+        let r = self
+            .call(json!([["x:Account/set", {"destroy": [id]}, "d"]]))
+            .await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        let destroyed = resp
+            .get("destroyed")
+            .and_then(Value::as_array)
+            .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(id)));
+        if destroyed {
+            return Ok(());
+        }
+        let kind = resp
+            .pointer(&format!("/notDestroyed/{id}/type"))
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
+        Err(if kind == "notFound" {
+            ApiError::new(axum::http::StatusCode::NOT_FOUND, "not_found", "no such user")
+        } else {
+            ApiError::upstream(format!("Stalwart refused delete: {kind}"))
+        })
+    }
+
+    /// The DNS zone Stalwart recommends for `domain` (the server-set
+    /// `dnsZoneFile` property of `x:Domain`, which includes the DKIM public
+    /// keys). `None` if the domain is unknown.
+    pub async fn domain_zone(&self, domain: &str) -> Result<Option<String>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:Domain/query", {"filter": {"name": domain}}, "q"],
+                ["x:Domain/get", {
+                    "#ids": {"resultOf": "q", "name": "x:Domain/query", "path": "/ids"},
+                    "properties": ["name", "dnsZoneFile"]
+                }, "g"]
+            ]))
+            .await?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array);
+        Ok(list
+            .and_then(|l| {
+                l.iter().find(|d| {
+                    d.get("name").and_then(Value::as_str).is_some_and(|n| n.eq_ignore_ascii_case(domain))
+                })
+            })
+            .and_then(|d| d.get("dnsZoneFile"))
+            .and_then(Value::as_str)
+            .map(str::to_string))
+    }
+}
+
+const MANAGED_PROPS: [&str; 7] = ["name", "emailAddress", "description", "usedDiskQuota", "quotas", "roles", "@type"];
+
+/// An account as the workspace admin API sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManagedAccount {
+    pub id: String,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub used_bytes: Option<u64>,
+    pub quota_bytes: Option<u64>,
+    /// Stalwart role is something other than a plain `User` (e.g. `Admin`).
+    pub privileged: bool,
+}
+
+fn parse_managed(v: &Value) -> Option<ManagedAccount> {
+    // Only individual users; groups and lists are not managed here.
+    if v.get("@type").and_then(Value::as_str).is_some_and(|t| t != "User") {
+        return None;
+    }
+    let id = v.get("id")?.as_str()?.to_string();
+    let email = v.get("emailAddress").and_then(Value::as_str)?.to_ascii_lowercase();
+    let role = v.pointer("/roles/@type").and_then(Value::as_str).unwrap_or("User");
+    Some(ManagedAccount {
+        id,
+        email,
+        display_name: v
+            .get("description")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string),
+        used_bytes: v.get("usedDiskQuota").and_then(Value::as_u64),
+        quota_bytes: v
+            .pointer("/quotas/maxDiskQuota")
+            .and_then(Value::as_u64)
+            .filter(|q| *q > 0),
+        privileged: role != "User",
+    })
 }
 
 fn parse_account(v: &Value) -> Option<Account> {
@@ -188,5 +337,19 @@ mod tests {
         let v = json!({"id":"c","name":"amara","emailAddress":"amara@fllare.test"});
         let a = parse_account(&v).unwrap();
         assert_eq!(a.email, "amara@fllare.test");
+    }
+
+    #[test]
+    fn parses_managed_account() {
+        let v = json!({"id":"c","name":"amara","emailAddress":"Amara@fllare.test","description":"Amara",
+            "usedDiskQuota":20549,"quotas":{"maxDiskQuota":1000000},"roles":{"@type":"User"},"@type":"User"});
+        let a = parse_managed(&v).unwrap();
+        assert_eq!(a.email, "amara@fllare.test");
+        assert_eq!((a.used_bytes, a.quota_bytes, a.privileged), (Some(20549), Some(1000000), false));
+        let admin = json!({"id":"b","emailAddress":"admin@fllare.test","quotas":{},"roles":{"@type":"Admin"}});
+        let a = parse_managed(&admin).unwrap();
+        assert!(a.privileged);
+        assert_eq!(a.quota_bytes, None);
+        assert!(parse_managed(&json!({"id":"g","emailAddress":"team@x","@type":"Group"})).is_none());
     }
 }

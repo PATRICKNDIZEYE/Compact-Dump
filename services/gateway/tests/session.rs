@@ -44,6 +44,8 @@ fn cfg(upstream: &str, cookie_secure: bool) -> Config {
         web_dist: std::env::temp_dir().join("fllare-no-such-dist"),
         bind: "127.0.0.1:0".into(),
         cookie_secure,
+        org_admins: Vec::new(),
+        audit_log: std::env::temp_dir().join("fllare-test-audit.log"),
     }
 }
 

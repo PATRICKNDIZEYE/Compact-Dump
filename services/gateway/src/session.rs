@@ -120,6 +120,16 @@ impl SessionStore {
         self.map().remove(id);
     }
 
+    /// Drop every session of `email` (case-insensitive), e.g. after an admin
+    /// resets that user's password or deletes the account. Returns how many
+    /// were removed.
+    pub fn remove_by_email(&self, email: &str) -> usize {
+        let mut map = self.map();
+        let before = map.len();
+        map.retain(|_, s| !s.creds.email.eq_ignore_ascii_case(email));
+        before - map.len()
+    }
+
     /// Drop every expired session. Returns how many were removed.
     pub fn purge_expired(&self) -> usize {
         let now = self.clock.now();

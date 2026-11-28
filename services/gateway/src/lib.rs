@@ -1,6 +1,9 @@
 pub mod accounts;
+pub mod admin;
+pub mod audit;
 pub mod auth;
 pub mod config;
+pub mod dns;
 pub mod error;
 pub mod middleware;
 pub mod proxy;
@@ -10,7 +13,7 @@ pub mod stalwart;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{extract::State, middleware::from_fn, routing::any, routing::get, routing::post, Json, Router};
+use axum::{extract::State, middleware::from_fn, routing::any, routing::delete, routing::get, routing::post, Json, Router};
 use serde_json::{json, Value};
 use tower_http::{
     cors::CorsLayer,
@@ -87,6 +90,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/session", get(auth::current))
         .route("/api/v1/auth/logout", post(auth::logout))
+        .route("/api/v1/admin/me", get(admin::me))
+        .route("/api/v1/admin/users", get(admin::list_users).post(admin::create_user))
+        .route("/api/v1/admin/users/{id}", delete(admin::delete_user))
+        .route("/api/v1/admin/users/{id}/reset-password", post(admin::reset_password))
+        .route("/api/v1/admin/dns", get(admin::dns_records))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
 

@@ -10,6 +10,10 @@ pub struct Config {
     pub bind: String,
     /// Add `Secure` to the session cookie (`FLLARE_COOKIE_SECURE=1`).
     pub cookie_secure: bool,
+    /// Lower-cased emails of workspace admins (`FLLARE_ORG_ADMINS`).
+    pub org_admins: Vec<String>,
+    /// Append-only audit trail (`FLLARE_AUDIT_LOG`, default `dev/audit.log`).
+    pub audit_log: PathBuf,
 }
 
 impl Config {
@@ -24,8 +28,17 @@ impl Config {
             web_dist: get("FLLARE_WEB_DIST").map(PathBuf::from).unwrap_or_else(default_dist),
             bind: get("FLLARE_GATEWAY_BIND").unwrap_or_else(|| "127.0.0.1:4000".into()),
             cookie_secure: get("FLLARE_COOKIE_SECURE").is_some_and(|v| v == "1"),
+            org_admins: get("FLLARE_ORG_ADMINS").map(|v| parse_admins(&v)).unwrap_or_default(),
+            audit_log: get("FLLARE_AUDIT_LOG")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../dev/audit.log")),
         }
     }
+}
+
+/// Split a comma-separated admin list, trimming and lower-casing entries.
+pub fn parse_admins(raw: &str) -> Vec<String> {
+    raw.split(',').map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect()
 }
 
 fn default_dist() -> PathBuf {

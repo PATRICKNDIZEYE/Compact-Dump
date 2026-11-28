@@ -1,0 +1,342 @@
+//! Workspace admin API (`/api/v1/admin/*`), see CONTRACT.md.
+//!
+//! Authorisation: a valid cookie session (401 otherwise), the CSRF header on
+//! non-GET requests, and an email listed in `FLLARE_ORG_ADMINS` (403
+//! `not_admin` otherwise). An admin manages only plain user accounts on the
+//! domain of their own address; accounts with a privileged Stalwart role
+//! (such as the server `admin`) are invisible here, so they cannot be reset
+//! or deleted through this API. Accounts outside the scope answer 404, the
+//! same as accounts that do not exist.
+
+use axum::{
+    body::Bytes,
+    extract::{Path, State},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
+use rand::{rngs::OsRng, seq::SliceRandom};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use zeroize::Zeroizing;
+
+use crate::{
+    audit,
+    auth::{csrf_rejected, session_expired},
+    dns,
+    error::ApiError,
+    session,
+    stalwart::{ManagedAccount, Stalwart},
+    AppState,
+};
+
+pub const CONFIRM_HEADER: &str = "x-fllare-confirm";
+/// Unambiguous characters: no `0 O 1 l I`.
+pub const TEMP_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+pub const TEMP_LEN: usize = 20;
+
+/// A temporary password: `TEMP_LEN` characters drawn uniformly from
+/// `TEMP_ALPHABET` with the OS CSPRNG (about 116 bits).
+pub fn temp_password() -> Zeroizing<String> {
+    let mut rng = OsRng;
+    Zeroizing::new(
+        (0..TEMP_LEN)
+            .map(|_| *TEMP_ALPHABET.choose(&mut rng).expect("alphabet is not empty") as char)
+            .collect(),
+    )
+}
+
+/// `a-z 0-9 . _ -`, 1 to 64 characters, no leading or trailing dot.
+pub fn valid_local_part(s: &str) -> bool {
+    (1..=64).contains(&s.len())
+        && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
+        && !s.starts_with('.')
+        && !s.ends_with('.')
+}
+
+/// The signed-in admin making the request.
+struct Admin {
+    email: String,
+    domain: String,
+}
+
+fn not_admin() -> ApiError {
+    ApiError::new(StatusCode::FORBIDDEN, "not_admin", "workspace admins only")
+}
+
+fn not_found() -> ApiError {
+    ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such user")
+}
+
+fn domain_of(email: &str) -> &str {
+    email.rsplit_once('@').map_or("", |(_, d)| d)
+}
+
+/// Lower-cased email of the cookie session, or 401.
+fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String, ApiError> {
+    let id = session::cookie_from_headers(headers).ok_or_else(|| ApiError::unauthorized("not signed in"))?;
+    let creds = state.sessions.get(id).ok_or_else(session_expired)?;
+    Ok(creds.email.trim().to_ascii_lowercase())
+}
+
+fn is_admin(state: &AppState, email: &str) -> bool {
+    !domain_of(email).is_empty() && state.config.org_admins.iter().any(|a| a == email)
+}
+
+fn require_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<Admin, ApiError> {
+    let email = signed_in(state, headers)?;
+    if !session::csrf_ok(method, headers) {
+        return Err(csrf_rejected());
+    }
+    if !is_admin(state, &email) {
+        return Err(not_admin());
+    }
+    let domain = domain_of(&email).to_string();
+    Ok(Admin { email, domain })
+}
+
+fn stalwart(state: &AppState) -> Stalwart<'_> {
+    Stalwart { http: &state.http, config: &state.config }
+}
+
+/// Plain user on the admin's domain, and not the gateway's own Stalwart
+/// admin login.
+fn in_scope(state: &AppState, admin: &Admin, a: &ManagedAccount) -> bool {
+    let local = a.email.rsplit_once('@').map_or("", |(l, _)| l);
+    domain_of(&a.email) == admin.domain
+        && !a.privileged
+        && !a.email.eq_ignore_ascii_case(&state.config.admin_user)
+        && !local.eq_ignore_ascii_case(&state.config.admin_user)
+}
+
+async fn scoped_account(state: &AppState, admin: &Admin, id: &str) -> Result<ManagedAccount, ApiError> {
+    match stalwart(state).get_managed(id).await? {
+        Some(a) if in_scope(state, admin, &a) => Ok(a),
+        _ => Err(not_found()),
+    }
+}
+
+fn user_json(a: &ManagedAccount) -> Value {
+    let local = a.email.rsplit_once('@').map_or(a.email.as_str(), |(l, _)| l);
+    let mut v = json!({
+        "id": a.id,
+        "email": a.email,
+        "name": a.display_name.as_deref().unwrap_or(local),
+    });
+    if let Some(u) = a.used_bytes {
+        v["usedBytes"] = json!(u);
+    }
+    if let Some(q) = a.quota_bytes {
+        v["quotaBytes"] = json!(q);
+    }
+    v
+}
+
+/// JSON body that must never be cached (it carries a temporary password).
+fn no_store(status: StatusCode, body: Value) -> Response {
+    let mut resp = (status, Json(body)).into_response();
+    resp.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    resp
+}
+
+fn audit(state: &AppState, admin: &Admin, action: &str, target: &str, result: Result<(), &ApiError>) {
+    let outcome = match result {
+        Ok(()) => "ok",
+        Err(e) => e.code,
+    };
+    audit::record(&state.config.audit_log, &admin.email, action, target, outcome);
+}
+
+/// `GET /api/v1/admin/me`
+pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let email = signed_in(&state, &headers)?;
+    Ok(Json(json!({"isAdmin": is_admin(&state, &email), "domain": domain_of(&email)})))
+}
+
+/// `GET /api/v1/admin/users`
+pub async fn list_users(
+    State(state): State<AppState>,
+    method: Method,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let mut users: Vec<ManagedAccount> = stalwart(&state)
+        .list_managed()
+        .await?
+        .into_iter()
+        .filter(|a| in_scope(&state, &admin, a))
+        .collect();
+    users.sort_by(|a, b| a.email.cmp(&b.email));
+    Ok(Json(Value::Array(users.iter().map(user_json).collect())))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateBody {
+    local_part: String,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// `POST /api/v1/admin/users`
+pub async fn create_user(
+    State(state): State<AppState>,
+    method: Method,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let CreateBody { local_part, name } = serde_json::from_slice(&body)
+        .map_err(|_| ApiError::bad_request("expected {\"localPart\",\"name\"}"))?;
+    let target = format!("{local_part}@{}", admin.domain);
+    let result = create_inner(&state, &admin, &local_part, name.as_deref().map(str::trim)).await;
+    audit(&state, &admin, "user.create", &target, result.as_ref().map(|_| ()));
+    let (account, password) = result?;
+    Ok(no_store(
+        StatusCode::CREATED,
+        json!({"user": user_json(&account), "tempPassword": password.as_str()}),
+    ))
+}
+
+async fn create_inner(
+    state: &AppState,
+    admin: &Admin,
+    local_part: &str,
+    name: Option<&str>,
+) -> Result<(ManagedAccount, Zeroizing<String>), ApiError> {
+    if !valid_local_part(local_part) {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_local_part",
+            "use 1-64 characters from a-z 0-9 . _ - with no leading or trailing dot",
+        ));
+    }
+    if name.is_some_and(|n| n.chars().count() > 128) {
+        return Err(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_name", "name is too long"));
+    }
+    let email = format!("{local_part}@{}", admin.domain);
+    let conflict = || ApiError::new(StatusCode::CONFLICT, "already_exists", "that address is already taken");
+    let sw = stalwart(state);
+    if sw.list_managed().await?.iter().any(|a| a.email == email) {
+        return Err(conflict());
+    }
+    let password = temp_password();
+    let created = sw.create_account(&email, &password, name).await.map_err(|e| {
+        if e.status == StatusCode::CONFLICT {
+            conflict()
+        } else {
+            e
+        }
+    })?;
+    let account = ManagedAccount {
+        id: created.id,
+        email,
+        display_name: name.filter(|n| !n.is_empty()).map(str::to_string),
+        used_bytes: None,
+        quota_bytes: None,
+        privileged: false,
+    };
+    Ok((account, password))
+}
+
+/// `POST /api/v1/admin/users/{id}/reset-password`
+pub async fn reset_password(
+    State(state): State<AppState>,
+    method: Method,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Response, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let result = async {
+        let account = scoped_account(&state, &admin, &id).await?;
+        let password = temp_password();
+        stalwart(&state).set_password(&account.id, &password).await?;
+        // Sessions holding the old password would only fail upstream now.
+        state.sessions.remove_by_email(&account.email);
+        Ok::<_, ApiError>((account, password))
+    }
+    .await;
+    let target = result.as_ref().map_or(id.clone(), |(a, _)| a.email.clone());
+    audit(&state, &admin, "user.reset_password", &target, result.as_ref().map(|_| ()));
+    let (_, password) = result?;
+    Ok(no_store(StatusCode::OK, json!({"tempPassword": password.as_str()})))
+}
+
+/// `DELETE /api/v1/admin/users/{id}`
+pub async fn delete_user(
+    State(state): State<AppState>,
+    method: Method,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let confirm = headers
+        .get(CONFIRM_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.trim().to_ascii_lowercase());
+    let mut target = id.clone();
+    let result = async {
+        let account = scoped_account(&state, &admin, &id).await?;
+        target = account.email.clone();
+        if account.email == admin.email {
+            return Err(ApiError::new(StatusCode::BAD_REQUEST, "cannot_delete_self", "you cannot delete your own account"));
+        }
+        if confirm.as_deref() != Some(account.email.as_str()) {
+            return Err(ApiError::new(
+                StatusCode::BAD_REQUEST,
+                "confirm_mismatch",
+                "x-fllare-confirm must be the user's email address",
+            ));
+        }
+        stalwart(&state).delete_account(&account.id).await?;
+        state.sessions.remove_by_email(&account.email);
+        Ok(())
+    }
+    .await;
+    audit(&state, &admin, "user.delete", &target, result.as_ref().copied());
+    result.map(|()| StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/v1/admin/dns`
+pub async fn dns_records(
+    State(state): State<AppState>,
+    method: Method,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let zone = stalwart(&state)
+        .domain_zone(&admin.domain)
+        .await?
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "unknown_domain", "Stalwart does not know this domain"))?;
+    let mut records = dns::wanted_records(&zone, &admin.domain);
+    dns::check_all(&mut records).await;
+    Ok(Json(json!({"domain": admin.domain, "records": records})))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn temp_passwords_use_the_alphabet() {
+        for _ in 0..200 {
+            let p = temp_password();
+            assert_eq!(p.len(), TEMP_LEN);
+            assert!(p.bytes().all(|b| TEMP_ALPHABET.contains(&b)), "{}", p.as_str());
+        }
+        for bad in b"0O1lI" {
+            assert!(!TEMP_ALPHABET.contains(bad));
+        }
+        assert_ne!(temp_password().as_str(), temp_password().as_str());
+    }
+
+    #[test]
+    fn local_part_rules() {
+        for ok in ["a", "qa-temp-1", "first.last", "x_y", &"a".repeat(64)] {
+            assert!(valid_local_part(ok), "{ok}");
+        }
+        for bad in ["", ".a", "a.", "A", "a b", "a@b", "é", &"a".repeat(65), "a+b"] {
+            assert!(!valid_local_part(bad), "{bad}");
+        }
+    }
+}
