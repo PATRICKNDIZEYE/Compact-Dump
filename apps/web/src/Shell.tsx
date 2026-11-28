@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { Admin } from './Admin';
 import { admin } from './adminApi';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
-import { parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
+import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { Reader } from './Reader';
 import { Settings } from './Settings';
 import { displayName, folderLabel, initials, quoteBody, replySubject, shortTime } from './util';
@@ -119,7 +119,19 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   }, [emails]);
 
   // Refresh suggestions whenever a composer opens, so new correspondents show up.
-  useEffect(() => { if (compose) client.contacts().then(setContacts).catch(() => undefined); }, [client, compose !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!compose) return;
+    // Frequent correspondents first, then colleagues from the company directory.
+    Promise.all([
+      client.contacts().catch(() => []),
+      fetch('/api/v1/directory', { headers: authHeaders() }).then((r) => (r.ok ? (r.json() as Promise<{ name: string; email: string }[]>) : [])).catch(() => []),
+    ]).then(([recent, dir]) => {
+      const me = (identity?.email ?? client.session.username).toLowerCase();
+      const seen = new Set<string>();
+      const merged = [...recent, ...dir].filter((c) => { const k = c.email.toLowerCase(); if (k === me || seen.has(k)) return false; seen.add(k); return true; });
+      setContacts(merged);
+    });
+  }, [client, compose !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void refresh();
