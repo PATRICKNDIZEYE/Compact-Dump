@@ -79,3 +79,21 @@ cd apps/web && pnpm install && pnpm dev   # port 5173
   - The lockout keys on the socket IP, so production behind a proxy needs a trusted-proxy setting.
   - Org admins come from an env list; Stalwart roles will replace it later.
 - **Commits:** a policy hook blocked long multi-line commit messages, so some commits have short one-line messages without the co-author trailer.
+
+### End of night 2 (≈ 04:45 Kigali)
+- **Also added:**
+  - Recipient autocomplete: frequent correspondents first, then the company directory.
+  - Forward (`f`), carrying the original attachments.
+  - Unread count in the tab title, and opt-in desktop notifications.
+  - Calendar v1: week and day views, create, edit and delete, side-by-side overlaps, correct time zones, a current-time line.
+  - Lazy-loaded screens: initial JS 102 KB gzip.
+- **Packaging:** `deploy/` has a Dockerfile (172 MB, non-root, health check), docker-compose and a production checklist.
+- **One-command test:** `./scripts/test_all.sh`. **13 of 13 groups pass**: Rust tests and clippy, web unit tests and build, JMAP send and receive, browser e2e for mail, settings, admin, calendar, notifications, paging and the PWA, and the WCAG 2.2 AA audit.
+- **Showcase:** real screenshots of every screen are in `../Fllare_Design/Product_v0.2/index.html`.
+- **Demo data:** Kwame has 70 seeded conversations and a week of meetings. Re-seed with `scripts/seed_inbox.py` and `scripts/seed_calendar.py`.
+- **Suggested next steps:**
+  1. Calendar invitations: attendees and iTIP emails.
+  2. Contacts and Files apps; Stalwart already supports both.
+  3. Persist sessions in Redis or Valkey so restarts don't sign people out.
+  4. Mobile money billing.
+  5. Deploy a staging stack in Kigali.
