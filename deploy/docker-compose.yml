@@ -1,0 +1,50 @@
+# Fllare production stack: Stalwart mail engine + Fllare gateway.
+# Run from the repo root:  docker compose -f deploy/docker-compose.yml up -d --build
+# Put a TLS-terminating reverse proxy (see deploy/README.md) in front of the gateway.
+name: fllare
+
+services:
+  stalwart:
+    image: stalwartlabs/stalwart:v1.2.1
+    restart: unless-stopped
+    command: ["--config", "/etc/stalwart/config.json"]
+    volumes:
+      - stalwart-etc:/etc/stalwart
+      - stalwart-data:/var/lib/stalwart
+      - stalwart-log:/var/log/stalwart
+    ports:
+      - "25:25"     # SMTP (inbound from the internet)
+      - "465:465"   # SMTP submission over TLS
+      - "993:993"   # IMAP over TLS
+      # HTTP (JMAP + admin) is never public. Loopback only, for the first-run
+      # wizard and admin work over an SSH tunnel. The gateway reaches it on
+      # the internal network as http://stalwart:8080.
+      - "127.0.0.1:8080:8080"
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: fllare-gateway:latest
+    restart: unless-stopped
+    depends_on:
+      - stalwart
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      STALWART_URL: http://stalwart:8080
+      FLLARE_COOKIE_SECURE: "1"
+      FLLARE_GATEWAY_BIND: 0.0.0.0:4000
+    volumes:
+      - gateway-data:/app/data   # audit log
+    ports:
+      # Loopback only: the reverse proxy on the host terminates TLS and
+      # forwards to 127.0.0.1:4000.
+      - "127.0.0.1:4000:4000"
+
+volumes:
+  stalwart-etc:
+  stalwart-data:
+  stalwart-log:
+  gateway-data:

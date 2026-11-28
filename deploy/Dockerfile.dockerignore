@@ -1,0 +1,12 @@
+**/target
+**/node_modules
+**/dist
+.git
+dev
+design
+deploy/.env
+**/.env
+**/*.log
+apps/web/qa
+apps/web/test-results
+apps/web/playwright-report
