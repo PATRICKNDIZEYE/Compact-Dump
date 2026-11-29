@@ -101,12 +101,18 @@ export async function uploadFile(client: JmapClient, parentId: string | null, fi
   const mediaType = file.type || blob.type || "application/octet-stream"
   for (let i = 1; i <= 50; i++) {
     const name = i === 1 ? file.name : numbered(file.name, i)
-    const res = await set(client, { create: { f: { "@type": "File", name, parentId, blobId: blob.blobId, mediaType } } })
+    // Read the node back in the same request: the server stores its own copy of the blob.
+    const r = await client.call([
+      ["FileNode/set", { accountId: client.accountId, create: { f: { "@type": "File", name, parentId, blobId: blob.blobId, mediaType } } }, "s"],
+      ["FileNode/get", { accountId: client.accountId, ids: ["#f"], properties: PROPS }, "g"],
+    ], USING)
+    const res = getResponse<SetResult>(r, "s")
     const bad = res.notCreated?.f
     if (bad?.type === "alreadyExists") continue
     if (bad) throw new JmapError(message(bad, name))
     const c = res.created?.f
-    return { id: c?.id ?? "", parentId, "@type": "File", name, size: c?.size ?? blob.size, modified: c?.modified, blobId: blob.blobId, mediaType }
+    const node = getResponse<{ list: FileNode[] }>(r, "g").list[0]
+    return node ?? { id: c?.id ?? "", parentId, "@type": "File", name, size: c?.size ?? blob.size, modified: c?.modified, blobId: blob.blobId, mediaType }
   }
   throw new JmapError(`Too many files named “${file.name}”.`)
 }
