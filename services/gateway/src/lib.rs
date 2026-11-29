@@ -40,7 +40,12 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(config: Config) -> Result<Self, reqwest::Error> {
-        Self::with_limiter(config, AuthLimiter::new(Arc::new(SystemClock)))
+        // FLLARE_AUTH_MAX_FAILURES raises the per-IP sign-in failure limit (dev and test runs only;
+        // production keeps the default of 10 in 10 minutes).
+        let max = std::env::var("FLLARE_AUTH_MAX_FAILURES").ok().and_then(|v| v.parse().ok())
+            .unwrap_or(ratelimit::DEFAULT_MAX_FAILURES);
+        let limiter = AuthLimiter::with_policy(Arc::new(SystemClock), max, ratelimit::DEFAULT_WINDOW, ratelimit::DEFAULT_LOCKOUT);
+        Self::with_limiter(config, limiter)
     }
 
     /// Build with a custom limiter (tests inject a manual clock this way).

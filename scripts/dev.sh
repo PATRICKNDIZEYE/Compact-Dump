@@ -31,4 +31,6 @@ if curl -s -o /dev/null http://127.0.0.1:4000/health; then
 fi
 
 echo "==> Gateway on http://127.0.0.1:4000 (Ctrl-C to stop)"
+# The e2e suite makes deliberate failed sign-ins; a higher local limit keeps runs from locking 127.0.0.1 out.
+export FLLARE_AUTH_MAX_FAILURES="${FLLARE_AUTH_MAX_FAILURES:-200}"
 exec cargo run -p fllare-gateway

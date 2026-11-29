@@ -6,7 +6,7 @@ const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 async function login(user) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/');
+  await page.goto(BASE + '/#/mail');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
   await page.click('button[type=submit]'); await page.waitForSelector('.mail-list-head h1');
   return page;

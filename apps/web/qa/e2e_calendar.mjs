@@ -4,10 +4,10 @@ const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Africa/Kigali' });
 const p = await ctx.newPage();
-await p.goto('http://127.0.0.1:4000/');
+await p.goto('http://127.0.0.1:4000/#/mail');
 await p.fill('#email', 'kwame@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
 await p.waitForSelector('.mail-list-head h1');
-await p.click('.nav-item:has-text("Calendar")');
+await p.click('nav[aria-label=Apps] button[aria-label="Calendar"]');
 await p.waitForSelector('.cal-day-head');
 const stamp = Date.now().toString().slice(-5);
 const today = new Date(); const pad = (n) => String(n).padStart(2, '0');
@@ -27,7 +27,7 @@ await p.waitForSelector(`.ev:has-text("${t1}")`, { timeout: 8000 }).catch(() => 
 const txt = await p.textContent(`.ev:has-text("${t1}")`);
 if (!txt.includes('10:00–11:30')) fail('wrong time label: ' + txt);
 console.log('1. Created event shows at 10:00–11:30 with location');
-await p.reload(); await p.waitForSelector('.mail-list-head h1'); await p.click('.nav-item:has-text("Calendar")');
+await p.reload(); if (!(await p.evaluate(() => location.hash)).includes('calendar')) fail('reload left calendar');
 await p.waitForSelector(`.ev:has-text("${t1}")`, { timeout: 8000 }).catch(() => fail('event did not persist'));
 console.log('2. Event persists after reload (saved in Stalwart)');
 await create(t2, '11:00', '12:00');
@@ -40,7 +40,7 @@ await p.fill('#ev-title', `${t2} (moved)`); await p.fill('#ev-from', '14:00'); a
 await p.click('.event-dialog .send-btn');
 await p.waitForSelector(`.ev:has-text("${t2} (moved)")`, { timeout: 8000 }).catch(() => fail('edit not applied'));
 const w = (await p.locator(`.ev:has-text("${t1}")`).boundingBox()).width;
-if (w < 120) fail('first event did not widen after the overlap moved away');
+if (w < 120) { await p.screenshot({ path: '/tmp/fllare_qa/cal_fail.png' }); fail('first event did not widen after the overlap moved away: ' + w); }
 console.log('4. Editing moves the event and the layout updates');
 for (const t of [t1, `${t2} (moved)`]) {
   await p.click(`.ev:has-text("${t}")`);

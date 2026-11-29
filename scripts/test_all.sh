@@ -28,6 +28,8 @@ step "e2e: mail flow"                 node apps/web/qa/e2e.mjs
 step "e2e: settings + auto-reply"     node apps/web/qa/e2e_settings.mjs
 step "e2e: workspace admin"           node apps/web/qa/e2e_admin.mjs
 step "e2e: calendar"                  node apps/web/qa/e2e_calendar.mjs
+step "e2e: contacts"                  node apps/web/qa/e2e_contacts.mjs
+step "e2e: files"                     node apps/web/qa/e2e_files.mjs
 step "e2e: notifications"             bash -c 'cd apps/web && node qa/notify.mjs'
 step "e2e: paging"                    node apps/web/qa/paging.mjs
 step "e2e: installable PWA"           node apps/web/qa/pwa.mjs

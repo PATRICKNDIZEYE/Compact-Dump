@@ -6,6 +6,11 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { MailDisplay } from '@/mail/MailDisplay';
 import { MailList } from '@/mail/MailList';
 import { MailNav } from '@/mail/MailNav';
+import { HomeApp } from '@/apps/home/HomeApp';
+import { APPS, AppRail, type AppId } from '@/workspace/AppRail';
+import { CommandPalette, type Action } from '@/workspace/CommandPalette';
+import { Button } from '@/components/ui/button';
+import { Building2 } from 'lucide-react';
 import { admin } from './adminApi';
 import { Compose, type ComposeInit, type Uploaded } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
@@ -34,6 +39,8 @@ interface Props {
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
 const Calendar = lazy(() => import('./Calendar').then((m) => ({ default: m.Calendar })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
+const ContactsApp = lazy(() => import('./apps/contacts/ContactsApp').then((m) => ({ default: m.ContactsApp })));
+const FilesApp = lazy(() => import('./apps/files/FilesApp').then((m) => ({ default: m.FilesApp })));
 
 const POLL_MS = 15000;          // fallback when push is unavailable
 const POLL_WITH_PUSH_MS = 120000; // safety net when push is live
@@ -73,7 +80,20 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
-  const [view, setView] = useState<'mail' | 'calendar' | 'admin'>('mail');
+  // Hash routing (#/mail, #/calendar …): deep links, back/forward, and Home as the front door.
+  const readHash = (): AppId => {
+    const h = window.location.hash.replace(/^#\/?/, '').split('?')[0] as AppId;
+    return (['home', 'mail', 'calendar', 'contacts', 'files', 'admin'] as AppId[]).includes(h) ? h : 'home';
+  };
+  const [view, setViewState] = useState<AppId>(readHash);
+  const setView = useCallback((v: AppId) => { if (window.location.hash !== `#/${v}`) window.location.hash = `/${v}`; setViewState(v); }, []);
+  useEffect(() => {
+    const on = () => setViewState(readHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [palette, setPalette] = useState(false);
   const [org, setOrg] = useState<{ isAdmin: boolean; domain: string } | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
@@ -140,7 +160,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
 
   // Refresh suggestions whenever a composer opens, so new correspondents show up.
   useEffect(() => {
-    if (!compose) return;
+    if (!compose && !palette) return;
     // Frequent correspondents first, then colleagues from the company directory.
     Promise.all([
       client.contacts().catch(() => []),
@@ -151,7 +171,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       const merged = [...recent, ...dir].filter((c) => { const k = c.email.toLowerCase(); if (k === me || seen.has(k)) return false; seen.add(k); return true; });
       setContacts(merged);
     });
-  }, [client, compose !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [client, compose !== null, palette]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void refresh();
@@ -357,7 +377,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   // Keyboard shortcuts: c compose · / search · j k next/prev · r reply · e archive · # delete · Esc close
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (compose || settings || view !== 'mail' || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); setPalette((o) => !o); return; }
+      if (compose || settings || palette || view !== 'mail' || ev.metaKey || ev.ctrlKey || ev.altKey || isTyping(ev.target)) return;
       const list = emails ?? [];
       const idx = list.findIndex((m) => m.id === selId);
       if (ev.key === 'c') { ev.preventDefault(); newMessage(); }
@@ -374,7 +395,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [compose, settings, view, emails, selId, open, latest, menu, drawer, openEmail, reply, forward, moveOpen, toggleFlag, markUnread, newMessage]);
+  }, [compose, settings, palette, view, emails, selId, open, latest, menu, drawer, openEmail, reply, forward, moveOpen, toggleFlag, markUnread, newMessage]);
 
   const sorted = useMemo(() => [...boxes].sort((a, b) => {
     const ia = ROLE_ORDER.indexOf(a.role ?? ''), ib = ROLE_ORDER.indexOf(b.role ?? '');
@@ -411,17 +432,27 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     } catch (e) { setToast({ text: msg(e) }); }
   };
 
-  const nav = (
-    <MailNav
-      boxes={sorted} boxId={boxId} view={view} searching={Boolean(activeQuery)} isAdmin={Boolean(org?.isAdmin)}
-      name={myName} email={me} dark={theme === 't-dark'}
-      onCompose={() => { setDrawer(false); newMessage(); }}
-      onPickBox={(id) => { setDrawer(false); pickBox(id); }}
-      onView={(v) => { setView(v); setDrawer(false); closeReader(); }}
-      onSettings={() => { setDrawer(false); setSettings(true); }}
-      onToggleTheme={onToggleTheme}
-      onLogout={onLogout}
+  const unreadInbox = boxes.find((b) => b.role === 'inbox')?.unreadEmails ?? 0;
+  const go = (a: AppId) => { setDrawer(false); closeReader(); setView(a); };
+  const act = (a: Action) => {
+    setDrawer(false);
+    if (a === 'compose') newMessage();
+    else if (a === 'new-event') setView('calendar');
+    else if (a === 'upload') setView('files');
+    else if (a === 'new-contact') setView('contacts');
+    else if (a === 'settings') setSettings(true);
+    else if (a === 'theme') onToggleTheme();
+    else if (a === 'logout') onLogout();
+  };
+  const rail = (
+    <AppRail
+      app={view} unread={unreadInbox} isAdmin={Boolean(org?.isAdmin)} name={myName} email={me} dark={theme === 't-dark'}
+      onApp={go} onSearch={() => setPalette(true)} onSettings={() => setSettings(true)} onToggleTheme={onToggleTheme} onLogout={onLogout}
     />
+  );
+  const folders = (
+    <MailNav boxes={sorted} boxId={boxId} searching={Boolean(activeQuery)}
+      onCompose={() => { setDrawer(false); newMessage(); }} onPickBox={(id) => { setDrawer(false); pickBox(id); }} />
   );
   const list = (
     <MailList
@@ -448,39 +479,67 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       onDownload={download}
     />
   );
-  const other = view === 'calendar'
-    ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
-    : view === 'admin' && org
-      ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></div></Suspense>
-      : null;
+  const placeholder = (label: string) => (
+    <div className="flex h-full flex-col">
+      <div className="flex h-[52px] items-center px-4"><h1 className="text-xl font-bold tracking-tight">{label}</h1></div>
+      <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading {label.toLowerCase()}…</div>
+    </div>
+  );
+  const other =
+    view === 'home' ? (
+      <HomeApp client={client} name={myName} email={me} showMenu={isPhone} onMenu={() => setDrawer(true)}
+        onApp={go} onAction={act} onOpenMail={(id) => { setView('mail'); void openEmail(id); }} />
+    ) : view === 'calendar' ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
+    : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sigBlock })} notify={(text) => setToast({ text })} /></Suspense>
+    : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sigBlock })} notify={(text) => setToast({ text })} /></Suspense>
+    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></div></Suspense>
+    : null;
+
+  const phoneNav = (
+    <div className="flex h-full flex-col overflow-y-auto">
+      <div className="flex h-[52px] items-center px-4"><img src={theme === 't-dark' ? '/fllare_wordmark_dark.svg' : '/fllare_wordmark_light.svg'} alt="Fllare" className="h-5" /></div>
+      <nav className="flex flex-col gap-0.5 p-2" aria-label="Apps">
+        {[...APPS, ...(org?.isAdmin ? [{ id: 'admin' as const, label: 'Workspace admin', icon: Building2 }] : [])].map((a) => (
+          <Button key={a.id} variant={view === a.id ? 'secondary' : 'ghost'} className="justify-start gap-3" aria-label={a.label} onClick={() => go(a.id)}><a.icon className="size-4" />{a.label}</Button>
+        ))}
+      </nav>
+      {view === 'mail' && <div className="border-t">{folders}</div>}
+    </div>
+  );
 
   return (
-    <div className="h-svh overflow-hidden bg-background text-foreground">
+    <div className="flex h-svh overflow-hidden bg-background text-foreground">
       {isPhone ? (
-        <>
+        <div className="min-w-0 flex-1">
           <Sheet open={drawer} onOpenChange={setDrawer}>
             <SheetContent side="left" className="w-72 p-0">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
-              {nav}
+              {phoneNav}
             </SheetContent>
           </Sheet>
-          {other ?? (selId ? display : list)}
-        </>
+          {view === 'mail' ? (selId ? display : list) : other}
+        </div>
       ) : (
-        <ResizablePanelGroup orientation="horizontal">
-          <ResizablePanel defaultSize={248} minSize={208} maxSize={320}>{nav}</ResizablePanel>
-          <ResizableHandle />
-          {other ? (
-            <ResizablePanel minSize={480}>{other}</ResizablePanel>
-          ) : (
-            <>
-              <ResizablePanel defaultSize="34" minSize={320}>{list}</ResizablePanel>
-              <ResizableHandle withHandle />
-              <ResizablePanel minSize={420}>{display}</ResizablePanel>
-            </>
-          )}
-        </ResizablePanelGroup>
+        <>
+          {rail}
+          <div className="min-w-0 flex-1">
+            {view === 'mail' ? (
+              <ResizablePanelGroup orientation="horizontal">
+                <ResizablePanel defaultSize={220} minSize={180} maxSize={300}>{folders}</ResizablePanel>
+                <ResizableHandle />
+                <ResizablePanel defaultSize="36" minSize={320}>{list}</ResizablePanel>
+                <ResizableHandle withHandle />
+                <ResizablePanel minSize={420}>{display}</ResizablePanel>
+              </ResizablePanelGroup>
+            ) : other}
+          </div>
+        </>
       )}
+      <CommandPalette
+        open={palette} onOpenChange={setPalette} people={contacts} dark={theme === 't-dark'} isAdmin={Boolean(org?.isAdmin)}
+        onApp={go} onAction={act} onEmail={(to) => setCompose({ to, body: sigBlock })}
+        onSearchMail={(q) => { setView('mail'); setQuery(q); runSearch(q); }}
+      />
       {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} /></Suspense>}
       {compose && <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)} />}
       {!online && (

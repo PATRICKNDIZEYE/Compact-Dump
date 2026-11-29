@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Login } from './Login';
 import { Shell } from './Shell';
 import { JmapClient, loginSession, logoutSession, restoreSession, type Credentials } from './jmap';
@@ -54,7 +55,7 @@ export function App() {
       {booting ? (
         <div className="boot" aria-label="Loading" />
       ) : client ? (
-        <Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} />
+        <ErrorBoundary><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></ErrorBoundary>
       ) : (
         <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} />
       )}

@@ -6,7 +6,7 @@ const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 async function login(user, pw = 'fllare-dev-1') {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/');
+  await page.goto(BASE + '/#/mail');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', pw);
   await page.click('button[type=submit]');
   await page.waitForSelector('.mail-list-head h1', { timeout: 15000 });
@@ -17,8 +17,8 @@ const local = `qa-ui-${stamp}`;
 const email = `${local}@fllare.test`;
 
 const a = await login('amara@fllare.test');
-await a.waitForSelector('.nav-item:has-text("Workspace")', { timeout: 5000 }).catch(() => fail('admin does not see Workspace'));
-await a.click('.nav-item:has-text("Workspace")');
+await a.waitForSelector('nav[aria-label=Apps] button[aria-label="Workspace admin"]', { timeout: 5000 }).catch(() => fail('admin does not see Workspace'));
+await a.click('nav[aria-label=Apps] button[aria-label="Workspace admin"]');
 await a.waitForSelector('.people tbody tr', { timeout: 10000 }).catch(() => fail('people table did not load'));
 if (!(await a.locator('.people tr:has-text("amara@fllare.test") .you').count())) fail('admin row not marked You');
 console.log('1. Admin sees Workspace › People, own row marked You');
@@ -63,7 +63,7 @@ console.log(`6. Domain setup lists ${types.length} records (${[...new Set(types)
 
 const k = await login('kwame@fllare.test');
 await k.waitForTimeout(1500);
-if (await k.locator('.nav-item:has-text("Workspace")').count()) fail('non-admin sees Workspace');
+if (await k.locator('nav[aria-label=Apps] button[aria-label="Workspace admin"]').count()) fail('non-admin sees Workspace');
 const status = await k.evaluate(async () => (await fetch('/api/v1/admin/users', { headers: { 'x-fllare-request': '1' } })).status);
 if (status !== 403) fail('non-admin API status ' + status);
 console.log('7. Non-admin sees no Workspace and the API refuses (403)');

@@ -10,7 +10,7 @@ for (const theme of ['t-dark', 't-light']) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor || 1, isMobile: !!vp.isMobile });
     await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
     const page = await ctx.newPage();
-    await page.goto(BASE + '/');
+    await page.goto(BASE + '/#/mail');
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${out}/login_${theme}_${vname}.png` });
     if (process.env.QA_LOGIN !== '0') {
