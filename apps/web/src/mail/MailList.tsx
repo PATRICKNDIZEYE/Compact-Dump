@@ -46,7 +46,7 @@ export const MailList = forwardRef<HTMLDivElement, Props>(function MailList(p, s
         {p.showMenu && (
           <Button variant="ghost" size="icon" className="-ms-2" onClick={p.onMenu} aria-label="Open folders"><Menu /></Button>
         )}
-        <h1 className="text-xl font-bold tracking-tight">{p.title}</h1>
+        <h1 className="text-xl font-medium tracking-[-0.02em]">{p.title}</h1>
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="ms-1 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -127,7 +127,7 @@ export const MailList = forwardRef<HTMLDivElement, Props>(function MailList(p, s
                         <span className={cn("truncate", unread ? "font-semibold" : "font-medium")}>
                           {p.sentLike ? `To: ${displayName(m.to)}` : displayName(m.from)}
                         </span>
-                        {unread && <span className="flex size-2 shrink-0 rounded-full bg-[#FF5A1F]" aria-hidden="true" />}
+                        {unread && <span className="flex size-2 shrink-0 rounded-full bg-foreground" aria-hidden="true" />}
                         {unread && <span className="sr-only">Unread.</span>}
                       </div>
                       <time className={cn("ms-auto shrink-0 ps-2 text-xs", selected ? "text-foreground" : "text-muted-foreground")}>
@@ -139,7 +139,7 @@ export const MailList = forwardRef<HTMLDivElement, Props>(function MailList(p, s
                   <div className="line-clamp-2 text-xs text-muted-foreground">{m.preview}</div>
                   {(m.keywords?.$flagged || m.hasAttachment || (m.threadSize ?? 1) > 1) && (
                     <div className="flex items-center gap-1.5">
-                      {m.keywords?.$flagged && <Badge variant="outline" className="mail-flag gap-1"><Flag className="size-3 fill-[#FF5A1F] text-[#FF5A1F]" aria-hidden="true" />Flagged</Badge>}
+                      {m.keywords?.$flagged && <Badge variant="outline" className="mail-flag gap-1"><Flag className="size-3 fill-foreground text-foreground" aria-hidden="true" />Flagged</Badge>}
                       {m.hasAttachment && <Badge variant="secondary" className="gap-1"><Paperclip className="size-3" aria-hidden="true" />Attachment</Badge>}
                       {(m.threadSize ?? 1) > 1 && <Badge variant="secondary">{m.threadSize} messages</Badge>}
                     </div>

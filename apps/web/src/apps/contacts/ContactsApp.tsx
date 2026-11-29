@@ -138,7 +138,7 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify }: App
         <section className={cn("flex h-full min-h-0 flex-col", isPhone ? "w-full" : "w-[360px] shrink-0 border-e")} aria-label="Contact list">
           <div className="flex h-[52px] items-center gap-2 px-4">
             {showMenu && <Button variant="ghost" size="icon" className="-ms-2" onClick={onMenu} aria-label="Open menu"><Menu /></Button>}
-            <h1 className="text-xl font-bold tracking-tight">Contacts</h1>
+            <h1 className="text-xl font-medium tracking-[-0.02em]">Contacts</h1>
             {book && <span className="text-sm text-muted-foreground tabular-nums" aria-label={`${inSegment.length} contacts`}>{inSegment.length}</span>}
             <Button size="sm" className="ms-auto" onClick={() => setEditing("new")}><Plus />New contact</Button>
           </div>

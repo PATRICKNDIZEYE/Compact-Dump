@@ -159,7 +159,7 @@ export function MailDisplay(p: Props) {
             <Separator orientation="vertical" className="mx-1 h-6" />
             <ToolButton label="Mark as unread" shortcut="U" onClick={p.onMarkUnread}><MailOpen /></ToolButton>
             <ToolButton label={p.flagged ? "Remove flag" : "Flag"} shortcut="S" onClick={p.onToggleFlag} pressed={p.flagged}>
-              <Flag className={cn(p.flagged && "fill-[#FF5A1F] text-[#FF5A1F]")} />
+              <Flag className={cn(p.flagged && "fill-foreground text-foreground")} />
             </ToolButton>
             <div className="ms-auto flex items-center gap-1">
               <ToolButton label="Reply" shortcut="R" onClick={p.onReply}><Reply /></ToolButton>

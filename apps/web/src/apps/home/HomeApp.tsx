@@ -84,17 +84,19 @@ export function HomeApp({ client, name, email, showMenu, onMenu, onApp, onAction
     <div className="flex h-full flex-col">
       <div className="flex h-[52px] items-center gap-2 px-4">
         {showMenu && <Button variant="ghost" size="icon" className="-ms-2" onClick={onMenu} aria-label="Open navigation"><Menu /></Button>}
-        <h1 className="text-xl font-bold tracking-tight">Home</h1>
+        <h1 className="text-xl font-medium tracking-[-0.02em]">Home</h1>
       </div>
       <Separator />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-6xl flex-col gap-8 p-6 md:p-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-3xl font-semibold tracking-tight">{greeting()}, {first}</h2>
-              <p className="text-muted-foreground">
+            <div className="flex flex-col gap-2">
+              <p className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
                 {now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
-                {data && <> · {data.events.length ? `${data.events.length} event${data.events.length > 1 ? "s" : ""} today` : "No events today"} · {data.attention.length ? `${data.attention.length} unread from people` : "Inbox clear"}</>}
+              </p>
+              <h2 className="text-4xl font-normal tracking-[-0.04em] md:text-5xl">{greeting()}, {first}</h2>
+              <p className="text-muted-foreground">
+                {data && <>{data.events.length ? `${data.events.length} event${data.events.length > 1 ? "s" : ""} today` : "No events today"} · {data.attention.length ? `${data.attention.length} unread from people` : "Inbox clear"}</>}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -133,9 +135,9 @@ export function HomeApp({ client, name, email, showMenu, onMenu, onApp, onAction
                         return (
                           <li key={ev.id} className="flex items-stretch gap-4 border-b py-3 last:border-b-0">
                             <span className={`w-24 shrink-0 font-mono text-xs tabular-nums ${past ? "text-muted-foreground" : ""}`}>{hm(start)}–{hm(end)}</span>
-                            <span className={`w-0.5 shrink-0 rounded-full ${live ? "bg-[#FF5A1F]" : "bg-border"}`} aria-hidden="true" />
+                            <span className={`w-0.5 shrink-0 rounded-full ${live ? "bg-foreground" : "bg-border"}`} aria-hidden="true" />
                             <span className="flex min-w-0 flex-col">
-                              <span className={`truncate text-sm font-medium ${past ? "text-muted-foreground line-through decoration-muted-foreground/40" : ""}`}>{ev.title || "(no title)"}</span>
+                              <span className={`truncate text-sm font-medium ${past ? "text-muted-foreground" : ""}`}>{ev.title || "(no title)"}</span>
                               {ev.location && <span className="truncate text-xs text-muted-foreground">{ev.location}</span>}
                             </span>
                             {live && <span className="ms-auto self-center text-xs font-medium">Now</span>}

@@ -7,8 +7,9 @@ Fllare is a workspace, not an inbox. The apps are Home, Mail, Calendar, Contacts
 - **Tailwind utility classes only.** No new CSS files, and never edit `src/app.css` or `src/fllare.css` (legacy, being removed).
 - **Flat and serious.** No shadows, glows or gradients. Structure comes from `border`, `bg-muted`, spacing and type.
 - **Global product.** No country, city or region wording anywhere.
-- **Brand colour:** flare `#FF5A1F` is used only for tiny accents (unread dots, flags). Buttons use shadcn defaults.
-- **Layout:** every app pane fills its container (`flex h-full flex-col`). The header row is `h-[52px]` with `px-4`, then a `<Separator />`, matching Mail. Use `text-xl font-bold tracking-tight` for the app title in the header.
+- **Paper palette, no accent colour.** Use theme tokens only (`bg-background` paper, `bg-sidebar`/`bg-muted` for panels, `bg-card` white, `text-foreground` ink, `border` stone hairlines). Never hard-code colours; no orange in the UI. Unread dots and flags use `bg-foreground`.
+- **Type:** headings `font-medium tracking-[-0.02em]`; large display text `font-normal tracking-[-0.04em]`; small eyebrow labels `font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground`.
+- **Layout:** every app pane fills its container (`flex h-full flex-col`). The header row is `h-[52px]` with `px-4`, then a `<Separator />`, matching Mail. Use `text-xl font-medium tracking-[-0.02em]` for the app title in the header.
 - **Phones:** below 768px, show one column at a time. The shell passes `showMenu` and `onMenu`; render a ghost icon button with `<Menu/>` at the start of the header when `showMenu` is true.
 - **Accessibility:** labels on every control, keyboard reachable, WCAG 2.2 AA contrast. `node qa/a11y.mjs` must stay green.
 - **States:** loading uses `<Skeleton/>`, empty states have a short sentence and a primary action, and errors show the message plus a "Try again" button.

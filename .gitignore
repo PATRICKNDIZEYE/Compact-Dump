@@ -5,3 +5,4 @@ dev/stalwart/
 dev/.env
 .env
 *.log
+dev/demo_accounts.json

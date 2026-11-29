@@ -34,7 +34,7 @@ function RailButton({ label, icon: Icon, active, badge, onClick, hint }: { label
         >
           <Icon className="size-5" aria-hidden="true" />
           {badge ? (
-            <span className="absolute end-1.5 top-1.5 flex size-2 rounded-full bg-[#FF5A1F]" aria-hidden="true" />
+            <span className="absolute end-1.5 top-1.5 flex size-2 rounded-full bg-foreground" aria-hidden="true" />
           ) : null}
         </Button>
       </TooltipTrigger>
@@ -60,7 +60,7 @@ interface Props {
 /** Workspace app rail: the product's spine. Flat, icon-first, with tooltips. */
 export function AppRail(p: Props) {
   return (
-    <nav aria-label="Apps" className="flex h-full w-[60px] flex-col items-center gap-1 border-e bg-muted/30 py-2">
+    <nav aria-label="Apps" className="flex h-full w-[60px] flex-col items-center gap-1 border-e bg-sidebar py-2">
       <div className="mb-2 flex h-9 items-center justify-center">
         <img src={p.dark ? "/fllare_mark_dark.svg" : "/fllare_mark_light.svg"} alt="Fllare" className="size-7" />
       </div>

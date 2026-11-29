@@ -481,7 +481,7 @@ export function FilesApp({ client, showMenu, onMenu, notify }: AppProps) {
         {showMenu && (
           <Button variant="ghost" size="icon" className="-ms-2" onClick={onMenu} aria-label="Open menu"><Menu /></Button>
         )}
-        <h1 className="shrink-0 text-xl font-bold tracking-tight">Files</h1>
+        <h1 className="shrink-0 text-xl font-medium tracking-[-0.02em]">Files</h1>
         <span className="mx-1 hidden h-5 w-px shrink-0 bg-border md:block" aria-hidden="true" />
         <div className="hidden min-w-0 flex-1 md:block">{crumbs}</div>
         <div className="ms-auto flex shrink-0 items-center gap-2">

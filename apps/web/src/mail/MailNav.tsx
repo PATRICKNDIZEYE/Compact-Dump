@@ -20,7 +20,7 @@ interface Props {
 /** Mail's own sidebar: compose and folders. Apps and account live in the workspace rail. */
 export function MailNav({ boxes, boxId, searching, onCompose, onPickBox }: Props) {
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-sidebar">
       <div className="flex h-[52px] items-center px-4">
         <h2 className="text-base font-semibold tracking-tight">Mail</h2>
       </div>

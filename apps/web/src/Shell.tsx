@@ -481,7 +481,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   );
   const placeholder = (label: string) => (
     <div className="flex h-full flex-col">
-      <div className="flex h-[52px] items-center px-4"><h1 className="text-xl font-bold tracking-tight">{label}</h1></div>
+      <div className="flex h-[52px] items-center px-4"><h1 className="text-xl font-medium tracking-[-0.02em]">{label}</h1></div>
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading {label.toLowerCase()}…</div>
     </div>
   );
