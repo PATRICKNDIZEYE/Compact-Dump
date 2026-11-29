@@ -1,5 +1,13 @@
-import { Paperclip, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { ChevronUp, Maximize2, Minimize2, Minus, Paperclip, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
+import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { parseAddresses } from './jmap';
 import { RecipientInput, type Contact } from './RecipientInput';
 import { useFocusTrap } from './useFocusTrap';
@@ -41,6 +49,8 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<Pending[]>(() => (init.attachments ?? []).map((f) => ({ key: f.blobId, name: f.name, size: f.size, state: 'done', file: f })));
   const [drag, setDrag] = useState(false);
+  const [minimised, setMinimised] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const trap = useFocusTrap<HTMLFormElement>();
   const uploading = files.some((f) => f.state === 'uploading');
@@ -92,60 +102,89 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
   };
 
+  const rowCls = 'sheet-row flex min-h-10 items-center gap-2 border-b px-3';
+  const labelCls = 'sheet-label w-14 shrink-0 font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground';
+  const title = init.title ?? 'New message';
+
   return (
-    <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <>
+      {expanded && <div className="sheet-back fixed inset-0 z-40 bg-background/80" onMouseDown={() => close()} aria-hidden="true" />}
       <form
         ref={trap}
         role="dialog"
         aria-modal="true"
-        className={`sheet${drag ? ' dragging' : ''}`}
+        className={cn(
+          'sheet fixed z-50 flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground',
+          expanded ? 'inset-4 mx-auto my-auto max-h-[44rem] max-w-3xl' : 'bottom-4 end-4 w-[34rem] max-w-[calc(100vw-2rem)] max-sm:inset-x-2 max-sm:bottom-2 max-sm:w-auto',
+          !expanded && !minimised && 'h-[32rem] max-h-[calc(100dvh-2rem)]',
+          drag && 'dragging border-foreground',
+        )}
         onSubmit={submit}
         onKeyDown={onKey}
-        aria-label={init.title ?? 'New message'}
+        aria-label={title}
         onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true); } }}
         onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
         onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
       >
-        <header className="sheet-head">
-          <h2>{init.title ?? 'New message'}</h2>
-          <button type="button" className="icon-btn" onClick={close} aria-label="Close"><X size={16} /></button>
+        <header className="sheet-head flex h-[52px] shrink-0 items-center gap-1 border-b px-4">
+          <h2 className="min-w-0 flex-1 truncate text-base font-medium tracking-[-0.02em]">{title}</h2>
+          <IconBtn label={minimised ? 'Restore' : 'Minimise'} onClick={() => setMinimised((m) => !m)}>{minimised ? <ChevronUp /> : <Minus />}</IconBtn>
+          <IconBtn label={expanded ? 'Exit full size' : 'Expand'} onClick={() => { setExpanded((x) => !x); setMinimised(false); }}>{expanded ? <Minimize2 /> : <Maximize2 />}</IconBtn>
+          <IconBtn label="Close" onClick={close}><X /></IconBtn>
         </header>
-        <div className="sheet-row"><span className="sheet-label">From</span><span className="sheet-static">{from}</span></div>
-        <label className="sheet-row">
-          <span className="sheet-label">To</span>
-          <RecipientInput ref={toRef} value={to} onChange={setTo} contacts={contacts} placeholder="name@company.com" ariaLabel="To" />
-          {!showCc && <button type="button" className="text-btn" onClick={() => setShowCc(true)}>Cc</button>}
-        </label>
-        {showCc && (
-          <label className="sheet-row"><span className="sheet-label">Cc</span>
-            <RecipientInput value={cc} onChange={setCc} contacts={contacts} ariaLabel="Cc" />
-          </label>
-        )}
-        <label className="sheet-row"><span className="sheet-label">Subject</span>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} />
-        </label>
-        <textarea ref={bodyRef} className="sheet-body" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" placeholder="Write your message" />
-        {files.length > 0 && (
-          <ul className="sheet-files" aria-label="Attachments">
-            {files.map((f) => (
-              <li key={f.key} className={f.state}>
-                <Paperclip size={13} aria-hidden="true" />
-                <span className="sf-name">{f.name}</span>
-                <span className="sf-meta">{f.state === 'uploading' ? 'Uploading…' : f.state === 'error' ? f.error : fmt(f.size)}</span>
-                <button type="button" className="sf-x" onClick={() => setFiles((cur) => cur.filter((p) => p.key !== f.key))} aria-label={`Remove ${f.name}`}><X size={13} /></button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <div className="sheet-error" role="alert">{error}</div>}
-        <footer className="sheet-foot">
-          <button className="send-btn" disabled={busy || uploading}>{busy ? 'Sending…' : 'Send'}</button>
-          <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-          <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} aria-label="Attach files" title="Attach files"><Paperclip size={16} /></button>
-          <span className="hint"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd><kbd>↵</kbd> to send</span>
-          <button type="button" className="text-btn end" onClick={close} disabled={busy}>Discard</button>
-        </footer>
+        <div className={cn('flex min-h-0 flex-1 flex-col', minimised && 'hidden')}>
+          <div className={rowCls}><span className={labelCls}>From</span><span className="sheet-static min-w-0 truncate text-sm text-muted-foreground">{from}</span></div>
+          <div className={cn(rowCls, 'py-1')}>
+            <label htmlFor="to" className={labelCls}>To</label>
+            <RecipientInput id="to" ref={toRef} value={to} onChange={setTo} contacts={contacts} placeholder="name@company.com" ariaLabel="To" />
+            {!showCc && <Button type="button" variant="ghost" size="xs" onClick={() => setShowCc(true)}>Cc</Button>}
+          </div>
+          {showCc && (
+            <div className={cn(rowCls, 'py-1')}>
+              <label htmlFor="cc" className={labelCls}>Cc</label>
+              <RecipientInput id="cc" value={cc} onChange={setCc} contacts={contacts} ariaLabel="Cc" />
+            </div>
+          )}
+          <div className={rowCls}>
+            <label htmlFor="subject" className={labelCls}>Subject</label>
+            <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 flex-1 rounded-none border-0 bg-transparent px-1 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" />
+          </div>
+          <Textarea ref={bodyRef} id="body" className="sheet-body min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" placeholder="Write your message" />
+          {files.length > 0 && (
+            <ul className="sheet-files flex shrink-0 flex-wrap gap-1.5 border-t px-3 py-2" aria-label="Attachments">
+              {files.map((f) => (
+                <li key={f.key} className={f.state}>
+                  <Badge variant={f.state === 'error' ? 'destructive' : 'secondary'} className="h-6 max-w-64 gap-1 pe-1">
+                    <Paperclip aria-hidden="true" />
+                    <span className="sf-name truncate">{f.name}</span>
+                    <span className="sf-meta shrink-0 font-normal text-muted-foreground">{f.state === 'uploading' ? 'Uploading…' : f.state === 'error' ? f.error : fmt(f.size)}</span>
+                    <button type="button" className="sf-x inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-background focus-visible:outline-2 focus-visible:outline-ring" onClick={() => setFiles((cur) => cur.filter((p) => p.key !== f.key))} aria-label={`Remove ${f.name}`}><X aria-hidden="true" /></button>
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+          {error && <div className="sheet-error shrink-0 border-t px-4 py-2 text-sm text-destructive" role="alert">{error}</div>}
+          <footer className="sheet-foot flex h-[52px] shrink-0 items-center gap-2 border-t px-3">
+            <Button type="submit" className="send-btn" disabled={busy || uploading}>{busy ? 'Sending…' : 'Send'}</Button>
+            <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+            <IconBtn label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip /></IconBtn>
+            <span className="hint hidden items-center gap-1 text-xs text-muted-foreground sm:flex"><Kbd>{isMac ? '⌘' : 'Ctrl'}</Kbd><Kbd>↵</Kbd> to send</span>
+            <span className="ms-auto"><IconBtn label="Discard" onClick={close} disabled={busy}><Trash2 /></IconBtn></span>
+          </footer>
+        </div>
       </form>
-    </div>
+    </>
+  );
+}
+
+function IconBtn({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" onClick={onClick} disabled={disabled} aria-label={label}>{children}</Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

@@ -1,12 +1,24 @@
-import { ChevronLeft, ChevronRight, MapPin, Menu, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Menu, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   addDays, dateKey, durationMinutes, layoutLanes, sameDay, startOfWeek, timeKey, toDuration, userTimeZone, utcToZoned, zonedToUtc,
 } from './calendarTime';
 import type { CalEvent, JmapClient } from './jmap';
-import { useFocusTrap } from './useFocusTrap';
+import { cn } from '@/lib/utils';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 
 const HOUR = 48; // px per hour
+const GUTTER = 56; // px, hour label column
 const err = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 
 interface Placed { ev: CalEvent; start: Date; end: Date }
@@ -29,7 +41,7 @@ function EventDialog({ draft, onSave, onDelete, onClose }: {
   const [d, setD] = useState(draft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const trap = useFocusTrap<HTMLFormElement>();
+  const [confirm, setConfirm] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!d.title.trim()) { setError('Give the event a title.'); return; }
@@ -38,34 +50,72 @@ function EventDialog({ draft, onSave, onDelete, onClose }: {
     try { await onSave(d); } catch (x) { setError(err(x)); setBusy(false); }
   };
   const del = async () => {
-    if (!onDelete || !window.confirm('Delete this event?')) return;
-    setBusy(true);
+    if (!onDelete) return;
+    setBusy(true); setError(null);
     try { await onDelete(); } catch (x) { setError(err(x)); setBusy(false); }
   };
   return (
-    <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <form ref={trap} className="dialog event-dialog" onSubmit={submit} role="dialog" aria-modal="true" aria-label={d.id ? 'Edit event' : 'New event'} onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}>
-        <div className="dialog-top">
-          <h2>{d.id ? 'Edit event' : 'New event'}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        </div>
-        <div className="sfield"><label htmlFor="ev-title">Title</label><input id="ev-title" autoFocus value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Board meeting" /></div>
-        <div className="sfield-row">
-          <div className="sfield"><label htmlFor="ev-date">Date</label><input id="ev-date" type="date" value={d.date} onChange={(e) => setD({ ...d, date: e.target.value })} required /></div>
-          <div className="sfield"><label htmlFor="ev-from">Starts</label><input id="ev-from" type="time" step={900} value={d.from} onChange={(e) => setD({ ...d, from: e.target.value })} required /></div>
-          <div className="sfield"><label htmlFor="ev-to">Ends</label><input id="ev-to" type="time" step={900} value={d.to} onChange={(e) => setD({ ...d, to: e.target.value })} required /></div>
-        </div>
-        <div className="sfield"><label htmlFor="ev-loc">Location</label><input id="ev-loc" value={d.location} onChange={(e) => setD({ ...d, location: e.target.value })} placeholder="Office, room or meeting link" /></div>
-        <div className="sfield"><label htmlFor="ev-desc">Notes</label><textarea id="ev-desc" rows={3} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} /></div>
-        <p className="muted small">Times are in {userTimeZone().replace('_', ' ')}.</p>
-        {error && <div className="settings-error" role="alert">{error}</div>}
-        <div className="dialog-actions">
-          {onDelete && <button type="button" className="text-btn danger-text" onClick={() => void del()} disabled={busy}><Trash2 size={14} /> Delete</button>}
-          <button type="button" className="text-btn end" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className="send-btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-        </div>
-      </form>
-    </div>
+    <>
+      <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
+        <DialogContent data-cal="event-dialog" className="sm:max-w-lg">
+          <form onSubmit={submit} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle className="text-base font-medium tracking-[-0.02em]">{d.id ? 'Edit event' : 'New event'}</DialogTitle>
+              <DialogDescription className="sr-only">Title, date, times, location and notes for this event.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-1.5">
+              <Label htmlFor="ev-title">Title</Label>
+              <Input id="ev-title" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="Board meeting" />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
+              <div className="grid gap-1.5">
+                <Label htmlFor="ev-date">Date</Label>
+                <Input id="ev-date" type="date" value={d.date} onChange={(e) => setD({ ...d, date: e.target.value })} required />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ev-from">Starts</Label>
+                <Input id="ev-from" type="time" step={900} value={d.from} onChange={(e) => setD({ ...d, from: e.target.value })} required />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="ev-to">Ends</Label>
+                <Input id="ev-to" type="time" step={900} value={d.to} onChange={(e) => setD({ ...d, to: e.target.value })} required />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="ev-loc">Location</Label>
+              <Input id="ev-loc" value={d.location} onChange={(e) => setD({ ...d, location: e.target.value })} placeholder="Office, room or meeting link" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="ev-desc">Notes</Label>
+              <Textarea id="ev-desc" rows={3} value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} />
+            </div>
+            <p className="text-xs text-muted-foreground">Times are in {userTimeZone().replace('_', ' ')}.</p>
+            {error && <p role="alert" className="rounded-md border border-destructive/40 bg-muted px-3 py-2 text-sm text-destructive">{error}</p>}
+            <DialogFooter className="sm:items-center">
+              {onDelete && (
+                <Button type="button" variant="ghost" data-cal="delete" className="text-destructive hover:text-destructive sm:mr-auto" onClick={() => setConfirm(true)} disabled={busy}>
+                  <Trash2 aria-hidden="true" /> Delete
+                </Button>
+              )}
+              <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+              <Button type="submit" data-cal="save" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this event?</AlertDialogTitle>
+            <AlertDialogDescription>“{d.title || 'Untitled'}” will be removed from your calendar.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" data-cal="confirm-delete" onClick={() => void del()}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -111,8 +161,8 @@ export function Calendar({ client, onOpenNav }: Props) {
   }, [client, calendarId, first, last]);
   useEffect(() => { setEvents(null); void load(); }, [load]);
 
-  // Start the day view around 8:00 rather than midnight.
-  useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = HOUR * 7.5; }, [phone]);
+  // Start the day view around 07:30 rather than midnight.
+  useLayoutEffect(() => { if (scroller.current) scroller.current.scrollTop = HOUR * 7.5; }, [phone, error]);
 
   const placed = useMemo(() => (events ?? []).map(place), [events]);
   const perDay = useMemo(() => days.map((day) => {
@@ -148,49 +198,86 @@ export function Calendar({ client, onOpenNav }: Props) {
   const step = phone ? 1 : 7;
   const label = phone ? first.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) : fmtRange(first, last);
   const nowMin = now.getHours() * 60 + now.getMinutes();
+  const cols = { gridTemplateColumns: `${GUTTER}px repeat(${days.length}, minmax(0,1fr))` };
 
   return (
-    <section className="cal" aria-label="Calendar">
-      <header className="list-head cal-head">
-        <button className="icon-btn only-phone" onClick={onOpenNav} aria-label="Open navigation"><Menu size={18} /></button>
-        <h1>Calendar</h1>
-        <div className="cal-nav">
-          <button className="text-btn strong" onClick={() => setAnchor(new Date())}>Today</button>
-          <button className="icon-btn" onClick={() => setAnchor(addDays(anchor, -step))} aria-label={phone ? 'Previous day' : 'Previous week'}><ChevronLeft size={16} /></button>
-          <button className="icon-btn" onClick={() => setAnchor(addDays(anchor, step))} aria-label={phone ? 'Next day' : 'Next week'}><ChevronRight size={16} /></button>
-          <span className="cal-range" aria-live="polite">{label}</span>
-        </div>
-        <button className="send-btn with-icon" onClick={() => openNew(sameDay(new Date(), first) || !phone ? new Date() : first, new Date().getHours() * 60 + 60)}><Plus size={15} /> <span className="hide-phone">New event</span></button>
+    <section className="flex h-full min-h-0 min-w-0 flex-col bg-background" aria-label="Calendar" data-cal="root">
+      <header className="flex h-[52px] shrink-0 items-center gap-2 px-4" data-cal="head">
+        {phone && <Button variant="ghost" size="icon" onClick={onOpenNav} aria-label="Open navigation"><Menu aria-hidden="true" /></Button>}
+        {!phone && <h1 className="mr-2 text-xl font-medium tracking-[-0.02em]">Calendar</h1>}
+        <Button variant="outline" onClick={() => setAnchor(new Date())}>Today</Button>
+        <Button variant="ghost" size="icon" onClick={() => setAnchor(addDays(anchor, -step))} aria-label={phone ? 'Previous day' : 'Previous week'}><ChevronLeft aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" onClick={() => setAnchor(addDays(anchor, step))} aria-label={phone ? 'Next day' : 'Next week'}><ChevronRight aria-hidden="true" /></Button>
+        <span className="min-w-0 flex-1 truncate text-sm font-medium" aria-live="polite">{label}</span>
+        <Button data-cal="new" aria-label="New event" onClick={() => openNew(sameDay(new Date(), first) || !phone ? new Date() : first, new Date().getHours() * 60 + 60)}>
+          <Plus aria-hidden="true" /> <span className="hidden sm:inline">New event</span>
+        </Button>
       </header>
+      <Separator />
 
       {error ? (
-        <div className="state"><b>Couldn’t load your calendar</b><span>{error}</span><button className="text-btn" onClick={() => void load()}>Try again</button></div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center" role="alert">
+          <b className="font-medium">Couldn’t load your calendar</b>
+          <span className="text-sm text-muted-foreground">{error}</span>
+          <Button variant="outline" onClick={() => void load()}><RotateCw aria-hidden="true" /> Try again</Button>
+        </div>
       ) : (
-        <div className="cal-grid-wrap">
-          <div className="cal-days" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0,1fr))` }}>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="grid shrink-0 border-b border-border" style={cols}>
             <span />
-            {days.map((d, i) => (
-              <div key={i} className={`cal-day-head${sameDay(d, now) ? ' today' : ''}`}>
-                <span>{d.toLocaleDateString([], { weekday: 'short' })}</span><b>{d.getDate()}</b>
-                {allDay[i]!.map((p) => <button key={p.ev.id} className="allday" onClick={() => openEdit(p)}>{p.ev.title || '(no title)'}</button>)}
-              </div>
-            ))}
-          </div>
-          <div className="cal-scroll" ref={scroller}>
-            <div className="cal-body" style={{ gridTemplateColumns: `56px repeat(${days.length}, minmax(0,1fr))`, height: HOUR * 24 }}>
-              <div className="cal-gutter">{Array.from({ length: 24 }, (_, h) => <span key={h} style={{ top: h * HOUR }}>{h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}</span>)}</div>
-              {days.map((d, i) => (
-                <div key={i} className="cal-col"
-                  onClick={(e) => { if (e.target !== e.currentTarget) return; const y = e.nativeEvent.offsetY; openNew(d, (y / HOUR) * 60); }}>
-                  {events === null && i === 0 && <span className="cal-loading">Loading…</span>}
-                  {perDay[i]!.map((p) => (
-                    <button key={p.ev.id} className={`ev${p.end - p.start < 45 ? ' compact' : ''}`} onClick={() => openEdit({ ev: p.ev, start: p.s, end: p.e })} title={`${p.ev.title ?? ''} · ${hm(p.s)}–${hm(p.e)}`}
-                      style={{ top: (p.start / 60) * HOUR, height: Math.max(22, ((p.end - p.start) / 60) * HOUR - 2), left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`, width: `calc(${100 / p.lanes}% - 4px)` }}>
-                      <b>{p.ev.title || '(no title)'}</b>
-                      <span>{hm(p.s)}–{hm(p.e)}{p.ev.location ? <> · <MapPin size={10} /> {p.ev.location}</> : null}</span>
+            {days.map((d, i) => {
+              const today = sameDay(d, now);
+              return (
+                <div key={i} data-cal="day-head" className="flex min-w-0 flex-col items-start gap-1 border-l border-border px-2.5 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs uppercase tracking-[0.08em] text-muted-foreground">{d.toLocaleDateString([], { weekday: 'short' })}</span>
+                    <b aria-current={today ? 'date' : undefined} className={cn('flex size-7 items-center justify-center rounded-full text-sm font-medium', today && 'bg-foreground text-background')}>{d.getDate()}</b>
+                  </div>
+                  {allDay[i]!.map((p) => (
+                    <button key={p.ev.id} onClick={() => openEdit(p)} className="w-full truncate rounded-sm border border-l-2 border-border border-l-foreground bg-card px-1.5 py-0.5 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      {p.ev.title || '(no title)'}
                     </button>
                   ))}
-                  {sameDay(d, now) && <span className="now-line" style={{ top: (nowMin / 60) * HOUR }} aria-hidden="true" />}
+                </div>
+              );
+            })}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:outline-ring" ref={scroller} tabIndex={0} role="region" aria-label="Week schedule">
+            <div className="relative grid" style={{ ...cols, height: HOUR * 24 }}>
+              <div className="relative">
+                {Array.from({ length: 24 }, (_, h) => (
+                  <span key={h} className="absolute right-2 -translate-y-1/2 font-mono text-xs text-muted-foreground" style={{ top: h * HOUR }}>{h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}</span>
+                ))}
+              </div>
+              {days.map((d, i) => (
+                <div key={i} className="relative cursor-pointer border-l border-border hover:bg-muted/40"
+                  onClick={(e) => { if (e.target !== e.currentTarget) return; openNew(d, (e.nativeEvent.offsetY / HOUR) * 60); }}>
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <span key={h} aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-border" style={{ top: h * HOUR }} />
+                  ))}
+                  {events === null && i === 0 && <div className="pointer-events-none absolute left-2 top-2 flex w-1/2 flex-col gap-2" role="status" aria-label="Loading events"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/3" /></div>}
+                  {perDay[i]!.map((p) => {
+                    const compact = p.end - p.start < 60; // under an hour there's no room for two lines
+                    return (
+                      <button key={p.ev.id} data-cal="event" onClick={() => openEdit({ ev: p.ev, start: p.s, end: p.e })} title={`${p.ev.title ?? ''} · ${hm(p.s)}–${hm(p.e)}`}
+                        className={cn('absolute flex overflow-hidden rounded-sm border border-l-2 border-border border-l-foreground bg-card text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+                          compact ? 'flex-row items-center gap-1.5 px-1.5' : 'flex-col gap-px px-2 py-1')}
+                        style={{ top: (p.start / 60) * HOUR, height: Math.max(22, ((p.end - p.start) / 60) * HOUR - 2), left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`, width: `calc(${100 / p.lanes}% - 4px)` }}>
+                        <b className={cn('truncate font-medium text-foreground', compact ? 'min-w-0 flex-1 text-xs' : 'w-full text-[13px] leading-snug')}>{p.ev.title || '(no title)'}</b>
+                        {compact && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{hm(p.s)}</span>}
+                        {!compact && (
+                          <span className="flex w-full items-center gap-1 truncate text-xs text-muted-foreground">
+                            {hm(p.s)}–{hm(p.e)}{p.ev.location ? <> · <MapPin className="size-3 shrink-0" aria-hidden="true" /> <span className="truncate">{p.ev.location}</span></> : null}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {sameDay(d, now) && (
+                    <span className="pointer-events-none absolute inset-x-0 z-10 h-px bg-foreground" style={{ top: (nowMin / 60) * HOUR }} aria-hidden="true">
+                      <span className="absolute -left-1 -top-[3px] size-[7px] rounded-full bg-foreground" />
+                    </span>
+                  )}
                 </div>
               ))}
             </div>

@@ -13,19 +13,19 @@ async function login(user) {
 }
 async function openSettings(page, section) {
   await page.click('.nav-account'); await page.click('text=Settings');
-  await page.waitForSelector('.settings');
-  await page.click(`.settings-nav button:has-text("${section}")`);
+  await page.waitForSelector('[data-settings]');
+  await page.click(`[data-settings-nav] button:has-text("${section}")`);
 }
 const stamp = Date.now();
 const a = await login('amara@fllare.test');
 await openSettings(a, 'Profile');
 await a.fill('#s-name', 'Amara Okafor'); // ensure set
-await a.click('.settings-pane .send-btn').catch(() => {});
-await a.click('.settings-nav button:has-text("Signature")');
+await a.click('[data-settings-pane] button[type=submit]').catch(() => {});
+await a.click('[data-settings-nav] button:has-text("Signature")');
 const sig = `Amara Okafor\nFinance Lead ${stamp}`;
 await a.fill('#s-sig', sig);
-await a.click('.settings-pane .send-btn');
-await a.waitForSelector('.saved', { timeout: 5000 }).catch(() => fail('signature not saved'));
+await a.click('[data-settings-pane] button[type=submit]');
+await a.waitForSelector('[data-saved]', { timeout: 5000 }).catch(() => fail('signature not saved'));
 console.log('1. Signature saved');
 await a.keyboard.press('Escape');
 await a.reload(); await a.waitForSelector('.mail-list-head h1');
@@ -37,13 +37,13 @@ await a.keyboard.press('Escape');
 // Kwame turns on out-of-office
 const k = await login('kwame@fllare.test');
 await openSettings(k, 'Out of office');
-await k.waitForSelector('.toggle-row');
-const on = await k.isChecked('.toggle-row input');
-if (!on) await k.click('.toggle-row');
+await k.waitForSelector('[data-toggle]');
+const on = await k.isChecked('[data-toggle]');
+if (!on) await k.click('[data-toggle]');
 await k.fill('#s-vsub', 'Away this week');
 await k.fill('#s-vbody', `I am away until Monday. (${stamp})`);
-await k.click('.settings-pane .send-btn');
-await k.waitForSelector('.saved', { timeout: 5000 }).catch(() => fail('vacation not saved'));
+await k.click('[data-settings-pane] button[type=submit]');
+await k.waitForSelector('[data-saved]', { timeout: 5000 }).catch(() => fail('vacation not saved'));
 console.log('3. Kwame turned on out-of-office');
 // Amara emails Kwame and should get the auto-reply
 await a.keyboard.press('c'); await a.waitForSelector('.sheet');
@@ -59,7 +59,7 @@ for (let i = 0; i < 30 && !got; i++) {
 if (!got) fail('no out-of-office auto-reply arrived');
 console.log('4. Amara received Kwame’s automatic reply');
 // turn it back off so other tests aren't affected
-await k.click('.toggle-row'); await k.click('.settings-pane .send-btn'); await k.waitForSelector('.saved');
+await k.click('[data-toggle]'); await k.click('[data-settings-pane] button[type=submit]'); await k.waitForSelector('[data-saved]');
 console.log('5. Out-of-office turned off again');
 await browser.close();
 console.log('PASS');

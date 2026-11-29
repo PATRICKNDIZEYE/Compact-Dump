@@ -93,10 +93,10 @@ await a.page.click('.nav-compose'); await a.page.waitForSelector('.sheet');
 await a.page.locator('.sheet-row input >> nth=0').pressSequentially('kwa');
 await a.page.waitForSelector('.recip-list [role=option]:has-text("kwame@fllare.test")', { timeout: 5000 }).catch(() => fail('no autocomplete suggestion'));
 await a.page.keyboard.press('Enter');
-const toVal = await a.page.inputValue('.sheet-row input >> nth=0');
+const toVal = await a.page.locator('.sheet-row .recip').first().innerText();
 if (!toVal.startsWith('kwame@fllare.test')) fail('autocomplete did not fill To: ' + toVal);
 a.page.once('dialog', (d) => d.accept());
-await a.page.click('.sheet-head .icon-btn');
+await a.page.click('.sheet-head button[aria-label=Close]');
 console.log('6b. Recipient autocomplete suggests and fills a known contact');
 // 4. Sessions: password never stored, cookie is HttpOnly, reload restores, sign-out ends it
 const stored = await a.page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));

@@ -26,11 +26,11 @@ console.log('1. Admin sees Workspace › People, own row marked You');
 await a.click('button:has-text("Add person")');
 await a.fill('#a-name', `QA Temp ${stamp}`);
 await a.fill('#a-local', local);
-await a.click('.dialog .send-btn');
+await a.click('[role=dialog] button[type=submit]');
 await a.waitForSelector('.secret code', { timeout: 10000 }).catch(() => fail('no temp password shown'));
 const pw1 = (await a.textContent('.secret code')).trim();
 if (pw1.length !== 20) fail('temp password length ' + pw1.length);
-await a.click('.dialog button:has-text("Done")');
+await a.click('[role=dialog] button:has-text("Done")');
 await a.waitForSelector(`.people tr:has-text("${email}")`, { timeout: 10000 }).catch(() => fail('new person not listed'));
 console.log(`2. Added ${email}; 20-char temporary password shown once`);
 
@@ -38,25 +38,26 @@ const n = await login(email, pw1).catch(() => fail('new person could not sign in
 console.log('3. New person signed in with the temporary password');
 await n.context().close();
 
-await a.click(`.people tr:has-text("${email}") .row-actions .icon-btn`);
-await a.click('text=Reset password');
+await a.click(`button[aria-label="Actions for ${email}"]`);
+await a.click('[role=menuitem]:has-text("Reset password")');
 await a.waitForSelector('.secret code', { timeout: 10000 }).catch(() => fail('reset did not show a password'));
 const pw2 = (await a.textContent('.secret code')).trim();
 if (pw2 === pw1) fail('reset returned the same password');
-await a.click('.dialog button:has-text("Done")');
+await a.click('[role=dialog] button:has-text("Done")');
 await login(email, pw2).catch(() => fail('could not sign in with reset password')).then((p) => p.context().close());
 console.log('4. Password reset works; the new password signs in');
 
-await a.click(`.people tr:has-text("${email}") .row-actions .icon-btn`);
-await a.click('.row-menu >> text=Remove');
-if (!(await a.isDisabled('.danger-btn'))) fail('remove enabled before typing the email');
+await a.click(`button[aria-label="Actions for ${email}"]`);
+await a.click('[role=menuitem]:has-text("Remove")');
+await a.waitForSelector('[role=alertdialog]');
+if (!(await a.isDisabled('.remove-confirm'))) fail('remove enabled before typing the email');
 await a.fill('#r-confirm', email);
-await a.click('.danger-btn');
+await a.click('.remove-confirm');
 await a.waitForSelector(`.people tr:has-text("${email}")`, { state: 'detached', timeout: 10000 }).catch(() => fail('person still listed after removal'));
 console.log('5. Removal requires typing the email; person removed');
 
-await a.click('button[role=tab]:has-text("Domain setup")');
-await a.waitForSelector('.dns-list li', { timeout: 15000 }).catch(() => fail('no DNS records'));
+await a.click('button[role=tab]:has-text("Domain & DNS")');
+await a.waitForSelector('.dns-list tbody tr', { timeout: 15000 }).catch(() => fail('no DNS records'));
 const types = await a.locator('.dns-type').allTextContents();
 for (const t of ['MX', 'TXT']) if (!types.includes(t)) fail('missing DNS record type ' + t);
 console.log(`6. Domain setup lists ${types.length} records (${[...new Set(types)].join(', ')})`);

@@ -1,5 +1,14 @@
 import { X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Kbd } from '@/components/ui/kbd';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import type { Identity, JmapClient, Vacation } from './jmap';
 import { useFocusTrap } from './useFocusTrap';
 
@@ -24,6 +33,28 @@ interface Props {
   onToggleTheme: () => void;
   onIdentity: (i: Identity) => void;
   onClose: () => void;
+}
+
+function Block({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-base font-medium tracking-[-0.02em]">{title}</h3>
+      <p className="text-sm text-muted-foreground">{description}</p>
+      <div className="mt-4 flex flex-col">{children}</div>
+    </section>
+  );
+}
+
+function Row({ label, htmlFor, description, stacked, children }: { label: string; htmlFor?: string; description?: string; stacked?: boolean; children: ReactNode }) {
+  return (
+    <div className={cn('flex gap-3 border-t py-4 last:border-b', stacked ? 'flex-col' : 'flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-8')}>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <Label htmlFor={htmlFor}>{label}</Label>
+        {description && <p className="text-sm text-muted-foreground">{description}</p>}
+      </div>
+      <div className={cn(stacked ? 'w-full' : 'sm:w-72')}>{children}</div>
+    </div>
+  );
 }
 
 export function Settings({ client, identity, theme, onToggleTheme, onIdentity, onClose }: Props) {
@@ -80,120 +111,125 @@ export function Settings({ client, identity, theme, onToggleTheme, onIdentity, o
     void run('Out of office', () => client.setVacation(vac));
   };
 
+  const actions = (label: string, disabled?: boolean) => (
+    <div className="mt-4 flex items-center gap-3">
+      <Button type="submit" disabled={saving || disabled}>{saving ? 'Saving…' : 'Save'}</Button>
+      {saved === label && <span data-saved className="text-sm text-muted-foreground" role="status">Saved</span>}
+    </div>
+  );
+
   return (
-    <div className="sheet-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={trap} className="settings" role="dialog" aria-modal="true" aria-label="Settings">
-        <header className="sheet-head">
-          <h2>Settings</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings"><X size={16} /></button>
+    <div className="fixed inset-0 z-50 bg-background" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={trap} data-settings className="flex h-full flex-col text-foreground" role="dialog" aria-modal="true" aria-label="Settings">
+        <header className="flex h-[52px] shrink-0 items-center justify-between px-4">
+          <h2 className="text-xl font-medium tracking-[-0.02em]">Settings</h2>
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close settings"><X /></Button>
         </header>
-        <div className="settings-grid">
-          <nav className="settings-nav" aria-label="Settings sections">
+        <Separator />
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <nav data-settings-nav aria-label="Settings sections" className="flex shrink-0 gap-1 overflow-x-auto border-b p-2 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:p-3">
             {SECTIONS.map(([k, label]) => (
-              <button key={k} className={section === k ? 'on' : ''} aria-current={section === k ? 'page' : undefined} onClick={() => { setSection(k); setError(null); setSaved(null); }}>{label}</button>
+              <Button key={k} type="button" variant={section === k ? 'secondary' : 'ghost'} className="justify-start" aria-current={section === k ? 'page' : undefined} onClick={() => { setSection(k); setError(null); setSaved(null); }}>{label}</Button>
             ))}
             {storage && storage.limit > 0 && (
-              <div className="storage">
-                <div className="storage-bar"><i style={{ width: `${Math.min(100, (storage.used / storage.limit) * 100)}%` }} /></div>
-                <span>{mb(storage.used)} of {gb(storage.limit)} used</span>
+              <div className="mt-auto hidden flex-col gap-2 px-2 pt-4 md:flex">
+                <div className="h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (storage.used / storage.limit) * 100))}>
+                  <div className="h-full bg-foreground" style={{ width: `${Math.min(100, (storage.used / storage.limit) * 100)}%` }} />
+                </div>
+                <span className="text-xs text-muted-foreground">{mb(storage.used)} of {gb(storage.limit)} used</span>
               </div>
             )}
           </nav>
 
-          <div className="settings-pane">
-            {section === 'profile' && (
-              <form onSubmit={saveIdentity({ name: name.trim() }, 'Profile')}>
-                <h3>Profile</h3>
-                <p className="settings-lead">How your name appears to people you email.</p>
-                <div className="sfield"><label htmlFor="s-name">Display name</label><input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></div>
-                <div className="sfield"><label>Email address</label><div className="sstatic">{identity?.email ?? client.session.username}</div></div>
-                <Actions saving={saving} saved={saved === 'Profile'} disabled={name.trim() === (identity?.name ?? '')} />
-              </form>
-            )}
+          <div data-settings-pane className="min-w-0 flex-1 overflow-y-auto px-4 py-8">
+            <div className="mx-auto flex max-w-2xl flex-col gap-6">
+              {section === 'profile' && (
+                <form onSubmit={saveIdentity({ name: name.trim() }, 'Profile')}>
+                  <Block title="Profile" description="How your name appears to people you email.">
+                    <Row label="Display name" htmlFor="s-name"><Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} /></Row>
+                    <Row label="Email address" htmlFor="s-email"><Input id="s-email" readOnly value={identity?.email ?? client.session.username} /></Row>
+                    {actions('Profile', name.trim() === (identity?.name ?? ''))}
+                  </Block>
+                </form>
+              )}
 
-            {section === 'signature' && (
-              <form onSubmit={saveIdentity({ textSignature: sig }, 'Signature')}>
-                <h3>Signature</h3>
-                <p className="settings-lead">Added to the end of new messages and replies.</p>
-                <div className="sfield"><label htmlFor="s-sig">Signature</label><textarea id="s-sig" rows={6} value={sig} onChange={(e) => setSig(e.target.value)} placeholder={'Amara Okafor\nFinance Lead · Ministry of ICT'} /></div>
-                <Actions saving={saving} saved={saved === 'Signature'} disabled={sig === (identity?.textSignature ?? '')} />
-              </form>
-            )}
+              {section === 'signature' && (
+                <form onSubmit={saveIdentity({ textSignature: sig }, 'Signature')}>
+                  <Block title="Signature" description="Added to the end of new messages and replies.">
+                    <Row label="Signature" htmlFor="s-sig" stacked>
+                      <Textarea id="s-sig" rows={6} value={sig} onChange={(e) => setSig(e.target.value)} placeholder={'Amara Okafor\nFinance Lead · Ministry of ICT'} />
+                    </Row>
+                    {actions('Signature', sig === (identity?.textSignature ?? ''))}
+                  </Block>
+                </form>
+              )}
 
-            {section === 'away' && (
-              <form onSubmit={saveVac}>
-                <h3>Out of office</h3>
-                <p className="settings-lead">Reply automatically while you’re away. Each sender gets the reply once.</p>
-                {!vac ? <p className="muted">Loading…</p> : (
-                  <>
-                    <label className="toggle-row">
-                      <input type="checkbox" checked={vac.isEnabled} onChange={(e) => setVac({ ...vac, isEnabled: e.target.checked })} />
-                      <span className={`tog${vac.isEnabled ? '' : ' off'}`} aria-hidden="true" />
-                      <span>{vac.isEnabled ? 'Automatic replies are on' : 'Automatic replies are off'}</span>
-                    </label>
-                    <div className="sfield-row">
-                      <div className="sfield"><label htmlFor="s-from">First day (optional)</label><input id="s-from" type="date" value={toInput(vac.fromDate)} onChange={(e) => setVac({ ...vac, fromDate: fromInput(e.target.value) })} /></div>
-                      <div className="sfield"><label htmlFor="s-to">Last day (optional)</label><input id="s-to" type="date" value={toInput(vac.toDate)} onChange={(e) => setVac({ ...vac, toDate: fromInput(e.target.value, true) })} /></div>
+              {section === 'away' && (
+                <form onSubmit={saveVac}>
+                  <Block title="Out of office" description="Reply automatically while you’re away. Each sender gets the reply once.">
+                    {!vac ? <p className="text-sm text-muted-foreground">Loading…</p> : (
+                      <>
+                        <Row label={vac.isEnabled ? 'Automatic replies are on' : 'Automatic replies are off'} htmlFor="s-von">
+                          <div className="flex sm:justify-end">
+                            <Switch id="s-von" data-toggle checked={vac.isEnabled} onCheckedChange={(v) => setVac({ ...vac, isEnabled: v })} />
+                          </div>
+                        </Row>
+                        <Row label="First day (optional)" htmlFor="s-from"><Input id="s-from" type="date" value={toInput(vac.fromDate)} onChange={(e) => setVac({ ...vac, fromDate: fromInput(e.target.value) })} /></Row>
+                        <Row label="Last day (optional)" htmlFor="s-to"><Input id="s-to" type="date" value={toInput(vac.toDate)} onChange={(e) => setVac({ ...vac, toDate: fromInput(e.target.value, true) })} /></Row>
+                        <Row label="Subject" htmlFor="s-vsub"><Input id="s-vsub" value={vac.subject ?? ''} placeholder="Out of office" onChange={(e) => setVac({ ...vac, subject: e.target.value || null })} /></Row>
+                        <Row label="Message" htmlFor="s-vbody" stacked>
+                          <Textarea id="s-vbody" rows={6} value={vac.textBody ?? ''} placeholder="I’m away until Monday and will reply when I’m back." onChange={(e) => setVac({ ...vac, textBody: e.target.value || null })} />
+                        </Row>
+                        {actions('Out of office')}
+                      </>
+                    )}
+                  </Block>
+                </form>
+              )}
+
+              {section === 'notifications' && (
+                <Block title="Notifications" description="Get a desktop notification when new mail arrives while Fllare is in the background.">
+                  <Row label={notify ? 'Desktop notifications are on' : 'Desktop notifications are off'} htmlFor="s-notify" description={perm === 'denied' ? 'Your browser is blocking notifications for this site.' : undefined}>
+                    <div className="flex sm:justify-end">
+                      <Switch id="s-notify" data-toggle checked={notify} onCheckedChange={(v) => void toggleNotify(v)} />
                     </div>
-                    <div className="sfield"><label htmlFor="s-vsub">Subject</label><input id="s-vsub" value={vac.subject ?? ''} placeholder="Out of office" onChange={(e) => setVac({ ...vac, subject: e.target.value || null })} /></div>
-                    <div className="sfield"><label htmlFor="s-vbody">Message</label><textarea id="s-vbody" rows={6} value={vac.textBody ?? ''} placeholder="I’m away until Monday and will reply when I’m back." onChange={(e) => setVac({ ...vac, textBody: e.target.value || null })} /></div>
-                    <Actions saving={saving} saved={saved === 'Out of office'} />
-                  </>
-                )}
-              </form>
-            )}
+                  </Row>
+                </Block>
+              )}
 
-            {section === 'notifications' && (
-              <div>
-                <h3>Notifications</h3>
-                <p className="settings-lead">Get a desktop notification when new mail arrives while Fllare is in the background.</p>
-                <label className="toggle-row">
-                  <input type="checkbox" checked={notify} onChange={(e) => void toggleNotify(e.target.checked)} />
-                  <span className={`tog${notify ? '' : ' off'}`} aria-hidden="true" />
-                  <span>{notify ? 'Desktop notifications are on' : 'Desktop notifications are off'}</span>
-                </label>
-                {perm === 'denied' && <p className="muted small">Your browser is blocking notifications for this site.</p>}
-              </div>
-            )}
+              {section === 'appearance' && (
+                <Block title="Appearance" description="Choose how Fllare looks on this device.">
+                  <Row label="Theme" description="Applies to this device only.">
+                    <RadioGroup aria-label="Theme" value={theme} onValueChange={(v) => v !== theme && onToggleTheme()} className="flex gap-4 sm:justify-end">
+                      {(['t-light', 't-dark'] as const).map((t) => (
+                        <div key={t} className="flex items-center gap-2">
+                          <RadioGroupItem id={`s-${t}`} value={t} />
+                          <Label htmlFor={`s-${t}`}>{t === 't-light' ? 'Light' : 'Dark'}</Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </Row>
+                </Block>
+              )}
 
-            {section === 'appearance' && (
-              <div>
-                <h3>Appearance</h3>
-                <p className="settings-lead">Choose how Fllare looks on this device.</p>
-                <div className="theme-choice" role="radiogroup" aria-label="Theme">
-                  {(['t-light', 't-dark'] as const).map((t) => (
-                    <button key={t} role="radio" aria-checked={theme === t} className={`theme-card ${t}${theme === t ? ' on' : ''}`} onClick={() => theme !== t && onToggleTheme()}>
-                      <span className="tc-preview"><i /><i /><i /></span>
-                      <span className="tc-label">{t === 't-light' ? 'Light' : 'Dark'}</span>
-                    </button>
+              {section === 'shortcuts' && (
+                <Block title="Keyboard shortcuts" description="Work through mail without touching the mouse.">
+                  {SHORTCUTS.map(([k, v]) => (
+                    <div key={k} className="flex items-center justify-between gap-4 border-t py-3 text-sm last:border-b">
+                      <span>{v}</span>
+                      <span className="flex items-center gap-1 text-muted-foreground">
+                        {k.split(' ').map((p, i) => (p === '/' || p === '+' ? <span key={i}>{p}</span> : <Kbd key={i}>{p}</Kbd>))}
+                      </span>
+                    </div>
                   ))}
-                </div>
-              </div>
-            )}
+                </Block>
+              )}
 
-            {section === 'shortcuts' && (
-              <div>
-                <h3>Keyboard shortcuts</h3>
-                <p className="settings-lead">Work through mail without touching the mouse.</p>
-                <dl className="shortcut-list">
-                  {SHORTCUTS.map(([k, v]) => (<div key={k}><dt>{k.split(' ').map((p, i) => (p === '/' || p === '+' ? <span key={i}> {p} </span> : <kbd key={i}>{p}</kbd>))}</dt><dd>{v}</dd></div>))}
-                </dl>
-              </div>
-            )}
-
-            {error && <div className="settings-error" role="alert">{error}</div>}
+              {error && <div className="rounded-md border px-3 py-2 text-sm text-destructive" role="alert">{error}</div>}
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Actions({ saving, saved, disabled }: { saving: boolean; saved: boolean; disabled?: boolean }) {
-  return (
-    <div className="settings-actions">
-      <button className="send-btn" disabled={saving || disabled}>{saving ? 'Saving…' : 'Save'}</button>
-      {saved && <span className="saved" role="status">Saved</span>}
     </div>
   );
 }

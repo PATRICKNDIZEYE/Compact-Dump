@@ -5,10 +5,10 @@ const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 let bad = 0;
 async function audit(page, label) {
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('[aria-hidden="true"]').analyze(); // content behind an open modal is inert
   const v = r.violations.filter((x) => ['serious', 'critical'].includes(x.impact));
   console.log(`${label}: ${v.length} serious/critical, ${r.violations.length - v.length} minor`);
-  for (const x of v) { bad++; console.log(`   - [${x.impact}] ${x.id}: ${x.help} (${x.nodes.length}) e.g. ${x.nodes[0]?.target?.join(' ')}`); }
+  for (const x of v) { bad++; console.log(`   - [${x.impact}] ${x.id}: ${x.help} (${x.nodes.length}) e.g. ${x.nodes[0]?.target?.join(' ')} ${(x.nodes[0]?.any?.[0]?.message || '').slice(0, 160)}`); }
 }
 for (const theme of ['t-light', 't-dark']) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -24,12 +24,12 @@ for (const theme of ['t-light', 't-dark']) {
   await page.keyboard.press('c'); await page.waitForSelector('.sheet');
   await audit(page, `${theme} compose`);
   await page.keyboard.press('Escape');
-  await page.click('.nav-account'); await page.click('text=Settings'); await page.waitForSelector('.settings');
+  await page.click('.nav-account'); await page.click('text=Settings'); await page.waitForSelector('[data-settings]');
   await audit(page, `${theme} settings`);
   await page.keyboard.press('Escape');
-  await page.click('nav[aria-label=Apps] button[aria-label="Calendar"]'); await page.waitForSelector('.cal-day-head'); await page.waitForTimeout(600);
+  await page.click('nav[aria-label=Apps] button[aria-label="Calendar"]'); await page.waitForSelector('[data-cal=day-head]'); await page.waitForTimeout(600);
   await audit(page, `${theme} calendar`);
-  await page.click('.cal-head .send-btn'); await page.waitForSelector('.event-dialog');
+  await page.click('[data-cal=new]'); await page.waitForSelector('[data-cal=event-dialog]'); await page.waitForTimeout(500);
   await audit(page, `${theme} event dialog`);
   await ctx.close();
   // Admin console as the workspace admin
@@ -40,9 +40,9 @@ for (const theme of ['t-light', 't-dark']) {
   await ap.click('button[type=submit]'); await ap.waitForSelector('.mail-list-head h1');
   await ap.click('nav[aria-label=Apps] button[aria-label="Workspace admin"]'); await ap.waitForSelector('.people tbody tr');
   await audit(ap, `${theme} admin people`);
-  await ap.click('button[role=tab]:has-text("Domain setup")'); await ap.waitForSelector('.dns-list li');
+  await ap.click('button[role=tab]:has-text("Domain & DNS")'); await ap.waitForSelector('.dns-list tbody tr');
   await audit(ap, `${theme} admin domain`);
-  await ap.click('button[role=tab]:has-text("People")'); await ap.click('button:has-text("Add person")'); await ap.waitForSelector('.dialog');
+  await ap.click('button[role=tab]:has-text("People")'); await ap.click('button:has-text("Add person")'); await ap.waitForSelector('[role=dialog]'); await ap.waitForTimeout(500);
   await audit(ap, `${theme} add person`);
   await actx.close();
 }

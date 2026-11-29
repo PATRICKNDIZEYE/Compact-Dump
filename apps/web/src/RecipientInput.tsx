@@ -1,4 +1,9 @@
+import { X } from 'lucide-react';
 import { forwardRef, useId, useMemo, useState, type KeyboardEvent } from 'react';
+
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 
 export interface Contact { name: string; email: string }
 
@@ -22,10 +27,11 @@ interface Props {
   contacts: Contact[];
   placeholder?: string;
   ariaLabel: string;
+  id?: string;
 }
 
-/** Recipient field with an accessible suggestions list (WAI-ARIA combobox pattern). */
-export const RecipientInput = forwardRef<HTMLInputElement, Props>(function RecipientInput({ value, onChange, contacts, placeholder, ariaLabel }, ref) {
+/** Recipient field: committed addresses become chips, the last token is typed text. Accessible suggestions list (WAI-ARIA combobox). */
+export const RecipientInput = forwardRef<HTMLInputElement, Props>(function RecipientInput({ value, onChange, contacts, placeholder, ariaLabel, id: idProp }, ref) {
   const id = useId();
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
@@ -33,11 +39,17 @@ export const RecipientInput = forwardRef<HTMLInputElement, Props>(function Recip
   const chosen = head.split(/[,;]/).map((s) => s.trim()).filter(Boolean);
   const items = useMemo(() => (open ? matchContacts(contacts, token, chosen) : []), [open, contacts, token, chosen.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const join = (list: string[], tail: string) => `${list.length ? `${list.join(', ')}, ` : ''}${tail}`;
   const pick = (c: Contact) => {
     onChange(`${head ? `${head.trimEnd()} ` : ''}${c.email}, `);
     setActive(0);
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && token === '' && chosen.length) {
+      e.preventDefault();
+      onChange(join(chosen.slice(0, -1), ''));
+      return;
+    }
     if (!items.length) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % items.length); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (a - 1 + items.length) % items.length); }
@@ -46,8 +58,22 @@ export const RecipientInput = forwardRef<HTMLInputElement, Props>(function Recip
   };
 
   return (
-    <div className="recip">
-      <input
+    <div className="recip relative flex min-w-0 flex-1 flex-wrap items-center gap-1">
+      {chosen.map((email, i) => (
+        <Badge key={`${email}-${i}`} variant="secondary" className="h-6 max-w-full gap-1 pe-1">
+          <span className="truncate">{email}</span>
+          <button
+            type="button"
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            aria-label={`Remove ${email}`}
+            onClick={() => onChange(join(chosen.filter((_, j) => j !== i), token.trimStart()))}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </Badge>
+      ))}
+      <Input
+        id={idProp}
         ref={ref}
         role="combobox"
         aria-label={ariaLabel}
@@ -55,21 +81,23 @@ export const RecipientInput = forwardRef<HTMLInputElement, Props>(function Recip
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={items.length ? `${id}-${active}` : undefined}
-        value={value}
-        placeholder={placeholder}
+        className={cn('h-7 min-w-32 flex-1 rounded-none border-0 bg-transparent px-1 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent')}
+        value={head ? token.trimStart() : token}
+        placeholder={chosen.length ? undefined : placeholder}
         autoComplete="off"
         spellCheck={false}
-        onChange={(e) => { onChange(e.target.value); setOpen(true); setActive(0); }}
+        onChange={(e) => { onChange(`${head ? `${head.trimEnd()} ` : ''}${e.target.value}`); setOpen(true); setActive(0); }}
         onKeyDown={onKey}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onFocus={() => setOpen(true)}
       />
       {items.length > 0 && (
-        <ul className="recip-list" role="listbox" id={`${id}-list`} aria-label="Suggestions">
+        <ul className="recip-list absolute inset-x-0 top-full z-50 mt-1 max-h-60 overflow-auto rounded-md border bg-popover p-1 text-popover-foreground" role="listbox" id={`${id}-list`} aria-label="Suggestions">
           {items.map((c, i) => (
-            <li key={c.email} id={`${id}-${i}`} role="option" aria-selected={i === active} className={i === active ? 'on' : ''}
+            <li key={c.email} id={`${id}-${i}`} role="option" aria-selected={i === active}
+              className={cn('flex cursor-default items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm', i === active && 'bg-muted')}
               onMouseDown={(e) => { e.preventDefault(); pick(c); }} onMouseEnter={() => setActive(i)}>
-              <b>{c.name || c.email}</b>{c.name && <span>{c.email}</span>}
+              <b className="font-medium">{c.name || c.email}</b>{c.name && <span className="truncate text-muted-foreground">{c.email}</span>}
             </li>
           ))}
         </ul>
