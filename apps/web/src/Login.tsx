@@ -1,7 +1,8 @@
 import { CalendarDays, Moon, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { LoginForm } from '@/components/login-form';
 import { Button } from '@/components/ui/button';
-import { JmapError, type Credentials } from './jmap';
+import { JmapError, type Credentials, type Session } from './jmap';
+import { TwoStepSignIn, type PendingSignIn } from './settings/TwoStep';
 import { Wordmark } from './Wordmark';
 
 interface Props {
@@ -9,12 +10,18 @@ interface Props {
   theme: string;
   onToggleTheme: () => void;
   notice?: string | null;
+  /** Phase 6: a password was accepted and a second step (two-step sign-in) is pending. */
+  pending?: PendingSignIn | null;
+  onVerified?: (s: Session) => void;
+  onCancelPending?: () => void;
 }
 
 /** Turn transport failures into sentences a person can act on. */
 function describeError(err: unknown): string {
   if (err instanceof JmapError && (err.status === 401 || err.status === 403)) return "That email and password don't match.";
   if (err instanceof JmapError && err.status === 429) return 'Too many attempts. Wait 10 minutes, then try again.';
+  if (err instanceof Error && 'code' in err && (err as { status?: number }).status === 401) return "That email and password don't match.";
+  if (err instanceof Error && (err as { status?: number }).status === 429) return 'Too many attempts. Wait 10 minutes, then try again.';
   if (err instanceof TypeError) return "Can't reach Fllare. Check your connection.";
   if (err instanceof JmapError && err.status && err.status >= 500) return 'Fllare is having trouble. Try again in a minute.';
   return err instanceof Error ? err.message : "Couldn't sign you in.";
@@ -27,7 +34,7 @@ const POINTS = [
 ];
 
 /** Split sign-in: identifier-first form on the left, brand panel on the right. */
-export function Login({ onLogin, theme, onToggleTheme, notice }: Props) {
+export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerified, onCancelPending }: Props) {
   const dark = theme === 't-dark';
   return (
     <div className="grid min-h-svh bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -39,12 +46,16 @@ export function Login({ onLogin, theme, onToggleTheme, notice }: Props) {
           </Button>
         </div>
         <div className="flex flex-1 items-center justify-center py-12">
-          <LoginForm
-            className="w-full max-w-sm"
-            notice={notice}
-            describeError={describeError}
-            onSignIn={(email, password) => onLogin({ email, password })}
-          />
+          {pending && onVerified && onCancelPending ? (
+            <div className="w-full max-w-sm"><TwoStepSignIn key={pending.challenge} pending={pending} onDone={onVerified} onCancel={onCancelPending} /></div>
+          ) : (
+            <LoginForm
+              className="w-full max-w-sm"
+              notice={notice}
+              describeError={describeError}
+              onSignIn={(email, password) => onLogin({ email, password })}
+            />
+          )}
         </div>
         <p className="text-xs text-muted-foreground">© 2026 Fllare</p>
       </div>

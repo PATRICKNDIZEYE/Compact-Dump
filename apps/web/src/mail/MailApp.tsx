@@ -34,6 +34,7 @@ const NO_VIEWS: SavedView[] = []
 const NO_RULES: Rule[] = []
 /** The last rulesReq handled, so remounting Mail doesn't reopen the dialog. */
 let rulesReqSeen = 0
+let splitReqSeen = 0
 
 type SharedTab = "open" | "mine" | "done"
 interface SharedAcct { id: string; email: string; name: string; identity: Identity | null }
@@ -80,6 +81,8 @@ export interface MailAppProps {
   navReq: number
   /** Open the Rules dialog (from the Help sheet's "Create a rule"); a new value each time. */
   rulesReq?: number
+  /** Settings › Mail asks Mail to open the split-inbox settings (a timestamp, like rulesReq). */
+  splitReq?: number
   onVip: (email: string, on: boolean) => void
   onBoxes: () => Promise<void>
   onCompose: (init: { to?: string; cc?: string; subject?: string; body?: string; inReplyTo?: string[]; references?: string[]; attachments?: Outgoing["attachments"]; window?: boolean; schedule?: boolean }) => void
@@ -458,6 +461,9 @@ export function MailApp(p: MailAppProps) {
   useEffect(() => {
     if (p.rulesReq && p.rulesReq !== rulesReqSeen) { rulesReqSeen = p.rulesReq; setRuleDraft(null); setRulesOpen(true) }
   }, [p.rulesReq])
+  useEffect(() => {
+    if (p.splitReq && p.splitReq !== splitReqSeen) { splitReqSeen = p.splitReq; setSplitDialog(true) }
+  }, [p.splitReq])
 
   // Files scope of the results page.
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  blockRule, compileSieve, draftRuleFrom, muteRule, normalizeActions, parseSieve, ruleProblem, sieveString, threadRoot,
+  blockRule, compileSieve, draftRuleFrom, forwardRule, muteRule, normalizeActions, parseSieve, ruleProblem, sieveString, threadRoot,
   type Rule, type Targets,
 } from "./rules"
 
@@ -118,5 +118,16 @@ describe("helpers", () => {
     const r = draftRuleFrom({ from: [{ email: "news@acme.com" }], subject: "Weekly" })
     expect(r.conditions).toEqual([{ field: "from", op: "contains", value: "news@acme.com" }])
     expect(r.actions).toEqual([])
+  })
+})
+
+describe("forwarding", () => {
+  it("forwards every message with a copy kept and round-trips", () => {
+    const r = forwardRule("me@elsewhere.io", "rfwd")
+    expect(ruleProblem(r)).toBeNull()
+    const script = compileSieve([r], {})
+    expect(script).toContain('if true {\n  redirect :copy "me@elsewhere.io";\n}')
+    expect(script).toContain('# rule rfwd forward')
+    expect(parseSieve(script, {})).toEqual([{ ...r }])
   })
 })

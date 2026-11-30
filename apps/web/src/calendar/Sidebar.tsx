@@ -11,8 +11,8 @@ import { Eyebrow, Hint, Key } from "@/frame/bits"
 import { addMonths, isoWeek, monthMatrix, sameDay, startOfDay } from "@/calendarTime"
 import { CAL_COLORS, COLOR_NAMES, calLabel, type Cal } from "./model"
 import { Swatch } from "./ui"
+import { weekdayNames } from "@/lib/timeFormat"
 
-const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
 
 export function MiniMonth({ anchor, from, to, now, onPick }: { anchor: Date; from: Date; to: Date; now: Date; onPick: (d: Date) => void }) {
   const [month, setMonth] = useState(() => new Date(anchor.getFullYear(), anchor.getMonth(), 1))
@@ -31,7 +31,7 @@ export function MiniMonth({ anchor, from, to, now, onPick }: { anchor: Date; fro
       </div>
       <div className="mt-1 grid grid-cols-7" role="grid" aria-label={title}>
         <div role="row" className="contents">
-          {WEEKDAYS.map((w) => <span key={w} role="columnheader" className="flex h-6 items-center justify-center font-mono text-[11px] uppercase text-muted-foreground">{w}</span>)}
+          {weekdayNames("narrow2").map((w) => <span key={w} role="columnheader" className="flex h-6 items-center justify-center font-mono text-[11px] uppercase text-muted-foreground">{w}</span>)}
         </div>
         {Array.from({ length: days.length / 7 }, (_, r) => (
           <div key={r} role="row" className="contents">

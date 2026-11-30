@@ -17,6 +17,7 @@ import { MailApp } from '@/mail/MailApp';
 import { vipStore, type Loc } from '@/mail/model';
 import type { Outgoing } from '@/mail/ReplyBox';
 import { admin } from './adminApi';
+import { useAppearanceSync } from './settings/appearance';
 import type { ComposeInit } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { ClientProvider } from '@/mail/editor/client';
@@ -93,17 +94,20 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [locReq, setLocReq] = useState<{ loc: Loc; n: number } | null>(null);
   const [navReq, setNavReq] = useState(0);
   const [rulesReq, setRulesReq] = useState(0);
+  const [splitReq, setSplitReq] = useState(0); // Phase 6: Settings › Mail opens split-inbox settings
   const [threadOpen, setThreadOpen] = useState(false);
   const pendingRef = useRef<{ timer: ReturnType<typeof setTimeout>; draft: ComposeInit } | null>(null);
   const searchRef = useRef<SearchHandle>(null);
 
   // Hash routing (#/mail, #/calendar …).
   const readHash = (): AppId => {
-    const h = window.location.hash.replace(/^#\/?/, '').split('?')[0] as AppId;
+    // Phase 5: apps may keep sub-routes after the app id (#/admin/people/<id>), so only the first segment picks the app.
+    const h = window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] as AppId;
     return APP_IDS.includes(h) ? h : 'home';
   };
   const [view, setViewState] = useState<AppId>(readHash);
-  const setView = useCallback((v: AppId) => { if (window.location.hash !== `#/${v}`) window.location.hash = `/${v}`; setViewState(v); }, []);
+  // Phase 5: keep an app's own sub-route (#/admin/people/…) when it is already the current app.
+  const setView = useCallback((v: AppId) => { const cur = window.location.hash; if (cur !== `#/${v}` && !cur.startsWith(`#/${v}/`)) window.location.hash = `/${v}`; setViewState(v); }, []);
   useEffect(() => {
     const on = () => setViewState(readHash());
     window.addEventListener('hashchange', on);
@@ -130,6 +134,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
 
   useEffect(() => { void refreshBoxes().catch(() => undefined); client.identities().then((l) => setIdentity(l[0] ?? null)).catch(() => undefined); }, [client, refreshBoxes]);
   useEffect(() => { admin.me().then(setOrg).catch(() => setOrg(null)); }, [client]);
+  // Phase 6: Settings › Appearance is saved to the account; apply it here and keep the theme in sync.
+  useAppearanceSync(theme, onToggleTheme);
 
   // Live updates via JMAP push, debounced; polling as the safety net.
   useEffect(() => {
@@ -302,7 +308,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       <MailApp
         client={client} boxes={boxes} tick={tick} me={me} domain={domain} sig={sig} contacts={contacts} vips={vips} isPhone={isPhone}
         blocked={Boolean(compose) || settings || help || news} live={live}
-        searchReq={searchReq} openReq={openReq} locReq={locReq} navReq={navReq} rulesReq={rulesReq}
+        searchReq={searchReq} openReq={openReq} locReq={locReq} navReq={navReq} rulesReq={rulesReq} splitReq={splitReq}
         onVip={(email, on) => { const next = on ? [...vips, email] : vips.filter((v) => v.toLowerCase() !== email.toLowerCase()); setVips(next); vipStore.set(next); }}
         onBoxes={async () => { await refreshBoxes().catch(() => undefined); }}
         onCompose={(init) => setCompose({ ...init, body: init.body ?? sig })}
@@ -319,7 +325,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     ) : view === 'calendar' ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
     : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onOpenEmail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
     : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onComposeWith={(init) => setCompose({ ...init, body: sig })} /></Suspense>
-    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></div></Suspense>
+    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} notify={(t) => notify(t)} /></div></Suspense>
     : null;
 
   return (
@@ -355,7 +361,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       </div>
 
       <Toaster id="frame" position="bottom-left" offset={isPhone ? 16 : { left: 72 + (view === 'mail' ? 220 : 0), bottom: 16 }} gap={8} toastOptions={{ unstyled: true }} />
-      {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} /></Suspense>}
+      {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)}
+        isAdmin={Boolean(org?.isAdmin)} notify={(t, undo) => notify(t, undo)} onOpenAdmin={() => setView('admin')}
+        onOpenRules={() => { setView('mail'); setRulesReq(Date.now()); }} onOpenSplits={() => { setView('mail'); setSplitReq(Date.now()); }} /></Suspense>}
       {compose && (
         <Suspense fallback={null}><Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)}
           canSchedule={client.maxDelayedSend > 0} maxDelay={client.maxDelayedSend} domain={domain} workspace={workspace} /></Suspense>

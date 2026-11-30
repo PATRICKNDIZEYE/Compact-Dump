@@ -1,3 +1,4 @@
+import { fmtHM, hour12 } from './lib/timeFormat';
 import type { EmailAddress } from './jmap';
 
 const COLORS = ['#C93A06', '#16A34A', '#4B3BBF', '#55555A', '#0A0A0A', '#E0B100'];
@@ -46,14 +47,14 @@ export function quoteBody(fromName: string, iso: string, text: string): string {
 }
 
 export function fullTime(iso: string): string {
-  return new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  return new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: hour12() });
 }
 
 export function shortTime(iso: string, now = new Date()): string {
   const d = new Date(iso);
   const day = 86400000;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (d.getTime() >= start) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (d.getTime() >= start) return fmtHM(d);
   if (d.getTime() >= start - day) return 'Yest';
   if (d.getTime() >= start - 6 * day) return d.toLocaleDateString([], { weekday: 'short' });
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });

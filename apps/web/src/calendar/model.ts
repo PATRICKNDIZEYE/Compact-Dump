@@ -1,5 +1,6 @@
 // Pure calendar model: JSCalendar (RFC 8984 / jscalendarbis as served by Stalwart 1.2.1) events,
 // occurrences in a time window, participants and RSVP, calendar colours, and editor drafts.
+import { fmtHM } from "@/lib/timeFormat"
 import {
   DAY_CODES, addDays, dateKey, durationMinutes, expandRule, naive, fromNaive, startOfDay, timeKey, toDuration, utcToZoned, zonedToUtc,
   type DayCode, type RRule,
@@ -216,7 +217,7 @@ export function joinLabel(url: string): string {
 
 /* ---------------- formatting ---------------- */
 
-export const hm = (d: Date) => timeKey(d)
+export const hm = (d: Date) => fmtHM(d) // honours Settings › Appearance › time format
 export const span = (a: Date, b: Date) => `${hm(a)} – ${hm(b)}`
 export function durationText(min: number): string {
   if (min < 60) return `${min}m`

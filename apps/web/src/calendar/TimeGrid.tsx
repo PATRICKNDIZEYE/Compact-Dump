@@ -10,6 +10,7 @@ import { Key } from "@/frame/bits"
 import { addDays, daysBetween, layoutLanes, minutesOfDay, sameDay, snap, startOfDay, utcToZoned } from "@/calendarTime"
 import { joinUrl, myStatus, span, type Occ } from "./model"
 import { fill, tint, tintStrong } from "./ui"
+import { fmtHM, fmtHour } from "@/lib/timeFormat"
 
 export const GUTTER = 56
 export const GUTTER2 = 48
@@ -234,8 +235,9 @@ export function TimeGrid(p: GridProps) {
   const nowMin = minutesOfDay(p.now)
   const todayIdx = days.findIndex((d) => sameDay(d, p.now))
   const hourLabel = (h: number, tz?: string) => {
-    if (!tz) return `${String(h).padStart(2, "0")}:00`
-    return utcToZoned(new Date(first.getFullYear(), first.getMonth(), first.getDate(), h), tz).slice(11, 16)
+    if (!tz) return fmtHour(h)
+    const t = utcToZoned(new Date(first.getFullYear(), first.getMonth(), first.getDate(), h), tz)
+    return fmtHM(new Date(2000, 0, 1, Number(t.slice(11, 13)), Number(t.slice(14, 16))))
   }
 
   const cols = { gridTemplateColumns: `${gutter}px repeat(${n}, minmax(${MIN_COL}px, 1fr))` }

@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { addDays, daysBetween, monthMatrix, sameDay, startOfDay } from "@/calendarTime"
 import { hm, myStatus, type Occ } from "./model"
 import { fill, tintStrong } from "./ui"
+import { weekdayNames } from "@/lib/timeFormat"
 
 interface Props {
   anchor: Date
@@ -24,7 +25,6 @@ interface Props {
   onDay: (d: Date) => void
 }
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 function Chip({ o, color, me, now, selected, draggable, onOpen }: { o: Occ; color: string; me: string[]; now: Date; selected: boolean; draggable: boolean; onOpen: (rect: DOMRect) => void }) {
   const st = myStatus(o.ev, me)
@@ -79,7 +79,7 @@ export function MonthView(p: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-cal="month">
       <div className="grid grid-cols-7 border-b">
-        {WEEKDAYS.map((w) => <span key={w} className="h-8 border-s ps-2.5 font-mono text-[11px] leading-8 tracking-[0.04em] text-muted-foreground uppercase first:border-s-0">{w}</span>)}
+        {weekdayNames("short").map((w) => <span key={w} className="h-8 border-s ps-2.5 font-mono text-[11px] leading-8 tracking-[0.04em] text-muted-foreground uppercase first:border-s-0">{w}</span>)}
       </div>
       <div ref={box} className="grid min-h-0 flex-1 grid-cols-7" style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }} role="grid" aria-label={p.anchor.toLocaleDateString([], { month: "long", year: "numeric" })}>
         {Array.from({ length: weeks }, (_, r) => (

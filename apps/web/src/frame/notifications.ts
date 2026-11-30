@@ -13,6 +13,10 @@ export type NoteKind = "mail" | "invite" | "meeting" | "snooze"
 export interface Note { id: string; kind: NoteKind; title: string; body: string; at: Date; email?: Email; startsInMin?: number }
 
 export const SEEN_KEY = "notifications.seen"
+/** Settings › Notifications: which kinds appear in the bell and as desktop notifications (all on by default). */
+export const TYPES_KEY = "notifications.types"
+export type NoteTypes = Record<NoteKind, boolean>
+export const ALL_TYPES: NoteTypes = { mail: true, invite: true, meeting: true, snooze: true }
 interface Seen { all: string | null; ids: string[] }
 const EMPTY: Seen = { all: null, ids: [] }
 
@@ -103,7 +107,8 @@ export function useNotifications(opts: { client: JmapClient; tick: number; inbox
   useEffect(() => { void getPref<Seen>(SEEN_KEY, EMPTY).then((s) => setSeen({ all: s?.all ?? null, ids: Array.isArray(s?.ids) ? s.ids : [] })) }, [])
 
   const refresh = useCallback(async () => {
-    const list = await fetchNotes(cb.current.client, cb.current.inboxId, cb.current.me)
+    const types = { ...ALL_TYPES, ...(await getPref<Partial<NoteTypes>>(TYPES_KEY, ALL_TYPES).catch(() => ALL_TYPES)) }
+    const list = (await fetchNotes(cb.current.client, cb.current.inboxId, cb.current.me)).filter((n) => types[n.kind] !== false)
     setNotes(list); setLoaded(true)
     const prev = known.current
     known.current = new Set(list.map((n) => n.id))

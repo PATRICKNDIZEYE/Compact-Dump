@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { ArrowRight, CalendarDays, CalendarPlus, FileText, FolderClosed, Inbox, Menu, PenSquare, Upload, UserPlus, Users } from "lucide-react"
 
 import { PersonAvatar } from "@/frame/bits"
+import { fmtHM } from "@/lib/timeFormat"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
@@ -21,7 +22,7 @@ interface Data {
   storage: { used: number; limit: number } | null
 }
 
-const hm = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+const hm = (d: Date) => fmtHM(d) // Settings › Appearance › time format
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening" }
 const mb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(1)} GB`)
 

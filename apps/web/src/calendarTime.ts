@@ -1,3 +1,4 @@
+import { weekStart } from './lib/timeFormat';
 // Time helpers for JSCalendar events (RFC 8984): local start + IANA time zone + ISO 8601 duration.
 
 /** Minutes the zone is ahead of UTC at a given instant. */
@@ -41,10 +42,10 @@ export function toDuration(min: number): string {
 
 export const userTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-/** Monday 00:00 of the week containing `d` (local). */
-export function startOfWeek(d: Date): Date {
+/** 00:00 on the first day of the week containing `d` (local); Monday unless Settings › Appearance says otherwise. */
+export function startOfWeek(d: Date, first: number = weekStart()): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const dow = (x.getDay() + 6) % 7;
+  const dow = (x.getDay() - first + 7) % 7;
   x.setDate(x.getDate() - dow);
   return x;
 }
@@ -88,7 +89,7 @@ export function isoWeek(d: Date): number {
   return Math.ceil(((t.getTime() - y0.getTime()) / 86400000 + 1) / 7);
 }
 
-/** The 6×7 (or 5×7) block of days a month view shows, Monday first. */
+/** The 6×7 (or 5×7) block of days a month view shows, starting on the chosen first weekday. */
 export function monthMatrix(anchor: Date, fixedSix = false): Date[] {
   const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const start = startOfWeek(first);

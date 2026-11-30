@@ -29,7 +29,8 @@ export type Action =
   | { type: "delete" }
   | { type: "junk" }
 
-export type RuleKind = "filter" | "mute" | "block"
+/** "forward" is Settings › Mail › Forwarding: every message, redirected with a copy kept (no conditions). */
+export type RuleKind = "filter" | "mute" | "block" | "forward"
 export interface Rule {
   id: string
   name: string
@@ -73,7 +74,7 @@ export function normalizeActions(actions: Action[]): Action[] {
 
 /** Why a rule can't be saved, or null. */
 export function ruleProblem(r: Rule): string | null {
-  if (!r.conditions.length) return "Add at least one condition."
+  if (!r.conditions.length && r.kind !== "forward") return "Add at least one condition."
   if (r.conditions.some((c) => c.field !== "has-attachment" && !c.value.trim())) return "Fill in every condition."
   if (!r.actions.length) return "Choose at least one action."
   const fwd = r.actions.find((a) => a.type === "forward")
@@ -121,7 +122,7 @@ export function compileSieve(rules: Rule[], t: Targets): string {
   for (const r of rules) {
     if (!r.enabled || ruleProblem(r)) continue
     const tests = r.conditions.map((c) => testFor(c, need))
-    const cond = tests.length === 1 ? tests[0]! : `${r.match === "any" ? "anyof" : "allof"} (${tests.join(", ")})`
+    const cond = tests.length === 0 ? "true" : tests.length === 1 ? tests[0]! : `${r.match === "any" ? "anyof" : "allof"} (${tests.join(", ")})`
     const body: string[] = []
     for (const a of normalizeActions(r.actions)) {
       switch (a.type) {
@@ -194,6 +195,7 @@ export function parseSieve(src: string, t: Targets): Rule[] {
 
   const test = (): { conds: Condition[]; match: "all" | "any" } => {
     const x = next()
+    if (x.v === "true") return { conds: [], match: "all" }
     if (x.v === "allof" || x.v === "anyof") {
       expect("(")
       const conds: Condition[] = []
@@ -249,7 +251,7 @@ export function parseSieve(src: string, t: Targets): Rule[] {
   while (i < toks.length) {
     const x = next()
     if (x.t === "comment") {
-      const m = /^rule (\S+) (filter|mute|block) "((?:[^"\\]|\\.)*)"$/.exec(x.v)
+      const m = /^rule (\S+) (filter|mute|block|forward) "((?:[^"\\]|\\.)*)"$/.exec(x.v)
       if (m) header = { id: m[1]!, kind: m[2] as RuleKind, name: m[3]!.replace(/\\(.)/g, "$1") }
       continue
     }
@@ -266,6 +268,13 @@ export function parseSieve(src: string, t: Targets): Rule[] {
     header = null
   }
   return rules
+}
+
+/* ---------------- forwarding (Settings › Mail) ---------------- */
+
+/** Forward every incoming message to `to`, keeping a copy (Stalwart allows one redirect per message). */
+export function forwardRule(to: string, id = newRuleId()): Rule {
+  return { id, name: `Forward all mail to ${to}`, kind: "forward", enabled: true, match: "all", conditions: [], actions: [{ type: "forward", to }] }
 }
 
 /* ---------------- shortcuts used by the thread menus ---------------- */

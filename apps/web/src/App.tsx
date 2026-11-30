@@ -4,7 +4,10 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Login } from './Login';
 import { Shell } from './Shell';
-import { JmapClient, loginSession, logoutSession, restoreSession, type Credentials } from './jmap';
+import { JmapClient, logoutSession, restoreSession, type Credentials, type Session } from './jmap';
+// Phase 6: sign-in may need a second step (two-step sign-in); see src/settings/api.ts.
+import { signIn } from './settings/api';
+import type { PendingSignIn } from './settings/TwoStep';
 
 type Theme = 't-dark' | 't-light';
 const THEME_KEY = 'fllare.theme';
@@ -15,6 +18,7 @@ export function App() {
   const [client, setClient] = useState<JmapClient | null>(null);
   const [booting, setBooting] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingSignIn | null>(null);
   const booted = useRef(false);
 
   useEffect(() => {
@@ -30,8 +34,11 @@ export function App() {
   }, []);
 
   const login = useCallback(async (creds: Credentials) => {
-    adopt(new JmapClient(await loginSession(creds)));
+    const r = await signIn(creds.email, creds.password);
+    if (r.kind === 'session') adopt(new JmapClient(r.session));
+    else setPending({ ...r, email: creds.email.trim() });
   }, [adopt]);
+  const verified = useCallback((s: Session) => { setPending(null); adopt(new JmapClient(s)); }, [adopt]);
 
   useEffect(() => {
     if (booted.current) return;
@@ -57,7 +64,7 @@ export function App() {
       ) : client ? (
         <ErrorBoundary><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></ErrorBoundary>
       ) : (
-        <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} />
+        <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} pending={pending} onVerified={verified} onCancelPending={() => setPending(null)} />
       )}
       <Toaster theme={theme === 't-dark' ? 'dark' : 'light'} position="bottom-center" />
     </div>
