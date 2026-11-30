@@ -34,7 +34,7 @@ interface Props {
   onLabelColor: (name: string, color: string | null) => void
 }
 
-const navItem = "nav-item group/item flex h-[30px] w-full items-center gap-2 rounded-md px-2.5 text-start text-[13px] outline-none transition-colors duration-[120ms] ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+const navItem = "nav-item group/item flex h-[30px] pointer-coarse:h-11 w-full items-center gap-2 rounded-md px-2.5 text-start text-[13px] outline-none transition-colors duration-[120ms] ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 
 function Item({ icon: Icon, dot, label, count, pair, unread, active, onClick, drop, className }: {
   icon?: LucideIcon; dot?: string; label: string; count?: number; pair?: { mine: number; open: number }; unread?: boolean; active: boolean; onClick: () => void; drop?: (ids: string[]) => void; className?: string
@@ -68,16 +68,16 @@ function Section({ id, title, children, onAdd, addLabel }: { id: string; title: 
   const [open, setOpen] = useState(() => prefs.get(`nav.${id}`, true))
   return (
     <section className="mt-3">
-      <div className="group/sec flex h-7 items-center pe-1.5">
+      <div className="group/sec flex h-7 pointer-coarse:h-11 items-center pe-1.5">
         <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); prefs.set(`nav.${id}`, !open) }}
-          className="flex h-7 flex-1 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          className="flex h-7 pointer-coarse:h-11 flex-1 items-center gap-1 rounded-md px-2.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           {title}
           {open ? <ChevronDown className="size-3" aria-hidden="true" /> : <ChevronRight className="size-3" aria-hidden="true" />}
         </button>
         {onAdd && (
           <Hint label={addLabel ?? "Add"}>
             <button type="button" aria-label={addLabel ?? "Add"} onClick={onAdd}
-              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 group-hover/sec:opacity-100 hover:bg-panel-2 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring">
+              className="inline-flex size-6 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover/sec:opacity-100 hover:bg-panel-2 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring">
               <Plus className="size-3.5" aria-hidden="true" />
             </button>
           </Hint>
@@ -126,19 +126,19 @@ export function MailNav(p: Props) {
   )
 
   return (
-    <div className="flex h-full w-[220px] flex-col bg-panel">
+    <div className="flex h-full w-full flex-col bg-panel">
       <div className="p-3">
-        <div className="flex h-9 overflow-hidden rounded-md bg-brand text-brand-foreground">
+        <div className="flex h-9 pointer-coarse:h-11 overflow-hidden rounded-md bg-brand text-brand-foreground">
           <Hint label="New email" keys="C">
             <button type="button" onClick={() => p.onCompose()} className="nav-compose flex min-w-0 flex-1 items-center gap-2 ps-3 pe-2 text-[13px] font-semibold outline-none hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-panel">
               <PenLine className="size-4 stroke-[1.75]" aria-hidden="true" />
               <span className="flex-1 text-start">Compose</span>
-              <Key tone="onBrand">C</Key>
+              <Key tone="onBrand" className="pointer-coarse:hidden">C</Key>
             </button>
           </Hint>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="More ways to compose" className="flex w-8 items-center justify-center border-s border-white/25 outline-none hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" aria-label="More ways to compose" className="flex w-8 pointer-coarse:w-11 items-center justify-center border-s border-white/25 outline-none hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring">
                 <ChevronDown className="size-4" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
@@ -243,7 +243,7 @@ function LabelColor({ name, onPick }: { name: string; onPick: (c: string | null)
     <Popover>
       <PopoverTrigger asChild>
         <button type="button" aria-label={`Colour for ${name}`}
-          className="absolute inset-y-0 end-1 my-auto inline-flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/lbl:opacity-100 hover:bg-panel-2 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100">
+          className="absolute inset-y-0 end-1 my-auto inline-flex size-6 pointer-coarse:size-11 items-center justify-center rounded-md text-muted-foreground opacity-0 pointer-coarse:opacity-100 outline-none group-hover/lbl:opacity-100 hover:bg-panel-2 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-100">
           <Palette className="size-3.5" aria-hidden="true" />
         </button>
       </PopoverTrigger>

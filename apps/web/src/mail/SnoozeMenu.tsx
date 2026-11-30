@@ -23,7 +23,7 @@ export function SnoozeMenu({ children, onPick, open, onOpenChange, title = "Snoo
         {presets.map((p) => {
           const Icon = ICON[p.id as keyof typeof ICON] ?? AlarmClock
           return (
-            <button key={p.id} type="button" onClick={() => pick(p.at)} className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-[13px] outline-none hover:bg-panel focus-visible:bg-panel">
+            <button key={p.id} type="button" onClick={() => pick(p.at)} className="flex h-8 pointer-coarse:h-11 w-full items-center gap-2.5 rounded-md px-2 text-[13px] outline-none hover:bg-panel focus-visible:bg-panel">
               <Icon className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{p.label}
               <span className="ms-auto font-mono text-xs text-muted-foreground">{presetHint(p.at)}</span>
             </button>
@@ -32,8 +32,8 @@ export function SnoozeMenu({ children, onPick, open, onOpenChange, title = "Snoo
         <form className="mt-1 flex items-center gap-1.5 border-t px-1 pt-1.5 pb-1" onSubmit={(e) => { e.preventDefault(); const d = new Date(custom); if (!Number.isNaN(d.getTime()) && d.getTime() > Date.now()) pick(d) }}>
           <CalendarClock className="ms-1 size-4 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
           <input type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} aria-label="Custom date and time"
-            className="py-0 h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-card px-1.5 font-mono text-xs outline-none focus:border-ring" />
-          <button type="submit" className="h-7 rounded-md bg-brand px-2 text-xs font-semibold text-brand-foreground hover:bg-brand-hover disabled:opacity-40" disabled={!custom}>Set</button>
+            className="py-0 h-7 pointer-coarse:h-11 pointer-coarse:text-base min-w-0 flex-1 rounded-md border border-line-strong bg-card px-1.5 font-mono text-xs outline-none focus:border-ring" />
+          <button type="submit" className="h-7 pointer-coarse:h-11 rounded-md bg-brand px-2 text-xs font-semibold text-brand-foreground hover:bg-brand-hover disabled:opacity-40" disabled={!custom}>Set</button>
         </form>
       </PopoverContent>
     </Popover>

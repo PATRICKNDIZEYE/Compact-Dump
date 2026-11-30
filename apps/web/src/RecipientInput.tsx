@@ -61,11 +61,11 @@ export const RecipientInput = forwardRef<HTMLInputElement, Props>(function Recip
   return (
     <div className="recip relative flex min-w-0 flex-1 flex-wrap items-center gap-1">
       {chosen.map((email, i) => (
-        <Badge key={`${email}-${i}`} variant="secondary" className="h-6 max-w-full gap-1 pe-1">
+        <Badge key={`${email}-${i}`} variant="secondary" className="h-6 pointer-coarse:h-11 max-w-full gap-1 pe-1">
           <span className="truncate">{email}</span>
           <button
             type="button"
-            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex size-4 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             aria-label={`Remove ${email}`}
             onClick={() => onChange(join(chosen.filter((_, j) => j !== i), token.trimStart()))}
           >
@@ -82,7 +82,7 @@ export const RecipientInput = forwardRef<HTMLInputElement, Props>(function Recip
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={items.length ? `${id}-${active}` : undefined}
-        className={cn('h-7 min-w-32 flex-1 rounded-none border-0 bg-transparent px-1 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent')}
+        className={cn('h-7 pointer-coarse:h-11 min-w-32 flex-1 rounded-none border-0 bg-transparent px-1 shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent')}
         value={head ? token.trimStart() : token}
         placeholder={chosen.length ? undefined : placeholder}
         autoComplete="off"

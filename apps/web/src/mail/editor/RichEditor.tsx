@@ -236,7 +236,7 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
         {p.quote && (
           <div className="px-4 pb-3">
             <button type="button" aria-expanded={showQuote} aria-label={showQuote ? "Hide quoted text" : "Show quoted text"} onClick={() => setShowQuote((s) => !s)}
-              className="inline-flex h-5 items-center rounded-[4px] bg-panel px-2 text-xs leading-none text-ink-2 hover:bg-panel-2">⋯</button>
+              className="inline-flex h-5 pointer-coarse:h-11 pointer-coarse:min-w-11 justify-center items-center rounded-[4px] bg-panel px-2 text-xs leading-none text-ink-2 hover:bg-panel-2">⋯</button>
             {showQuote && <div className="quoted-history mt-2 border-s-2 ps-3 text-[13px] leading-5 text-ink-2 [&_blockquote]:border-s-2 [&_blockquote]:ps-3 [&_p]:my-1.5" dangerouslySetInnerHTML={{ __html: p.quote.html }} />}
           </div>
         )}

@@ -36,10 +36,16 @@ step "e2e: contacts"                  node apps/web/qa/e2e_contacts.mjs
 step "e2e: files"                     node apps/web/qa/e2e_files.mjs
 step "e2e: notifications"             bash -c 'cd apps/web && node qa/notify.mjs'
 step "e2e: paging"                    node apps/web/qa/paging.mjs
+step "e2e: phone flows"               node apps/web/qa/e2e_mobile.mjs
+step "perf: 10,000-message list"      bash -c 'cd apps/web && node qa/perf_biglist.mjs desktop && node qa/perf_biglist.mjs phone'
+step "perf: request bursts (max 4)"   node apps/web/qa/perf_burst.mjs
 step "e2e: installable PWA"           node apps/web/qa/pwa.mjs
 step "a11y: WCAG 2.2 AA (axe)"        node apps/web/qa/a11y.mjs
 step "a11y: composer, help, viewer"   node apps/web/qa/a11y_frame.mjs
 step "a11y: contacts and files"       node apps/web/qa/a11y_apps.mjs
+step "a11y: all apps, phone + desktop" node apps/web/qa/a11y_all.mjs
+step "a11y: keyboard, focus, motion"  node apps/web/qa/a11y_keyboard.mjs
+step "a11y: phone touch targets 44px" node apps/web/qa/targets_mobile.mjs
 
 echo
 echo "$pass passed, $fail failed"

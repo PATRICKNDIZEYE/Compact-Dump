@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Login } from './Login';
-import { Shell } from './Shell';
 import { JmapClient, logoutSession, restoreSession, type Credentials, type Session } from './jmap';
 // Phase 6: sign-in may need a second step (two-step sign-in); see src/settings/api.ts.
 import { signIn } from './settings/api';
 import type { PendingSignIn } from './settings/TwoStep';
+
+// The workspace (mail, shell, virtual list) loads only after sign-in, so the sign-in screen stays small.
+// If this browser was signed in before, start fetching it right away, in parallel with the session check.
+const loadShell = () => import('./Shell');
+const Shell = lazy(() => loadShell().then((m) => ({ default: m.Shell })));
+const SIGNED_IN_KEY = 'fllare.signedin';
+if (localStorage.getItem(SIGNED_IN_KEY)) void loadShell();
 
 type Theme = 't-dark' | 't-light';
 const THEME_KEY = 'fllare.theme';
@@ -28,8 +34,10 @@ export function App() {
   }, [theme]);
 
   const adopt = useCallback((c: JmapClient) => {
-    c.onExpired = () => { setClient(null); setNotice('Your session expired. Sign in again to continue.'); };
+    c.onExpired = () => { localStorage.removeItem(SIGNED_IN_KEY); setClient(null); setNotice('Your session expired. Sign in again to continue.'); };
     setNotice(null);
+    localStorage.setItem(SIGNED_IN_KEY, '1');
+    void loadShell();
     setClient(c);
   }, []);
 
@@ -45,13 +53,14 @@ export function App() {
     booted.current = true;
     sessionStorage.removeItem(LEGACY_CRED_KEY); // v0 stored credentials here; never again
     restoreSession()
-      .then((s) => { if (s) adopt(new JmapClient(s)); })
+      .then((s) => { if (s) adopt(new JmapClient(s)); else localStorage.removeItem(SIGNED_IN_KEY); })
       .catch(() => undefined)
       .finally(() => setBooting(false));
   }, [adopt]);
 
   const logout = () => {
     void logoutSession();
+    localStorage.removeItem(SIGNED_IN_KEY);
     setClient(null);
   };
   const toggle = () => setTheme((t) => (t === 't-dark' ? 't-light' : 't-dark'));
@@ -62,7 +71,7 @@ export function App() {
       {booting ? (
         <div className="boot" aria-label="Loading" />
       ) : client ? (
-        <ErrorBoundary><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></ErrorBoundary>
+        <ErrorBoundary><Suspense fallback={<div className="boot" aria-label="Loading" />}><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></Suspense></ErrorBoundary>
       ) : (
         <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} pending={pending} onVerified={verified} onCancelPending={() => setPending(null)} />
       )}

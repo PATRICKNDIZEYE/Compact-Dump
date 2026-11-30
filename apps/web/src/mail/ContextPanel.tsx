@@ -23,6 +23,8 @@ interface Props {
   people: { name: string; email: string }[]
   vips: string[]
   overlay?: boolean
+  /** Phone: a full-screen page. */
+  phone?: boolean
   onClose: () => void
   onCompose: (to: string) => void
   onOpenEmail: (e: Email) => void
@@ -184,7 +186,7 @@ export function ContextPanel(p: Props) {
   }
 
   return (
-    <aside aria-label="Details" className={cn("flex h-full w-[320px] shrink-0 flex-col overflow-hidden border-s bg-panel", p.overlay && "fixed top-12 end-0 bottom-0 z-40")}>
+    <aside aria-label="Details" className={cn("flex h-full w-[320px] shrink-0 flex-col overflow-hidden border-s bg-panel", p.overlay && "fixed top-12 end-0 bottom-0 z-40", p.phone && "fixed inset-0 top-0 z-[56] w-full border-s-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]")}>
       <div className="flex h-10 shrink-0 items-stretch border-b px-2">
         <div className="flex items-stretch" role="tablist" aria-label="Details">
         {(["person", "thread"] as const).map((t) => (

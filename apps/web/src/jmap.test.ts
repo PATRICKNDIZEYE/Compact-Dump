@@ -91,3 +91,22 @@ describe('matchContacts', () => {
     expect(matchContacts(cs, '  ', [])).toEqual([]);
   });
 });
+
+import { createQueue } from './jmap';
+describe('request queue', () => {
+  it('never runs more than the limit at once and keeps first-in-first-out order', async () => {
+    const q = createQueue(4);
+    let now = 0, peak = 0; const order: number[] = [];
+    const job = (i: number) => q(async () => { now++; peak = Math.max(peak, now); order.push(i); await new Promise((r) => setTimeout(r, 5)); now--; return i; });
+    const out = await Promise.all(Array.from({ length: 40 }, (_, i) => job(i)));
+    expect(peak).toBe(4);
+    expect(out).toEqual(Array.from({ length: 40 }, (_, i) => i));
+    expect(order).toEqual(Array.from({ length: 40 }, (_, i) => i));
+    expect(q.stats.queued).toBe(36);
+  });
+  it('frees the slot when a job throws', async () => {
+    const q = createQueue(1);
+    await expect(q(async () => { throw new Error('boom'); })).rejects.toThrow('boom');
+    await expect(q(async () => 7)).resolves.toBe(7);
+  });
+});

@@ -1,17 +1,15 @@
 // The workspace frame (spec §3–§5): top bar with global search, app rail, and the active app.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast, Toaster } from 'sonner';
-import { Menu } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { HomeApp } from '@/apps/home/HomeApp';
 import { APPS, AppRail, type AppId } from '@/workspace/AppRail';
+import { TabBar } from '@/workspace/TabBar';
 import { buildActions, type Action } from '@/workspace/CommandPalette';
 import { GlobalSearch, type SearchHandle } from '@/frame/GlobalSearch';
 import { AccountButton, AccountMenu, TopBar } from '@/frame/TopBar';
-import { HelpSheet } from '@/frame/HelpSheet';
 import { NotificationCentre } from '@/frame/NotificationCentre';
-import { WhatsNew } from '@/frame/WhatsNew';
 import { IconBtn, Key } from '@/frame/bits';
 import { MailApp } from '@/mail/MailApp';
 import { vipStore, type Loc } from '@/mail/model';
@@ -43,6 +41,9 @@ interface Props {
 }
 
 // The composer carries the rich-text editor (Tiptap), so it loads on first use.
+const HomeApp = lazy(() => import('@/apps/home/HomeApp').then((m) => ({ default: m.HomeApp })));
+const HelpSheet = lazy(() => import('@/frame/HelpSheet').then((m) => ({ default: m.HelpSheet })));
+const WhatsNew = lazy(() => import('@/frame/WhatsNew').then((m) => ({ default: m.WhatsNew })));
 const Compose = lazy(() => import('./Compose').then((m) => ({ default: m.Compose })));
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
 const Calendar = lazy(() => import('./Calendar').then((m) => ({ default: m.Calendar })));
@@ -65,7 +66,7 @@ function notify(text: string, undo?: () => void, id = 'fllare-status') {
       <span className="truncate">{text}</span>
       {undo && (
         <button type="button" onClick={() => { toast.dismiss(t); undo(); }} className="flex h-7 items-center gap-1.5 rounded px-2 font-semibold text-background hover:bg-background/15">
-          Undo <Key tone="onInk">Z</Key>
+          Undo <Key tone="onInk" className="pointer-coarse:hidden">Z</Key>
         </button>
       )}
       {!undo && <span className="w-1.5" />}
@@ -96,6 +97,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [rulesReq, setRulesReq] = useState(0);
   const [splitReq, setSplitReq] = useState(0); // Phase 6: Settings › Mail opens split-inbox settings
   const [threadOpen, setThreadOpen] = useState(false);
+  const [phoneThread, setPhoneThread] = useState(false); // a phone thread is full screen: no top bar, no tab bar
+  const mainRef = useRef<HTMLElement>(null);
   const pendingRef = useRef<{ timer: ReturnType<typeof setTimeout>; draft: ComposeInit } | null>(null);
   const searchRef = useRef<SearchHandle>(null);
 
@@ -281,7 +284,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const search = (
     <GlobalSearch
       ref={searchRef} client={client} people={contacts} boxes={boxes} actions={actions}
-      className={isPhone ? 'w-full [&>div>div:first-child]:w-full' : undefined}
+      phone={isPhone}
       onSearch={(q) => { setView('mail'); setSearchReq({ q, n: Date.now() }); }}
       onOpenEmail={(e) => { setView('mail'); setOpenReq({ email: e, n: Date.now() }); }}
       onPerson={(email) => { setView('mail'); setSearchReq({ q: `from:${email}`, n: Date.now() }); }}
@@ -318,35 +321,48 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         onHelp={() => setHelp(true)}
         onSearchUi={() => undefined}
         onOpenFiles={() => setView('files')}
+        onPhoneThread={setPhoneThread}
       />
     ) : view === 'home' ? (
-      <HomeApp client={client} name={myName} email={me} showMenu={isPhone} onMenu={() => setDrawer(true)}
-        onApp={go} onAction={act} onOpenMail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} />
+      <Suspense fallback={placeholder('Home')}><HomeApp client={client} name={myName} email={me} showMenu={false} onMenu={() => setDrawer(true)}
+        onApp={go} onAction={act} onOpenMail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
     ) : view === 'calendar' ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
-    : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onOpenEmail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
-    : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onComposeWith={(init) => setCompose({ ...init, body: sig })} /></Suspense>
+    : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={false} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onOpenEmail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
+    : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={false} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onComposeWith={(init) => setCompose({ ...init, body: sig })} /></Suspense>
     : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} notify={(t) => notify(t)} /></div></Suspense>
     : null;
 
+  const immersive = isPhone && view === 'mail' && phoneThread;
+  const phoneSearch = isPhone ? (
+    <>
+      <IconBtn size={32} label="Search" onClick={() => searchRef.current?.focus('search')}><Search /></IconBtn>
+      {search}
+    </>
+  ) : search;
+
   return (
     <ClientProvider client={client}>
-    <div className="flex h-svh flex-col overflow-hidden bg-background text-foreground">
-      <TopBar
-        workspace={workspace} dark={dark} name={myName} email={me} isAdmin={Boolean(org?.isAdmin)} search={search} compact={isPhone}
-        bell={<NotificationCentre client={client} tick={tick} inboxId={roleId(boxes, 'inbox')} me={me}
-          onOpenEmail={(e) => { setView('mail'); setOpenReq({ email: e, n: Date.now() }); }} onOpenCalendar={() => setView('calendar')} />}
-        menuButton={isPhone ? <IconBtn size={32} label="Open navigation" onClick={() => setDrawer(true)} className="ms-2"><Menu /></IconBtn> : undefined}
-        onHelp={() => setHelp(true)} onSettings={() => setSettings(true)} onAdmin={() => setView('admin')} onToggleTheme={onToggleTheme} onLogout={onLogout}
-      />
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <a href="#main-content" className="sr-only z-[70] rounded-md bg-foreground px-3 py-2 text-[13px] font-medium text-background focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
+        onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
+      {!immersive && (
+        <TopBar
+          workspace={workspace} dark={dark} name={myName} email={me} isAdmin={Boolean(org?.isAdmin)} search={phoneSearch} compact={isPhone}
+          bell={<NotificationCentre client={client} tick={tick} inboxId={roleId(boxes, 'inbox')} me={me}
+            onOpenEmail={(e) => { setView('mail'); setOpenReq({ email: e, n: Date.now() }); }} onOpenCalendar={() => setView('calendar')} />}
+          onHelp={() => setHelp(true)} onSettings={() => setSettings(true)} onAdmin={() => setView('admin')} onToggleTheme={onToggleTheme} onLogout={onLogout} onWhatsNew={() => setNews(true)}
+        />
+      )}
+      {immersive && <div className="hidden">{search}</div>}
       <div className="flex min-h-0 flex-1">
         {isPhone ? (
           <Sheet open={drawer} onOpenChange={setDrawer}>
             <SheetContent side="left" className="w-64 gap-0 border-e p-0">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <nav className="flex flex-col gap-0.5 p-2" aria-label="Apps">
+              <nav className="flex flex-col gap-0.5 p-2" aria-label="Admin navigation">
                 {[...APPS, ...(org?.isAdmin ? [{ id: 'admin' as const, label: 'Workspace admin', icon: APPS[0]!.icon }] : [])].map((a) => (
                   <button key={a.id} type="button" aria-label={a.label} onClick={() => go(a.id)} aria-current={view === a.id ? 'page' : undefined}
-                    className={`flex h-9 items-center gap-3 rounded-md px-3 text-[13px] ${view === a.id ? 'bg-brand-tint font-semibold text-brand' : 'text-ink-2 hover:bg-panel'}`}>
+                    className={`flex h-11 items-center gap-3 rounded-md px-3 text-[13px] ${view === a.id ? 'bg-brand-tint font-semibold text-brand' : 'text-ink-2 hover:bg-panel'}`}>
                     <a.icon className="size-4" aria-hidden="true" />{a.label}
                   </button>
                 ))}
@@ -357,10 +373,11 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
           <AppRail app={view} unread={unreadInbox} isAdmin={Boolean(org?.isAdmin)} avatar={avatarMenu('right')}
             onApp={go} onHelp={() => setHelp(true)} onWhatsNew={() => setNews(true)} />
         )}
-        <main className="min-w-0 flex-1">{main}</main>
+        <main id="main-content" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 outline-none">{main}</main>
       </div>
+      {isPhone && !immersive && view !== 'admin' && <TabBar app={view} unread={unreadInbox} onApp={go} />}
 
-      <Toaster id="frame" position="bottom-left" offset={isPhone ? 16 : { left: 72 + (view === 'mail' ? 220 : 0), bottom: 16 }} gap={8} toastOptions={{ unstyled: true }} />
+      <Toaster id="frame" position="bottom-left" offset={isPhone ? { left: 12, bottom: immersive ? 72 : 'calc(68px + env(safe-area-inset-bottom))' } : { left: 72 + (view === 'mail' ? 220 : 0), bottom: 16 }} gap={8} mobileOffset={{ left: 12, bottom: immersive ? 72 : 'calc(68px + env(safe-area-inset-bottom))' }} toastOptions={{ unstyled: true }} />
       {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)}
         isAdmin={Boolean(org?.isAdmin)} notify={(t, undo) => notify(t, undo)} onOpenAdmin={() => setView('admin')}
         onOpenRules={() => { setView('mail'); setRulesReq(Date.now()); }} onOpenSplits={() => { setView('mail'); setSplitReq(Date.now()); }} /></Suspense>}
@@ -368,11 +385,13 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         <Suspense fallback={null}><Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)}
           canSchedule={client.maxDelayedSend > 0} maxDelay={client.maxDelayedSend} domain={domain} workspace={workspace} /></Suspense>
       )}
-      <HelpSheet open={help} onOpenChange={setHelp} client={client} boxes={boxes} isAdmin={Boolean(org?.isAdmin)} email={me}
+      <Suspense fallback={null}>
+      {help && <HelpSheet open={help} onOpenChange={setHelp} client={client} boxes={boxes} isAdmin={Boolean(org?.isAdmin)} email={me}
         onCreateLabel={async (name) => { await client.createMailbox(name); await refreshBoxes(); notify(`Label “${name}” created`); }}
         onOpenAdmin={() => setView('admin')} onWhatsNew={() => setNews(true)}
-        onCreateRule={() => { setView('mail'); setRulesReq(Date.now()); }} />
-      <WhatsNew open={news} onOpenChange={setNews} />
+        onCreateRule={() => { setView('mail'); setRulesReq(Date.now()); }} />}
+      {news && <WhatsNew open={news} onOpenChange={setNews} />}
+      </Suspense>
       {!online && (
         <div role="status" className="fixed inset-x-0 top-14 z-50 mx-auto w-fit max-w-[92vw] rounded-md border bg-card px-3 py-2 text-[13px]">
           You’re offline. New mail will appear when you reconnect.

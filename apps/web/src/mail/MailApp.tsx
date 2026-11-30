@@ -1,17 +1,15 @@
 // Mail: nav + list + reading pane + context panel, the data behind them, and the keyboard map.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { JmapClient, parseAddresses, type Attachment, type Email, type Identity, type Json, type Mailbox } from "@/jmap"
 import { mailApi, sharedApi, type SharedThread } from "@/lib/api"
 import { sendRich } from "@/mail/editor/send"
-import { RulesDialog } from "@/mail/RulesDialog"
 import {
   blockRule, compileSieve, draftRuleFrom, ensureSieveActive, installSieve, muteRule, RULES_PREF, sieveSupported, threadRoot, type Rule,
 } from "@/mail/rules"
-import { ContextPanel, type SharedCtx } from "@/mail/ContextPanel"
-import { MailDisplay } from "@/mail/MailDisplay"
+import type { SharedCtx } from "@/mail/ContextPanel"
 import { MailList, type BulkAction, type QuickFilter, type Scope } from "@/mail/MailList"
 import { MailNav, type SharedNavItem } from "@/mail/MailNav"
 import type { RowAction } from "@/mail/MailRow"
@@ -21,8 +19,14 @@ import {
   activeSplits, counterpart, DEFAULT_SPLITS, labelColors, NOTHING, OTHER_SPLIT, parseQuery, prefs, searchFilter, snoozeStore, SPLITS,
   splitFilters, syncedPrefs, tokenText, usePref, viewFilter, VIEW_LABEL, VIEWS, VIPS, vipStore, type Loc, type SavedView, type SplitPrefs, type Token, type ViewId,
 } from "@/mail/model"
-import { SplitSettings } from "@/mail/SplitSettings"
 import { folderLabel } from "@/util"
+
+// The reading pane (sanitiser, quote folding), details panel and dialogs load after the list has painted.
+const loadDisplay = () => import("@/mail/MailDisplay")
+const MailDisplay = lazy(() => loadDisplay().then((m) => ({ default: m.MailDisplay })))
+const ContextPanel = lazy(() => import("@/mail/ContextPanel").then((m) => ({ default: m.ContextPanel })))
+const RulesDialog = lazy(() => import("@/mail/RulesDialog").then((m) => ({ default: m.RulesDialog })))
+const SplitSettings = lazy(() => import("@/mail/SplitSettings").then((m) => ({ default: m.SplitSettings })))
 
 const PAGE = 50
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
@@ -92,6 +96,8 @@ export interface MailAppProps {
   onHelp: () => void
   onSearchUi: (q: string) => void
   onOpenFiles: () => void
+  /** Phone: a thread is open, so the shell hides its bars. */
+  onPhoneThread?: (open: boolean) => void
 }
 
 function useWidth() {
@@ -137,6 +143,7 @@ export function MailApp(p: MailAppProps) {
   const width = useWidth()
   const wide = width >= 1600
   const narrow = width < 1280
+  const tablet = !p.isPhone && width < 1100 // list + reading pane share a narrow screen
   const [loc, setLoc] = useState<Loc | null>(null)
   const sharedId = loc?.kind === "shared" ? loc.id : null
   /** The account the list and reading pane act on: the user's own, or the open shared inbox. */
@@ -177,6 +184,7 @@ export function MailApp(p: MailAppProps) {
   const [reply, setReply] = useState<{ mode: ReplyMode; n: number } | null>(null)
   const [splitDialog, setSplitDialog] = useState(false)
   const [phoneNav, setPhoneNav] = useState(false)
+  const { onPhoneThread } = p
   const [snoozeOpen, setSnoozeOpen] = useState(false)
   const [scheduledSubs, setScheduledSubs] = useState<{ id: string; emailId: string; sendAt: string }[]>([])
   const undoRef = useRef<{ label: string; run: () => Promise<void> } | null>(null)
@@ -336,7 +344,22 @@ export function MailApp(p: MailAppProps) {
 
   /* ---------------- opening ---------------- */
 
+  useEffect(() => { onPhoneThread?.(p.isPhone && Boolean(openId)); return () => onPhoneThread?.(false) }, [openId, p.isPhone]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Phone: the system Back gesture closes the thread instead of leaving the app.
+  const threadPushed = useRef(false)
+  useEffect(() => {
+    if (!p.isPhone) return
+    if (openId && !threadPushed.current) { history.pushState({ fllareThread: true }, ""); threadPushed.current = true }
+    else if (!openId && threadPushed.current) { threadPushed.current = false; history.back() }
+  }, [openId, p.isPhone])
+  // Warm the reading pane once the list is on screen, so the first open is instant.
+  useEffect(() => { const t = setTimeout(() => { void loadDisplay() }, 1200); return () => clearTimeout(t) }, [])
   const closeReader = useCallback(() => { setOpenId(null); setThread(null); setReadState("idle"); setSharedState(null); setSharedErr(null) }, [])
+  useEffect(() => {
+    const on = () => { if (threadPushed.current) { threadPushed.current = false; closeReader() } }
+    window.addEventListener("popstate", on)
+    return () => window.removeEventListener("popstate", on)
+  }, [closeReader])
 
   /* ---------------- shared inboxes: accounts, counts, thread state ---------------- */
 
@@ -828,6 +851,7 @@ export function MailApp(p: MailAppProps) {
       labels={labels} folders={folders} mode={mode} splits={splitTabs} split={sharedId ? sharedTab : activeSplit ?? ""}
       openId={openId} cursorId={mode === "full" || selected.size ? cursorId : null} selected={selected} sort={sort} filters={filters}
       sentLike={sentLike} quiet={activeSplit === "newsletters"} snoozes={loc?.kind === "view" && loc.id === "snoozed" ? snoozes : {}}
+      phone={p.isPhone} compact={tablet} onCompose={() => p.onCompose({ body: p.sig })}
       canArchive={canArchive} scopeName={title} empty={emptyState} showMenu={p.isPhone || (narrow && !navOpen)} onMenu={() => (p.isPhone ? setPhoneNav(true) : setNavOpen(true))}
       search={search && loc?.kind === "search" ? {
         q: loc.q, text: search.text, tokens: search.tokens, scope, people: peopleHits, files,
@@ -886,7 +910,9 @@ export function MailApp(p: MailAppProps) {
         </div>
       )}
       <div className="min-h-0 flex-1">
+      <Suspense fallback={<div role="status" className="flex h-full items-center justify-center text-[13px] text-muted-foreground">Opening conversation…</div>}>
       <MailDisplay
+        phone={p.isPhone} compact={tablet}
         messages={showing} loading={readState === "loading"} error={readState === "error"} me={p.me} sig={p.sig}
         labels={labels} folders={folders} position={openIdx >= 0 ? { index: openIdx + 1, total } : null}
         starred={Boolean(list[openIdx]?.keywords?.$flagged ?? latest?.keywords?.$flagged)}
@@ -910,6 +936,7 @@ export function MailApp(p: MailAppProps) {
         onCopyLink={() => { void navigator.clipboard?.writeText(`${location.origin}/#/mail`); p.notify("Link copied") }}
         snoozeOpen={snoozeOpen} onSnoozeOpen={setSnoozeOpen}
       />
+      </Suspense>
       </div>
     </div>
   )
@@ -935,7 +962,7 @@ export function MailApp(p: MailAppProps) {
   } : null
 
   const ctx = (
-    <ContextPanel client={client} thread={showing} person={person} me={p.me} inboxId={primaryInbox} labels={labels} people={p.contacts} vips={ctxVips} overlay={narrow}
+    <ContextPanel client={client} thread={showing} person={person} me={p.me} inboxId={primaryInbox} labels={labels} people={p.contacts} vips={ctxVips} overlay={narrow} phone={p.isPhone}
       shared={sharedCtx}
       rules={threadRules}
       onClose={() => setCtxOpen(false)} onCompose={(to) => p.onCompose({ to, body: p.sig })} onOpenEmail={(e) => void openEmail(e)}
@@ -946,9 +973,11 @@ export function MailApp(p: MailAppProps) {
 
   const splitDlg = (
     <>
-      <SplitSettings open={splitDialog} onOpenChange={setSplitDialog} prefs={splitP} labels={primaryLabels}
-        onChange={(np) => setSplitP(np)} />
-      <RulesDialog open={rulesOpen} onOpenChange={setRulesOpen} rules={rules} boxes={primaryBoxes} draft={ruleDraft} onSave={saveRules} />
+      <Suspense fallback={null}>
+        {splitDialog && <SplitSettings open={splitDialog} onOpenChange={setSplitDialog} prefs={splitP} labels={primaryLabels}
+          onChange={(np) => setSplitP(np)} />}
+        {rulesOpen && <RulesDialog open={rulesOpen} onOpenChange={setRulesOpen} rules={rules} boxes={primaryBoxes} draft={ruleDraft} onSave={saveRules} />}
+      </Suspense>
     </>
   )
 
@@ -956,12 +985,13 @@ export function MailApp(p: MailAppProps) {
     return (
       <div className="h-full">
         <Sheet open={phoneNav} onOpenChange={setPhoneNav}>
-          <SheetContent side="left" className="w-[240px] gap-0 border-e p-0">
+          <SheetContent side="left" className="w-[300px] max-w-[85vw] gap-0 border-e p-0">
             <SheetTitle className="sr-only">Folders</SheetTitle>
             {nav}
           </SheetContent>
         </Sheet>
         {openId ? display : listEl}
+        {openId && ctxOpen && <Suspense fallback={null}>{ctx}</Suspense>}
         {splitDlg}
       </div>
     )
@@ -975,17 +1005,17 @@ export function MailApp(p: MailAppProps) {
       </div>
       {mode === "split" ? (
         <>
-          <div className="relative shrink-0" style={{ width: listW }}>
+          <div className="relative shrink-0" style={{ width: tablet ? Math.min(listW, 340) : listW }}>
             {listEl}
             <Resizer width={listW} onWidth={(w) => { setListW(w); prefs.set("listW", w) }} />
           </div>
-          <div className="min-w-[560px] flex-1 border-s">{display}</div>
+          <div className={cn("flex-1 border-s", tablet ? "min-w-0" : "min-w-[560px]")}>{display}</div>
         </>
       ) : (
         <div className="min-w-0 flex-1">{fullOpen ? display : listEl}</div>
       )}
       {ctxOpen && narrow && <div className="fixed inset-0 top-12 z-30 bg-[#111]/12" onClick={() => setCtxOpen(false)} aria-hidden="true" />}
-      {ctxOpen && ctx}
+      {ctxOpen && <Suspense fallback={null}>{ctx}</Suspense>}
       {splitDlg}
     </div>
   )

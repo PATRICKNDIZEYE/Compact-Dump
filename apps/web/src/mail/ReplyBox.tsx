@@ -71,6 +71,8 @@ export function prefill(e: Email, mode: ReplyMode, me: string): { to: string; cc
 }
 
 interface Props {
+  /** Phone: the reply takes the whole screen. */
+  phone?: boolean
   latest: Email
   mode: ReplyMode
   me: string
@@ -142,12 +144,13 @@ export function ReplyBox(p: Props) {
   const mode = MODES.find((m) => m.id === p.mode)!
 
   return (
-    <form className="reply-box flex min-h-40 flex-col rounded-lg border border-line-strong bg-card" aria-label={mode.label}
+    <form className={cn("reply-box flex flex-col bg-card", p.phone ? "fixed inset-0 z-[55] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [&_.ProseMirror]:text-base [&_input]:text-base" : "min-h-40 rounded-lg border border-line-strong")} aria-label={mode.label}
       onSubmit={(e) => { e.preventDefault(); void send() }} onKeyDown={onKey}>
-      <div className="flex min-h-10 items-center gap-2 border-b px-2 py-1">
+      <div className={cn("flex min-h-10 items-center gap-2 border-b px-2 py-1", p.phone && "flex-wrap")}>
+        {p.phone && <IconBtn size={32} label="Close" onClick={() => { if (!dirty || window.confirm("Discard this reply?")) p.onClose() }}><X /></IconBtn>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-foreground hover:bg-panel aria-expanded:bg-panel" aria-label={`Mode: ${mode.label}`}>
+            <button type="button" className="flex h-7 pointer-coarse:h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-foreground hover:bg-panel aria-expanded:bg-panel" aria-label={`Mode: ${mode.label}`}>
               <mode.icon className="size-4 stroke-[1.5]" aria-hidden="true" />{mode.label}<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
             </button>
           </DropdownMenuTrigger>
@@ -155,11 +158,14 @@ export function ReplyBox(p: Props) {
             {MODES.map((m) => <DropdownMenuItem key={m.id} className="h-8 gap-2.5 text-[13px]" onSelect={() => p.onMode(m.id)}><m.icon />{m.label}<Key className="ms-auto">{m.key}</Key></DropdownMenuItem>)}
           </DropdownMenuContent>
         </DropdownMenu>
+        {p.phone && <span className="flex-1" />}
+        <span className={cn("flex min-w-0 items-center gap-2", p.phone ? "order-last basis-full pb-1" : "flex-1")}>
         <span className="text-xs text-muted-foreground">To</span>
         <div className="reply-to flex min-w-0 flex-1"><RecipientInput ref={toRef} value={to} onChange={setTo} contacts={p.contacts} ariaLabel="To" placeholder="name@company.com" /></div>
-        {!showCc && <button type="button" onClick={() => setShowCc(true)} className="h-6 shrink-0 rounded px-1.5 text-xs text-muted-foreground hover:bg-panel hover:text-foreground">Cc</button>}
-        <IconBtn label="Open in a window" keys="⇧ C" onClick={() => { const o = out(); p.onPopOut({ ...o, html: o.draft?.html, quote: o.draft?.quote, body: "" }); p.onClose() }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></IconBtn>
-        <IconBtn label="Close" keys="Esc" onClick={() => p.onClose()}><X /></IconBtn>
+        </span>
+        {!showCc && <button type="button" onClick={() => setShowCc(true)} className="h-6 pointer-coarse:h-11 pointer-coarse:min-w-11 shrink-0 rounded px-1.5 text-xs text-muted-foreground hover:bg-panel hover:text-foreground">Cc</button>}
+        {!p.phone && <IconBtn label="Open in a window" keys="⇧ C" onClick={() => { const o = out(); p.onPopOut({ ...o, html: o.draft?.html, quote: o.draft?.quote, body: "" }); p.onClose() }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></IconBtn>}
+        {!p.phone && <IconBtn label="Close" keys="Esc" onClick={() => p.onClose()}><X /></IconBtn>}
       </div>
       {showCc && (
         <div className="flex min-h-9 items-center gap-2 border-b px-3 py-1">
@@ -168,7 +174,7 @@ export function ReplyBox(p: Props) {
         </div>
       )}
       <RichEditor ref={editor} initialHtml="" placeholder={p.mode === "forward" ? "Add a note…" : `Reply to ${displayName(p.latest.from)}…`} ariaLabel="Reply" contentClass="reply-body"
-        className="min-h-24" quote={init.quote} autoFocus={p.mode !== "forward"} onChange={() => setDirty(true)} onUploading={setImgUploading} onError={setError}
+        className={p.phone ? "min-h-0 flex-1 overflow-y-auto" : "min-h-24"} quote={init.quote} autoFocus={p.mode !== "forward"} onChange={() => setDirty(true)} onUploading={setImgUploading} onError={setError}
         uploadImage={(f) => p.onUpload(f)}
         vars={() => { const first = to.split(/[,;]/)[0]?.trim() ?? ""; return templateVars(first, p.contacts.find((c) => c.email.toLowerCase() === first.toLowerCase())?.name, sig.identity?.name || p.me.split("@")[0]!) }} />
       {files.length > 0 && (
@@ -183,7 +189,7 @@ export function ReplyBox(p: Props) {
         </ul>
       )}
       {error && <p role="alert" className="px-4 pb-2 text-xs text-destructive">{error}</p>}
-      <div className="flex h-10 shrink-0 items-center gap-0.5 border-t ps-2 pe-1.5">
+      <div className="flex h-10 pointer-coarse:h-14 shrink-0 items-center gap-0.5 border-t ps-2 pe-1.5">
         <input ref={fileRef} type="file" multiple hidden onChange={(e) => {
           for (const f of Array.from(e.target.files ?? [])) {
             setUploading((n) => n + 1)

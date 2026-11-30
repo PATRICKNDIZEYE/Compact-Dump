@@ -316,6 +316,26 @@ export function parseAddresses(input: string): EmailAddress[] {
 export const LIST_PROPS = ['from', 'to', 'subject', 'preview', 'receivedAt', 'keywords', 'hasAttachment', 'threadId', 'mailboxIds'];
 export const FULL_PROPS = ['from', 'to', 'cc', 'replyTo', 'subject', 'receivedAt', 'keywords', 'mailboxIds', 'threadId', 'messageId', 'references', 'bodyValues', 'textBody', 'htmlBody', 'attachments', 'preview'];
 
+/**
+ * Stalwart allows about four concurrent requests per account, so every JMAP call, upload and blob
+ * download goes through one small FIFO queue. A burst (opening a folder, thumbnails, a poll) waits its
+ * turn instead of being refused. The long-lived event stream is not queued.
+ */
+export function createQueue(max: number) {
+  let active = 0;
+  const waiting: (() => void)[] = [];
+  const stats = { peak: 0, queued: 0 };
+  const next = () => { active--; waiting.shift()?.(); };
+  const run = async <T>(job: () => Promise<T>): Promise<T> => {
+    if (active >= max) { stats.queued++; await new Promise<void>((res) => waiting.push(res)); }
+    active++; stats.peak = Math.max(stats.peak, active);
+    try { return await job(); } finally { next(); }
+  };
+  return Object.assign(run, { stats });
+}
+export const MAX_CONCURRENT = 4;
+export const requestQueue = createQueue(MAX_CONCURRENT);
+
 export class JmapClient {
   readonly accountId: string;
 
@@ -332,16 +352,18 @@ export class JmapClient {
   }
 
   async call(methodCalls: Invocation[], using: string[] = DEFAULT_USING): Promise<JmapResponse> {
-    const res = await fetch(this.session.apiUrl, {
-      method: 'POST',
-      headers: { ...authHeaders(this.creds), 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildRequest(methodCalls, using)),
+    return requestQueue(async () => {
+      const res = await fetch(this.session.apiUrl, {
+        method: 'POST',
+        headers: { ...authHeaders(this.creds), 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildRequest(methodCalls, using)),
+      });
+      if (res.status === 401) { this.onExpired?.(); throw new JmapError('Your session has expired. Sign in again.', 401); }
+      if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
+      const json = (await res.json()) as JmapResponse;
+      if (!json.methodResponses) throw new JmapError('Malformed JMAP response.');
+      return json;
     });
-    if (res.status === 401) { this.onExpired?.(); throw new JmapError('Your session has expired. Sign in again.', 401); }
-    if (!res.ok) throw new JmapError(`Server returned ${res.status}.`, res.status);
-    const json = (await res.json()) as JmapResponse;
-    if (!json.methodResponses) throw new JmapError('Malformed JMAP response.');
-    return json;
   }
 
   async mailboxes(): Promise<Mailbox[]> {
@@ -588,7 +610,7 @@ export class JmapClient {
   async upload(file: File): Promise<{ blobId: string; name: string; type: string; size: number }> {
     const url = fillTemplate(this.session.uploadUrl, { accountId: this.accountId });
     const type = file.type || 'application/octet-stream';
-    const res = await fetch(url, { method: 'POST', headers: { ...authHeaders(this.creds), 'Content-Type': type }, body: file });
+    const res = await requestQueue(() => fetch(url, { method: 'POST', headers: { ...authHeaders(this.creds), 'Content-Type': type }, body: file }));
     if (res.status === 413) throw new JmapError(`${file.name} is too large to attach.`, 413);
     if (!res.ok) throw new JmapError(`Upload of ${file.name} failed (${res.status}).`, res.status);
     const j = (await res.json()) as { blobId: string; type?: string; size?: number };
@@ -608,9 +630,12 @@ export class JmapClient {
     const url = fillTemplate(this.session.downloadUrl, {
       accountId: this.accountId, blobId: a.blobId, name: a.name ?? 'attachment', type: a.type ?? 'application/octet-stream',
     });
-    const res = await fetch(url, { headers: authHeaders(this.creds) });
-    if (!res.ok) throw new JmapError(`Download failed (${res.status}).`, res.status);
-    return URL.createObjectURL(await res.blob());
+    const blob = await requestQueue(async () => {
+      const res = await fetch(url, { headers: authHeaders(this.creds) });
+      if (!res.ok) throw new JmapError(`Download failed (${res.status}).`, res.status);
+      return res.blob();
+    });
+    return URL.createObjectURL(blob);
   }
 
   /** Move a message from one mailbox to another (archive, delete, restore). */

@@ -155,8 +155,10 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
         aria-modal="true"
         className={cn(
           'sheet fixed z-50 flex flex-col overflow-hidden border bg-card text-card-foreground',
-          expanded ? 'inset-4 mx-auto my-auto max-h-[44rem] max-w-[720px] rounded-lg' : 'bottom-0 end-6 w-[560px] max-w-[calc(100vw-2rem)] rounded-t-lg rounded-b-none border-b-0 max-sm:inset-x-2 max-sm:w-auto',
+          expanded ? 'inset-4 mx-auto my-auto max-h-[44rem] max-w-[720px] rounded-lg' : 'bottom-0 end-6 w-[560px] max-w-[calc(100vw-2rem)] rounded-t-lg rounded-b-none border-b-0',
           !expanded && !minimised && 'h-[520px] max-h-[calc(100dvh-4rem)]',
+          // Phone: a full-screen sheet.
+          'max-md:inset-0 max-md:end-0 max-md:mx-0 max-md:my-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] max-md:[&_input]:text-base max-md:[&_.ProseMirror]:text-base',
           drag && 'dragging border-foreground',
         )}
         onSubmit={submit}
@@ -168,8 +170,10 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
       >
         <header className="sheet-head flex h-11 shrink-0 items-center gap-1 border-b bg-panel ps-4 pe-2">
           <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{title}</h2>
-          <IconBtn label={minimised ? 'Restore' : 'Minimise'} onClick={() => setMinimised((m) => !m)}>{minimised ? <ChevronUp /> : <Minus />}</IconBtn>
-          <IconBtn label={expanded ? 'Exit full size' : 'Expand'} onClick={() => { setExpanded((x) => !x); setMinimised(false); }}>{expanded ? <Minimize2 /> : <Maximize2 />}</IconBtn>
+          <span className="contents max-md:hidden">
+            <IconBtn label={minimised ? 'Restore' : 'Minimise'} onClick={() => setMinimised((m) => !m)}>{minimised ? <ChevronUp /> : <Minus />}</IconBtn>
+            <IconBtn label={expanded ? 'Exit full size' : 'Expand'} onClick={() => { setExpanded((x) => !x); setMinimised(false); }}>{expanded ? <Minimize2 /> : <Maximize2 />}</IconBtn>
+          </span>
           <IconBtn label="Close" onClick={close}><X /></IconBtn>
         </header>
         <div className={cn('flex min-h-0 flex-1 flex-col', minimised && 'hidden')}>
@@ -177,8 +181,8 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
           <div className={cn(rowCls, 'py-1')}>
             <label htmlFor="to" className={labelCls}>To</label>
             <RecipientInput id="to" ref={toRef} value={to} onChange={setTo} contacts={contacts} placeholder="name@company.com" ariaLabel="To" />
-            {!showCc && <Button type="button" variant="ghost" size="xs" onClick={() => setShowCc(true)}>Cc</Button>}
-            {!showBcc && <Button type="button" variant="ghost" size="xs" onClick={() => setShowBcc(true)}>Bcc</Button>}
+            {!showCc && <Button type="button" variant="ghost" size="xs" className="pointer-coarse:h-11 pointer-coarse:min-w-11" onClick={() => setShowCc(true)}>Cc</Button>}
+            {!showBcc && <Button type="button" variant="ghost" size="xs" className="pointer-coarse:h-11 pointer-coarse:min-w-11" onClick={() => setShowBcc(true)}>Bcc</Button>}
           </div>
           {showCc && (
             <div className={cn(rowCls, 'py-1')}>
@@ -200,7 +204,7 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
           )}
           <div className={rowCls}>
             <label htmlFor="subject" className={labelCls}>Subject</label>
-            <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 flex-1 rounded-none border-0 bg-transparent px-1 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" />
+            <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 pointer-coarse:h-11 flex-1 rounded-none border-0 bg-transparent px-1 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" />
           </div>
           <RichEditor ref={editor} initialHtml={init.html ?? textToHtml(init.body ?? '')} placeholder="Write your message" ariaLabel="Message" contentClass="sheet-body"
             quote={init.quote} autoFocus={Boolean(init.to)} onChange={() => setEditorDirty(true)} onUploading={setImgUploading} onError={setError}

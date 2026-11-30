@@ -159,8 +159,15 @@ export const MailRow = memo(function MailRow(p: Props) {
 })
 
 /** Skeleton row at the exact row height (spec §11). */
-export function SkeletonRow({ mode }: { mode: "split" | "full" }) {
+export function SkeletonRow({ mode, phone }: { mode: "split" | "full"; phone?: boolean }) {
   const bar = "rounded-[4px] bg-panel-2 animate-[pulse_1.2s_ease-in-out_infinite]"
+  if (phone) return (
+    <div className="relative flex h-[72px] items-center gap-3 ps-3 pe-4" aria-hidden="true">
+      <span className={cn(bar, "size-10 rounded-full")} />
+      <span className="flex flex-1 flex-col gap-2"><span className="flex"><span className={cn(bar, "h-2.5 w-[120px]")} /><span className={cn(bar, "ms-auto h-2.5 w-8")} /></span><span className={cn(bar, "h-2.5 w-[200px]")} /><span className={cn(bar, "h-2.5 w-[240px]")} /></span>
+      <span className="absolute inset-x-0 start-4 bottom-0 h-px bg-border" />
+    </div>
+  )
   if (mode === "full") return (
     <div className="relative flex h-10 items-center gap-3 ps-[15px] pe-4" aria-hidden="true">
       <span className={cn(bar, "size-4")} /><span className={cn(bar, "h-2.5 w-[120px]")} /><span className={cn(bar, "ms-16 h-2.5 w-[220px]")} /><span className={cn(bar, "ms-auto h-2.5 w-8")} />

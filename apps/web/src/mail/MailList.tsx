@@ -3,7 +3,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual"
 import {
   AlarmClock, Archive, Check, ChevronDown, ChevronRight, Columns2, FolderInput, ListFilter, Mail, MailOpen, Menu,
-  MoreHorizontal, Plus, Rows3, RotateCw, Tag, Trash2, TriangleAlert, Users, X, type LucideIcon,
+  ArrowUpDown, MoreHorizontal, PenSquare, Plus, Rows3, RotateCw, Tag, Trash2, TriangleAlert, Users, X, type LucideIcon,
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
@@ -18,6 +18,7 @@ import type { FoundFile } from "@/frame/GlobalSearch"
 import type { Email, Mailbox } from "@/jmap"
 import { dateGroup, fileSize, highlight, rowTime, type Token, type TokenKey } from "@/mail/model"
 import { MailRow, SkeletonRow, type RowAction } from "@/mail/MailRow"
+import { MobileRow } from "@/mail/MobileRow"
 import { SnoozeMenu } from "@/mail/SnoozeMenu"
 import { folderLabel } from "@/util"
 
@@ -54,6 +55,11 @@ interface Props {
   scopeName: string
   empty: { title: string; body?: string; action?: { label: string; run: () => void }; link?: { label: string; run: () => void }; zero?: boolean }
   showMenu?: boolean
+  /** Phone layout: 72px rows with swipe actions and a compact header. */
+  phone?: boolean
+  /** Tablet: the phone's compact header (icons only) because the list pane is narrow. */
+  compact?: boolean
+  onCompose?: () => void
   search: null | {
     q: string
     text: string
@@ -102,7 +108,7 @@ function relevance(e: Email, q: string): number {
 export function MailList(p: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const rowH = p.mode === "full" ? 40 : 60
+  const rowH = p.phone ? 72 : p.mode === "full" ? 40 : 60
   const searchText = p.search?.text ?? ""
 
   const items = useMemo<Item[]>(() => {
@@ -166,6 +172,25 @@ export function MailList(p: Props) {
     <BulkBar {...p} allOnPage={allOnPage} />
   ) : p.search ? (
     <SearchHead {...p} />
+  ) : p.phone || p.compact ? (
+    <div className="mail-list-head flex h-[52px] shrink-0 items-center gap-0.5 border-b bg-background ps-1 pe-1">
+      <IconBtn label="Open folders" onClick={p.onMenu}><Menu /></IconBtn>
+      <div className="flex min-w-0 flex-1 flex-col justify-center ps-1">
+        <h1 className="truncate text-[17px] leading-5 font-semibold tracking-[-0.01em] text-foreground">{p.title}</h1>
+        <span className="truncate font-mono text-[11px] leading-4 text-muted-foreground" aria-label={p.metaHint}>{p.meta}</span>
+      </div>
+      <FilterMenu filters={p.filters} onFilters={p.onFilters} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><IconBtn label={`Sort and refresh. ${p.sort === "newest" ? "Newest" : "Oldest"} first`}><ArrowUpDown /></IconBtn></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48 rounded-lg">
+          <DropdownMenuCheckboxItem className="h-8 text-[13px]" checked={p.sort === "newest"} onCheckedChange={() => p.onSort("newest")}>Newest first</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem className="h-8 text-[13px]" checked={p.sort === "oldest"} onCheckedChange={() => p.onSort("oldest")}>Oldest first</DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onRefresh}><RotateCw /> Refresh</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <IconBtn label="Compose" onClick={p.onCompose}><PenSquare /></IconBtn>
+    </div>
   ) : (
     <div className="mail-list-head flex h-11 shrink-0 items-center gap-2 border-b bg-background ps-4 pe-2">
       {p.showMenu && <IconBtn label="Open folders" onClick={p.onMenu} className="-ms-2"><Menu /></IconBtn>}
@@ -215,7 +240,7 @@ export function MailList(p: Props) {
           {p.error && !p.emails?.length ? (
             <State icon={TriangleAlert} title="Couldn’t load messages" body={p.error} action={{ label: "Try again", run: p.onRefresh }} />
           ) : p.emails === null ? (
-            <div aria-label="Loading" role="status">{Array.from({ length: 12 }, (_, i) => <SkeletonRow key={i} mode={p.mode} />)}</div>
+            <div aria-label="Loading" role="status">{Array.from({ length: 12 }, (_, i) => <SkeletonRow key={i} mode={p.mode} phone={p.phone} />)}</div>
           ) : p.emails.length === 0 ? (
             p.search ? <NoResults {...p} /> : <State icon={p.empty.zero ? Check : Mail} title={p.empty.title} body={p.empty.body} action={p.empty.action} link={p.empty.link} />
           ) : (
@@ -229,7 +254,13 @@ export function MailList(p: Props) {
                   return (
                     <div key={vi.key} className="absolute inset-x-0" style={{ top: vi.start, height: vi.size }} role={it.type === "group" ? "listitem" : "none"}>
                       {it.type === "group" ? <GroupHeader item={it} onToggle={(k) => setCollapsed((s) => toggle(s, k))} /> : (
-                        <MailRow
+                        p.phone ? (
+                          <MobileRow
+                            email={it.email} labels={p.labels} sentLike={p.sentLike} quiet={p.quiet} checked={p.selected.has(it.email.id)} selecting={selecting}
+                            snoozedUntil={p.snoozes[it.email.id]} canArchive={p.canArchive} onOpen={p.onOpen} onCheck={p.onCheck}
+                            onArchive={(e) => p.onRowAction("archive", e)} onSnooze={(e, d) => p.onSnooze(null, d, e)}
+                          />
+                        ) : <MailRow
                           email={it.email} mode={p.mode} labels={p.labels} sentLike={p.sentLike} quiet={p.quiet}
                           open={it.email.id === p.openId && p.mode === "split"} cursor={it.email.id === p.cursorId}
                           checked={p.selected.has(it.email.id)} selecting={selecting} snoozedUntil={p.snoozes[it.email.id]}
@@ -313,14 +344,14 @@ function BulkBar(p: Props & { allOnPage: boolean }) {
   const state = p.allOnPage ? true : n ? "indeterminate" : false
   return (
     <>
-    <div className="mail-list-head flex h-11 shrink-0 items-center gap-0.5 overflow-hidden border-b bg-background ps-[15px] pe-2" role="toolbar" aria-label="Selected conversations">
+    <div className={cn("mail-list-head flex shrink-0 items-center gap-0.5 overflow-hidden border-b bg-background ps-[15px] pe-2", p.phone ? "h-[52px]" : "h-11")} role="toolbar" aria-label="Selected conversations">
       <h1 className="sr-only">{p.title}</h1>
       <Checkbox checked={state} onCheckedChange={() => p.onSelectPage(!p.allOnPage)} aria-label={p.allOnPage ? "Clear selection" : "Select all on this page"} className="ms-1 size-4 rounded-[4px] border-line-strong bg-card" />
-      <span className="ms-2.5 me-auto text-[13px] font-semibold whitespace-nowrap">{n.toLocaleString()} selected</span>
+      <span className="ms-2.5 me-auto text-[13px] font-semibold whitespace-nowrap">{n.toLocaleString()}<span className={p.phone ? "sr-only" : undefined}> selected</span></span>
       {p.canArchive && <IconBtn label="Archive" keys="E" onClick={() => p.onBulk("archive")}><Archive /></IconBtn>}
       <IconBtn label="Delete" keys="#" onClick={() => p.onBulk("trash")}><Trash2 /></IconBtn>
-      <IconBtn label="Mark as read" keys="⇧ I" onClick={() => p.onBulk("read")}><MailOpen /></IconBtn>
-      <IconBtn label="Mark as unread" keys="⇧ U" onClick={() => p.onBulk("unread")}><Mail /></IconBtn>
+      {!p.phone && <IconBtn label="Mark as read" keys="⇧ I" onClick={() => p.onBulk("read")}><MailOpen /></IconBtn>}
+      {!p.phone && <IconBtn label="Mark as unread" keys="⇧ U" onClick={() => p.onBulk("unread")}><Mail /></IconBtn>}
       <SnoozeMenu onPick={(d) => p.onSnooze([...p.selected], d)}><IconBtn label="Snooze" keys="H"><AlarmClock /></IconBtn></SnoozeMenu>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><IconBtn label="Move to" keys="V"><FolderInput /></IconBtn></DropdownMenuTrigger>
@@ -340,6 +371,8 @@ function BulkBar(p: Props & { allOnPage: boolean }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild><IconBtn label="More actions"><MoreHorizontal /></IconBtn></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-52 rounded-lg">
+          {p.phone && <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => p.onBulk("read")}><MailOpen /> Mark as read</DropdownMenuItem>}
+          {p.phone && <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => p.onBulk("unread")}><Mail /> Mark as unread</DropdownMenuItem>}
           <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => p.onBulk("star")}>Star<Key className="ms-auto">S</Key></DropdownMenuItem>
           <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => p.onBulk("spam")}>Report spam</DropdownMenuItem>
           <DropdownMenuSeparator />

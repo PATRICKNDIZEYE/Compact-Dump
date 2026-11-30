@@ -26,6 +26,8 @@ interface Props {
   onLabel: (id: string) => void
   onView: (id: ViewId) => void
   className?: string
+  /** Phone: a full-screen search page instead of the top-bar field and dropdown. */
+  phone?: boolean
 }
 
 export interface FoundFile { key: string; name: string; type: string; size?: number; when?: string; from?: string; emailId?: string; nodeId?: string }
@@ -67,6 +69,13 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
   useImperativeHandle(ref, () => ({
     focus: (m = "search") => { if (m === "command") { setText(""); setTokens([]) } setMode(m); setOpen(true); input.current?.focus() },
   }))
+  // The phone page mounts its field when it opens, so focus once it exists.
+  useEffect(() => { if (open && p.phone) input.current?.focus() }, [open, p.phone])
+  useEffect(() => {
+    if (!(open && p.phone)) return
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = "" }
+  }, [open, p.phone])
 
   const q = text.trim()
   const full = [...tokens.map(tokenText), q].filter(Boolean).join(" ")
@@ -115,7 +124,7 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
   const nodeHits = q && nodes ? nodes.filter((n) => n.name.toLowerCase().includes(low)) : []
   const allFiles = [...nodeHits, ...files]
 
-  const close = () => { setOpen(false); setMode("search"); input.current?.blur() }
+  const close = () => { setOpen(false); setMode("search"); input.current?.blur(); if (p.phone) { setText(""); setTokens([]) } }
   const reset = () => { setText(""); setTokens([]) }
   const run = (fn: () => void) => { close(); fn() }
   const submit = (query = full) => {
@@ -144,17 +153,19 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
   }
 
   return (
-    <div ref={wrap} className={cn("relative", p.className)}
-      onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) { setOpen(false); setMode("search") } }}>
-      <Cmdk shouldFilter={false} loop label="Search and commands"
+    <div ref={wrap} className={cn("relative", p.className, p.phone && (open ? "fixed inset-0 z-[60] flex flex-col bg-background pt-[env(safe-area-inset-top)]" : "hidden"))}
+      role={p.phone ? "search" : undefined} aria-label={p.phone ? "Search" : undefined}
+      onBlur={(e) => { if (!p.phone && !wrap.current?.contains(e.relatedTarget as Node)) { setOpen(false); setMode("search") } }}>
+      <Cmdk shouldFilter={false} loop label="Search and commands" className={p.phone ? "flex min-h-0 flex-1 flex-col" : undefined}
         onKeyDown={(e) => {
           if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (hasQuery) reset(); else close() }
           else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() }
           else if (e.key === "Backspace" && !text && tokens.length) { e.preventDefault(); setTokens((t) => t.slice(0, -1)) }
         }}>
         <div className={cn(
-          "flex h-8 items-center gap-2 rounded-md bg-panel px-2.5 transition-[width,background-color] duration-[160ms] ease-out",
-          open ? "w-[640px] max-w-full bg-card ring-2 ring-ring" : "w-[560px] max-w-full",
+          "flex items-center gap-2 bg-panel px-2.5 transition-[width,background-color] duration-[160ms] ease-out",
+          p.phone ? "m-2 h-11 min-w-0 rounded-lg bg-card ring-2 ring-ring" : "h-8 rounded-md",
+          !p.phone && (open ? "w-[640px] max-w-full bg-card ring-2 ring-ring" : "w-[560px] max-w-full"),
         )} onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); input.current?.focus() } }}>
           <Search className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
           {tokens.map((t, i) => (
@@ -171,18 +182,32 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
             onFocus={() => setOpen(true)}
             placeholder={mode === "command" ? "Type a command or search…" : tokens.length ? "" : "Search mail, people, files…"}
             aria-label="Search mail, people and files"
-            className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+            className={cn("h-full min-w-0 flex-1 rounded-none border-0 bg-transparent p-0 text-[13px] text-foreground outline-none placeholder:text-muted-foreground", p.phone && "text-base")}
           />
           {hasQuery ? (
-            <button type="button" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={reset} className="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-panel-2 hover:text-foreground"><X className="size-3.5" aria-hidden="true" /></button>
-          ) : <Key>{MOD}K</Key>}
+            <button type="button" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={reset} className="inline-flex size-5 pointer-coarse:size-11 items-center justify-center rounded text-muted-foreground hover:bg-panel-2 hover:text-foreground"><X className="size-3.5" aria-hidden="true" /></button>
+          ) : !p.phone && <Key>{MOD}K</Key>}
+          {p.phone && <button type="button" onClick={close} className="-me-1 h-11 shrink-0 rounded-md px-2 text-[15px] font-medium text-brand outline-none focus-visible:ring-2 focus-visible:ring-ring">Cancel</button>}
         </div>
 
         {(
-          <div className={cn("absolute top-[calc(100%+6px)] left-1/2 z-50 flex max-h-[520px] w-[640px] max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border bg-card text-foreground", !open && "hidden")}
+          <div className={cn(p.phone ? "flex min-h-0 flex-1 flex-col border-t bg-background pb-[env(safe-area-inset-bottom)] text-foreground" : "absolute top-[calc(100%+6px)] left-1/2 z-50 flex max-h-[520px] w-[640px] max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col overflow-hidden rounded-lg border bg-card text-foreground", !open && "hidden")}
             data-open={open || undefined}
             onMouseDown={(e) => { if (!(e.target as HTMLElement).closest("input")) e.preventDefault() }}>
-            <Cmdk.List className="min-h-0 flex-1 overflow-y-auto py-1.5 [&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col">
+            {empty && (
+              <div className="px-3.5 pt-1 pb-2">
+                    <Eyebrow>Try</Eyebrow>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {TRY.map((t) => (
+                        <button key={t.text} type="button" className="h-6 pointer-coarse:h-11 pointer-coarse:px-3 rounded-[4px] border bg-background px-2 font-mono text-xs text-ink-2 hover:bg-panel"
+                          onClick={() => { if (t.token) setTokens((x) => [...x, t.token!]); else setText((s) => `${s}${s && !s.endsWith(" ") ? " " : ""}${t.text}`); input.current?.focus() }}>
+                          {t.text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+            )}
+            <Cmdk.List className="min-h-0 flex-1 overflow-y-auto py-1.5 pointer-coarse:[&_[cmdk-item]]:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col">
               {empty && (
                 <>
                   {recent.length > 0 && (
@@ -194,17 +219,6 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
                       ))}
                     </Group>
                   )}
-                  <div className="px-3.5 pt-1 pb-2">
-                    <Eyebrow>Try</Eyebrow>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {TRY.map((t) => (
-                        <button key={t.text} type="button" className="h-6 rounded-[4px] border bg-background px-2 font-mono text-xs text-ink-2 hover:bg-panel"
-                          onClick={() => { if (t.token) setTokens((x) => [...x, t.token!]); else setText((s) => `${s}${s && !s.endsWith(" ") ? " " : ""}${t.text}`); input.current?.focus() }}>
-                          {t.text}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 </>
               )}
 
@@ -295,7 +309,7 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
                 </Group>
               )}
             </Cmdk.List>
-            <div className="flex h-8 shrink-0 items-center gap-4 border-t bg-panel px-3 text-xs text-muted-foreground">
+            <div className="flex h-8 shrink-0 items-center gap-4 border-t bg-panel px-3 text-xs text-muted-foreground pointer-coarse:hidden">
               <span className="flex items-center gap-1"><Key>↑</Key><Key>↓</Key> navigate</span>
               <span className="flex items-center gap-1"><Key>↵</Key> open</span>
               <span className="flex items-center gap-1"><Key>{MOD}↵</Key> see all results</span>

@@ -2,13 +2,13 @@
 // expanded messages with quoted-text folding and attachment chips, and the docked reply composer.
 import {
   AlarmClock, Archive, ArrowLeft, ChevronDown, ChevronUp, Download, FileArchive, FileImage, FileSpreadsheet, FileText,
-  Forward, Link2, Loader2, Mail, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Filter, BellOff, Ban, Star, Tag, Trash2, FolderInput, FileCode2,
+  Forward, Link2, Loader2, Mail, UserRound, ArrowDown, ArrowUp, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Filter, BellOff, Ban, Star, Tag, Trash2, FolderInput, FileCode2,
 } from "lucide-react"
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { IconBtn, Key, LabelChip, LabelDot, PersonAvatar } from "@/frame/bits"
 import type { Attachment, Email, EmailAddress, Mailbox } from "@/jmap"
@@ -95,7 +95,7 @@ function AttachmentChip({ a, onDownload, onOpen }: { a: Attachment; onDownload: 
     <li className="group/att relative flex h-14 min-w-0 items-center gap-3 rounded-md border bg-card ps-2 pe-2 hover:bg-panel">
       <button type="button" onClick={() => (canView ? onOpen() : (setBusy(true), void onDownload(a).finally(() => setBusy(false))))}
         aria-label={canView ? `Preview ${a.name ?? "attachment"}` : `Download ${a.name ?? "attachment"}`}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded text-start outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        className="flex h-full min-w-0 flex-1 items-center gap-3 rounded text-start outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-panel">
           {src ? <img src={src} alt="" className="size-full object-cover object-top" /> : (
             <span className="flex flex-col items-center gap-0.5"><Icon className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{ext && <span className="font-mono text-[8px] leading-none font-semibold text-muted-foreground">{ext}</span>}</span>
@@ -133,8 +133,8 @@ function useCidImages(email: Email, html: string | undefined): string | undefine
   return html.replace(/cid:([^"'\s)>]+)/gi, (m, id: string) => map[decodeURIComponent(id)] ?? m)
 }
 
-function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply, onReplyAll, onForward, onOriginal }: {
-  email: Email; me: string; expanded: boolean; onToggle: () => void
+function Message({ email, me, expanded, phone, onToggle, onDownload, onPreview, onReply, onReplyAll, onForward, onOriginal }: {
+  email: Email; me: string; expanded: boolean; phone?: boolean; onToggle: () => void
   onDownload: (a: Attachment) => Promise<void>; onPreview: (files: Attachment[], i: number) => void
   onReply: () => void; onReplyAll: () => void; onForward: () => void; onOriginal: () => void
 }) {
@@ -151,9 +151,9 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
 
   if (!expanded) {
     return (
-      <button type="button" onClick={onToggle} className="flex h-11 w-full items-center gap-3 border-b px-8 text-start outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+      <button type="button" onClick={onToggle} className={cn("flex w-full items-center gap-3 border-b text-start outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", phone ? "h-14 px-4" : "h-11 px-8")}>
         <PersonAvatar name={name} email={addr} size={24} />
-        <span className="w-40 shrink-0 truncate text-[13px] font-semibold text-foreground">{name}</span>
+        <span className={cn("shrink-0 truncate text-[13px] font-semibold text-foreground", phone ? "w-28" : "w-40")}>{name}</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{email.preview}</span>
         {(email.attachments?.length ?? 0) > 0 && <FileText className="size-3.5 text-muted-foreground" aria-label="Has attachment" />}
         <time className="shrink-0 font-mono text-xs text-muted-foreground" dateTime={email.receivedAt}>{rowTime(email.receivedAt)}</time>
@@ -162,20 +162,20 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
   }
   const quoteBtn = (
     <button type="button" onClick={() => setShowQuote((s) => !s)} aria-label={showQuote ? "Hide quoted text" : "Show quoted text"} aria-expanded={showQuote}
-      className="mt-3 flex h-4 w-6 items-center justify-center rounded-[4px] bg-panel text-muted-foreground hover:bg-panel-2 hover:text-foreground">
+      className="mt-3 flex h-4 w-6 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-[4px] bg-panel text-muted-foreground hover:bg-panel-2 hover:text-foreground">
       <MoreHorizontal className="size-3.5" aria-hidden="true" />
     </button>
   )
   return (
-    <article className="border-b px-8 py-6" aria-label={`Message from ${name}`}>
+    <article className={cn("border-b", phone ? "px-4 py-4" : "px-8 py-6")} aria-label={`Message from ${name}`}>
       <div className="flex items-start gap-3">
         <PersonAvatar name={name} email={addr} size={32} />
         <div className="grid min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-1.5">
-            <button type="button" onClick={onToggle} className="inline-flex min-h-6 items-center truncate text-[14px] font-semibold text-foreground hover:underline">{name}</button>
-            <span className="truncate text-[13px] text-muted-foreground">&lt;{addr}&gt;</span>
+            <button type="button" onClick={onToggle} className="inline-flex min-h-6 pointer-coarse:min-h-11 items-center truncate text-[14px] font-semibold text-foreground hover:underline">{name}</button>
+            <span className={cn("truncate text-[13px] text-muted-foreground", phone && "hidden")}>&lt;{addr}&gt;</span>
           </div>
-          <button type="button" onClick={() => setDetails((d) => !d)} aria-expanded={details} className="flex min-h-6 w-fit items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
+          <button type="button" onClick={() => setDetails((d) => !d)} aria-expanded={details} className="flex min-h-6 pointer-coarse:min-h-11 w-fit items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
             {recipLine(email, me)}<ChevronDown className={cn("size-3 transition-transform", details && "rotate-180")} aria-hidden="true" />
           </button>
         </div>
@@ -193,7 +193,7 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
         </DropdownMenu>
       </div>
       {details && (
-        <dl className="mt-3 ms-11 grid w-fit grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border bg-panel px-3 py-2 text-xs">
+        <dl className={cn("mt-3 grid w-fit max-w-full grid-cols-[auto_1fr] gap-x-4 gap-y-1 break-words rounded-md border bg-panel px-3 py-2 text-xs", !phone && "ms-11")}>
           <dt className="text-muted-foreground">From</dt><dd>{name} &lt;{addr}&gt;</dd>
           <dt className="text-muted-foreground">To</dt><dd>{(email.to ?? []).map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(", ") || "—"}</dd>
           {email.cc?.length ? <><dt className="text-muted-foreground">Cc</dt><dd>{email.cc.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(", ")}</dd></> : null}
@@ -201,7 +201,7 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
           <dt className="text-muted-foreground">Mailed by</dt><dd>{addr.split("@")[1] ?? "—"}</dd>
         </dl>
       )}
-      <div className="mt-4 ms-11 max-w-[720px] text-[14px] leading-[22px] text-foreground">
+      <div className={cn("mt-4 max-w-[720px] text-foreground", phone ? "text-[15px] leading-6" : "ms-11 text-[14px] leading-[22px]")}>
         {html ? (
           <>
             <HtmlMail html={showQuote ? body.html! : html.main} />
@@ -228,6 +228,10 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
 const CHEATS: [string, string][] = [["J K", "Next / previous"], ["E", "Archive"], ["R", "Reply"], ["C", "Compose"], ["H", "Snooze"], ["/", "Search"], ["⌘ K", "Commands"], ["?", "All shortcuts"]]
 
 interface Props {
+  /** Phone layout: full-screen thread, compact toolbar, sticky reply bar. */
+  phone?: boolean
+  /** Tablet: the compact toolbar (the reading pane is narrow). */
+  compact?: boolean
   /** Sieve-backed thread rules (same handlers as the context panel's Thread tab); null when unsupported. */
   rules?: { muted: boolean; blocked: boolean; onCreateFilter: () => void; onMute: () => void; onBlock: () => void } | null
   messages: Email[] | null
@@ -301,7 +305,59 @@ export function MailDisplay(p: Props) {
     return p.labels.filter((l) => ids.has(l.id))
   }, [msgs, p.labels])
 
-  const toolbar = (
+  const phoneToolbar = (
+    <div className="flex h-[52px] shrink-0 items-center gap-0.5 border-b ps-1 pe-1">
+      {p.showBack && <IconBtn size={32} label="Back to list" onClick={p.onBack}><ArrowLeft /></IconBtn>}
+      <span className="min-w-0 flex-1" />
+      {last && (
+        <>
+          {p.canArchive && <IconBtn size={32} label="Archive" onClick={p.onArchive}><Archive /></IconBtn>}
+          <IconBtn size={32} label="Delete" onClick={p.onDelete}><Trash2 /></IconBtn>
+          <SnoozeMenu onPick={p.onSnooze} open={p.snoozeOpen} onOpenChange={p.onSnoozeOpen}><IconBtn size={32} label="Snooze"><AlarmClock /></IconBtn></SnoozeMenu>
+          <IconBtn size={32} label={p.starred ? "Unstar" : "Star"} onClick={p.onToggleStar} aria-pressed={p.starred} className={cn(p.starred && "text-foreground")}>
+            <Star className={cn(p.starred && "fill-current")} />
+          </IconBtn>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><IconBtn size={32} label="More"><MoreHorizontal /></IconBtn></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56 rounded-lg">
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onMarkUnread}><Mail /> Mark as unread</DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="h-8 text-[13px]"><FolderInput /> Move to</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-52">
+                  {p.folders.map((b) => <DropdownMenuItem key={b.id} className="h-8 text-[13px]" onSelect={() => p.onMoveTo(b.id)}>{folderLabel(b)}</DropdownMenuItem>)}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="h-8 text-[13px]"><Tag /> Label</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-52">
+                  {!p.labels.length && <p className="px-2 py-1.5 text-xs text-muted-foreground">No labels yet.</p>}
+                  {p.labels.map((l) => {
+                    const on = threadLabels.some((x) => x.id === l.id)
+                    return <DropdownMenuCheckboxItem key={l.id} className="h-8 gap-2 text-[13px]" checked={on} onCheckedChange={(v) => p.onLabel(l.id, Boolean(v))} onSelect={(e) => e.preventDefault()}><LabelDot name={l.name} />{l.name}</DropdownMenuCheckboxItem>
+                  })}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="h-8 text-[13px]" disabled={!p.position || p.position.index <= 1} onSelect={p.onPrev}><ArrowUp /> Newer conversation</DropdownMenuItem>
+              <DropdownMenuItem className="h-8 text-[13px]" disabled={!p.position || p.position.index >= p.position.total} onSelect={p.onNext}><ArrowDown /> Older conversation</DropdownMenuItem>
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onToggleContext}><UserRound /> Details and people</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => last && p.onOriginal(last)}><FileCode2 /> Show original</DropdownMenuItem>
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onCopyLink}><Link2 /> Copy link</DropdownMenuItem>
+              {p.rules && <>
+                <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.rules.onCreateFilter}><Filter /> Create filter…</DropdownMenuItem>
+                <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.rules.onMute}><BellOff /> {p.rules.muted ? "Unmute conversation" : "Mute conversation"}</DropdownMenuItem>
+                <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.rules.onBlock}><Ban /> {p.rules.blocked ? "Unblock sender" : "Block sender"}</DropdownMenuItem>
+              </>}
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onSpam}><ShieldAlert /> Report spam</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
+    </div>
+  )
+
+  const toolbar = p.phone || p.compact ? phoneToolbar : (
     <div className="flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b px-3 [scrollbar-width:none]">
       {p.showBack && <IconBtn size={32} label="Back to list" keys="Esc" onClick={p.onBack}><ArrowLeft /></IconBtn>}
       {last && (
@@ -363,7 +419,7 @@ export function MailDisplay(p: Props) {
       <div className="flex h-full min-w-0 flex-col bg-background">
         {toolbar}
         {p.loading ? (
-          <div className="mx-auto w-full max-w-[784px] px-8 pt-6" role="status" aria-label="Opening conversation">
+          <div className={cn("mx-auto w-full max-w-[784px] pt-6", p.phone ? "px-4" : "px-8")} role="status" aria-label="Opening conversation">
             <div className="h-4 w-80 max-w-full animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" />
             <div className="mt-3 h-2.5 w-56 animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" />
             {[0, 1, 2].map((i) => (
@@ -406,9 +462,9 @@ export function MailDisplay(p: Props) {
       {toolbar}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[848px]">
-          <header className="px-8 pt-6 pb-4">
+          <header className={cn("pb-4", p.phone ? "px-4 pt-4" : "px-8 pt-6")}>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <h2 className="mail-subject line-clamp-2 text-[20px] leading-7 font-semibold tracking-[-0.01em] text-foreground">{subject}</h2>
+              <h2 className={cn("mail-subject font-semibold tracking-[-0.01em] text-foreground", p.phone ? "text-[22px] leading-7" : "line-clamp-2 text-[20px] leading-7")}>{subject}</h2>
               {threadLabels.map((l) => <LabelChip key={l.id} name={l.name} />)}
               {msgs.length > 1 && <span className="font-mono text-xs text-muted-foreground">{msgs.length}</span>}
             </div>
@@ -433,7 +489,7 @@ export function MailDisplay(p: Props) {
                 )
               }
               return (
-                <Message key={m.id} email={m} me={p.me} expanded={open.has(m.id)} onDownload={p.onDownload} onPreview={(files, i) => setViewer({ files, index: i })}
+                <Message key={m.id} email={m} me={p.me} phone={p.phone} expanded={open.has(m.id)} onDownload={p.onDownload} onPreview={(files, i) => setViewer({ files, index: i })}
                   onToggle={() => setOpen((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })}
                   onReply={() => setComposer("reply")} onReplyAll={() => setComposer("all")} onForward={() => setComposer("forward")} onOriginal={() => p.onOriginal(m)} />
               )
@@ -441,6 +497,20 @@ export function MailDisplay(p: Props) {
           </div>
         </div>
       </div>
+      {p.phone ? (
+        composer ? (
+          <Suspense fallback={<div className="fixed inset-0 z-[55] flex items-center justify-center bg-background text-[13px] text-muted-foreground">Opening reply…</div>}>
+            <ReplyBox phone latest={last} mode={composer} me={p.me} sig={p.sig} contacts={p.contacts} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive}
+              onMode={setComposer} onSend={p.onSend} onUpload={p.onUpload} onClose={() => setComposer(null)} onPopOut={p.onPopOut} />
+          </Suspense>
+        ) : (
+          <div data-reply-bar className="flex shrink-0 items-center gap-2 border-t bg-background px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <button type="button" onClick={() => setComposer("reply")} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-line-strong text-[15px] font-medium text-foreground outline-none active:bg-panel focus-visible:ring-2 focus-visible:ring-ring"><Reply className="size-4 stroke-[1.5]" aria-hidden="true" />Reply</button>
+            <IconBtn size={32} label="Reply all" onClick={() => setComposer("all")} className="border"><ReplyAll /></IconBtn>
+            <IconBtn size={32} label="Forward" onClick={() => setComposer("forward")} className="border"><Forward /></IconBtn>
+          </div>
+        )
+      ) : (
       <div className="mx-auto flex max-h-[55%] w-full max-w-[848px] shrink-0 flex-col px-8 pt-2 pb-4">
                       {composer ? (
               <Suspense fallback={<div className="flex h-40 items-center justify-center rounded-lg border text-[13px] text-muted-foreground">Opening reply…</div>}><ReplyBox latest={last} mode={composer} me={p.me} sig={p.sig} contacts={p.contacts} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive}
@@ -454,6 +524,7 @@ export function MailDisplay(p: Props) {
               </div>
             )}
           </div>
+      )}
       {viewer && (
         <Suspense fallback={null}>
           <AttachmentViewer files={viewer.files} index={viewer.index} onIndex={(index) => setViewer({ ...viewer, index })} onClose={() => setViewer(null)}

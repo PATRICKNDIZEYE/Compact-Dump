@@ -29,6 +29,8 @@ export function Keys({ keys, tone }: { keys: string; tone?: "default" | "onBrand
 
 /** Tooltip body: label plus key caps, e.g. "Archive  E". */
 export function Hint({ label, keys, children, side = "bottom" }: { label: string; keys?: string; children: ReactNode; side?: "top" | "bottom" | "left" | "right" }) {
+  // Touch screens have no hover, and a tooltip left open after a tap swallows the next Escape press.
+  if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) return <>{children}</>
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -52,6 +54,7 @@ export const IconBtn = forwardRef<HTMLButtonElement, IconBtnProps>(function Icon
         className={cn(
           "inline-flex shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors duration-[120ms] ease-out outline-none hover:bg-panel-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 aria-expanded:bg-panel-2 [&_svg]:size-4 [&_svg]:stroke-[1.5]",
           size === 28 ? "size-7" : "size-8 [&_svg]:size-[18px]",
+          "pointer-coarse:size-11", // touch targets are at least 44px
           active && "bg-brand-tint text-brand hover:bg-brand-tint hover:text-brand",
           className,
         )}

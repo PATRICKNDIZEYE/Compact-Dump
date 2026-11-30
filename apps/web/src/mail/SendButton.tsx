@@ -39,14 +39,14 @@ export function SendButton({ busy, disabled, canSchedule, maxDelay, canArchive, 
   return (
     <Popover open={later} onOpenChange={setLater}>
       <PopoverAnchor asChild>
-        <div className="flex h-8 overflow-hidden rounded-md bg-brand text-brand-foreground">
+        <div className="flex h-8 pointer-coarse:h-11 overflow-hidden rounded-md bg-brand text-brand-foreground">
           <button type="submit" disabled={disabled || busy} className="send-btn flex h-full items-center gap-2 rounded-none bg-brand ps-3 pe-2.5 text-[13px] font-semibold text-brand-foreground outline-none hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-60">
             {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}Send
-            <span className="flex gap-0.5"><Key tone="onBrand">{isMac ? "⌘" : "Ctrl"}</Key><Key tone="onBrand">↵</Key></span>
+            <span className="flex gap-0.5 pointer-coarse:hidden"><Key tone="onBrand">{isMac ? "⌘" : "Ctrl"}</Key><Key tone="onBrand">↵</Key></span>
           </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="More send options" disabled={disabled || busy} className="flex w-7 items-center justify-center border-s border-white/25 outline-none hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+              <button type="button" aria-label="More send options" disabled={disabled || busy} className="flex w-7 pointer-coarse:w-11 items-center justify-center border-s border-white/25 outline-none hover:bg-brand-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
                 <ChevronDown className="size-4" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>

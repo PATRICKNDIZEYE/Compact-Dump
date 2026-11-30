@@ -292,7 +292,7 @@ export default function AttachmentViewer(p: ViewerProps) {
     // Closing is deferred a tick so the same Esc keypress doesn't also reach the mail shortcuts and close the thread.
     <Dialog open onOpenChange={(o) => { if (!o) setTimeout(p.onClose, 0) }}>
       <DialogContent showCloseButton={false} aria-describedby="viewer-desc" data-viewer onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus() }} /* focus the dialog, not a toolbar button whose tooltip would then swallow Esc */
-        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden rounded-lg p-0 sm:max-w-none">
+        className="flex h-[calc(100dvh-32px)] w-[calc(100vw-32px)] max-w-none flex-col gap-0 overflow-hidden rounded-lg p-0 max-sm:h-dvh max-sm:w-screen max-sm:rounded-none max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-none">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b ps-4 pe-2">
           <DialogTitle className="min-w-0 truncate text-[13px] font-semibold">{a.name || "Untitled"}</DialogTitle>
           <DialogDescription id="viewer-desc" className="shrink-0 font-mono text-xs text-muted-foreground">{fileSize(a.size)}</DialogDescription>
