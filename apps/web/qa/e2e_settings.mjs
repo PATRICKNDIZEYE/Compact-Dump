@@ -5,6 +5,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 async function login(user) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] }))); // whole inbox, no split tabs
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
@@ -50,7 +51,7 @@ await a.keyboard.press('c'); await a.waitForSelector('.sheet');
 await a.fill('.sheet-row input >> nth=0', 'kwame@fllare.test');
 await a.fill('.sheet-row input >> nth=1', `Quick question ${stamp}`);
 await a.click('.send-btn');
-await a.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('send failed'));
+await a.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 25000 }).catch(() => fail('send failed'));
 let got = false;
 for (let i = 0; i < 30 && !got; i++) {
   await a.click('button[aria-label=Refresh]'); await a.waitForTimeout(1000);

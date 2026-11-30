@@ -4,6 +4,7 @@ import { forwardRef, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { PersonAvatar } from '@/frame/bits';
 
 export interface Contact { name: string; email: string }
 
@@ -92,12 +93,13 @@ export const RecipientInput = forwardRef<HTMLInputElement, Props>(function Recip
         onFocus={() => setOpen(true)}
       />
       {items.length > 0 && (
-        <ul className="recip-list absolute inset-x-0 top-full z-50 mt-1 max-h-60 overflow-auto rounded-md border bg-popover p-1 text-popover-foreground" role="listbox" id={`${id}-list`} aria-label="Suggestions">
+        <ul className="recip-list absolute inset-x-0 top-full z-50 mt-1 max-h-60 overflow-auto rounded-lg border bg-card p-1 text-popover-foreground" role="listbox" id={`${id}-list`} aria-label="Suggestions">
           {items.map((c, i) => (
             <li key={c.email} id={`${id}-${i}`} role="option" aria-selected={i === active}
-              className={cn('flex cursor-default items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm', i === active && 'bg-muted')}
+              className={cn('flex h-10 cursor-default items-center gap-2.5 rounded-md px-2 text-[13px]', i === active && 'bg-panel')}
               onMouseDown={(e) => { e.preventDefault(); pick(c); }} onMouseEnter={() => setActive(i)}>
-              <b className="font-medium">{c.name || c.email}</b>{c.name && <span className="truncate text-muted-foreground">{c.email}</span>}
+              <PersonAvatar name={c.name || c.email} email={c.email} size={24} />
+              <span className="grid min-w-0"><b className="truncate font-medium">{c.name || c.email}</b>{c.name && <span className="truncate text-xs text-muted-foreground">{c.email}</span>}</span>
             </li>
           ))}
         </ul>

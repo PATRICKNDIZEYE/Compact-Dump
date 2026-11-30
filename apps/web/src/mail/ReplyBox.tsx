@@ -1,0 +1,167 @@
+// Inline reply composer docked at the bottom of the thread (spec §8.4).
+import { ChevronDown, Forward, Paperclip, Reply, ReplyAll, Trash2, X } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
+
+import { cn } from "@/lib/utils"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { IconBtn, Key } from "@/frame/bits"
+import type { Email } from "@/jmap"
+import { fileSize } from "@/mail/model"
+import { SendButton, type SendOpts } from "@/mail/SendButton"
+import { RecipientInput, type Contact } from "@/RecipientInput"
+import { displayName, forwardSubject, fullTime, quoteBody, replySubject } from "@/util"
+import type { Uploaded } from "@/Compose"
+
+export type ReplyMode = "reply" | "all" | "forward"
+
+export interface Outgoing {
+  to: string; cc: string; bcc?: string; subject: string; body: string
+  inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[]
+  at?: Date; remind?: boolean; archive?: boolean
+}
+
+const MODES: { id: ReplyMode; label: string; icon: typeof Reply; key: string }[] = [
+  { id: "reply", label: "Reply", icon: Reply, key: "R" },
+  { id: "all", label: "Reply all", icon: ReplyAll, key: "A" },
+  { id: "forward", label: "Forward", icon: Forward, key: "F" },
+]
+
+function textOf(e: Email): string {
+  const v = e.bodyValues ?? {}
+  return (e.textBody ?? []).map((p) => (p.partId ? v[p.partId]?.value ?? "" : "")).join("\n")
+    || Object.values(v).map((x) => x.value).join("\n").replace(/<[^>]+>/g, "") || e.preview || ""
+}
+
+/** Recipients and quoted body for a reply mode. */
+export function prefill(e: Email, mode: ReplyMode, me: string, sig: string): { to: string; cc: string; subject: string; tail: string; attachments: Uploaded[] } {
+  const lower = me.toLowerCase()
+  const fromMe = e.from?.[0]?.email?.toLowerCase() === lower
+  const target = fromMe ? e.to ?? [] : e.replyTo?.length ? e.replyTo : e.from ?? []
+  if (mode === "forward") {
+    const addr = (a?: { name?: string | null; email: string }[] | null) => (a ?? []).map((x) => (x.name ? `${x.name} <${x.email}>` : x.email)).join(", ")
+    const header = ["---------- Forwarded message ----------", `From: ${addr(e.from)}`, `Date: ${fullTime(e.receivedAt)}`, `Subject: ${e.subject ?? ""}`, `To: ${addr(e.to)}`, ...(e.cc?.length ? [`Cc: ${addr(e.cc)}`] : [])].join("\n")
+    const files = (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ blobId: a.blobId, name: a.name || "attachment", type: a.type || "application/octet-stream", size: a.size ?? 0 }))
+    return { to: "", cc: "", subject: forwardSubject(e.subject), tail: `${sig}\n\n${header}\n\n${textOf(e)}`, attachments: files }
+  }
+  const others = mode === "all" ? [...(e.to ?? []), ...(e.cc ?? [])].filter((a) => a.email.toLowerCase() !== lower && !target.some((t) => t.email.toLowerCase() === a.email.toLowerCase())) : []
+  return {
+    // A trailing separator commits each address as a chip in the recipient field.
+    to: target.map((a) => `${a.email}, `).join(""), cc: others.map((a) => `${a.email}, `).join(""), subject: replySubject(e.subject),
+    tail: sig + quoteBody(displayName(e.from), e.receivedAt, textOf(e)), attachments: [],
+  }
+}
+
+interface Props {
+  latest: Email
+  mode: ReplyMode
+  me: string
+  sig: string
+  contacts: Contact[]
+  canSchedule: boolean
+  maxDelay: number
+  canArchive: boolean
+  onMode: (m: ReplyMode) => void
+  onSend: (o: Outgoing) => Promise<void>
+  onUpload: (f: File) => Promise<Uploaded>
+  onClose: () => void
+  onPopOut: (o: Outgoing) => void
+}
+
+export function ReplyBox(p: Props) {
+  const init = useMemo(() => prefill(p.latest, p.mode, p.me, p.sig), [p.latest, p.mode, p.me, p.sig])
+  const [to, setTo] = useState(init.to)
+  const [cc, setCc] = useState(init.cc)
+  const [showCc, setShowCc] = useState(Boolean(init.cc))
+  const [text, setText] = useState("")
+  const [files, setFiles] = useState<Uploaded[]>(init.attachments)
+  const [uploading, setUploading] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [remind, setRemind] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const toRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setTo(init.to); setCc(init.cc); setShowCc(Boolean(init.cc)); setFiles(init.attachments); setError(null)
+    if (p.mode === "forward") toRef.current?.focus(); else editor.current?.focus()
+  }, [init]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const out = (o: SendOpts = {}): Outgoing => ({
+    to, cc, subject: init.subject, body: text + init.tail, attachments: files,
+    inReplyTo: p.mode === "forward" ? undefined : p.latest.messageId ?? undefined,
+    references: p.mode === "forward" ? undefined : [...(p.latest.references ?? []), ...(p.latest.messageId ?? [])],
+    at: o.at, remind: o.remind ?? remind, archive: o.archive,
+  })
+  const send = async (o: SendOpts = {}) => {
+    if (busy) return
+    if (!to.trim()) { setError("Add at least one recipient."); toRef.current?.focus(); return }
+    if (uploading) { setError("Wait for attachments to finish uploading."); return }
+    setBusy(true); setError(null)
+    try { await p.onSend(out(o)); p.onClose() } catch (e) { setError(e instanceof Error ? e.message : "Couldn’t send."); setBusy(false) }
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!text.trim() || window.confirm("Discard this reply?")) p.onClose() }
+  }
+  const mode = MODES.find((m) => m.id === p.mode)!
+
+  return (
+    <form className="reply-box flex min-h-40 flex-col rounded-lg border border-line-strong bg-card" aria-label={mode.label}
+      onSubmit={(e) => { e.preventDefault(); void send() }} onKeyDown={onKey}>
+      <div className="flex min-h-10 items-center gap-2 border-b px-2 py-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-foreground hover:bg-panel aria-expanded:bg-panel" aria-label={`Mode: ${mode.label}`}>
+              <mode.icon className="size-4 stroke-[1.5]" aria-hidden="true" />{mode.label}<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48 rounded-lg">
+            {MODES.map((m) => <DropdownMenuItem key={m.id} className="h-8 gap-2.5 text-[13px]" onSelect={() => p.onMode(m.id)}><m.icon />{m.label}<Key className="ms-auto">{m.key}</Key></DropdownMenuItem>)}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="text-xs text-muted-foreground">To</span>
+        <div className="reply-to flex min-w-0 flex-1"><RecipientInput ref={toRef} value={to} onChange={setTo} contacts={p.contacts} ariaLabel="To" placeholder="name@company.com" /></div>
+        {!showCc && <button type="button" onClick={() => setShowCc(true)} className="h-6 shrink-0 rounded px-1.5 text-xs text-muted-foreground hover:bg-panel hover:text-foreground">Cc</button>}
+        <IconBtn label="Open in a window" keys="⇧ C" onClick={() => { p.onPopOut(out()); p.onClose() }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></IconBtn>
+        <IconBtn label="Close" keys="Esc" onClick={() => p.onClose()}><X /></IconBtn>
+      </div>
+      {showCc && (
+        <div className="flex min-h-9 items-center gap-2 border-b px-3 py-1">
+          <span className="w-[66px] text-end text-xs text-muted-foreground">Cc</span>
+          <RecipientInput value={cc} onChange={setCc} contacts={p.contacts} ariaLabel="Cc" />
+        </div>
+      )}
+      <textarea ref={editor} value={text} onChange={(e) => setText(e.target.value)} aria-label="Reply"
+        placeholder={p.mode === "forward" ? "Add a note…" : `Reply to ${displayName(p.latest.from)}…`}
+        className="reply-body min-h-24 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 text-[14px] leading-[22px] text-foreground outline-none placeholder:text-muted-foreground" />
+      {files.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5 px-3 pb-2" aria-label="Attachments">
+          {files.map((f) => (
+            <li key={f.blobId} className="flex h-7 items-center gap-1.5 rounded-md border bg-background ps-2 pe-1 text-xs">
+              <Paperclip className="size-3.5 text-muted-foreground" aria-hidden="true" /><span className="max-w-40 truncate">{f.name}</span>
+              <span className="font-mono text-muted-foreground">{fileSize(f.size)}</span>
+              <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((y) => y.blobId !== f.blobId))} className="inline-flex size-5 items-center justify-center rounded hover:bg-panel"><X className="size-3" aria-hidden="true" /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="px-4 pb-2 text-xs text-destructive">{error}</p>}
+      <div className="flex h-10 shrink-0 items-center gap-0.5 border-t ps-2 pe-1.5">
+        <input ref={fileRef} type="file" multiple hidden onChange={(e) => {
+          for (const f of Array.from(e.target.files ?? [])) {
+            setUploading((n) => n + 1)
+            p.onUpload(f).then((u) => setFiles((x) => [...x, u])).catch((err) => setError(err instanceof Error ? err.message : "Upload failed")).finally(() => setUploading((n) => n - 1))
+          }
+          e.target.value = ""
+        }} />
+        <IconBtn label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip /></IconBtn>
+        <IconBtn label="Discard" onClick={() => p.onClose()}><Trash2 /></IconBtn>
+        {uploading > 0 && <span className="ms-1 text-xs text-muted-foreground">Uploading…</span>}
+        <span className={cn("ms-auto")}>
+          <SendButton busy={busy} disabled={uploading > 0} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive} remind={remind} onRemind={setRemind} onSend={(o) => void send(o)} />
+        </span>
+      </div>
+    </form>
+  )
+}

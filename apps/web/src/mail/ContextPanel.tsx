@@ -1,0 +1,335 @@
+// Right context panel (spec §9): Person tab (header, details, recent conversations, shared files,
+// upcoming meetings, private notes, company) and Thread tab (participants, labels, files, activity).
+import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Mail, Star, UserPlus, X } from "lucide-react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+
+import { cn } from "@/lib/utils"
+import { Checkbox } from "@/components/ui/checkbox"
+import { IconBtn, LabelDot, PersonAvatar } from "@/frame/bits"
+import type { Attachment, Email, EmailAddress, JmapClient, Json, Mailbox } from "@/jmap"
+import { listContacts, createContact, type Contact } from "@/apps/contacts/api"
+import { activityStore, clock, domainOf, fileSize, labelsOf, notesStore, prefs, rowTime } from "@/mail/model"
+import { displayName } from "@/util"
+
+interface Props {
+  client: JmapClient
+  thread: Email[] | null
+  person: { name: string; email: string } | null
+  me: string
+  inboxId: string
+  labels: Mailbox[]
+  people: { name: string; email: string }[]
+  vips: string[]
+  overlay?: boolean
+  onClose: () => void
+  onCompose: (to: string) => void
+  onOpenEmail: (e: Email) => void
+  onSearchPerson: (email: string) => void
+  onLabel: (id: string, on: boolean) => void
+  onVip: (email: string, on: boolean) => void
+  onDownload: (a: Attachment) => Promise<void>
+  notify: (t: string) => void
+}
+
+function Section({ id, title, count, children, action }: { id: string; title: string; count?: number; children: ReactNode; action?: ReactNode }) {
+  const [open, setOpen] = useState(() => prefs.get(`ctx.${id}`, true))
+  return (
+    <section className="border-b px-4 py-1">
+      <div className="flex h-10 items-center gap-2">
+        <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); prefs.set(`ctx.${id}`, !open) }}
+          className="flex flex-1 items-center gap-2 text-start text-[11px] font-semibold tracking-[0.06em] text-foreground uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {title}
+          {count !== undefined && <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-brand-tint px-1 font-mono text-[11px] font-normal text-brand">{count}</span>}
+          <span className="ms-auto text-muted-foreground">{open ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronRight className="size-3.5" aria-hidden="true" />}</span>
+        </button>
+        {action}
+      </div>
+      {open && <div className="pb-3">{children}</div>}
+    </section>
+  )
+}
+
+function Row({ k, v, onAdd }: { k: string; v?: ReactNode; onAdd?: () => void }) {
+  return (
+    <div className="flex min-h-8 items-center text-[13px]">
+      <span className="w-[40%] shrink-0 truncate text-muted-foreground">{k}</span>
+      {v ? <span className="min-w-0 flex-1 truncate text-foreground">{v}</span>
+        : <button type="button" onClick={onAdd} className="text-muted-foreground hover:text-foreground">+ Add</button>}
+    </div>
+  )
+}
+
+const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : undefined)
+
+interface PersonData {
+  contact: Contact | null
+  recent: Email[]
+  total: number
+  first?: string
+  last?: string
+  files: { a: Attachment; e: Email }[]
+  meetings: { title: string; start: Date; time: string }[]
+  offset: string | null
+}
+
+export function ContextPanel(p: Props) {
+  const [tab, setTab] = useState<"person" | "thread">("person")
+  const [data, setData] = useState<PersonData | null>(null)
+  const [note, setNote] = useState("")
+  const [saved, setSaved] = useState(false)
+  const email = p.person?.email ?? ""
+
+  useEffect(() => {
+    setData(null)
+    if (!email) return
+    setNote(notesStore.get(email))
+    let live = true
+    const c = p.client
+    const who: Json = { operator: "OR", conditions: [{ from: email }, { to: email }, { cc: email }] as Json[] }
+    const now = new Date()
+    Promise.all([
+      listContacts(c).catch(() => [] as Contact[]),
+      c.query(who, { limit: 4 }).catch(() => ({ emails: [] as Email[], total: 0 })),
+      c.query(who, { limit: 1, ascending: true, collapse: false }).catch(() => ({ emails: [] as Email[], total: 0 })),
+      c.query({ operator: "AND", conditions: [who, { hasAttachment: true }] }, { limit: 6, collapse: false, props: ["from", "receivedAt", "attachments", "subject", "threadId"] }).catch(() => ({ emails: [] as Email[], total: 0 })),
+      c.eventsWithPeople(now.toISOString().replace(/\.\d+Z$/, "Z"), new Date(now.getTime() + 60 * 86400000).toISOString().replace(/\.\d+Z$/, "Z")).catch(() => []),
+      c.query({ from: email }, { limit: 1, collapse: false, props: ["sentAt", "receivedAt"] }).catch(() => ({ emails: [] as Email[], total: 0 })),
+    ]).then(([contacts, recent, first, att, events, lastFrom]) => {
+      if (!live) return
+      const contact = contacts.find((x) => x.emails.some((m) => m.toLowerCase() === email.toLowerCase())) ?? null
+      const files = att.emails.flatMap((e) => (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ a, e }))).slice(0, 6)
+      const first4 = (p.person?.name ?? "").toLowerCase().split(" ")[0] ?? ""
+      const meetings = events
+        .filter((ev) => Object.values(ev.participants ?? {}).some((x) => (x.email ?? Object.values(x.sendTo ?? {})[0] ?? "").toLowerCase().replace(/^mailto:/, "") === email.toLowerCase())
+          || (first4.length > 2 && `${ev.title ?? ""} ${ev.description ?? ""}`.toLowerCase().includes(first4)))
+        .map((ev) => { const start = new Date(ev.start); return { title: ev.title || "Untitled event", start, time: ev.showWithoutTime ? "All day" : clock(start) } })
+        .filter((m) => m.start.getTime() >= now.getTime() - 3600000)
+        .sort((a, b) => a.start.getTime() - b.start.getTime()).slice(0, 3)
+      const sentAt = (lastFrom.emails[0] as Email & { sentAt?: string } | undefined)?.sentAt
+      const offset = sentAt?.match(/([+-]\d{2}):?(\d{2})$/) ? sentAt.slice(-6) : null
+      setData({ contact, recent: recent.emails, total: recent.total, first: first.emails[0]?.receivedAt, last: recent.emails[0]?.receivedAt, files, meetings, offset })
+    })
+    return () => { live = false }
+  }, [email]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!email) return
+    const t = setTimeout(() => { if (note !== notesStore.get(email)) { notesStore.set(email, note); setSaved(true) } }, 500)
+    return () => clearTimeout(t)
+  }, [note, email])
+
+  const localTime = useMemo(() => {
+    if (!data?.offset) return null
+    const m = data.offset.match(/([+-])(\d{2}):?(\d{2})/)
+    if (!m) return null
+    const mins = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]))
+    const d = new Date(Date.now() + (mins + new Date().getTimezoneOffset()) * 60000)
+    return `${clock(d)} local`
+  }, [data?.offset])
+
+  const domain = domainOf(email)
+  const company = data?.contact?.company || (domain && !/gmail|outlook|hotmail|yahoo|icloud|proton/.test(domain) ? domain.split(".")[0]!.replace(/^./, (c) => c.toUpperCase()) : "")
+  const colleagues = p.people.filter((x) => domainOf(x.email) === domain && x.email.toLowerCase() !== email.toLowerCase())
+  const isVip = p.vips.some((v) => v.toLowerCase() === email.toLowerCase())
+
+  const participants = useMemo(() => {
+    const roles = new Map<string, { a: EmailAddress; role: string }>()
+    for (const e of p.thread ?? []) {
+      for (const a of e.from ?? []) if (!roles.has(a.email.toLowerCase())) roles.set(a.email.toLowerCase(), { a, role: "From" })
+      for (const a of e.to ?? []) if (!roles.has(a.email.toLowerCase())) roles.set(a.email.toLowerCase(), { a, role: "To" })
+      for (const a of e.cc ?? []) if (!roles.has(a.email.toLowerCase())) roles.set(a.email.toLowerCase(), { a, role: "Cc" })
+    }
+    return [...roles.values()]
+  }, [p.thread])
+  const threadFiles = (p.thread ?? []).flatMap((e) => (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ a, e })))
+  const threadLabelIds = new Set((p.thread ?? []).flatMap((e) => labelsOf(e, p.labels).map((l) => l.id)))
+  const threadId = p.thread?.[0]?.threadId ?? ""
+  const activity = [
+    ...activityStore.get(threadId).map((x) => ({ at: x.at, text: x.text })),
+    ...(p.thread ?? []).map((e) => ({ at: e.receivedAt, text: `${displayName(e.from)} ${e.from?.[0]?.email?.toLowerCase() === p.me.toLowerCase() ? "sent a reply" : "wrote"}` })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
+
+  const addContact = async () => {
+    try {
+      await createContact(p.client, { name: p.person?.name ?? email, email, phone: "", company, title: "", notes: "" })
+      p.notify("Added to Contacts")
+      setData((d) => (d ? { ...d, contact: { id: "new", name: p.person?.name ?? email, emails: [email], phones: [], company, title: "", notes: "", source: "book" } } : d))
+    } catch (e) { p.notify(e instanceof Error ? e.message : "Couldn’t add the contact") }
+  }
+
+  return (
+    <aside aria-label="Details" className={cn("flex h-full w-[320px] shrink-0 flex-col overflow-hidden border-s bg-panel", p.overlay && "fixed top-12 end-0 bottom-0 z-40")}>
+      <div className="flex h-10 shrink-0 items-stretch border-b px-2">
+        <div className="flex items-stretch" role="tablist" aria-label="Details">
+        {(["person", "thread"] as const).map((t) => (
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            className={cn("relative px-2.5 text-[13px] capitalize outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", tab === t ? "font-semibold text-foreground" : "font-medium text-ink-2 hover:text-foreground")}>
+            {t}
+            {tab === t && <span className="absolute inset-x-2.5 -bottom-px h-0.5 bg-brand" aria-hidden="true" />}
+          </button>
+        ))}
+        </div>
+        <IconBtn label="Close details" keys="I" onClick={p.onClose} className="my-auto ms-auto"><X /></IconBtn>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {tab === "person" && !p.person && <p className="p-6 text-center text-[13px] text-muted-foreground">Open a conversation to see who it’s with.</p>}
+        {tab === "person" && p.person && (
+          <>
+            <div className="border-b p-4">
+              <PersonAvatar name={p.person.name} email={email} size={48} />
+              <div className="mt-3 flex items-center gap-1.5">
+                <h3 className="truncate text-[15px] leading-5 font-semibold text-foreground">{data?.contact?.name || p.person.name}</h3>
+                {isVip && <span className="rounded-[4px] bg-brand-tint px-1.5 font-mono text-[10px] leading-4 font-medium text-brand">VIP</span>}
+              </div>
+              {(data?.contact?.title || company) && <p className="truncate text-[13px] text-ink-2">{[data?.contact?.title, company].filter(Boolean).join(" · ")}</p>}
+              <a href={`mailto:${email}`} onClick={(e) => { e.preventDefault(); p.onCompose(email) }} className="block truncate text-[13px] text-brand hover:underline">{email}</a>
+              {localTime && <p className="mt-0.5 font-mono text-xs text-muted-foreground">{localTime}</p>}
+              <div className="mt-3 flex gap-1">
+                <IconBtn label="New email" onClick={() => p.onCompose(email)} className="border bg-background"><Mail /></IconBtn>
+                <IconBtn label="Copy email" onClick={() => { void navigator.clipboard?.writeText(email); p.notify("Email address copied") }} className="border bg-background"><Copy /></IconBtn>
+                {!data?.contact && <IconBtn label="Add to contacts" onClick={() => void addContact()} className="border bg-background"><UserPlus /></IconBtn>}
+                <IconBtn label={isVip ? "Remove VIP" : "Mark as VIP"} active={isVip} aria-pressed={isVip} onClick={() => p.onVip(email, !isVip)} className={cn(!isVip && "border bg-background")}><Star className={cn(isVip && "fill-current")} /></IconBtn>
+                <IconBtn label="All mail with this person" onClick={() => p.onSearchPerson(email)} className="border bg-background"><ExternalLink /></IconBtn>
+              </div>
+            </div>
+
+            <Section id="details" title="Details">
+              <Row k="Company" v={company || undefined} onAdd={() => void addContact()} />
+              <Row k="Role" v={data?.contact?.title || undefined} onAdd={() => void addContact()} />
+              <Row k="Phone" v={data?.contact?.phones[0] || undefined} onAdd={() => void addContact()} />
+              <Row k="Website" v={domain && company ? domain : undefined} onAdd={() => void addContact()} />
+              <Row k="First contacted" v={fmtDate(data?.first) ?? (data ? "—" : "…")} />
+              <Row k="Last contacted" v={fmtDate(data?.last) ?? (data ? "—" : "…")} />
+            </Section>
+
+            <Section id="recent" title="Recent conversations" count={data?.total}>
+              {!data && <div className="h-12 animate-[pulse_1.2s_ease-in-out_infinite] rounded-md bg-panel-2" />}
+              {data?.recent.length === 0 && <p className="text-[13px] text-muted-foreground">No conversations yet.</p>}
+              <ul className="flex flex-col gap-1.5">
+                {data?.recent.map((e) => {
+                  const done = !e.mailboxIds?.[p.inboxId]
+                  return (
+                    <li key={e.id}>
+                      <button type="button" onClick={() => p.onOpenEmail(e)} className="flex h-[52px] w-full min-w-0 flex-col justify-center gap-0.5 rounded-md border bg-background px-2.5 text-start hover:border-line-strong">
+                        <span className="flex w-full min-w-0 items-center gap-2">
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{e.subject || "(no subject)"}</span>
+                          <span className={cn("rounded-[4px] px-1.5 text-[11px] leading-4 font-medium", done ? "bg-panel-2 text-muted-foreground" : "bg-brand-tint text-brand")}>{done ? "Done" : "Open"}</span>
+                        </span>
+                        <span className="flex w-full min-w-0 items-center gap-2 text-xs text-muted-foreground"><span className="min-w-0 flex-1 truncate">{e.preview}</span><span className="font-mono">{rowTime(e.receivedAt)}</span></span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {(data?.total ?? 0) > 4 && <button type="button" onClick={() => p.onSearchPerson(email)} className="mt-2 text-[13px] font-medium text-brand hover:underline">See all</button>}
+            </Section>
+
+            <Section id="files" title="Shared files" count={data?.files.length}>
+              {data?.files.length === 0 && <p className="text-[13px] text-muted-foreground">No files exchanged.</p>}
+              <ul>
+                {data?.files.map(({ a, e }) => (
+                  <li key={e.id + a.blobId}>
+                    <button type="button" onClick={() => void p.onDownload(a)} className="flex h-10 w-full items-center gap-2.5 rounded-md px-1 text-start hover:bg-panel-2">
+                      <FileText className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-[13px]">{a.name || "Attachment"}</span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{fileSize(a.size)} · {rowTime(e.receivedAt)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+
+            <Section id="upcoming" title="Upcoming">
+              {data?.meetings.length === 0 && <p className="text-[13px] text-muted-foreground">No meetings scheduled together.</p>}
+              <ul className="flex flex-col">
+                {data?.meetings.map((m, i) => (
+                  <li key={i} className="flex h-11 items-center gap-3">
+                    <span className="flex w-9 shrink-0 flex-col items-center rounded-md border bg-background py-0.5 leading-none">
+                      <span className="text-[9px] font-semibold text-muted-foreground uppercase">{m.start.toLocaleDateString([], { month: "short" })}</span>
+                      <span className="font-mono text-[13px] font-semibold">{m.start.getDate()}</span>
+                    </span>
+                    <span className="grid min-w-0"><span className="truncate text-[13px] font-medium">{m.title}</span><span className="font-mono text-xs text-muted-foreground">{m.start.toLocaleDateString([], { weekday: "short" })} {m.time}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+
+            <Section id="notes" title="Notes">
+              <textarea value={note} onChange={(e) => { setNote(e.target.value); setSaved(false) }} aria-label={`Private note about ${p.person.name}`} placeholder="Add a private note…"
+                className="min-h-20 w-full resize-y rounded-md border border-line-strong bg-card px-2.5 py-2 font-sans text-[13px] outline-none placeholder:text-muted-foreground focus:border-ring" />
+              <p className="mt-1 text-xs text-muted-foreground">Only you can see this{saved ? " · Saved on this device" : ""}.</p>
+            </Section>
+
+            {company && (
+              <Section id="company" title="Company">
+                <Row k="Company name" v={company} />
+                <Row k="Domain" v={domain} />
+                <div className="flex min-h-8 items-center text-[13px]">
+                  <span className="w-[40%] shrink-0 text-muted-foreground">People</span>
+                  <span className="flex -space-x-1">{colleagues.slice(0, 5).map((c) => <PersonAvatar key={c.email} name={c.name || c.email} email={c.email} size={20} className="ring-2 ring-panel" />)}</span>
+                  <span className="ms-2 font-mono text-xs text-muted-foreground">{colleagues.length + 1}</span>
+                </div>
+              </Section>
+            )}
+          </>
+        )}
+
+        {tab === "thread" && !p.thread && <p className="p-6 text-center text-[13px] text-muted-foreground">Open a conversation to see its details.</p>}
+        {tab === "thread" && p.thread && (
+          <>
+            <Section id="participants" title="Participants" count={participants.length}>
+              <ul>
+                {participants.map(({ a, role }) => (
+                  <li key={a.email} className="flex h-9 items-center gap-2.5">
+                    <PersonAvatar name={a.name || a.email} email={a.email} size={20} />
+                    <span className="grid min-w-0 flex-1"><span className="truncate text-[13px]">{a.name || a.email}</span></span>
+                    <span className="rounded-[4px] bg-panel-2 px-1.5 text-[11px] leading-4 font-medium text-ink-2">{role}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+            <Section id="labels" title="Labels">
+              {p.labels.length === 0 && <p className="text-[13px] text-muted-foreground">No labels yet. Create one from the mail nav.</p>}
+              <ul>
+                {p.labels.map((l) => (
+                  <li key={l.id}>
+                    <label className="flex h-8 items-center gap-2.5 text-[13px]">
+                      <Checkbox checked={threadLabelIds.has(l.id)} onCheckedChange={(v) => p.onLabel(l.id, Boolean(v))} className="size-4 rounded-[4px] border-line-strong bg-card" />
+                      <LabelDot name={l.name} />{l.name}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+            <Section id="tfiles" title="Attachments" count={threadFiles.length}>
+              {threadFiles.length === 0 && <p className="text-[13px] text-muted-foreground">No attachments in this conversation.</p>}
+              <ul>
+                {threadFiles.map(({ a, e }) => (
+                  <li key={e.id + a.blobId}>
+                    <button type="button" onClick={() => void p.onDownload(a)} className="flex h-10 w-full items-center gap-2.5 rounded-md px-1 text-start hover:bg-panel-2">
+                      <FileText className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-[13px]">{a.name || "Attachment"}</span>
+                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{fileSize(a.size)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+            <Section id="activity" title="Activity">
+              <ol className="relative ms-1 border-s ps-4">
+                {activity.map((x, i) => (
+                  <li key={i} className="relative flex min-h-7 items-center gap-2 text-[13px]">
+                    <span className="absolute -start-[19.5px] size-1.5 rounded-full bg-line-strong" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate text-ink-2">{x.text}</span>
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">{rowTime(x.at)}</span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}

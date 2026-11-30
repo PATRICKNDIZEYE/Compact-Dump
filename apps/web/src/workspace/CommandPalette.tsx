@@ -1,77 +1,46 @@
-import { useState } from "react"
-import { Building2, CalendarPlus, LogOut, Mail, Moon, PenSquare, Search, Settings, Sun, Upload, UserPlus } from "lucide-react"
-
+// ⌘K is the top-bar search in command mode (spec §10.1): the same dropdown, with Actions first.
+// This module owns the action list so Home, the palette and the shortcuts sheet agree.
 import {
-  Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut,
-} from "@/components/ui/command"
+  AlarmClock, Archive, Building2, CalendarPlus, FileText, Inbox, Keyboard, LogOut, Moon, PenLine, Reply, Send, Settings, Sun, Upload, UserPlus,
+} from "lucide-react"
+
+import type { PaletteAction } from "@/frame/GlobalSearch"
 import { APPS, type AppId } from "@/workspace/AppRail"
 
 export type Action = "compose" | "new-event" | "upload" | "new-contact" | "settings" | "theme" | "logout"
 
-interface Props {
-  open: boolean
-  onOpenChange: (o: boolean) => void
-  people: { name: string; email: string }[]
+export interface ActionCtx {
   dark: boolean
   isAdmin: boolean
-  onApp: (a: AppId) => void
+  threadOpen: boolean
   onAction: (a: Action) => void
-  onEmail: (to: string) => void
-  onSearchMail: (q: string) => void
+  onApp: (a: AppId) => void
+  onFolder: (role: "inbox" | "sent" | "drafts" | "snoozed") => void
+  onKey: (key: string) => void
+  onHelp: () => void
 }
 
-/** ⌘K: one place to go anywhere, do anything, find anyone. */
-export function CommandPalette(p: Props) {
-  const [q, setQ] = useState("")
-  const run = (fn: () => void) => { p.onOpenChange(false); setQ(""); fn() }
-  const apps = p.isAdmin ? [...APPS, { id: "admin" as const, label: "Workspace admin", icon: Building2 }] : APPS
-
-  return (
-    <CommandDialog open={p.open} onOpenChange={(o) => { p.onOpenChange(o); if (!o) setQ("") }} title="Search and commands" description="Go to an app, run an action or find a person">
-      <Command>
-      <CommandInput placeholder="Search Fllare or type a command…" value={q} onValueChange={setQ} />
-      <CommandList>
-        <CommandEmpty>No matches.</CommandEmpty>
-        {q.trim().length > 1 && (
-          <CommandGroup heading="Search">
-            <CommandItem value={`search mail ${q}`} onSelect={() => run(() => p.onSearchMail(q.trim()))}>
-              <Search /> Search mail for “{q.trim()}”
-            </CommandItem>
-          </CommandGroup>
-        )}
-        <CommandGroup heading="Actions">
-          <CommandItem value="new email compose message" onSelect={() => run(() => p.onAction("compose"))}><PenSquare /> New email<CommandShortcut>C</CommandShortcut></CommandItem>
-          <CommandItem value="new event meeting calendar" onSelect={() => run(() => p.onAction("new-event"))}><CalendarPlus /> New event</CommandItem>
-          <CommandItem value="upload file" onSelect={() => run(() => p.onAction("upload"))}><Upload /> Upload a file</CommandItem>
-          <CommandItem value="new contact person" onSelect={() => run(() => p.onAction("new-contact"))}><UserPlus /> New contact</CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Go to">
-          {apps.map((a) => (
-            <CommandItem key={a.id} value={`go ${a.label}`} onSelect={() => run(() => p.onApp(a.id))}><a.icon /> {a.label}</CommandItem>
-          ))}
-        </CommandGroup>
-        {p.people.length > 0 && (
-          <>
-            <CommandSeparator />
-            <CommandGroup heading="People">
-              {p.people.slice(0, 50).map((c) => (
-                <CommandItem key={c.email} value={`person ${c.name} ${c.email}`} onSelect={() => run(() => p.onEmail(c.email))}>
-                  <Mail /> <span className="truncate">{c.name || c.email}</span>
-                  {c.name && <span className="ms-auto truncate text-xs text-muted-foreground">{c.email}</span>}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </>
-        )}
-        <CommandSeparator />
-        <CommandGroup heading="Preferences">
-          <CommandItem value="settings preferences" onSelect={() => run(() => p.onAction("settings"))}><Settings /> Settings</CommandItem>
-          <CommandItem value="toggle theme dark light" onSelect={() => run(() => p.onAction("theme"))}>{p.dark ? <Sun /> : <Moon />} Switch to {p.dark ? "light" : "dark"} theme</CommandItem>
-          <CommandItem value="sign out log out" onSelect={() => run(() => p.onAction("logout"))}><LogOut /> Sign out</CommandItem>
-        </CommandGroup>
-      </CommandList>
-      </Command>
-    </CommandDialog>
-  )
+export function buildActions(c: ActionCtx): PaletteAction[] {
+  const list: PaletteAction[] = [
+    { id: "compose", label: "Compose", icon: PenLine, keys: "C", words: "new email message write", run: () => c.onAction("compose") },
+    ...(c.threadOpen ? [
+      { id: "reply", label: "Reply", icon: Reply, keys: "R", run: () => c.onKey("r") },
+      { id: "archive", label: "Archive", icon: Archive, keys: "E", run: () => c.onKey("e") },
+      { id: "snooze", label: "Snooze…", icon: AlarmClock, keys: "H", run: () => c.onKey("h") },
+    ] : []),
+    { id: "go-inbox", label: "Go to Inbox", icon: Inbox, keys: "G I", run: () => c.onFolder("inbox") },
+    { id: "go-snoozed", label: "Go to Snoozed", icon: AlarmClock, run: () => c.onFolder("snoozed") },
+    { id: "go-sent", label: "Go to Sent", icon: Send, keys: "G S", run: () => c.onFolder("sent") },
+    { id: "go-drafts", label: "Go to Drafts", icon: FileText, keys: "G D", run: () => c.onFolder("drafts") },
+    ...APPS.filter((a) => a.id !== "mail").map((a) => ({ id: `app-${a.id}`, label: `Open ${a.label}`, icon: a.icon, keys: a.keys, words: "go app", run: () => c.onApp(a.id) })),
+    ...(c.isAdmin ? [{ id: "app-admin", label: "Open Workspace admin", icon: Building2, words: "go admin console", run: () => c.onApp("admin") }] : []),
+    { id: "new-event", label: "New event", icon: CalendarPlus, words: "meeting calendar", run: () => c.onAction("new-event") },
+    { id: "upload", label: "Upload a file", icon: Upload, words: "files", run: () => c.onAction("upload") },
+    { id: "new-contact", label: "New contact", icon: UserPlus, words: "person", run: () => c.onAction("new-contact") },
+    { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, keys: "?", words: "help keys", run: c.onHelp },
+    { id: "settings", label: "Settings", icon: Settings, words: "preferences", run: () => c.onAction("settings") },
+    { id: "theme", label: c.dark ? "Switch to light theme" : "Switch to dark theme", icon: c.dark ? Sun : Moon, words: "theme dark light", run: () => c.onAction("theme") },
+    { id: "logout", label: "Sign out", icon: LogOut, words: "log out", run: () => c.onAction("logout") },
+  ]
+  return list
 }

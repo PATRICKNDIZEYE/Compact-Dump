@@ -1,45 +1,40 @@
-import { Building2, CalendarDays, FolderClosed, House, Inbox, LogOut, Moon, Search, Settings, Sun, Users, type LucideIcon } from "lucide-react"
+import { Building2, CalendarDays, CircleHelp, FolderClosed, House, Inbox, Sparkles, Users, type LucideIcon } from "lucide-react"
+import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Kbd } from "@/components/ui/kbd"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { initials } from "@/util"
+import { CountBadge, Hint } from "@/frame/bits"
 
 export type AppId = "home" | "mail" | "calendar" | "contacts" | "files" | "admin"
 
-export const APPS: { id: AppId; label: string; icon: LucideIcon }[] = [
+export const APPS: { id: AppId; label: string; icon: LucideIcon; keys?: string }[] = [
   { id: "home", label: "Home", icon: House },
-  { id: "mail", label: "Mail", icon: Inbox },
+  { id: "mail", label: "Mail", icon: Inbox, keys: "G I" },
   { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "contacts", label: "Contacts", icon: Users },
   { id: "files", label: "Files", icon: FolderClosed },
 ]
 
-function RailButton({ label, icon: Icon, active, badge, onClick, hint }: { label: string; icon: LucideIcon; active?: boolean; badge?: number; onClick: () => void; hint?: string }) {
+/** 56×52 rail item: 20px icon over a 10px label; the active item gets an accent-tint pill (spec §5). */
+function RailItem({ label, short, icon: Icon, active, badge, onClick, keys }: { label: string; short?: string; icon: LucideIcon; active?: boolean; badge?: number; onClick: () => void; keys?: string }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant={active ? "secondary" : "ghost"}
-          size="icon-lg"
-          aria-label={label}
-          aria-current={active ? "page" : undefined}
-          onClick={onClick}
-          className={cn("relative", !active && "text-muted-foreground")}
-        >
-          <Icon className="size-5" aria-hidden="true" />
-          {badge ? (
-            <span className="absolute end-1.5 top-1.5 flex size-2 rounded-full bg-foreground" aria-hidden="true" />
-          ) : null}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="right">{label}{hint && <Kbd className="ms-2">{hint}</Kbd>}</TooltipContent>
-    </Tooltip>
+    <Hint label={label} keys={keys} side="right">
+      <button
+        type="button"
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        onClick={onClick}
+        className="group flex h-[52px] w-14 flex-col items-center justify-center gap-0.5 outline-none focus-visible:[&>span:first-child]:ring-2 focus-visible:[&>span:first-child]:ring-ring"
+      >
+        <span className={cn(
+          "relative flex h-8 w-10 items-center justify-center rounded-lg transition-colors duration-[120ms] ease-out",
+          active ? "bg-brand-tint text-brand" : "text-ink-2 group-hover:bg-panel-2 group-hover:text-foreground",
+        )}>
+          <Icon className="size-5 stroke-[1.5]" aria-hidden="true" />
+          {badge ? <CountBadge n={badge} className="absolute -top-1 left-[calc(50%+4px)] ring-2 ring-panel" /> : null}
+        </span>
+        <span className={cn("text-[10px] leading-3", active ? "font-semibold text-brand" : "text-muted-foreground")} aria-hidden="true">{short ?? label}</span>
+      </button>
+    </Hint>
   )
 }
 
@@ -47,47 +42,24 @@ interface Props {
   app: AppId
   unread: number
   isAdmin: boolean
-  name: string
-  email: string
-  dark: boolean
+  avatar: ReactNode
   onApp: (a: AppId) => void
-  onSearch: () => void
-  onSettings: () => void
-  onToggleTheme: () => void
-  onLogout: () => void
+  onHelp: () => void
+  onWhatsNew: () => void
 }
 
-/** Workspace app rail: the product's spine. Flat, icon-first, with tooltips. */
+/** Workspace app rail (56px): apps with labels, unread badge on Mail, help and account at the bottom. */
 export function AppRail(p: Props) {
   return (
-    <nav aria-label="Apps" className="flex h-full w-[60px] flex-col items-center gap-1 border-e bg-sidebar py-2">
-      <div className="mb-2 flex h-9 items-center justify-center">
-        <img src={p.dark ? "/fllare_mark_dark.svg" : "/fllare_mark_light.svg"} alt="Fllare" className="size-7" />
-      </div>
+    <nav aria-label="Apps" className="flex h-full w-14 shrink-0 flex-col items-center border-e bg-panel pt-1.5 pb-2">
       {APPS.map((a) => (
-        <RailButton key={a.id} label={a.label} icon={a.icon} active={p.app === a.id} badge={a.id === "mail" ? p.unread : 0} onClick={() => p.onApp(a.id)} />
+        <RailItem key={a.id} label={a.label} icon={a.icon} keys={a.keys} active={p.app === a.id} badge={a.id === "mail" ? p.unread : 0} onClick={() => p.onApp(a.id)} />
       ))}
-      <div className="mt-auto flex flex-col items-center gap-1">
-        <RailButton label="Search and commands" icon={Search} onClick={p.onSearch} hint="⌘K" />
-        {p.isAdmin && <RailButton label="Workspace admin" icon={Building2} active={p.app === "admin"} onClick={() => p.onApp("admin")} />}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-lg" aria-label="Account" className="nav-account mt-1 rounded-full">
-              <Avatar className="size-8"><AvatarFallback className="text-xs">{initials(p.name)}</AvatarFallback></Avatar>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="end" className="w-60">
-            <DropdownMenuLabel className="grid font-normal">
-              <span className="truncate font-medium">{p.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{p.email}</span>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={p.onSettings}><Settings /> Settings</DropdownMenuItem>
-            <DropdownMenuItem onSelect={p.onToggleTheme}>{p.dark ? <Sun /> : <Moon />} {p.dark ? "Light theme" : "Dark theme"}</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={p.onLogout}><LogOut /> Sign out</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+      <div className="mt-auto flex flex-col items-center">
+        {p.isAdmin && <RailItem label="Workspace admin" short="Admin" icon={Building2} active={p.app === "admin"} onClick={() => p.onApp("admin")} />}
+        <RailItem label="What’s new" short="New" icon={Sparkles} onClick={p.onWhatsNew} />
+        <RailItem label="Help" icon={CircleHelp} keys="?" onClick={p.onHelp} />
+        <div className="mt-1.5">{p.avatar}</div>
       </div>
     </nav>
   )

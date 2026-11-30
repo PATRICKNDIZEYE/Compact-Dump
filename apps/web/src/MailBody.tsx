@@ -39,10 +39,10 @@ export function sanitizeMail(html: string, allowRemote: boolean): { html: string
 }
 
 const FRAME_CSS = `
-  html,body{margin:0;padding:0;background:#fff;color:#111;font:14.5px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Geist,Roboto,sans-serif;overflow-wrap:anywhere}
-  body{padding:20px 22px}
+  html,body{margin:0;padding:0;background:#fff;color:#111;font:14px/22px "Geist Variable",Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+  body{padding:16px 18px}
   img{max-width:100%;height:auto}
-  a{color:#C93A06}
+  a{color:#0007CB}
   table{max-width:100%}
   blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:2px solid #ddd;color:#555}
   pre{white-space:pre-wrap}

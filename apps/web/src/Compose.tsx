@@ -1,16 +1,16 @@
-import { ChevronUp, Maximize2, Minimize2, Minus, Paperclip, Trash2, X } from 'lucide-react';
+import { ChevronUp, Maximize2, Minimize2, Minus, Paperclip, Trash2, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Kbd } from '@/components/ui/kbd';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { parseAddresses } from './jmap';
 import { RecipientInput, type Contact } from './RecipientInput';
 import { useFocusTrap } from './useFocusTrap';
+import { SendButton, type SendOpts } from '@/mail/SendButton';
 
 export interface ComposeInit {
   title?: string;
@@ -21,6 +21,10 @@ export interface ComposeInit {
   inReplyTo?: string[];
   references?: string[];
   attachments?: Uploaded[];
+  /** Open as a centred window instead of the docked panel (⇧C). */
+  window?: boolean;
+  /** Open with the Send later picker showing. */
+  schedule?: boolean;
 }
 
 export interface Uploaded { blobId: string; name: string; type: string; size: number }
@@ -31,18 +35,26 @@ const fmt = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024
 interface Props {
   init: ComposeInit;
   from: string;
-  onSend: (c: { to: string; cc: string; subject: string; body: string; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[] }) => Promise<void>;
+  onSend: (c: { to: string; cc: string; bcc?: string; subject: string; body: string; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[]; at?: Date; remind?: boolean }) => Promise<void>;
+  canSchedule?: boolean;
+  maxDelay?: number;
+  /** Your company domain and name, for the external-recipient warning. */
+  domain?: string;
+  workspace?: string;
   onUpload: (f: File) => Promise<Uploaded>;
   contacts: Contact[];
   onClose: () => void;
 }
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Props) {
+export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSchedule = false, maxDelay = 0, domain = '', workspace = '' }: Props) {
   const [to, setTo] = useState(init.to ?? '');
   const [cc, setCc] = useState(init.cc ?? '');
   const [showCc, setShowCc] = useState(Boolean(init.cc));
+  const [bcc, setBcc] = useState('');
+  const [showBcc, setShowBcc] = useState(false);
+  const [remind, setRemind] = useState(false);
+  const [later, setLater] = useState(Boolean(init.schedule));
   const [subject, setSubject] = useState(init.subject ?? '');
   const [body, setBody] = useState(init.body ?? '');
   const [busy, setBusy] = useState(false);
@@ -50,7 +62,7 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
   const [files, setFiles] = useState<Pending[]>(() => (init.attachments ?? []).map((f) => ({ key: f.blobId, name: f.name, size: f.size, state: 'done', file: f })));
   const [drag, setDrag] = useState(false);
   const [minimised, setMinimised] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(Boolean(init.window));
   const fileRef = useRef<HTMLInputElement>(null);
   const trap = useFocusTrap<HTMLFormElement>();
   const uploading = files.some((f) => f.state === 'uploading');
@@ -81,7 +93,11 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
     onClose();
   };
 
-  const submit = async (e?: FormEvent) => {
+  const external = domain
+    ? [...parseAddresses(to), ...parseAddresses(cc), ...parseAddresses(bcc)].filter((a) => a.email.includes('@') && a.email.split('@')[1]!.toLowerCase() !== domain.toLowerCase())
+    : [];
+
+  const submit = async (e?: FormEvent, opts: SendOpts = {}) => {
     e?.preventDefault();
     if (busy) return;
     if (parseAddresses(to).length === 0) { setError('Add at least one recipient.'); toRef.current?.focus(); return; }
@@ -90,7 +106,7 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
     setBusy(true);
     setError(null);
     try {
-      await onSend({ to, cc, subject, body, inReplyTo: init.inReplyTo, references: init.references, attachments: files.flatMap((f) => (f.file ? [f.file] : [])) });
+      await onSend({ to, cc, bcc, subject, body, inReplyTo: init.inReplyTo, references: init.references, attachments: files.flatMap((f) => (f.file ? [f.file] : [])), at: opts.at, remind: opts.remind ?? remind });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Couldn’t send. Your message is still here.');
       setBusy(false);
@@ -102,8 +118,8 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
   };
 
-  const rowCls = 'sheet-row flex min-h-10 items-center gap-2 border-b px-3';
-  const labelCls = 'sheet-label w-14 shrink-0 font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground';
+  const rowCls = 'sheet-row flex min-h-10 items-center gap-2 border-b px-4';
+  const labelCls = 'sheet-label w-14 shrink-0 text-[13px] text-muted-foreground';
   const title = init.title ?? 'New message';
 
   return (
@@ -114,9 +130,9 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
         role="dialog"
         aria-modal="true"
         className={cn(
-          'sheet fixed z-50 flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground',
-          expanded ? 'inset-4 mx-auto my-auto max-h-[44rem] max-w-3xl' : 'bottom-4 end-4 w-[34rem] max-w-[calc(100vw-2rem)] max-sm:inset-x-2 max-sm:bottom-2 max-sm:w-auto',
-          !expanded && !minimised && 'h-[32rem] max-h-[calc(100dvh-2rem)]',
+          'sheet fixed z-50 flex flex-col overflow-hidden border bg-card text-card-foreground',
+          expanded ? 'inset-4 mx-auto my-auto max-h-[44rem] max-w-[720px] rounded-lg' : 'bottom-0 end-6 w-[560px] max-w-[calc(100vw-2rem)] rounded-t-lg rounded-b-none border-b-0 max-sm:inset-x-2 max-sm:w-auto',
+          !expanded && !minimised && 'h-[520px] max-h-[calc(100dvh-4rem)]',
           drag && 'dragging border-foreground',
         )}
         onSubmit={submit}
@@ -126,8 +142,8 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
         onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
         onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
       >
-        <header className="sheet-head flex h-[52px] shrink-0 items-center gap-1 border-b px-4">
-          <h2 className="min-w-0 flex-1 truncate text-base font-medium tracking-[-0.02em]">{title}</h2>
+        <header className="sheet-head flex h-11 shrink-0 items-center gap-1 border-b bg-panel ps-4 pe-2">
+          <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{title}</h2>
           <IconBtn label={minimised ? 'Restore' : 'Minimise'} onClick={() => setMinimised((m) => !m)}>{minimised ? <ChevronUp /> : <Minus />}</IconBtn>
           <IconBtn label={expanded ? 'Exit full size' : 'Expand'} onClick={() => { setExpanded((x) => !x); setMinimised(false); }}>{expanded ? <Minimize2 /> : <Maximize2 />}</IconBtn>
           <IconBtn label="Close" onClick={close}><X /></IconBtn>
@@ -138,6 +154,7 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
             <label htmlFor="to" className={labelCls}>To</label>
             <RecipientInput id="to" ref={toRef} value={to} onChange={setTo} contacts={contacts} placeholder="name@company.com" ariaLabel="To" />
             {!showCc && <Button type="button" variant="ghost" size="xs" onClick={() => setShowCc(true)}>Cc</Button>}
+            {!showBcc && <Button type="button" variant="ghost" size="xs" onClick={() => setShowBcc(true)}>Bcc</Button>}
           </div>
           {showCc && (
             <div className={cn(rowCls, 'py-1')}>
@@ -145,11 +162,23 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
               <RecipientInput id="cc" value={cc} onChange={setCc} contacts={contacts} ariaLabel="Cc" />
             </div>
           )}
+          {showBcc && (
+            <div className={cn(rowCls, 'py-1')}>
+              <label htmlFor="bcc" className={labelCls}>Bcc</label>
+              <RecipientInput id="bcc" value={bcc} onChange={setBcc} contacts={contacts} ariaLabel="Bcc" />
+            </div>
+          )}
+          {external.length > 0 && (
+            <div className="compose-external flex h-8 shrink-0 items-center gap-2 border-b bg-panel px-4 text-xs text-ink-2" role="status">
+              <TriangleAlert className="size-3.5 shrink-0 stroke-[1.5] text-[#9A6700] dark:text-[#E3B341]" aria-hidden="true" />
+              <span className="truncate">You’re emailing {external.length === 1 ? external[0]!.email : `${external.length} people`} outside {workspace || domain}</span>
+            </div>
+          )}
           <div className={rowCls}>
             <label htmlFor="subject" className={labelCls}>Subject</label>
             <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 flex-1 rounded-none border-0 bg-transparent px-1 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" />
           </div>
-          <Textarea ref={bodyRef} id="body" className="sheet-body min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" placeholder="Write your message" />
+          <Textarea ref={bodyRef} id="body" className="sheet-body min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 text-[14px] leading-[22px] focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" placeholder="Write your message" />
           {files.length > 0 && (
             <ul className="sheet-files flex shrink-0 flex-wrap gap-1.5 border-t px-3 py-2" aria-label="Attachments">
               {files.map((f) => (
@@ -165,12 +194,14 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose }: Pro
             </ul>
           )}
           {error && <div className="sheet-error shrink-0 border-t px-4 py-2 text-sm text-destructive" role="alert">{error}</div>}
-          <footer className="sheet-foot flex h-[52px] shrink-0 items-center gap-2 border-t px-3">
-            <Button type="submit" className="send-btn" disabled={busy || uploading}>{busy ? 'Sending…' : 'Send'}</Button>
+          <footer className="sheet-foot flex h-12 shrink-0 items-center gap-1 border-t ps-2 pe-3">
             <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
             <IconBtn label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip /></IconBtn>
-            <span className="hint hidden items-center gap-1 text-xs text-muted-foreground sm:flex"><Kbd>{isMac ? '⌘' : 'Ctrl'}</Kbd><Kbd>↵</Kbd> to send</span>
-            <span className="ms-auto"><IconBtn label="Discard" onClick={close} disabled={busy}><Trash2 /></IconBtn></span>
+            <IconBtn label="Discard" onClick={close} disabled={busy}><Trash2 /></IconBtn>
+            <span className="ms-auto">
+              <SendButton busy={busy} disabled={uploading} canSchedule={canSchedule} maxDelay={maxDelay} remind={remind} onRemind={setRemind}
+                onSend={(o) => void submit(undefined, o)} scheduleOpen={later} onScheduleOpen={setLater} />
+            </span>
           </footer>
         </div>
       </form>

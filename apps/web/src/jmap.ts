@@ -631,6 +631,140 @@ export class JmapClient {
       if (nc) throw new JmapError(`${nc.type}${nc.description ? `: ${nc.description}` : ''}`);
     }
   }
+
+  // ---- v2 mail helpers (added for the workspace frame; the methods above are unchanged) ----
+
+  /** Seconds a submission may be held (FUTURERELEASE), or 0 when the server can't schedule sends. */
+  get maxDelayedSend(): number {
+    const acc = this.session.accounts[this.accountId] as { accountCapabilities?: Record<string, { maxDelayedSend?: number; submissionExtensions?: Record<string, unknown> }> } | undefined;
+    const sub = acc?.accountCapabilities?.[SUBMISSION];
+    return sub?.submissionExtensions && 'FUTURERELEASE' in sub.submissionExtensions ? sub.maxDelayedSend ?? 0 : 0;
+  }
+
+  /** Any Email/query filter, newest first by default, threads collapsed, with thread sizes. */
+  async query(filter: Json, opts: { limit?: number; position?: number; ascending?: boolean; collapse?: boolean; props?: string[] } = {}): Promise<{ emails: Email[]; total: number }> {
+    const r = await this.call([
+      ['Email/query', { accountId: this.accountId, filter, sort: [{ property: 'receivedAt', isAscending: Boolean(opts.ascending) }], collapseThreads: opts.collapse ?? true, calculateTotal: true, position: opts.position ?? 0, limit: opts.limit ?? 50 }, 'q'],
+      ['Email/get', { accountId: this.accountId, '#ids': { resultOf: 'q', name: 'Email/query', path: '/ids' }, properties: opts.props ?? LIST_PROPS }, 'g'],
+      ['Thread/get', { accountId: this.accountId, '#ids': { resultOf: 'g', name: 'Email/get', path: '/list/*/threadId' } }, 't'],
+    ]);
+    const list = getResponse<{ list: Email[] }>(r, 'g').list;
+    const threads = getResponse<{ list: { id: string; emailIds: string[] }[] }>(r, 't').list;
+    const size = new Map(threads.map((t) => [t.id, t.emailIds.length]));
+    const total = getResponse<{ total?: number }>(r, 'q').total ?? list.length;
+    return { emails: list.map((e) => ({ ...e, threadSize: e.threadId ? size.get(e.threadId) ?? 1 : 1 })), total };
+  }
+
+  /** Conversation counts for several filters at once (batched, 15 per request). */
+  async counts(filters: Record<string, Json>): Promise<Record<string, number>> {
+    const keys = Object.keys(filters);
+    const out: Record<string, number> = {};
+    for (let i = 0; i < keys.length; i += 15) {
+      const chunk = keys.slice(i, i + 15);
+      const r = await this.call(chunk.map((k, j) => ['Email/query', { accountId: this.accountId, filter: filters[k] ?? null, collapseThreads: true, calculateTotal: true, limit: 0 }, `c${j}`] as Invocation));
+      chunk.forEach((k, j) => { try { out[k] = getResponse<{ total?: number }>(r, `c${j}`).total ?? 0; } catch { out[k] = 0; } });
+    }
+    return out;
+  }
+
+  /** Every email id in the given conversations. */
+  async threadEmails(threadIds: string[]): Promise<Email[]> {
+    if (!threadIds.length) return [];
+    const r = await this.call([
+      ['Thread/get', { accountId: this.accountId, ids: threadIds }, 't'],
+      ['Email/get', { accountId: this.accountId, '#ids': { resultOf: 't', name: 'Thread/get', path: '/list/*/emailIds' }, properties: ['mailboxIds', 'keywords', 'threadId'] }, 'g'],
+    ]);
+    return getResponse<{ list: Email[] }>(r, 'g').list;
+  }
+
+  /** Ids of every conversation matching a filter (for "select all"). */
+  async queryIds(filter: Json, limit = 5000): Promise<string[]> {
+    const r = await this.call([['Email/query', { accountId: this.accountId, filter, collapseThreads: true, sort: [{ property: 'receivedAt', isAscending: false }], limit }, 'q']]);
+    return getResponse<{ ids: string[] }>(r, 'q').ids;
+  }
+
+  /** Apply one Email/set patch per id (keywords/x, mailboxIds/y …). */
+  async patchMany(patches: Record<string, Record<string, Json>>): Promise<void> {
+    if (!Object.keys(patches).length) return;
+    const r = await this.call([['Email/set', { accountId: this.accountId, update: patches }, 'p']]);
+    const res = getResponse<{ notUpdated?: Record<string, { type: string; description?: string }> }>(r, 'p');
+    const nu = res.notUpdated && Object.values(res.notUpdated)[0];
+    if (nu) throw new JmapError(`${nu.type}${nu.description ? `: ${nu.description}` : ''}`);
+  }
+
+  /** Find the mailbox with a role, creating it when the account lacks one (some accounts have no Archive). */
+  async ensureMailbox(role: string, name: string): Promise<string> {
+    const found = roleId(await this.mailboxes(), role);
+    if (found) return found;
+    const r = await this.call([['Mailbox/set', { accountId: this.accountId, create: { n: { name, role, parentId: null } } }, 'm']]);
+    const id = getResponse<{ created?: Record<string, { id: string }> }>(r, 'm').created?.n?.id;
+    if (!id) throw new JmapError(`Couldn't create the ${name} folder.`);
+    return id;
+  }
+
+  async createMailbox(name: string): Promise<string> {
+    const r = await this.call([['Mailbox/set', { accountId: this.accountId, create: { n: { name, parentId: null } } }, 'm']]);
+    const res = getResponse<{ created?: Record<string, { id: string }>; notCreated?: Record<string, { type: string; description?: string }> }>(r, 'm');
+    const bad = res.notCreated && Object.values(res.notCreated)[0];
+    if (bad) throw new JmapError(bad.description || bad.type);
+    return res.created?.n?.id ?? '';
+  }
+
+  /**
+   * Send with the v2 options: Bcc, a FUTURERELEASE hold (seconds), and keywords set on the sent copy
+   * (e.g. $remind for "Remind me if no reply", $scheduled for held messages).
+   */
+  async sendEx(p: Omit<SendParams, 'accountId'> & { bcc?: EmailAddress[]; holdFor?: number; keywords?: Record<string, boolean> }): Promise<void> {
+    const calls = buildSendCalls({ ...p, accountId: this.accountId });
+    const draft = (calls[0]![1].create as Record<string, Record<string, Json>>).draft!;
+    if (p.bcc?.length) draft.bcc = p.bcc as unknown as Json;
+    const sub = calls[1]![1] as Record<string, Json>;
+    if (p.holdFor && p.holdFor > 0) {
+      const rcpt = [...p.to, ...(p.cc ?? []), ...(p.bcc ?? [])].map((a) => ({ email: a.email }));
+      (sub.create as Record<string, Record<string, Json>>).sub!.envelope = { mailFrom: { email: p.from.email, parameters: { HOLDFOR: String(Math.round(p.holdFor)) } }, rcptTo: rcpt };
+    }
+    const upd = (sub.onSuccessUpdateEmail as Record<string, Record<string, Json>>)['#sub']!;
+    for (const [k, v] of Object.entries(p.keywords ?? {})) upd[`keywords/${k}`] = v;
+    const r = await this.call(calls);
+    for (const id of ['d', 's']) {
+      const res = getResponse<{ notCreated?: Record<string, { type: string; description?: string }> }>(r, id);
+      const nc = res.notCreated && Object.values(res.notCreated)[0];
+      if (nc) throw new JmapError(`${nc.type}${nc.description ? `: ${nc.description}` : ''}`);
+    }
+  }
+
+  /** Held (scheduled) submissions that haven't gone out yet. */
+  async scheduled(): Promise<{ id: string; emailId: string; sendAt: string }[]> {
+    const r = await this.call([
+      ['EmailSubmission/query', { accountId: this.accountId, filter: { undoStatus: 'pending' } }, 'q'],
+      ['EmailSubmission/get', { accountId: this.accountId, '#ids': { resultOf: 'q', name: 'EmailSubmission/query', path: '/ids' }, properties: ['emailId', 'sendAt', 'undoStatus'] }, 'g'],
+    ]);
+    return getResponse<{ list: { id: string; emailId: string; sendAt: string; undoStatus: string }[] }>(r, 'g').list.filter((s) => s.undoStatus === 'pending' && new Date(s.sendAt).getTime() > Date.now());
+  }
+
+  async cancelScheduled(submissionId: string): Promise<void> {
+    const r = await this.call([['EmailSubmission/set', { accountId: this.accountId, update: { [submissionId]: { undoStatus: 'canceled' } } }, 'c']]);
+    const res = getResponse<{ notUpdated?: Record<string, { type: string; description?: string }> }>(r, 'c');
+    const nu = res.notUpdated && Object.values(res.notUpdated)[0];
+    if (nu) throw new JmapError(nu.description || nu.type);
+  }
+
+  /** Emails by id with any property set (used for scheduled mail and the person panel). */
+  async getEmails(ids: string[], props: string[] = LIST_PROPS): Promise<Email[]> {
+    if (!ids.length) return [];
+    const r = await this.call([['Email/get', { accountId: this.accountId, ids, properties: props }, 'g']]);
+    return getResponse<{ list: Email[] }>(r, 'g').list;
+  }
+
+  /** Events in a window with participants, for "upcoming meetings with this person". */
+  async eventsWithPeople(after: string, before: string): Promise<(CalEvent & { participants?: Record<string, { email?: string; name?: string; sendTo?: Record<string, string> }> })[]> {
+    const r = await this.call([
+      ['CalendarEvent/query', { accountId: this.accountId, filter: { after, before } }, 'q'],
+      ['CalendarEvent/get', { accountId: this.accountId, '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' },
+        properties: ['title', 'start', 'timeZone', 'duration', 'showWithoutTime', 'location', 'description', 'calendarIds', 'participants'] }, 'g'],
+    ], [CORE, CALENDARS]);
+    return getResponse<{ list: (CalEvent & { participants?: Record<string, { email?: string; name?: string; sendTo?: Record<string, string> }> })[] }>(r, 'g').list;
+  }
 }
 
 export function roleId(boxes: Mailbox[], role: string): string | undefined {

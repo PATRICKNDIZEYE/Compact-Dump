@@ -1,20 +1,24 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
-import { Archive, ArrowLeft, Download, Flag, Forward, Loader2, MailOpen, Paperclip, Reply, ReplyAll, Trash2 } from "lucide-react"
+// Reading pane (spec §8): toolbar with position, thread header, collapsed history with a fold,
+// expanded messages with quoted-text folding and attachment chips, and the docked reply composer.
+import {
+  AlarmClock, Archive, ArrowLeft, ChevronDown, ChevronUp, Download, FileArchive, FileImage, FileSpreadsheet, FileText,
+  Forward, Link2, Loader2, Mail, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Star, Tag, Trash2, FolderInput, FileCode2,
+} from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
-import { Kbd } from "@/components/ui/kbd"
-import { Separator } from "@/components/ui/separator"
-import { Textarea } from "@/components/ui/textarea"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { Attachment, Email, EmailAddress } from "@/jmap"
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { IconBtn, Key, LabelChip, LabelDot, PersonAvatar } from "@/frame/bits"
+import type { Attachment, Email, EmailAddress, Mailbox } from "@/jmap"
 import { HtmlMail } from "@/MailBody"
-import { displayName, fullTime, initials, shortTime } from "@/util"
-
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
-const addrs = (a?: EmailAddress[] | null) => (a ?? []).map((x) => x.name || x.email).join(", ")
-const size = (n?: number) => (!n ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`)
+import { clock, fileSize, labelsOf, rowTime } from "@/mail/model"
+import { ReplyBox, type Outgoing, type ReplyMode } from "@/mail/ReplyBox"
+import { SnoozeMenu } from "@/mail/SnoozeMenu"
+import type { Contact } from "@/RecipientInput"
+import type { Uploaded } from "@/Compose"
+import { displayName, folderLabel, fullTime } from "@/util"
 
 function bodyOf(e: Email): { html?: string; text?: string } {
   const v = e.bodyValues ?? {}
@@ -23,203 +27,382 @@ function bodyOf(e: Email): { html?: string; text?: string } {
   if (e.htmlBody?.some((p) => p.type === "text/html") && html.trim()) return { html }
   return { text: join(e.textBody) }
 }
-function trimQuote(text: string) {
-  const m = text.match(/\n+On .{4,200} wrote:\n>/)
-  return m?.index !== undefined ? { main: text.slice(0, m.index).trimEnd(), quoted: true } : { main: text, quoted: false }
+
+/** Split plain text at the reply quote ("On … wrote:" or a run of > lines). */
+export function splitQuote(text: string): { main: string; quote: string } {
+  const m = text.match(/\n+(On .{4,200} wrote:\s*\n>|-{5,} ?Forwarded message|-{5,} ?Original Message)/i) ?? text.match(/\n+>.*(\n>.*)*\s*$/)
+  return m?.index !== undefined && m.index > 0 ? { main: text.slice(0, m.index).trimEnd(), quote: text.slice(m.index).replace(/^\n+/, "") } : { main: text, quote: "" }
 }
 
-function ToolButton({ label, shortcut, onClick, children, pressed }: { label: string; shortcut?: string; onClick: () => void; children: React.ReactNode; pressed?: boolean }) {
+/** Remove the trailing quoted block from HTML mail (Gmail, Outlook, Apple Mail markers). */
+function splitHtmlQuote(html: string): { main: string; hasQuote: boolean } {
+  if (typeof DOMParser === "undefined") return { main: html, hasQuote: false }
+  const doc = new DOMParser().parseFromString(html, "text/html")
+  const q = doc.querySelectorAll(".gmail_quote, blockquote[type=cite], #divRplyFwdMsg, #appendonsend")
+  if (!q.length) return { main: html, hasQuote: false }
+  q.forEach((n) => { if (n.id === "appendonsend") { let s = n.nextSibling; while (s) { const nx = s.nextSibling; s.remove(); s = nx } } n.remove() })
+  return { main: doc.body.innerHTML, hasQuote: true }
+}
+
+const me_ = (a: EmailAddress, me: string) => a.email.toLowerCase() === me.toLowerCase()
+function recipLine(e: Email, me: string): string {
+  const all = [...(e.to ?? []), ...(e.cc ?? [])]
+  if (!all.length) return "to undisclosed recipients"
+  const names = all.map((a) => (me_(a, me) ? "me" : (a.name || a.email).split(" ")[0]!))
+  const head = names.slice(0, 2).join(", ")
+  return `to ${head}${names.length > 2 ? ` +${names.length - 2}` : ""}`
+}
+
+function fileIcon(a: Attachment) {
+  const t = a.type ?? "", n = (a.name ?? "").toLowerCase()
+  if (t.startsWith("image/")) return FileImage
+  if (/sheet|excel|csv/.test(t) || /\.(xlsx?|csv|numbers)$/.test(n)) return FileSpreadsheet
+  if (/zip|compressed|tar/.test(t)) return FileArchive
+  if (/json|xml|html|javascript/.test(t)) return FileCode2
+  return FileText
+}
+
+function AttachmentChip({ a, onDownload, thumb }: { a: Attachment; onDownload: (a: Attachment) => Promise<void>; thumb: (a: Attachment) => Promise<string> }) {
+  const [busy, setBusy] = useState(false)
+  const [src, setSrc] = useState<string | null>(null)
+  const isImg = (a.type ?? "").startsWith("image/") && (a.size ?? 0) < 4_000_000
+  useEffect(() => {
+    if (!isImg) return
+    let url = ""
+    let live = true
+    thumb(a).then((u) => { url = u; if (live) setSrc(u) }).catch(() => undefined)
+    return () => { live = false; if (url) URL.revokeObjectURL(url) }
+  }, [a.blobId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const Icon = fileIcon(a)
+  const ext = (a.name?.split(".").pop() ?? "").slice(0, 4).toUpperCase()
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" onClick={onClick} aria-label={label} aria-pressed={pressed}>{children}</Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}{shortcut && <Kbd className="ms-2">{shortcut}</Kbd>}</TooltipContent>
-    </Tooltip>
+    <li className="group/att relative flex h-14 min-w-0 items-center gap-3 rounded-md border bg-card ps-2 pe-2">
+      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-panel">
+        {src ? <img src={src} alt="" className="size-full object-cover" /> : (
+          <span className="flex flex-col items-center gap-0.5"><Icon className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{ext && <span className="font-mono text-[8px] leading-none font-semibold text-muted-foreground">{ext}</span>}</span>
+        )}
+      </span>
+      <span className="grid min-w-0 flex-1 leading-tight">
+        <span className="truncate text-[13px] font-medium text-foreground">{a.name || "Untitled"}</span>
+        <span className="font-mono text-xs text-muted-foreground">{fileSize(a.size)}</span>
+      </span>
+      <IconBtn label={`Download ${a.name ?? "attachment"}`} disabled={busy} onClick={() => { setBusy(true); void onDownload(a).finally(() => setBusy(false)) }}
+        className="opacity-0 group-hover/att:opacity-100 focus-visible:opacity-100">
+        {busy ? <Loader2 className="animate-spin" /> : <Download />}
+      </IconBtn>
+    </li>
   )
 }
 
-function Message({ email, expanded, onToggle, onDownload }: { email: Email; expanded: boolean; onToggle: () => void; onDownload: (a: Attachment) => Promise<void> }) {
+function Message({ email, me, expanded, onToggle, onDownload, thumb, onReply, onReplyAll, onForward, onOriginal }: {
+  email: Email; me: string; expanded: boolean; onToggle: () => void
+  onDownload: (a: Attachment) => Promise<void>; thumb: (a: Attachment) => Promise<string>
+  onReply: () => void; onReplyAll: () => void; onForward: () => void; onOriginal: () => void
+}) {
   const name = displayName(email.from)
+  const addr = email.from?.[0]?.email ?? ""
   const body = useMemo(() => (expanded ? bodyOf(email) : {}), [email, expanded])
-  const text = useMemo(() => (body.text !== undefined ? trimQuote(body.text) : null), [body.text])
-  const [quote, setQuote] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
+  const text = useMemo(() => (body.text !== undefined ? splitQuote(body.text) : null), [body.text])
+  const html = useMemo(() => (body.html ? splitHtmlQuote(body.html) : null), [body.html])
+  const [showQuote, setShowQuote] = useState(false)
+  const [details, setDetails] = useState(false)
   const files = (email.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid)
 
   if (!expanded) {
     return (
-      <button onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3 text-start text-sm hover:bg-accent/60">
-        <Avatar className="size-7"><AvatarFallback className="text-[11px]">{initials(name)}</AvatarFallback></Avatar>
-        <span className="w-28 shrink-0 truncate font-medium sm:w-40">{name}</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">{email.preview}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">{shortTime(email.receivedAt)}</span>
+      <button type="button" onClick={onToggle} className="flex h-11 w-full items-center gap-3 border-b px-8 text-start outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+        <PersonAvatar name={name} email={addr} size={24} />
+        <span className="w-40 shrink-0 truncate text-[13px] font-semibold text-foreground">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{email.preview}</span>
+        {(email.attachments?.length ?? 0) > 0 && <FileText className="size-3.5 text-muted-foreground" aria-label="Has attachment" />}
+        <time className="shrink-0 font-mono text-xs text-muted-foreground" dateTime={email.receivedAt}>{rowTime(email.receivedAt)}</time>
       </button>
     )
   }
+  const quoteBtn = (
+    <button type="button" onClick={() => setShowQuote((s) => !s)} aria-label={showQuote ? "Hide quoted text" : "Show quoted text"} aria-expanded={showQuote}
+      className="mt-3 flex h-4 w-6 items-center justify-center rounded-[4px] bg-panel text-muted-foreground hover:bg-panel-2 hover:text-foreground">
+      <MoreHorizontal className="size-3.5" aria-hidden="true" />
+    </button>
+  )
   return (
-    <article className="flex flex-col">
-      <div className="flex items-start gap-4 p-4">
-        <Avatar><AvatarFallback>{initials(name)}</AvatarFallback></Avatar>
-        <div className="grid min-w-0 flex-1 gap-1">
-          <div className="flex items-baseline gap-2">
-            <span className="font-semibold">{name}</span>
-            <span className="truncate text-xs text-muted-foreground">{email.from?.[0]?.email}</span>
+    <article className="border-b px-8 py-6" aria-label={`Message from ${name}`}>
+      <div className="flex items-start gap-3">
+        <PersonAvatar name={name} email={addr} size={32} />
+        <div className="grid min-w-0 flex-1">
+          <div className="flex min-w-0 items-baseline gap-1.5">
+            <button type="button" onClick={onToggle} className="inline-flex min-h-6 items-center truncate text-[14px] font-semibold text-foreground hover:underline">{name}</button>
+            <span className="truncate text-[13px] text-muted-foreground">&lt;{addr}&gt;</span>
           </div>
-          <div className="line-clamp-1 text-xs text-muted-foreground">
-            To: {addrs(email.to) || "undisclosed recipients"}{email.cc?.length ? ` · Cc: ${addrs(email.cc)}` : ""}
-          </div>
+          <button type="button" onClick={() => setDetails((d) => !d)} aria-expanded={details} className="flex min-h-6 w-fit items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
+            {recipLine(email, me)}<ChevronDown className={cn("size-3 transition-transform", details && "rotate-180")} aria-hidden="true" />
+          </button>
         </div>
-        <time className="hidden shrink-0 text-xs text-muted-foreground sm:block" dateTime={email.receivedAt}>{fullTime(email.receivedAt)}</time>
+        <time className="mt-0.5 shrink-0 font-mono text-xs text-muted-foreground" dateTime={email.receivedAt} title={fullTime(email.receivedAt)}>{rowTime(email.receivedAt)}{new Date(email.receivedAt).toDateString() !== new Date().toDateString() ? ` ${clock(new Date(email.receivedAt))}` : ""}</time>
+        <IconBtn label="Reply" keys="R" onClick={onReply} className="-mt-1"><Reply /></IconBtn>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><IconBtn label="More" className="-mt-1"><MoreHorizontal /></IconBtn></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52 rounded-lg">
+            <DropdownMenuItem className="h-8 text-[13px]" onSelect={onReply}><Reply /> Reply<Key className="ms-auto">R</Key></DropdownMenuItem>
+            <DropdownMenuItem className="h-8 text-[13px]" onSelect={onReplyAll}><ReplyAll /> Reply all<Key className="ms-auto">A</Key></DropdownMenuItem>
+            <DropdownMenuItem className="h-8 text-[13px]" onSelect={onForward}><Forward /> Forward<Key className="ms-auto">F</Key></DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="h-8 text-[13px]" onSelect={onOriginal}><FileCode2 /> Show original</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      <div className="px-4 pb-4 text-sm sm:ps-[4.25rem]">
-        {body.html ? <HtmlMail html={body.html} /> : (
-          <div className="whitespace-pre-wrap leading-relaxed">
-            {quote || !text ? body.text : text.main}
-            {text?.quoted && !quote && (
-              <Button variant="outline" size="xs" className="mt-3 block tracking-widest" onClick={() => setQuote(true)} aria-label="Show quoted text">•••</Button>
-            )}
+      {details && (
+        <dl className="mt-3 ms-11 grid w-fit grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border bg-panel px-3 py-2 text-xs">
+          <dt className="text-muted-foreground">From</dt><dd>{name} &lt;{addr}&gt;</dd>
+          <dt className="text-muted-foreground">To</dt><dd>{(email.to ?? []).map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(", ") || "—"}</dd>
+          {email.cc?.length ? <><dt className="text-muted-foreground">Cc</dt><dd>{email.cc.map((a) => a.name ? `${a.name} <${a.email}>` : a.email).join(", ")}</dd></> : null}
+          <dt className="text-muted-foreground">Date</dt><dd className="font-mono">{fullTime(email.receivedAt)}</dd>
+          <dt className="text-muted-foreground">Mailed by</dt><dd>{addr.split("@")[1] ?? "—"}</dd>
+        </dl>
+      )}
+      <div className="mt-4 ms-11 max-w-[720px] text-[14px] leading-[22px] text-foreground">
+        {html ? (
+          <>
+            <HtmlMail html={showQuote ? body.html! : html.main} />
+            {html.hasQuote && quoteBtn}
+          </>
+        ) : (
+          <div className="whitespace-pre-wrap break-words">
+            {text?.main}
+            {text?.quote && quoteBtn}
+            {text?.quote && showQuote && <div className="mt-3 border-s-2 ps-3 text-ink-2">{text.quote}</div>}
           </div>
         )}
         {files.length > 0 && (
-          <div className="mail-files mt-4 flex flex-col gap-2">
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Paperclip className="size-3.5" aria-hidden="true" />{files.length} attachment{files.length > 1 ? "s" : ""}</span>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {files.map((a) => (
-                <li key={a.blobId} className="flex items-center gap-3 rounded-lg border p-2 ps-3">
-                  <span className="grid min-w-0 flex-1 leading-tight">
-                    <span className="truncate text-sm font-medium">{a.name || "Untitled"}</span>
-                    <span className="text-xs text-muted-foreground">{size(a.size)}</span>
-                  </span>
-                  <Button variant="ghost" size="icon" disabled={busy === a.blobId} aria-label={`Download ${a.name ?? "attachment"}`}
-                    onClick={() => { setBusy(a.blobId); void onDownload(a).finally(() => setBusy(null)) }}>
-                    {busy === a.blobId ? <Loader2 className="animate-spin" /> : <Download />}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ul className="mail-files mt-5 grid grid-cols-2 gap-2 xl:grid-cols-3" aria-label={`${files.length} attachment${files.length > 1 ? "s" : ""}`}>
+            {files.map((a) => <AttachmentChip key={a.blobId + (a.partId ?? "")} a={a} onDownload={onDownload} thumb={thumb} />)}
+          </ul>
         )}
       </div>
     </article>
   )
 }
 
+const CHEATS: [string, string][] = [["J K", "Next / previous"], ["E", "Archive"], ["R", "Reply"], ["C", "Compose"], ["H", "Snooze"], ["/", "Search"], ["⌘ K", "Commands"], ["?", "All shortcuts"]]
+
 interface Props {
   messages: Email[] | null
   loading: boolean
   error: boolean
-  flagged: boolean
-  replyToName: string
-  showBack?: boolean
+  me: string
+  sig: string
+  labels: Mailbox[]
+  folders: Mailbox[]
+  position: { index: number; total: number } | null
+  starred: boolean
+  showBack: boolean
+  contextOpen: boolean
+  canArchive: boolean
+  canSchedule: boolean
+  maxDelay: number
+  contacts: Contact[]
+  reply: { mode: ReplyMode; n: number } | null
   onBack: () => void
   onRetry: () => void
-  onReply: () => void
-  onReplyAll: () => void
-  onForward: () => void
-  onQuickReply: (text: string) => Promise<void>
-  onArchive?: () => void
-  onDelete?: () => void
-  onToggleFlag: () => void
+  onArchive: () => void
+  onDelete: () => void
+  onSnooze: (d: Date) => void
+  onMoveTo: (id: string) => void
+  onLabel: (id: string, on: boolean) => void
   onMarkUnread: () => void
+  onToggleStar: () => void
+  onSpam: () => void
+  onPrev: () => void
+  onNext: () => void
+  onToggleContext: () => void
+  onSend: (o: Outgoing) => Promise<void>
+  onUpload: (f: File) => Promise<Uploaded>
+  onPopOut: (o: Outgoing) => void
   onDownload: (a: Attachment) => Promise<void>
+  thumb: (a: Attachment) => Promise<string>
+  onOriginal: (e: Email) => void
+  onCopyLink: () => void
+  snoozeOpen: boolean
+  onSnoozeOpen: (o: boolean) => void
 }
 
 export function MailDisplay(p: Props) {
   const [open, setOpen] = useState<Set<string>>(new Set())
-  const [draft, setDraft] = useState("")
-  const [sending, setSending] = useState(false)
+  const [unfold, setUnfold] = useState(false)
+  const [composer, setComposer] = useState<ReplyMode | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const msgs = p.messages
   const last = msgs?.[msgs.length - 1]
-  const many = last ? (last.to?.length ?? 0) + (last.cc?.length ?? 0) > 1 : false
+  const threadKey = msgs?.[0]?.threadId ?? msgs?.[0]?.id
 
   useEffect(() => {
     if (!msgs) return
     setOpen(new Set(msgs.filter((m, i) => i === msgs.length - 1 || !m.keywords?.$seen).map((m) => m.id)))
-    setDraft("")
+    setUnfold(false)
+    setComposer(null)
     scroller.current?.scrollTo(0, 0)
+  }, [threadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (p.reply && msgs) setComposer(p.reply.mode) }, [p.reply?.n]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const participants = useMemo(() => {
+    const m = new Map<string, EmailAddress>()
+    for (const e of msgs ?? []) for (const a of [...(e.from ?? []), ...(e.to ?? []), ...(e.cc ?? [])]) if (!m.has(a.email.toLowerCase())) m.set(a.email.toLowerCase(), a)
+    return [...m.values()]
   }, [msgs])
+  const threadLabels = useMemo(() => {
+    const ids = new Set<string>()
+    for (const e of msgs ?? []) for (const l of labelsOf(e, p.labels)) ids.add(l.id)
+    return p.labels.filter((l) => ids.has(l.id))
+  }, [msgs, p.labels])
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault()
-    if (!draft.trim() || sending) return
-    setSending(true)
-    try { await p.onQuickReply(draft); setDraft("") } finally { setSending(false) }
-  }
-
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-[52px] items-center gap-1 px-2">
-        {p.showBack && <Button variant="ghost" size="icon" onClick={p.onBack} aria-label="Back to list"><ArrowLeft /></Button>}
-        {last && (
-          <>
-            {p.onArchive && <ToolButton label="Archive" shortcut="E" onClick={p.onArchive}><Archive /></ToolButton>}
-            {p.onDelete && <ToolButton label="Move to trash" shortcut="#" onClick={p.onDelete}><Trash2 /></ToolButton>}
-            <Separator orientation="vertical" className="mx-1 h-6" />
-            <ToolButton label="Mark as unread" shortcut="U" onClick={p.onMarkUnread}><MailOpen /></ToolButton>
-            <ToolButton label={p.flagged ? "Remove flag" : "Flag"} shortcut="S" onClick={p.onToggleFlag} pressed={p.flagged}>
-              <Flag className={cn(p.flagged && "fill-foreground text-foreground")} />
-            </ToolButton>
-            <div className="ms-auto flex items-center gap-1">
-              <ToolButton label="Reply" shortcut="R" onClick={p.onReply}><Reply /></ToolButton>
-              {many && <ToolButton label="Reply all" onClick={p.onReplyAll}><ReplyAll /></ToolButton>}
-              <ToolButton label="Forward" shortcut="F" onClick={p.onForward}><Forward /></ToolButton>
-            </div>
-          </>
-        )}
-      </div>
-      <Separator />
-      {p.loading && <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground"><Loader2 className="me-2 size-4 animate-spin" />Opening…</div>}
-      {p.error && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm">
-          <p className="font-medium">Couldn’t open this conversation</p>
-          <Button variant="outline" size="sm" onClick={p.onRetry}>Try again</Button>
-        </div>
-      )}
-      {!p.loading && !p.error && !msgs && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <p className="text-sm text-muted-foreground">No message selected</p>
-          <p className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Kbd>J</Kbd><Kbd>K</Kbd> to move · <Kbd>R</Kbd> reply · <Kbd>E</Kbd> archive · <Kbd>C</Kbd> compose
-          </p>
-        </div>
-      )}
-      {!p.loading && !p.error && msgs && last && (
+  const toolbar = (
+    <div className="flex h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b px-3 [scrollbar-width:none]">
+      {p.showBack && <IconBtn size={32} label="Back to list" keys="Esc" onClick={p.onBack}><ArrowLeft /></IconBtn>}
+      {last && (
         <>
-          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-            <div className="flex items-baseline gap-3 px-4 pt-5 pb-1">
-              <h2 className="mail-subject text-lg font-semibold tracking-tight">{msgs[0]?.subject?.replace(/^(re|fwd?):\s*/i, "") || "(no subject)"}</h2>
-              {msgs.length > 1 && <span className="text-xs text-muted-foreground">{msgs.length} messages</span>}
-            </div>
-            <div className="flex flex-col divide-y">
-              {msgs.map((m) => (
-                <Message key={m.id} email={m} expanded={open.has(m.id)} onDownload={p.onDownload}
-                  onToggle={() => setOpen((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })} />
-              ))}
-            </div>
-          </div>
-          <Separator />
-          <form className="p-4" onSubmit={submit}>
-            <div className="grid gap-3">
-              <Textarea
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit() } }}
-                placeholder={`Reply to ${p.replyToName}…`}
-                aria-label="Quick reply"
-                className="min-h-20 resize-none"
-              />
-              <div className="flex items-center">
-                <span className="hidden items-center gap-1 text-xs text-muted-foreground sm:flex"><Kbd>{isMac ? "⌘" : "Ctrl"}</Kbd><Kbd>↵</Kbd> to send</span>
-                <Button type="submit" size="sm" className="ms-auto" disabled={!draft.trim() || sending}>
-                  {sending && <Loader2 className="animate-spin" />}Send
-                </Button>
-              </div>
-            </div>
-          </form>
+          {p.canArchive && <IconBtn size={32} label="Archive" keys="E" onClick={p.onArchive}><Archive /></IconBtn>}
+          <SnoozeMenu onPick={p.onSnooze} open={p.snoozeOpen} onOpenChange={p.onSnoozeOpen}><IconBtn size={32} label="Snooze" keys="H"><AlarmClock /></IconBtn></SnoozeMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><IconBtn size={32} label="Move to" keys="V"><FolderInput /></IconBtn></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52 rounded-lg">
+              <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Move to</DropdownMenuLabel>
+              {p.folders.map((b) => <DropdownMenuItem key={b.id} className="h-8 text-[13px]" onSelect={() => p.onMoveTo(b.id)}>{folderLabel(b)}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><IconBtn size={32} label="Label" keys="L"><Tag /></IconBtn></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52 rounded-lg">
+              <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Labels</DropdownMenuLabel>
+              {!p.labels.length && <p className="px-2 py-1.5 text-xs text-muted-foreground">No labels yet.</p>}
+              {p.labels.map((l) => {
+                const on = threadLabels.some((x) => x.id === l.id)
+                return <DropdownMenuCheckboxItem key={l.id} className="h-8 gap-2 text-[13px]" checked={on} onCheckedChange={(v) => p.onLabel(l.id, Boolean(v))} onSelect={(e) => e.preventDefault()}><LabelDot name={l.name} />{l.name}</DropdownMenuCheckboxItem>
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <IconBtn size={32} label="Mark as unread" keys="U" onClick={p.onMarkUnread}><Mail /></IconBtn>
+          <IconBtn size={32} label="Delete" keys="#" onClick={p.onDelete}><Trash2 /></IconBtn>
+          <IconBtn size={32} label={p.starred ? "Unstar" : "Star"} keys="S" onClick={p.onToggleStar} aria-pressed={p.starred} className={cn(p.starred && "text-foreground")}>
+            <Star className={cn(p.starred && "fill-current")} />
+          </IconBtn>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><IconBtn size={32} label="More"><MoreHorizontal /></IconBtn></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-52 rounded-lg">
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => window.print()}><Printer /> Print</DropdownMenuItem>
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => last && p.onOriginal(last)}><FileCode2 /> Show original</DropdownMenuItem>
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onCopyLink}><Link2 /> Copy link</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onSpam}><ShieldAlert /> Report spam</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </>
       )}
+      <div className="ms-auto flex items-center gap-0.5">
+        {p.position && <span className="me-1.5 hidden font-mono md:inline text-xs text-muted-foreground tabular-nums">{p.position.index} of {p.position.total.toLocaleString()}</span>}
+        {last && <IconBtn size={32} label="Previous" keys="K" onClick={p.onPrev} disabled={!p.position || p.position.index <= 1}><ChevronUp /></IconBtn>}
+        {last && <IconBtn size={32} label="Next" keys="J" onClick={p.onNext} disabled={!p.position || p.position.index >= p.position.total}><ChevronDown /></IconBtn>}
+        <IconBtn size={32} label={p.contextOpen ? "Hide details" : "Show details"} keys="I" active={p.contextOpen} aria-pressed={p.contextOpen} onClick={p.onToggleContext}><PanelRight /></IconBtn>
+      </div>
+    </div>
+  )
+
+  if (p.loading || p.error || !msgs || !last) {
+    return (
+      <div className="flex h-full min-w-0 flex-col bg-background">
+        {toolbar}
+        {p.loading ? (
+          <div className="mx-auto w-full max-w-[784px] px-8 pt-6" role="status" aria-label="Opening conversation">
+            <div className="h-4 w-80 max-w-full animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" />
+            <div className="mt-3 h-2.5 w-56 animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="mt-8 flex gap-3">
+                <div className="size-8 shrink-0 animate-[pulse_1.2s_ease-in-out_infinite] rounded-full bg-panel-2" />
+                <div className="flex flex-1 flex-col gap-2.5"><div className="h-2.5 w-40 animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" /><div className="h-2.5 w-full animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" /><div className="h-2.5 w-3/4 animate-[pulse_1.2s_ease-in-out_infinite] rounded-[4px] bg-panel-2" /></div>
+              </div>
+            ))}
+          </div>
+        ) : p.error ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+            <p className="text-[15px] font-semibold">Couldn’t open this conversation</p>
+            <button type="button" onClick={p.onRetry} className="h-8 rounded-md border border-line-strong px-3 text-[13px] font-medium hover:bg-panel">Try again</button>
+          </div>
+        ) : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center">
+            <p className="text-[15px] font-semibold text-foreground">No conversation selected</p>
+            <dl className="grid grid-cols-2 gap-x-10 gap-y-2.5 text-start">
+              {CHEATS.map(([k, label]) => (
+                <div key={label} className="flex items-center gap-2.5">
+                  <dt className="flex w-12 justify-end gap-0.5">{k.split(" ").map((x) => <Key key={x}>{x}</Key>)}</dt>
+                  <dd className="text-[13px] text-ink-2">{label}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const subject = msgs[0]?.subject?.replace(/^(re|fwd?):\s*/i, "") || "(no subject)"
+  // Fold: when more than three collapsed messages sit between the first and the expanded tail.
+  const firstOpenIdx = msgs.findIndex((m, i) => i > 0 && open.has(m.id))
+  const middle = firstOpenIdx > 1 ? msgs.slice(1, firstOpenIdx) : []
+  const fold = !unfold && middle.length > 3
+
+  return (
+    <div className="flex h-full min-w-0 flex-col bg-background">
+      {toolbar}
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[848px]">
+          <header className="px-8 pt-6 pb-4">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <h2 className="mail-subject line-clamp-2 text-[20px] leading-7 font-semibold tracking-[-0.01em] text-foreground">{subject}</h2>
+              {threadLabels.map((l) => <LabelChip key={l.id} name={l.name} />)}
+              {msgs.length > 1 && <span className="font-mono text-xs text-muted-foreground">{msgs.length}</span>}
+            </div>
+            <div className="mt-2 flex items-center gap-2.5 text-xs text-muted-foreground">
+              <span className="flex -space-x-1">
+                {participants.slice(0, 4).map((a) => <PersonAvatar key={a.email} name={a.name || a.email} email={a.email} size={16} className="ring-2 ring-background" />)}
+              </span>
+              {participants.length > 4 && <span className="font-mono">+{participants.length - 4}</span>}
+              <span>{msgs.length} message{msgs.length > 1 ? "s" : ""} · {participants.length} participant{participants.length > 1 ? "s" : ""} · Last activity <span className="font-mono">{rowTime(last.receivedAt)}</span></span>
+            </div>
+          </header>
+          <div className="border-t">
+            {msgs.map((m, i) => {
+              if (fold && i > 0 && i < firstOpenIdx) {
+                if (i !== 1) return null
+                return (
+                  <div key="fold" className="relative flex h-9 items-center justify-center border-b">
+                    <button type="button" onClick={() => setUnfold(true)} className="relative z-10 rounded-full border bg-background px-3 py-0.5 text-xs font-medium text-brand hover:bg-brand-tint">
+                      ⋯ {middle.length} earlier messages
+                    </button>
+                  </div>
+                )
+              }
+              return (
+                <Message key={m.id} email={m} me={p.me} expanded={open.has(m.id)} onDownload={p.onDownload} thumb={p.thumb}
+                  onToggle={() => setOpen((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })}
+                  onReply={() => setComposer("reply")} onReplyAll={() => setComposer("all")} onForward={() => setComposer("forward")} onOriginal={() => p.onOriginal(m)} />
+              )
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto flex max-h-[55%] w-full max-w-[848px] shrink-0 flex-col px-8 pt-2 pb-4">
+                      {composer ? (
+              <ReplyBox latest={last} mode={composer} me={p.me} sig={p.sig} contacts={p.contacts} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive}
+                onMode={setComposer} onSend={p.onSend} onUpload={p.onUpload} onClose={() => setComposer(null)} onPopOut={p.onPopOut} />
+            ) : (
+              <div className="flex h-11 items-center gap-1 rounded-lg border px-1.5">
+                <button type="button" onClick={() => setComposer("reply")} className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-ink-2 hover:bg-panel hover:text-foreground"><Reply className="size-4 stroke-[1.5]" aria-hidden="true" />Reply</button>
+                <button type="button" onClick={() => setComposer("all")} className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-ink-2 hover:bg-panel hover:text-foreground"><ReplyAll className="size-4 stroke-[1.5]" aria-hidden="true" />Reply all</button>
+                <button type="button" onClick={() => setComposer("forward")} className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-ink-2 hover:bg-panel hover:text-foreground"><Forward className="size-4 stroke-[1.5]" aria-hidden="true" />Forward</button>
+                <span className="ms-auto hidden pe-2 text-xs text-muted-foreground lg:inline"><span className="font-mono">R</span> to reply · <span className="font-mono">A</span> reply all · <span className="font-mono">F</span> forward</span>
+              </div>
+            )}
+          </div>
     </div>
   )
 }

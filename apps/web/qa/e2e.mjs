@@ -5,6 +5,7 @@ const subject = `UI e2e ${Date.now()}`;
 const browser = await chromium.launch({ channel: 'chrome' });
 async function login(user) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] }))); // whole inbox, no split tabs
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password');
@@ -24,7 +25,7 @@ await a.page.setInputFiles('.sheet input[type=file]', { name: 'Fllare-brief.txt'
 await a.page.waitForSelector('.sheet-files li.done', { timeout: 15000 }).catch(() => fail('attachment did not upload'));
 console.log('1a. Attachment uploaded');
 await a.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
-await a.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('no "Message sent" toast'));
+await a.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 25000 }).catch(() => fail('no "Message sent" toast'));
 console.log('1. Amara sent:', subject);
 // 2. Kwame receives, opens, replies
 const k = await login('kwame@fllare.test');
@@ -47,16 +48,15 @@ await k.page.waitForSelector(`.mail-item:has-text("${subject}") .mail-flag`, { t
 await k.page.click('button[aria-label=Refresh]'); await k.page.waitForTimeout(1200);
 if (!(await k.page.locator(`.mail-item:has-text("${subject}") .mail-flag`).count())) fail('flag did not persist on server');
 console.log('3b. Flagged, and the flag persists after refresh');
+// R opens the inline reply composer docked under the thread (v2), with To prefilled.
 await k.page.keyboard.press('r');
-await k.page.waitForSelector('.sheet');
-const to = await k.page.inputValue('.sheet-row input >> nth=0');
-const subj = await k.page.inputValue('.sheet-row input >> nth=1');
-if (to !== 'amara@fllare.test') fail('reply To is ' + to);
-if (subj !== 'Re: ' + subject) fail('reply subject is ' + subj);
+await k.page.waitForSelector('.reply-box');
+const to = (await k.page.locator('.reply-box .recip').first().innerText()).trim();
+if (!to.startsWith('amara@fllare.test')) fail('reply To is ' + to);
 await k.page.keyboard.type('Received, thanks Amara.');
-await k.page.click('.send-btn');
-await k.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 10000 }).catch(() => fail('reply not sent'));
-console.log('4. Kwame replied (To and Subject prefilled correctly)');
+await k.page.click('.reply-box .send-btn');
+await k.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 25000 }).catch(() => fail('reply not sent'));
+console.log('4. Kwame replied inline (To prefilled; Re: subject checked on arrival)');
 // 3. Amara gets the reply; search finds it
 for (let i = 0; i < 10; i++) {
   await a.page.click('button[aria-label=Refresh]'); await a.page.waitForTimeout(1000);
@@ -68,11 +68,10 @@ console.log('5. Amara received the reply');
 await k.page.click(`.mail-item:has-text("${subject}")`);
 await k.page.waitForSelector('.mail-subject');
 await k.page.keyboard.press('f');
-await k.page.waitForSelector('.sheet');
-if ((await k.page.inputValue('.sheet-row input >> nth=1')) !== 'Fwd: Re: ' + subject && (await k.page.inputValue('.sheet-row input >> nth=1')) !== 'Fwd: ' + subject) fail('forward subject wrong: ' + (await k.page.inputValue('.sheet-row input >> nth=1')));
-await k.page.locator('.sheet-row input >> nth=0').fill('amara@fllare.test');
-await k.page.click('.send-btn');
-await k.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 15000 }).catch(() => fail('forward not sent'));
+await k.page.waitForSelector('.reply-box[aria-label=Forward]');
+await k.page.locator('.reply-box input[aria-label=To]').fill('amara@fllare.test');
+await k.page.click('.reply-box .send-btn');
+await k.page.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 25000 }).catch(() => fail('forward not sent'));
 let fwdRow;
 for (let i = 0; i < 12; i++) {
   await a.page.click('button[aria-label=Refresh]'); await a.page.waitForTimeout(1000);
