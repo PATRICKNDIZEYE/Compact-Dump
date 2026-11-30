@@ -24,6 +24,7 @@ interface Props {
 function describeError(err: unknown): string {
   if (err instanceof Error && 'code' in err && (err as { code?: string }).code === 'sso_required') return 'Your workspace signs in with single sign-on. Use the button above.';
   if (err instanceof Error && 'code' in err && (err as { code?: string }).code === 'account_suspended') return 'This account is suspended. Contact your workspace admin.';
+  if (err instanceof Error && 'code' in err && (err as { code?: string }).code === 'workspace_suspended') return 'This workspace is suspended. Contact Fllare support.';
   if (err instanceof JmapError && (err.status === 401 || err.status === 403)) return "That email and password don't match.";
   if (err instanceof JmapError && err.status === 429) return 'Too many attempts. Wait 10 minutes, then try again.';
   if (err instanceof Error && 'code' in err && (err as { status?: number }).status === 401) return "That email and password don't match.";
@@ -43,6 +44,11 @@ const POINTS = [
 export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerified, onCancelPending, onSsoPending }: Props) {
   const dark = theme === 't-dark';
   const [ssoError, setSsoError] = useState<string | null>(null);
+  // "Create a workspace" appears only when this server takes signups.
+  const [canSignUp, setCanSignUp] = useState(false);
+  useEffect(() => {
+    fetch('/api/v1/signup/config').then((r) => (r.ok ? r.json() : null)).then((c: { mode?: string } | null) => setCanSignUp(Boolean(c && c.mode !== 'closed'))).catch(() => undefined);
+  }, []);
   // The gateway sends the browser back here after a provider sign-in that failed (#sso_error=…)
   // or still needs the second step (#sso=…, collected once with this browser's cookie).
   useEffect(() => {
@@ -71,6 +77,11 @@ export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerifi
               ssoError={ssoError}
               describeError={describeError}
               onSignIn={(email, password) => onLogin({ email, password })}
+              footer={canSignUp ? (
+                <p className="text-sm text-muted-foreground" data-create-workspace>
+                  New to Fllare? <a href="/signup" className="font-medium text-brand underline-offset-4 hover:underline">Create a workspace</a>
+                </p>
+              ) : null}
             />
           )}
         </div>

@@ -15,6 +15,8 @@ interface LoginFormProps extends Omit<React.ComponentProps<"div">, "onSubmit"> {
   ssoError?: string | null
   /** Turns a thrown error into a sentence a person can act on. */
   describeError: (err: unknown) => string
+  /** Below the email step, e.g. "Create a workspace". */
+  footer?: React.ReactNode
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -49,7 +51,7 @@ function ProviderMark({ id }: { id: ProviderId }) {
  * (without revealing whether the person exists); step 2 offers "Continue with Microsoft / Google /
  * <Company>" and, unless the workspace requires single sign-on, the password.
  */
-export function LoginForm({ className, onSignIn, notice, ssoError, describeError, ...props }: LoginFormProps) {
+export function LoginForm({ className, onSignIn, notice, ssoError, describeError, footer, ...props }: LoginFormProps) {
   const [step, setStep] = useState<"email" | "method">("email")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -153,6 +155,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
               {checking && <Loader2 className="animate-spin" aria-hidden="true" />}
               Continue
             </Button>
+            {footer}
           </FieldGroup>
         </form>
       ) : (
