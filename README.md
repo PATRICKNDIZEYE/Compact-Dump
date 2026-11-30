@@ -1,51 +1,111 @@
 # Fllare
 
-Sovereign email and workplace for African organisations. The Rust gateway, the Stalwart mail engine and a React web app run together.
+Fllare is business email and a workspace in one product: mail, calendar, contacts and files, with an admin console for the organisation. It is built for teams that would otherwise pay for Outlook or Google Workspace, and it runs on infrastructure you control.
+
+- **Mail:**
+  - Split inbox, labels and saved views, and search across mail, people and files.
+  - Snooze and "remind me if no reply", handled by the server.
+  - Server-side rules (Sieve), mute and block.
+  - Shared inboxes with assignment, Open/Done and internal notes.
+  - Rich-text compose with templates and signatures, and an in-app viewer for PDF, Word and Excel files.
+- **Calendar:** day, 3-day, week, month and agenda views; drag to create, move and resize; repeating events. Real iTIP invitations and RSVPs that work with Outlook and Gmail users.
+- **Contacts:** a dense table, profiles with an email, meeting and file timeline, companies, CSV and vCard import and export, and duplicate merging.
+- **Files:** list and grid views with thumbnails, previews, upload with progress, and send by email.
+- **Admin console:**
+  - Overview, people, groups, shared inboxes and domains.
+  - Deliverability monitoring and DMARC reports.
+  - Security policy and two-step enforcement.
+  - Audit log, reports and System health.
+- **Security:**
+  - Cookie sessions, and the browser never stores a password.
+  - Two-step sign-in (TOTP with recovery codes), app passwords for mail apps, and session management.
+  - Account suspension that also blocks IMAP and SMTP.
+- **Everywhere:** light and dark themes, phone layouts, keyboard shortcuts (`?` lists them), and WCAG 2.2 AA audited.
+
+## Architecture
+
+```
+browser ──▶ fllare-gateway (Rust, axum, :4000) ──▶ Stalwart mail server (Rust, :8081)
+            · serves the web app (br/gzip,            · JMAP, IMAP, SMTP, CalDAV/CardDAV
+              immutable asset caching)                · mail storage, delivery, spam filtering
+            · cookie sessions, CSRF, rate limits      · Sieve rules, iTIP scheduling
+            · two-step sign-in, sessions, audit log
+            · admin console API, SCIM, SSO (OIDC)
+            · background jobs: snooze, reminders,
+              DNS and deliverability checks
+            · SQLite store for preferences, schedules,
+              audit log, client errors
+```
+
+| Path | What it is |
+|---|---|
+| `services/gateway` | The Rust gateway. The HTTP API is specified in [`CONTRACT.md`](CONTRACT.md). |
+| `apps/web` | The web app: Vite, React 19, TypeScript, Tailwind v4 and shadcn/ui. It talks JMAP to Stalwart through the gateway. App conventions are in [`apps/web/WORKSPACE.md`](apps/web/WORKSPACE.md). |
+| `apps/web/qa` | Browser end-to-end, accessibility, performance and screenshot scripts (Playwright and axe-core). |
+| `deploy` | Production Dockerfile and compose file, with [`PRODUCTION.md`](deploy/PRODUCTION.md) (go-live checklist) and [`BACKUPS.md`](deploy/BACKUPS.md) (backup and restore). |
+| `scripts` | Dev stack, full test runner, backup and restore, and demo-data seeders. |
+| `design` | Approved brand tokens and logo files. |
 
 ## Run it locally
-Requirements: Docker Desktop, Rust (stable), Node 20+ and pnpm.
 
-```
+You need Docker Desktop, Rust (stable), Node 20+ and pnpm.
+
+```sh
 ./scripts/dev.sh
 ```
-1. Starts the `fllare-stalwart` container.
-2. Builds the web app.
-3. Runs the gateway on http://127.0.0.1:4000.
 
-Dev accounts are `amara@fllare.test` (workspace admin) and `kwame@fllare.test`, both with the password `fllare-dev-1`. Secrets live in `dev/.env`, which is never committed.
+This starts the `fllare-stalwart` container, builds the web app, and runs the gateway on <http://127.0.0.1:4000>. Local secrets live in `dev/.env`, which is git-ignored. Generate the values described in [`deploy/PRODUCTION.md`](deploy/PRODUCTION.md).
 
-## How it fits together
-```
-browser ──▶ fllare-gateway (Rust, axum, :4000) ──▶ Stalwart (Rust, JMAP/SMTP/IMAP, :8081)
-             · serves the web app                  · mail storage, delivery, spam filtering
-             · cookie sessions (no password in      · config/data/logs bind-mounted in dev/stalwart
-               the browser), CSRF, lockout
-             · security headers, body limits
-             · workspace admin API + audit log
-```
-- `services/gateway`: the Rust gateway. `CONTRACT.md` is the API spec.
-- `apps/web`: Vite, React and TypeScript, speaking JMAP to Stalwart through the gateway.
-- `design/`: approved brand tokens and logo files. Use these and never retype the wordmark.
-- `scripts/`: `dev.sh` starts everything, `e2e_send.py` tests JMAP send and receive, and `smtp_inject.py` delivers a realistic HTML newsletter with an attachment.
+**Development accounts:**
+- `amara@fllare.test` is the workspace admin and `kwame@fllare.test` is a regular user. Both use the password `fllare-dev-1`. They are reserved for automated tests.
+- To get a realistic demo workspace, run `python3 scripts/seed_demo.py`, then `python3 scripts/seed_volume.py`. This creates `elena@fllare.test` with about 300 emails, a 3-month calendar, contacts and files. Generated passwords go to the git-ignored `dev/demo_accounts.json`.
 
 ## Test it
-With the dev stack running, one command runs everything: the gateway tests and lints, web unit tests and the build, every browser end-to-end test, and the accessibility audit.
-```
+
+With the dev stack running, one command runs everything:
+- the gateway tests and clippy
+- web unit tests, typecheck and build
+- every browser end-to-end suite (desktop and phone)
+- the accessibility audits
+- the backup and restore round trip
+
+```sh
 ./scripts/test_all.sh
 ```
-Or run parts on their own:
-```
-cargo test && cargo clippy --all-targets -- -D warnings      # gateway
-cd apps/web && pnpm test && pnpm build                       # web unit tests + typecheck
-node qa/e2e.mjs            # mail flow: send, receive, attachments, flags, reply, search, sessions
-node qa/e2e_settings.mjs   # signature, out-of-office auto-reply
-node qa/e2e_admin.mjs      # workspace admin: add, sign in, reset, remove, DNS
-node qa/e2e_calendar.mjs   # calendar: create, persist, overlap, edit, delete
-node qa/a11y.mjs           # axe-core WCAG 2.2 AA audit, every screen, both themes
-node qa/shots.mjs /tmp/fllare_qa   # screenshots in both themes, desktop and phone
+
+To run parts on their own:
+
+```sh
+cargo test -p fllare-gateway && cargo clippy --all-targets -- -D warnings
+cd apps/web && pnpm test && pnpm build
+node apps/web/qa/e2e.mjs        # one suite; see scripts/test_all.sh for the full list
 ```
 
-## Product rules
-- **Flat, serious UI:** no shadows, glows or gradients. Structure comes from borders and type.
-- **Flare `#FF5A1F`:** the only brand colour. Volt is used only for "new" and AI.
-- **Credentials:** the browser never stores a password. HTML mail renders in a sandbox with remote images blocked by default.
+Rules for tests:
+- End-to-end tests use only the `kwame@` and `amara@` accounts.
+- They never send mail to real outside addresses.
+- They clean up everything they create, even when a test fails.
+
+## Deploying
+
+Read [`deploy/PRODUCTION.md`](deploy/PRODUCTION.md) before going live. It covers:
+- TLS and DNS
+- `FLLARE_ENV=production`, `FLLARE_SECRET_KEY` and `FLLARE_GATEWAY_EGRESS` (the gateway refuses to start without the required settings)
+- backups
+- monitoring
+- registering the Microsoft and Google sign-in apps
+
+## Design principles
+
+- **Flat and serious:** a warm paper palette, with structure from hairlines and type. No shadows, glows or gradients.
+- **One accent:** deep ink blue, used only for selection, focus, links, unread markers and primary actions.
+- **Global product:** no region-specific wording in the interface.
+- **Nothing half-working:** if the server can't support a feature, it isn't shown. There are no placeholder buttons.
+
+## Contributing
+
+- Branch from `main` as `feat/…`, `fix/…` or `docs/…`, and open a pull request.
+- Each commit is one logical change with a clear message.
+- A PR description says what changed, why, how it was tested, and its risks.
+- `./scripts/test_all.sh` must be green before merging.
+- Never commit secrets. `dev/.env`, `dev/demo_accounts.json` and `dev/*.db` are git-ignored.
