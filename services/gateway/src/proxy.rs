@@ -103,17 +103,22 @@ pub async fn handler(
     if let Err(retry_after) = state.limiter.check(ip) {
         return Ok(locked_out(retry_after));
     }
-    let (parts, body) = req.into_parts();
+    let (parts, mut body) = req.into_parts();
     // Only requests that present credentials themselves count as sign-in
     // attempts; credentials injected from a session do not.
     let has_auth = parts.headers.contains_key(header::AUTHORIZATION);
     let mut headers = filter_request_headers(&parts.headers);
+    let mut who: Option<String> = None;
     if has_auth {
         if let Some((user, is_app_password)) = basic_user(&parts.headers) {
+            who = Some(user.clone());
             // Two-step sign-in cannot be skipped by sending the password
             // straight through the proxy; app passwords are the way for apps.
             if state.db.suspended(&user)? {
                 return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
+            }
+            if auth::workspace_blocked(&state, &user)? {
+                return Err(crate::admin::workspace_suspended());
             }
             // "SSO only": the mailbox password is not a way in; mail apps use app passwords.
             if !is_app_password && crate::sso::password_rule(&state, &user)? == crate::sso::PasswordRule::Blocked {
@@ -136,6 +141,26 @@ pub async fn handler(
             let creds = state.sessions.get(id).ok_or_else(auth::session_expired)?;
             auth::federated_alive(&state, id, &creds)?;
             headers.insert(header::AUTHORIZATION, creds.basic_auth());
+            who = Some(creds.email.trim().to_ascii_lowercase());
+        }
+    }
+    // A workspace whose domain is not proven yet may send only a few messages a day.
+    if parts.method == axum::http::Method::POST && matches!(parts.uri.path(), "/jmap" | "/jmap/") {
+        if let Some(ws) = who.as_deref().map(|u| crate::workspaces::for_email(&state, u)).transpose()?.flatten() {
+            if !crate::workspaces::primary_verified(&state, &ws) {
+                let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
+                    .await
+                    .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
+                let n = submissions_in(&bytes);
+                if n > 0 && !crate::workspaces::allow_unverified_send(&state, &ws.id, n)? {
+                    return Err(ApiError::new(
+                        StatusCode::TOO_MANY_REQUESTS,
+                        "sending_limit",
+                        "your workspace can send more mail once its domain is connected; finish the domain step in Admin",
+                    ));
+                }
+                body = Body::from(bytes);
+            }
         }
     }
     let pq = parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
@@ -175,8 +200,30 @@ pub async fn handler(
     Ok(resp)
 }
 
+/// How many messages a JMAP request submits (`EmailSubmission/set` creates).
+pub fn submissions_in(body: &[u8]) -> i64 {
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else { return 0 };
+    v["methodCalls"]
+        .as_array()
+        .map(|calls| {
+            calls
+                .iter()
+                .filter(|c| c[0].as_str() == Some("EmailSubmission/set"))
+                .map(|c| c[1]["create"].as_object().map_or(0, |m| m.len() as i64))
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn counts_submissions() {
+        let b = br#"{"methodCalls":[["Email/set",{"create":{"a":{}}},"0"],["EmailSubmission/set",{"create":{"s":{},"t":{}}},"1"]]}"#;
+        assert_eq!(super::submissions_in(b), 2);
+        assert_eq!(super::submissions_in(b"not json"), 0);
+    }
+
     use super::*;
     use axum::http::HeaderValue;
 

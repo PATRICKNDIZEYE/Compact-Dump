@@ -81,8 +81,23 @@ pub fn production_problems(get: &dyn Fn(&str) -> Option<String>) -> Vec<String> 
     if !set("STALWART_ADMIN_PASSWORD") {
         out.push("STALWART_ADMIN_PASSWORD is not set".to_string());
     }
-    if !set("FLLARE_ORG_ADMINS") {
-        out.push("FLLARE_ORG_ADMINS is not set (nobody could use the Admin console)".to_string());
+    // Signup: `invite` unless set. Open or invite signup sends codes and invitations, so it needs the
+    // system mailbox and the public address; with signup closed, the bootstrap admins are the only way in.
+    let mode = get("FLLARE_SIGNUP_MODE").map(|m| m.trim().to_ascii_lowercase()).unwrap_or_else(|| "invite".into());
+    if !["open", "invite", "closed"].contains(&mode.as_str()) {
+        out.push("FLLARE_SIGNUP_MODE must be open, invite or closed".to_string());
+    }
+    if mode == "closed" {
+        if !set("FLLARE_ORG_ADMINS") {
+            out.push("FLLARE_ORG_ADMINS is not set and signup is closed (nobody could use the Admin console)".to_string());
+        }
+    } else {
+        if !get("FLLARE_SYSTEM_FROM").is_some_and(|v| v.contains('@')) {
+            out.push("FLLARE_SYSTEM_FROM is not set (the noreply@ mailbox signup codes and invitations are sent from)".to_string());
+        }
+        if !get("FLLARE_PUBLIC_URL").is_some_and(|v| v.trim().starts_with("https://")) {
+            out.push("FLLARE_PUBLIC_URL must be the public https:// address (links in signup and invitation emails)".to_string());
+        }
     }
     if !set("FLLARE_DB") {
         out.push("FLLARE_DB is not set (the default path is inside the source tree; use /app/data/fllare.db on a volume)".to_string());
@@ -148,6 +163,8 @@ mod tests {
             ("FLLARE_DB", "/app/data/fllare.db"),
             ("FLLARE_AUDIT_LOG", "/app/data/audit.log"),
             ("FLLARE_COOKIE_SECURE", "1"),
+            ("FLLARE_SYSTEM_FROM", "noreply@fllare.com"),
+            ("FLLARE_PUBLIC_URL", "https://fllare.com"),
         ])
     }
     fn problems(m: &HashMap<&'static str, &'static str>) -> Vec<String> {
@@ -161,13 +178,29 @@ mod tests {
 
     #[test]
     fn each_required_setting_is_reported_by_name() {
-        for key in ["FLLARE_SECRET_KEY", "FLLARE_GATEWAY_EGRESS", "STALWART_ADMIN_PASSWORD", "FLLARE_ORG_ADMINS", "FLLARE_DB", "FLLARE_AUDIT_LOG", "FLLARE_COOKIE_SECURE"] {
+        for key in ["FLLARE_SECRET_KEY", "FLLARE_GATEWAY_EGRESS", "STALWART_ADMIN_PASSWORD", "FLLARE_DB", "FLLARE_AUDIT_LOG", "FLLARE_COOKIE_SECURE", "FLLARE_SYSTEM_FROM", "FLLARE_PUBLIC_URL"] {
             let mut m = good();
             m.remove(key);
             let p = problems(&m);
             assert_eq!(p.len(), 1, "{key}: {p:?}");
             assert!(p[0].contains(key), "{key}: {p:?}");
         }
+    }
+
+    #[test]
+    fn closed_signup_needs_bootstrap_admins_instead_of_system_mail() {
+        let mut m = good();
+        m.insert("FLLARE_SIGNUP_MODE", "closed");
+        m.remove("FLLARE_SYSTEM_FROM");
+        m.remove("FLLARE_PUBLIC_URL");
+        assert!(problems(&m).is_empty());
+        m.remove("FLLARE_ORG_ADMINS");
+        let p = problems(&m);
+        assert_eq!(p.len(), 1);
+        assert!(p[0].contains("FLLARE_ORG_ADMINS"));
+        m.insert("FLLARE_SIGNUP_MODE", "sometimes");
+        // An unknown mode, and (not being closed) the missing system mail and public address.
+        assert_eq!(problems(&m).len(), 3);
     }
 
     #[test]

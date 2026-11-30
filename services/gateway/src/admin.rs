@@ -57,10 +57,27 @@ pub fn valid_local_part(s: &str) -> bool {
 /// The signed-in admin making the request.
 pub(crate) struct Admin {
     pub email: String,
-    /// The workspace's primary domain: the admin's own.
+    /// The workspace's primary domain (its key for older per-workspace settings).
     pub domain: String,
     /// The connecting IP, for the audit trail.
     pub ip: String,
+    /// The workspace id ('' for a domain without a workspace).
+    pub workspace: String,
+    pub role: crate::workspaces::Role,
+}
+
+impl Admin {
+    /// An actor that is not a signed-in person (SCIM, SSO just-in-time creation), acting in the
+    /// workspace whose primary domain is `domain`.
+    pub fn system(state: &AppState, email: String, domain: &str, ip: String) -> Self {
+        let workspace = crate::workspaces::by_primary(&state.db, domain).ok().flatten().map(|w| w.id).unwrap_or_default();
+        Admin { email, domain: domain.to_string(), ip, workspace, role: crate::workspaces::Role::Admin }
+    }
+
+    /// The admin's workspace, read fresh.
+    pub fn ws(&self, state: &AppState) -> Result<crate::workspaces::Workspace, ApiError> {
+        crate::workspaces::get(&state.db, &self.workspace)?.ok_or_else(not_admin)
+    }
 }
 
 fn not_admin() -> ApiError {
@@ -83,20 +100,27 @@ pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String,
     Ok(creds.email.trim().to_ascii_lowercase())
 }
 
-fn is_admin(state: &AppState, email: &str) -> bool {
-    crate::security::is_org_admin(state, email)
+pub(crate) fn workspace_suspended() -> ApiError {
+    ApiError::new(StatusCode::FORBIDDEN, "workspace_suspended", "this workspace is suspended; contact Fllare support")
 }
 
+/// An owner or admin of the caller's own workspace. The workspace comes from
+/// the caller's address (its domain belongs to exactly one workspace), never
+/// from the request, so an admin can only ever act inside their own.
 pub(crate) fn require_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<Admin, ApiError> {
     let email = signed_in(state, headers)?;
     if !session::csrf_ok(method, headers) {
         return Err(csrf_rejected());
     }
-    if !is_admin(state, &email) {
+    let ws = crate::workspaces::for_email(state, &email)?.ok_or_else(not_admin)?;
+    if ws.suspended() {
+        return Err(workspace_suspended());
+    }
+    let role = crate::workspaces::role_in(state, &ws, &email);
+    if !role.is_admin() {
         return Err(not_admin());
     }
-    let domain = domain_of(&email).to_string();
-    Ok(Admin { email, domain, ip: crate::security::peer(headers) })
+    Ok(Admin { email, domain: ws.primary_domain, ip: crate::security::peer(headers), workspace: ws.id, role })
 }
 
 pub(crate) fn stalwart(state: &AppState) -> Stalwart<'_> {
@@ -109,6 +133,7 @@ pub(crate) fn is_hidden(state: &AppState, a: &ManagedAccount) -> bool {
     a.privileged
         || a.email.eq_ignore_ascii_case(&state.config.admin_user)
         || local.eq_ignore_ascii_case(&state.config.admin_user)
+        || state.tenancy.settings.system_from.as_deref().is_some_and(|s| a.email.eq_ignore_ascii_case(s))
 }
 
 /// Plain user on the admin's domain, and not the gateway's own Stalwart
@@ -161,7 +186,7 @@ pub(crate) fn user_json(state: &AppState, a: &ManagedAccount, ctx: &PeopleCtx) -
         "email": a.email,
         "name": a.display_name.as_deref().unwrap_or(local),
         "status": if ctx.suspended.contains(&a.email) { "suspended" } else { "active" },
-        "role": if is_admin(state, &a.email) { "admin" } else { "member" },
+        "role": role_label(state, &a.email),
         "twoFactor": ctx.two_factor.contains(&a.email),
         "lastSignIn": ctx.last_signin.get(&a.email).map(|t| audit::format_utc((*t).max(0) as u64)),
         "aliases": a.aliases.iter().map(|l| format!("{l}@{domain}")).collect::<Vec<_>>(),
@@ -178,6 +203,14 @@ pub(crate) fn user_json(state: &AppState, a: &ManagedAccount, ctx: &PeopleCtx) -
     v
 }
 
+/// `owner`, `admin` or `member` in the person's workspace.
+pub(crate) fn role_label(state: &AppState, email: &str) -> &'static str {
+    match crate::workspaces::for_email(state, email) {
+        Ok(Some(ws)) => crate::workspaces::role_in(state, &ws, email).as_str(),
+        _ => "member",
+    }
+}
+
 /// JSON body that must never be cached (it carries a temporary password).
 pub(crate) fn no_store(status: StatusCode, body: Value) -> Response {
     let mut resp = (status, Json(body)).into_response();
@@ -190,18 +223,24 @@ pub(crate) fn audit(state: &AppState, admin: &Admin, action: &str, target: &str,
         Ok(()) => "ok",
         Err(e) => e.code,
     };
-    crate::security::record(state, &admin.email, action, target, outcome, &admin.ip);
+    crate::security::record_in(state, Some(&admin.workspace).filter(|w| !w.is_empty()).map(String::as_str), &admin.email, action, target, outcome, &admin.ip);
 }
 
 /// `GET /api/v1/admin/me`
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let email = signed_in(&state, &headers)?;
-    let domain = domain_of(&email);
-    if is_admin(&state, &email) {
-        let domains = crate::domains_setup::workspace_domains(&state, domain);
-        return Ok(Json(json!({"isAdmin": true, "domain": domain, "domains": domains})));
+    let operator = state.tenancy.settings.is_operator(&email);
+    let Some(ws) = crate::workspaces::for_email(&state, &email)? else {
+        return Ok(Json(json!({"isAdmin": false, "domain": domain_of(&email), "role": "member", "workspace": null, "operator": operator})));
+    };
+    let role = crate::workspaces::role_in(&state, &ws, &email);
+    let workspace = json!({"id": ws.id, "name": ws.name, "primaryDomain": ws.primary_domain, "status": ws.status});
+    if role.is_admin() && !ws.suspended() {
+        let domains = crate::domains_setup::workspace_domains(&state, &ws.primary_domain);
+        let server_admin = operator || ws.source == "bootstrap";
+        return Ok(Json(json!({"isAdmin": true, "domain": ws.primary_domain, "domains": domains, "role": role.as_str(), "workspace": workspace, "operator": operator, "serverAdmin": server_admin})));
     }
-    Ok(Json(json!({"isAdmin": false, "domain": domain})))
+    Ok(Json(json!({"isAdmin": false, "domain": ws.primary_domain, "role": role.as_str(), "workspace": workspace, "operator": operator})))
 }
 
 /// `GET /api/v1/admin/users`
@@ -390,6 +429,7 @@ pub async fn delete_user(
         state.directory.invalidate(&admin.domain);
         state.sessions.remove_by_email(&account.email);
         state.db.forget_account(&account.email)?;
+        crate::workspaces::forget_member(&state.db, &account.email)?;
         Ok(())
     }
     .await;

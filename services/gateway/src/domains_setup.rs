@@ -154,11 +154,18 @@ pub fn workspace_domains(state: &AppState, primary: &str) -> Vec<String> {
     }
     let mut out = vec![primary.to_string()];
     match rows(&state.db, primary) {
-        Ok(rs) => out.extend(rs.into_iter().filter(|r| r.verified_at.is_some()).map(|r| r.domain)),
+        Ok(rs) => out.extend(rs.into_iter().filter(|r| r.verified_at.is_some() && r.domain != primary).map(|r| r.domain)),
         Err(e) => tracing::warn!(error = %e.message, "could not read the workspace's domains"),
     }
     state.domain_cache.map.lock().unwrap_or_else(|e| e.into_inner()).insert(primary.to_string(), (std::time::Instant::now(), out.clone()));
     out
+}
+
+/// The workspace's proven domains: `workspace_domains` without a primary
+/// domain that is still waiting for its ownership TXT (signup workspaces).
+pub fn verified_domains(state: &AppState, primary: &str) -> Vec<String> {
+    let pending_primary = matches!(get_row(&state.db, primary), Ok(Some(r)) if r.verified_at.is_none());
+    workspace_domains(state, primary).into_iter().filter(|d| !(pending_primary && d == primary)).collect()
 }
 
 /// Domains a dev environment treats as owned (`FLLARE_DEV_VERIFIED_DOMAINS`). Never in production.
@@ -787,11 +794,12 @@ fn not_found() -> ApiError {
     ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such domain in this workspace")
 }
 
-/// A domain of the admin's workspace: the primary, or one of its rows.
+/// A domain of the admin's workspace: its row, or None for an operator-provisioned primary domain.
 async fn scoped(state: &AppState, admin: &Admin, domain: &str) -> Result<Option<Row>, ApiError> {
     let d = domain.trim().to_ascii_lowercase();
     if d == admin.domain {
-        return Ok(None);
+        // A signup workspace's primary domain has a row (it must be proven like any other).
+        return get_row(&state.db, &d);
     }
     match get_row(&state.db, &d)? {
         Some(r) if r.workspace == admin.domain => Ok(Some(r)),
@@ -823,8 +831,12 @@ pub async fn list(State(state): State<AppState>, method: Method, headers: Header
     let admin = require_admin(&state, &method, &headers)?;
     let accounts = admin::stalwart(&state).list_managed().await?;
     let count = |d: &str| accounts.iter().filter(|a| admin::domain_of(&a.email) == d && !admin::is_hidden(&state, a)).count();
-    let mut out = vec![summary_of(None, &admin.domain, true, count(&admin.domain))];
-    for r in rows(&state.db, &admin.domain)? {
+    let primary_row = get_row(&state.db, &admin.domain)?;
+    let mut out = vec![summary_of(primary_row.as_ref(), &admin.domain, primary_row.is_none(), count(&admin.domain))];
+    if let Some(p) = out.first_mut() {
+        p["primary"] = json!(true);
+    }
+    for r in rows(&state.db, &admin.domain)?.into_iter().filter(|r| r.domain != admin.domain) {
         out.push(summary_of(Some(&r), &r.domain, false, count(&r.domain)));
     }
     Ok(Json(json!({"primary": admin.domain, "domains": out})))
@@ -857,15 +869,27 @@ async fn add_inner(state: &AppState, admin: &Admin, domain: &str) -> Result<Valu
     if let Some(r) = get_row(&state.db, domain)? {
         return Err(conflict(if r.workspace == admin.domain { "that domain is already added to this workspace" } else { "that domain belongs to another workspace" }));
     }
+    if crate::workspaces::by_primary(&state.db, domain)?.is_some() {
+        return Err(conflict("that domain belongs to another workspace"));
+    }
     let sw = admin::stalwart(state);
     if sw.find_domain(domain).await?.is_some() {
         return Err(conflict("that domain already exists on this server"));
     }
+    let row = register(state, &admin.domain, &admin.email, domain).await?;
+    run_check(state, &row).await
+}
+
+/// Create `domain` in Stalwart (DKIM keys), record it for the workspace whose
+/// primary domain is `workspace` with a fresh ownership token, and create its
+/// DMARC report mailbox. Undone if any step fails. No DNS check is taken.
+pub async fn register(state: &AppState, workspace: &str, added_by: &str, domain: &str) -> Result<Row, ApiError> {
+    let sw = admin::stalwart(state);
     let id = sw.ensure_domain(domain).await?;
     let token = new_token();
     let now = db::now();
     let row = Row {
-        domain: domain.to_string(), workspace: admin.domain.clone(), added_by: admin.email.clone(), added_at: now, token,
+        domain: domain.to_string(), workspace: workspace.to_string(), added_by: added_by.to_string(), added_at: now, token,
         verified_at: dev_trusted(state, domain).then_some(now), registrar: None, last_check_at: None, last_report: None,
         ready_notified_at: None, live_notified_at: None, mx_live_at: None,
     };
@@ -892,8 +916,9 @@ async fn add_inner(state: &AppState, admin: &Admin, domain: &str) -> Result<Valu
             return Err(e);
         }
     }
-    state.db.set_org_setting(domain, crate::dmarc::SETTING_MAILBOX, local, &admin.email, now)?;
-    run_check(state, &row).await
+    state.db.set_org_setting(domain, crate::dmarc::SETTING_MAILBOX, local, added_by, now)?;
+    state.domain_cache.invalidate();
+    Ok(row)
 }
 
 /// `GET /api/v1/admin/domains/{domain}`
@@ -935,8 +960,11 @@ pub async fn remove(State(state): State<AppState>, method: Method, headers: Head
     let admin = require_admin(&state, &method, &headers)?;
     let domain = domain.to_ascii_lowercase();
     let result = async {
-        let Some(_row) = scoped(&state, &admin, &domain).await? else {
+        if domain == admin.domain {
             return Err(ApiError::new(StatusCode::BAD_REQUEST, "primary_domain", "the main domain cannot be removed"));
+        }
+        let Some(_row) = scoped(&state, &admin, &domain).await? else {
+            return Err(not_found());
         };
         let confirm = headers.get(admin::CONFIRM_HEADER).and_then(|v| v.to_str().ok()).map(|v| v.trim().to_ascii_lowercase());
         if confirm.as_deref() != Some(domain.as_str()) {

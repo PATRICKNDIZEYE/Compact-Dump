@@ -577,7 +577,13 @@ pub fn spawn_worker(state: AppState) {
         loop {
             tick.tick().await;
             n += 1;
-            let mut domains: Vec<String> = state.config.org_admins.iter().map(|a| admin::domain_of(a).to_string()).filter(|d| !d.is_empty()).collect();
+            // Every active workspace whose main domain is proven (a signup domain waits for its TXT).
+            let mut domains: Vec<String> = crate::workspaces::all(&state.db)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|w| !w.suspended() && crate::workspaces::primary_verified(&state, w))
+                .map(|w| w.primary_domain)
+                .collect();
             domains.sort();
             domains.dedup();
             for d in domains {

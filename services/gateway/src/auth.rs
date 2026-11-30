@@ -61,9 +61,15 @@ pub(crate) fn require_session(
 /// An SSO session reaches Stalwart with the master login, which ignores the
 /// mailbox's own lockdown, so suspension is checked here on every use.
 pub(crate) fn federated_alive(state: &AppState, id: &str, creds: &Credentials) -> Result<(), ApiError> {
-    if creds.is_federated() && state.db.suspended(&creds.email.trim().to_ascii_lowercase())? {
+    let email = creds.email.trim().to_ascii_lowercase();
+    if creds.is_federated() && state.db.suspended(&email)? {
         state.sessions.remove(id);
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
+    }
+    // A workspace the operator suspended: every session of its people ends.
+    if workspace_blocked(state, &email)? {
+        state.sessions.remove(id);
+        return Err(crate::admin::workspace_suspended());
     }
     Ok(())
 }
@@ -161,6 +167,10 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
         log("suspended");
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended; contact your workspace admin"));
     }
+    if workspace_blocked(&state, &lower)? {
+        log("workspace_suspended");
+        return Err(crate::admin::workspace_suspended());
+    }
     // "SSO only" workspaces: no password sign-in, except the break-glass
     // owners, who always need a second step. Refused before Stalwart sees
     // the password, so this is not a password oracle.
@@ -210,6 +220,30 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
             Err(invalid_credentials())
         }
     }
+}
+
+/// Sign `creds` in without a second step (they were just proven: a new
+/// workspace's owner, or someone who just chose their password from an
+/// invitation): 200 with the JMAP session and the session cookie.
+pub(crate) async fn start_session(state: &AppState, creds: Credentials, origin: session::Origin) -> Result<Response<Body>, ApiError> {
+    let email = creds.email.trim().to_ascii_lowercase();
+    match fetch_jmap_session(state, &creds).await? {
+        Upstream::Ok(json) => {
+            let id = state.sessions.create_from(creds, origin.clone());
+            if let Err(e) = state.db.add_signin(db::now(), &email, &origin.ip, &origin.agent, "ok") {
+                tracing::error!(error = %e.message, "cannot record sign-in");
+            }
+            let mut resp = json_response(json);
+            set_cookie(&mut resp, session::session_cookie(&id, state.config.cookie_secure));
+            Ok(resp)
+        }
+        Upstream::Unauthorized => Err(invalid_credentials()),
+    }
+}
+
+/// Is the person's workspace suspended by the operator?
+pub(crate) fn workspace_blocked(state: &AppState, email: &str) -> Result<bool, ApiError> {
+    Ok(crate::workspaces::for_email(state, email)?.is_some_and(|w| w.suspended()))
 }
 
 /// `GET /api/v1/auth/session`: the JMAP session, fetched fresh.

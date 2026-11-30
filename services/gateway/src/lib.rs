@@ -20,6 +20,7 @@ pub mod mailjobs;
 pub mod middleware;
 pub mod oidc;
 pub mod ops;
+pub mod operator;
 pub mod prefs;
 pub mod proxy;
 pub mod registrar;
@@ -28,10 +29,12 @@ pub mod scim;
 pub mod security;
 pub mod session;
 pub mod shared;
+pub mod signup;
 pub mod spf;
 pub mod sso;
 pub mod sso_store;
 pub mod stalwart;
+pub mod workspaces;
 
 use std::{sync::Arc, time::Duration};
 
@@ -79,6 +82,8 @@ pub struct AppState {
     pub started_at: i64,
     /// Single sign-on settings, provider metadata and pending sign-ins (tests replace it).
     pub sso: Arc<sso::SsoRuntime>,
+    /// Signup mode, operators, system mail and their limits (tests replace it).
+    pub tenancy: Arc<workspaces::Runtime>,
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -119,7 +124,8 @@ impl AppState {
             tracing::warn!("FLLARE_SECRET_KEY is shorter than 16 characters; two-step sign-in is disabled");
         }
         let sso = Arc::new(sso::SsoRuntime::new(oidc::SsoSettings::from_env(config.production, &config.bind)));
-        Ok(Self {
+        let tenancy = Arc::new(workspaces::Runtime::new(workspaces::Settings::from_env(config.production)));
+        let state = Self {
             config: Arc::new(config),
             http,
             limiter: Arc::new(limiter),
@@ -135,7 +141,11 @@ impl AppState {
             report_limiter: Arc::new(ops::ReportLimiter::default()),
             started_at: db::now(),
             sso,
-        })
+            tenancy,
+        };
+        // The workspaces FLLARE_ORG_ADMINS implies (the existing dev data lands in "Fllare dev").
+        workspaces::bootstrap(&state).map_err(|e| format!("cannot create the bootstrap workspaces: {}", e.message))?;
+        Ok(state)
     }
 }
 
@@ -271,6 +281,28 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/shared/{account}/threads/{thread}", get(shared::get_thread).put(shared::put_thread))
         .route("/api/v1/shared/{account}/threads/{thread}/notes", post(shared::add_note))
         .route("/api/v1/shared/{account}/threads/{thread}/notes/{note}", delete(shared::delete_note))
+        .route("/api/v1/signup/config", get(signup::config))
+        .route("/api/v1/signup/start", post(signup::start))
+        .route("/api/v1/signup/draft", get(signup::draft))
+        .route("/api/v1/signup/draft/about", put(signup::put_about))
+        .route("/api/v1/signup/draft/company", put(signup::put_company))
+        .route("/api/v1/signup/code", post(signup::send_code))
+        .route("/api/v1/signup/verify", post(signup::verify))
+        .route("/api/v1/signup/2fa/setup", post(signup::twofa_setup))
+        .route("/api/v1/signup/2fa/enable", post(signup::twofa_enable))
+        .route("/api/v1/signup/2fa/remove", post(signup::twofa_remove))
+        .route("/api/v1/signup/create", post(signup::create))
+        .route("/api/v1/join/lookup", post(signup::join_lookup))
+        .route("/api/v1/join/accept", post(signup::join_accept))
+        .route("/api/v1/onboarding", get(workspaces::onboarding_get).put(workspaces::onboarding_put))
+        .route("/api/v1/admin/workspace", get(workspaces::settings_get).put(workspaces::settings_put))
+        .route("/api/v1/admin/users/{id}/role", put(workspaces::set_user_role))
+        .route("/api/v1/admin/invites", get(signup::list_team_invites).post(signup::invite_team))
+        .route("/api/v1/operator/me", get(operator::me))
+        .route("/api/v1/operator/workspaces", get(operator::workspaces))
+        .route("/api/v1/operator/workspaces/{id}/suspend", post(operator::suspend))
+        .route("/api/v1/operator/workspaces/{id}/unsuspend", post(operator::unsuspend))
+        .route("/api/v1/operator/invites", get(operator::invites).post(operator::create_invite))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
     // Preference values may be up to 64 KB.

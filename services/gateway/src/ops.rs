@@ -310,9 +310,26 @@ pub fn backup_status(path: Option<&std::path::Path>, now: i64) -> Value {
     out
 }
 
+/// System health is about the whole server (every workspace's errors, the shared queue): it is for
+/// the operators and the admins of the server's own (bootstrap) workspace, not for signup workspaces.
+fn require_server_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<(), ApiError> {
+    let email = admin::signed_in(state, headers)?;
+    if state.tenancy.settings.is_operator(&email) {
+        if !crate::session::csrf_ok(method, headers) {
+            return Err(crate::auth::csrf_rejected());
+        }
+        return Ok(());
+    }
+    let a = require_admin(state, method, headers)?;
+    if a.ws(state)?.source != "bootstrap" {
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "not_admin", "system health is for the people who run this server"));
+    }
+    Ok(())
+}
+
 /// `GET /api/v1/admin/system`
 pub async fn system(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
-    require_admin(&state, &method, &headers)?;
+    require_server_admin(&state, &method, &headers)?;
     let now = db::now();
     let started = state.started_at;
     let t0 = Instant::now();
@@ -355,7 +372,7 @@ pub async fn system(State(state): State<AppState>, method: Method, headers: Head
 
 /// `DELETE /api/v1/admin/system/errors/{fingerprint}`: mark a group as dealt with.
 pub async fn dismiss(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(fp): Path<String>) -> Result<StatusCode, ApiError> {
-    require_admin(&state, &method, &headers)?;
+    require_server_admin(&state, &method, &headers)?;
     if fp.len() > 32 || !fp.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(ApiError::bad_request("not a fingerprint"));
     }

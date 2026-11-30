@@ -355,7 +355,9 @@ async fn no_session_is_401_and_non_admin_is_403() {
 
     let kwame = t.cookie("kwame@fllare.test").await;
     let (s, me) = t.get("/me", Some(&kwame)).await;
-    assert_eq!((s, me), (200, json!({"isAdmin": false, "domain": "fllare.test"})));
+    assert_eq!(s, 200);
+    assert_eq!((me["isAdmin"].clone(), me["domain"].clone(), me["role"].clone()), (json!(false), json!("fllare.test"), json!("member")));
+    assert_eq!(me["workspace"]["primaryDomain"], "fllare.test");
     for path in ["/users", "/dns"] {
         let (s, v) = t.get(path, Some(&kwame)).await;
         assert_eq!((s, code(&v)), (403, "not_admin"), "{path}");
@@ -370,7 +372,9 @@ async fn no_session_is_401_and_non_admin_is_403() {
     assert!(t.audit_lines().is_empty(), "denied requests are not mutations");
 
     let amara = t.cookie("amara@fllare.test").await;
-    assert_eq!(t.get("/me", Some(&amara)).await.1, json!({"isAdmin": true, "domain": "fllare.test", "domains": ["fllare.test"]}));
+    let me = t.get("/me", Some(&amara)).await.1;
+    assert_eq!((me["isAdmin"].clone(), me["domain"].clone(), me["domains"].clone()), (json!(true), json!("fllare.test"), json!(["fllare.test"])));
+    assert_eq!(me["role"], "owner", "the first FLLARE_ORG_ADMINS address owns the bootstrap workspace");
 }
 
 #[tokio::test]
@@ -401,7 +405,7 @@ async fn lists_only_plain_users_on_own_domain_sorted() {
         v,
         json!([
             {"id": "c", "email": "amara@fllare.test", "name": "Amara Okafor", "usedBytes": 1234, "quotaBytes": 5_000_000,
-             "status": "active", "role": "admin", "twoFactor": false, "lastSignIn": last, "aliases": []},
+             "status": "active", "role": "owner", "twoFactor": false, "lastSignIn": last, "aliases": []},
             {"id": "d", "email": "kwame@fllare.test", "name": "kwame", "usedBytes": 1234,
              "status": "active", "role": "member", "twoFactor": false, "lastSignIn": null, "aliases": []},
         ])

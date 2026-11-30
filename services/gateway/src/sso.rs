@@ -180,19 +180,13 @@ fn secret_aad(domain: &str) -> String {
 /// The workspace (primary domain) a domain belongs to, if it is the primary
 /// domain of a workspace (an org admin is on it) or a verified added domain.
 pub fn workspace_of(state: &AppState, domain: &str) -> Result<Option<String>, ApiError> {
-    let domain = domain.trim().to_ascii_lowercase();
-    if domain.is_empty() {
-        return Ok(None);
-    }
-    if state.config.org_admins.iter().any(|a| domain_of(a) == domain) {
-        return Ok(Some(domain));
-    }
-    Ok(crate::domains_setup::get_row(&state.db, &domain)?.filter(|r| r.verified_at.is_some()).map(|r| r.workspace))
+    Ok(crate::workspaces::by_domain(state, domain)?.map(|w| w.primary_domain))
 }
 
-/// Every domain of workspace `ws` that SSO may attach identities on.
+/// Every domain of workspace `ws` that SSO may attach identities on: only
+/// proven ones (a primary domain from signup counts once its TXT is seen).
 pub fn verified_domains(state: &AppState, ws: &str) -> Vec<String> {
-    crate::domains_setup::workspace_domains(state, ws)
+    crate::domains_setup::verified_domains(state, ws)
 }
 
 /// The provider definition for one sign-in, or why it is not available.
@@ -494,7 +488,7 @@ async fn resolve_mailbox(state: &AppState, domain: &str, l: &Loaded, v: &Verifie
             return Err(OidcError::new("no_account", format!("no Fllare mailbox for {claimed}")));
         }
         let local = claimed.rsplit_once('@').map_or("", |(l, _)| l);
-        let actor = Admin { email: format!("sso:{}", v.kind.id()), domain: domain.to_string(), ip: String::new() };
+        let actor = Admin::system(state, format!("sso:{}", v.kind.id()), domain, String::new());
         let name = (!v.name.is_empty()).then_some(v.name.as_str());
         let r = admin::create_on(state, &actor, &mail_domain, local, name).await;
         security::record(state, &actor.email, "user.create_jit", &claimed, if r.is_ok() { "ok" } else { r.as_ref().err().map_or("error", |e| e.code) }, "");
@@ -682,9 +676,7 @@ fn identity_json(i: &crate::sso_store::Identity) -> Value {
 
 /// Org admins on the workspace domain (the only people who can be break-glass owners).
 fn domain_admins(state: &AppState, domain: &str) -> Vec<String> {
-    let mut v: Vec<String> = state.config.org_admins.iter().filter(|a| domain_of(a) == domain).cloned().collect();
-    v.sort();
-    v
+    crate::workspaces::admins_of(state, domain)
 }
 
 fn settings_json(state: &AppState, admin: &Admin) -> Result<Value, ApiError> {

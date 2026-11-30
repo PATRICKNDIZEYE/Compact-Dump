@@ -93,6 +93,36 @@ const MIGRATIONS: &[&str] = &[
         count INTEGER NOT NULL, disposition TEXT NOT NULL, dkim TEXT NOT NULL, spf TEXT NOT NULL,
         header_from TEXT NOT NULL DEFAULT '');
      CREATE INDEX dmarc_rows_report ON dmarc_rows (report);",
+    // 5: workspaces (tenants). Older per-workspace settings stay keyed by the
+    // workspace's primary domain, which is unique and never changes; audit
+    // events now also carry the workspace id.
+    "CREATE TABLE workspaces (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, primary_domain TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+        owner TEXT NOT NULL, plan TEXT, status TEXT NOT NULL DEFAULT 'active', source TEXT NOT NULL,
+        profile TEXT NOT NULL DEFAULT '{}', onboarding TEXT NOT NULL DEFAULT '{}',
+        suspended_at INTEGER, suspended_by TEXT);
+     CREATE TABLE workspace_members (
+        email TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+        role TEXT NOT NULL, added_at INTEGER NOT NULL, added_by TEXT NOT NULL);
+     CREATE INDEX workspace_members_ws ON workspace_members (workspace_id);
+     CREATE TABLE signup_invites (
+        code_hash TEXT PRIMARY KEY, hint TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, used_by TEXT);
+     CREATE TABLE signup_drafts (
+        id TEXT PRIMARY KEY, email TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL, ip TEXT NOT NULL DEFAULT '', code_hash TEXT, code_expires INTEGER,
+        code_attempts INTEGER NOT NULL DEFAULT 0, code_sent_at INTEGER, sends INTEGER NOT NULL DEFAULT 0,
+        verified_at INTEGER, totp_sealed BLOB, totp_enabled INTEGER NOT NULL DEFAULT 0, recovery TEXT,
+        completed_at INTEGER, workspace_id TEXT);
+     CREATE INDEX signup_drafts_email ON signup_drafts (email);
+     CREATE TABLE team_invites (
+        token_hash TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, email TEXT NOT NULL, invited_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, accepted_at INTEGER);
+     CREATE INDEX team_invites_ws ON team_invites (workspace_id, email);
+     CREATE TABLE workspace_sends (workspace_id TEXT NOT NULL, ts INTEGER NOT NULL);
+     CREATE INDEX workspace_sends_ws ON workspace_sends (workspace_id, ts);
+     ALTER TABLE audit_events ADD COLUMN workspace TEXT;
+     CREATE INDEX audit_ws ON audit_events (workspace, id);",
 ];
 
 pub struct Db {
@@ -524,6 +554,9 @@ pub struct AuditFilter {
     pub limit: i64,
     /// Restrict to events whose actor or target is on this domain.
     pub domain: String,
+    /// ...or that were recorded for this workspace id. Events that carry a
+    /// workspace match on it alone; older events (none) match on the domain.
+    pub workspace: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -547,10 +580,16 @@ impl Db {
     /* ---------------- audit (append-only) ---------------- */
 
     pub fn add_audit(&self, ts: i64, actor: &str, action: &str, target: &str, result: &str, ip: &str) -> R<()> {
+        self.add_audit_in(ts, None, actor, action, target, result, ip)
+    }
+
+    /// An audit event that belongs to a workspace.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_audit_in(&self, ts: i64, workspace: Option<&str>, actor: &str, action: &str, target: &str, result: &str, ip: &str) -> R<()> {
         self.c()
             .execute(
-                "INSERT INTO audit_events (ts, actor, action, target, result, ip) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![ts, actor, action, target, result, ip],
+                "INSERT INTO audit_events (ts, actor, action, target, result, ip, workspace) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![ts, actor, action, target, result, ip, workspace],
             )
             .map(|_| ())
             .map_err(internal)
@@ -567,14 +606,16 @@ impl Db {
                    AND (?3 = '' OR action = ?3 OR action LIKE ?4 ESCAPE '\\')
                    AND (?5 = '' OR target LIKE ?6 ESCAPE '\\')
                    AND (?7 = 0 OR ts >= ?7) AND (?8 = 0 OR ts < ?8) AND (?9 = 0 OR id < ?9)
-                   AND (?10 = '' OR actor LIKE ?10 OR target LIKE ?10)
+                   AND ((?10 = '' AND ?12 = '')
+                        OR (workspace IS NOT NULL AND workspace = ?12)
+                        OR (workspace IS NULL AND ?10 <> '' AND (actor LIKE ?10 OR target LIKE ?10)))
                  ORDER BY id DESC LIMIT ?11",
             )
             .map_err(internal)?;
         let prefix = format!("{}.%", f.action);
         let rows = st
             .query_map(
-                params![f.actor, like(&f.actor), f.action, prefix, f.target, like(&f.target), f.from, f.to, f.before, dom, f.limit.clamp(1, 500)],
+                params![f.actor, like(&f.actor), f.action, prefix, f.target, like(&f.target), f.from, f.to, f.before, dom, f.limit.clamp(1, 500), f.workspace],
                 |r| {
                     Ok(AuditEvent {
                         id: r.get(0)?,
@@ -613,14 +654,18 @@ impl Db {
         Ok(n)
     }
 
-    /// Distinct actions ever recorded on a domain (for the filter menu).
-    pub fn audit_actions(&self, domain: &str) -> R<Vec<String>> {
+    /// Distinct actions ever recorded for a workspace (for the filter menu).
+    pub fn audit_actions(&self, domain: &str, workspace: &str) -> R<Vec<String>> {
         let c = self.c();
         let dom = format!("%@{domain}");
         let mut st = c
-            .prepare_cached("SELECT DISTINCT action FROM audit_events WHERE actor LIKE ?1 OR target LIKE ?1 ORDER BY action")
+            .prepare_cached(
+                "SELECT DISTINCT action FROM audit_events
+                 WHERE (workspace IS NOT NULL AND workspace = ?2) OR (workspace IS NULL AND (actor LIKE ?1 OR target LIKE ?1))
+                 ORDER BY action",
+            )
             .map_err(internal)?;
-        let rows = st.query_map(params![dom], |r| r.get(0)).map_err(internal)?;
+        let rows = st.query_map(params![dom, workspace], |r| r.get(0)).map_err(internal)?;
         rows.collect::<Result<_, _>>().map_err(internal)
     }
 
@@ -1121,7 +1166,7 @@ mod tests {
         assert_eq!(page[0].action, "user.suspend");
         assert!(d.c().execute("UPDATE audit_events SET result = 'x'", []).is_err(), "updates are refused");
         assert!(d.c().execute("DELETE FROM audit_events", []).is_err(), "deletes are refused");
-        assert_eq!(d.audit_actions("x.test").unwrap(), vec!["account.password_change", "user.create", "user.suspend"]);
+        assert_eq!(d.audit_actions("x.test", "").unwrap(), vec!["account.password_change", "user.create", "user.suspend"]);
     }
 
     #[test]

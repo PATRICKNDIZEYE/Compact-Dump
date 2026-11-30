@@ -800,7 +800,7 @@ pub async fn audit_log(State(state): State<AppState>, method: Method, headers: H
     let s = |k: &str| q.get(k).map(|v| v.trim().to_string()).unwrap_or_default();
     let n = |k: &str| q.get(k).and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     let limit = q.get("limit").and_then(|v| v.parse().ok()).unwrap_or(100);
-    let f = db::AuditFilter { actor: s("actor"), action: s("action"), target: s("target"), from: n("from"), to: n("to"), before: n("before"), limit, domain: admin.domain.clone() };
+    let f = db::AuditFilter { actor: s("actor"), action: s("action"), target: s("target"), from: n("from"), to: n("to"), before: n("before"), limit, domain: admin.domain.clone(), workspace: admin.workspace.clone() };
     let events = state.db.audit(&f)?;
     let next = if events.len() as i64 >= f.limit.clamp(1, 500) { events.last().map(|e| e.id) } else { None };
     Ok(Json(json!({
@@ -808,7 +808,7 @@ pub async fn audit_log(State(state): State<AppState>, method: Method, headers: H
             "id": e.id, "at": format_utc(e.ts.max(0) as u64), "actor": e.actor, "action": e.action,
             "target": e.target, "result": e.result, "ip": e.ip,
         })).collect::<Vec<_>>(),
-        "actions": state.db.audit_actions(&admin.domain)?,
+        "actions": state.db.audit_actions(&admin.domain, &admin.workspace)?,
         "nextBefore": next,
     })))
 }

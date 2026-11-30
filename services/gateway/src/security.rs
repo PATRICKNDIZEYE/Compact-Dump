@@ -81,8 +81,15 @@ impl<S: Send + Sync> FromRequestParts<S> for Peer {
 
 /// Append to both audit trails: the JSON-lines file and the SQLite table.
 pub fn record(state: &AppState, actor: &str, action: &str, target: &str, result: &str, ip: &str) {
+    // A person's own actions belong to their workspace.
+    let ws = crate::workspaces::for_email(state, actor).ok().flatten().map(|w| w.id);
+    record_in(state, ws.as_deref(), actor, action, target, result, ip)
+}
+
+/// Append an audit event that belongs to workspace `ws` (None: no workspace).
+pub fn record_in(state: &AppState, ws: Option<&str>, actor: &str, action: &str, target: &str, result: &str, ip: &str) {
     audit::record(&state.config.audit_log, actor, action, target, result);
-    if let Err(e) = state.db.add_audit(db::now(), actor, action, target, result, ip) {
+    if let Err(e) = state.db.add_audit_in(db::now(), ws, actor, action, target, result, ip) {
         tracing::error!(error = %e.message, action, "cannot write audit event");
     }
 }
@@ -133,8 +140,9 @@ pub fn min_password(state: &AppState, domain: &str) -> Result<usize, ApiError> {
         .unwrap_or(DEFAULT_MIN_PASSWORD))
 }
 
+/// An owner or admin of the workspace the address belongs to.
 pub fn is_org_admin(state: &AppState, email: &str) -> bool {
-    !domain_of(email).is_empty() && state.config.org_admins.iter().any(|a| a == email)
+    !domain_of(email).is_empty() && crate::workspaces::is_admin(state, email)
 }
 
 /// Must `email` use two-step sign-in under its organisation's policy?

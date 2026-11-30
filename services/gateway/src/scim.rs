@@ -483,7 +483,7 @@ async fn create_user(State(state): State<AppState>, headers: HeaderMap, body: By
             let a = c.user(&existing.id).ok_or_else(|| ScimError::not_found("user"))?;
             return Ok(scim_json(StatusCode::CREATED, user_json(&s, a, &c)));
         }
-        let actor = Admin { email: format!("scim@{}", s.domain), domain: s.domain.clone(), ip: s.ip.clone() };
+        let actor = Admin::system(&state, format!("scim@{}", s.domain), &s.domain, s.ip.clone());
         let (account, _password) = admin::create_on(&state, &actor, domain_of(&email), &local, name.as_deref()).await?;
         state.directory.invalidate(domain_of(&email));
         admin::mark_new_user(&state, &email);

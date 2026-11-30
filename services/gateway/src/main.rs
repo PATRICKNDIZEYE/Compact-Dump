@@ -24,6 +24,24 @@ async fn main() {
 
 async fn run() -> Result<(), fllare_gateway::InitError> {
     let cfg = config::Config::from_env();
+    // `fllare-gateway invite-code [--days N] [note…]`: print a one-time signup invite code and exit.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("invite-code") {
+        let mut days = 30;
+        let mut note = Vec::new();
+        let mut it = args.iter().skip(1);
+        while let Some(a) = it.next() {
+            if a == "--days" {
+                days = it.next().and_then(|d| d.parse().ok()).ok_or("--days needs a number")?;
+            } else {
+                note.push(a.clone());
+            }
+        }
+        let db = fllare_gateway::db::Db::open(&cfg.db_path)?;
+        let code = fllare_gateway::signup::create_invite(&db, &note.join(" "), days, "cli").map_err(|e| e.message)?;
+        println!("{code}");
+        return Ok(());
+    }
     if cfg.production {
         let problems = config::production_problems(&|k| std::env::var(k).ok());
         if !problems.is_empty() {
@@ -42,6 +60,8 @@ async fn run() -> Result<(), fllare_gateway::InitError> {
     tracing::info!(stalwart = %cfg.stalwart_url, dist = %cfg.web_dist.display(), bind = %cfg.bind, "starting fllare-gateway");
     let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
     let state = AppState::new(cfg)?;
+    tracing::info!(mode = state.tenancy.settings.signup_mode.as_str(), "signup");
+    fllare_gateway::signup::ensure_system_mailbox(&state).await;
     fllare_gateway::mailjobs::spawn_worker(state.clone());
     fllare_gateway::ops::spawn_maintenance(state.clone());
     fllare_gateway::deliverability::spawn_worker(state.clone());
