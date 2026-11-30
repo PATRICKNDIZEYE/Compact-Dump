@@ -254,6 +254,12 @@ impl Db {
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Run raw SQL (integration tests move clocks this way).
+    #[doc(hidden)]
+    pub fn exec_for_tests(&self, sql: &str) -> Result<usize, rusqlite::Error> {
+        self.c().execute(sql, [])
+    }
+
     /* ---------------- prefs ---------------- */
 
     pub fn prefs(&self, user: &str) -> R<Vec<(String, String)>> {
