@@ -325,10 +325,12 @@ export function createQueue(max: number) {
   let active = 0;
   const waiting: (() => void)[] = [];
   const stats = { peak: 0, queued: 0 };
-  const next = () => { active--; waiting.shift()?.(); };
+  // A finishing job hands its slot straight to the next waiter (active stays put), so a request that
+  // arrives in between can't jump in and push the count past max.
+  const next = () => { const w = waiting.shift(); if (w) w(); else active--; };
   const run = async <T>(job: () => Promise<T>): Promise<T> => {
-    if (active >= max) { stats.queued++; await new Promise<void>((res) => waiting.push(res)); }
-    active++; stats.peak = Math.max(stats.peak, active);
+    if (active >= max) { stats.queued++; await new Promise<void>((res) => waiting.push(res)); } else active++;
+    stats.peak = Math.max(stats.peak, active);
     try { return await job(); } finally { next(); }
   };
   return Object.assign(run, { stats });

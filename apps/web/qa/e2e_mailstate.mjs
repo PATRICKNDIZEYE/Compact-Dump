@@ -4,11 +4,18 @@
 import { chromium } from '@playwright/test';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
-const fail = async (m) => { console.error('FAIL:', m); await browser.close(); process.exit(1); };
+// Whatever this run created is removed even when it fails (a failing run used to leak shared inboxes and labels).
+const cleanups = [];
+const fail = async (m) => {
+  console.error('FAIL:', m);
+  for (const c of cleanups.reverse()) await c().catch((e) => console.error('cleanup:', e.message));
+  await browser.close(); process.exit(1);
+};
 const stamp = Date.now();
 
-async function login(user) {
+async function login(user, setup) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 960 } });
+  if (setup) await setup(ctx);
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
@@ -121,6 +128,8 @@ console.log('2. While signed out, the gateway moved it back to the Inbox, unread
 const labelName = `Rules E2E ${stamp % 100000}`;
 const [lc] = await jmap(kwame, [['Mailbox/set', { accountId: kAcct, create: { l: { name: labelName, parentId: null } } }, 'l']]);
 const labelId = lc[1].created.l.id;
+cleanups.push(async () => { await jmap(kwame, [['Mailbox/set', { accountId: kAcct, destroy: [labelId], onDestroyRemoveEmails: true }, 'd']]); });
+cleanups.push(async () => { const r = ((await api(kwame, 'GET', '/api/v1/prefs')).body['mail.rules'] || []).filter((x) => !String(x.name).includes(String(stamp)) && x.kind !== 'mute'); await api(kwame, 'PUT', '/api/v1/prefs/mail.rules', r); });
 await kwame.reload(); await kwame.waitForSelector('.mail-list-head h1');
 // The Help sheet's "Create a rule" opens the same dialog.
 await kwame.click('button[aria-label="Help"]');
@@ -177,7 +186,8 @@ for (let i = 0; i < 10 && await kwame.locator('[role=dialog] button[aria-label^=
   await kwame.waitForFunction((n) => document.querySelectorAll('[role=dialog] button[aria-label^="Unmute"]').length < n, n, { timeout: 10000 });
 }
 await kwame.keyboard.press('Escape');
-await jmap(kwame, [['Mailbox/set', { accountId: kAcct, destroy: [labelId], onDestroyRemoveEmails: false }, 'd']]);
+await jmap(kwame, [['Mailbox/set', { accountId: kAcct, destroy: [labelId], onDestroyRemoveEmails: true }, 'd']]);
+cleanups.length = 0;
 const left = ((await api(kwame, 'GET', '/api/v1/prefs')).body['mail.rules'] || []).filter((r) => String(r.name).includes(String(stamp)) || r.kind === 'mute');
 if (left.length) await fail('rules not removed: ' + JSON.stringify(left));
 console.log('6. Rules removed from the dialog');
@@ -187,12 +197,31 @@ const local = `qa-shared-${stamp % 1000000}`;
 const created = await api(amara, 'POST', '/api/v1/admin/shared-inboxes', { localPart: local, name: 'QA Shared', members: ['kwame@fllare.test', 'amara@fllare.test'] });
 if (created.status !== 201) await fail('create shared inbox: ' + JSON.stringify(created));
 const g = created.body;
+const dropShared = async () => {
+  const del = await amara.evaluate(async ([id, email]) => (await fetch(`/api/v1/admin/shared-inboxes/${id}`, { method: 'DELETE', headers: { 'x-fllare-request': '1', 'x-fllare-confirm': email } })).status, [g.id, g.email]);
+  if (del !== 204) throw new Error('shared inbox delete returned ' + del);
+};
+cleanups.push(dropShared);
 try {
   const sharedSubj = `Shared e2e ${stamp}`;
   await send(amara, g.email, sharedSubj);
   // A new sign-in picks up the new account in the JMAP session.
   await kwame.context().close();
-  kwame = await login('kwame@fllare.test');
+  // Regression: the shared account's folders are missing on the first loads (a server that is busy or has not
+  // created them yet). The Mail list used to stay empty for good; it must keep asking until the Inbox exists.
+  let hidden = 0;
+  kwame = await login('kwame@fllare.test', async (ctx) => {
+    await ctx.route(/eventsource/i, (route) => route.abort()); // no push: only a retry in the app can recover
+    await ctx.route(/\/jmap\/?$/, async (route) => {
+    const req = route.request();
+    let calls = []; try { calls = JSON.parse(req.postData() || '{}').methodCalls ?? []; } catch { /* not JSON */ }
+    const c = calls.length === 1 && calls[0][0] === 'Mailbox/get' && calls[0][1].accountId === g.id ? calls[0] : null;
+    if (!c || hidden >= 3) return route.continue();
+    hidden++;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ methodResponses: [['Mailbox/get', { accountId: g.id, state: 'x', list: [], notFound: [] }, c[2]]] }) });
+    });
+  });
+  if (hidden < 1) await fail('regression setup: the shared folders request was never intercepted');
   await kwame.waitForSelector('button[aria-label^="QA Shared"]', { timeout: 15000 }).catch(() => fail('shared inbox not in nav'));
   console.log('7. "QA Shared" appears under Shared inboxes for a member');
   await kwame.click('button[aria-label^="QA Shared"]');
@@ -217,9 +246,8 @@ try {
   if (!(await refreshUntil(kwame, `.mail-item:has-text("${sharedSubj}")`, 10))) await fail('done conversation not under Done');
   console.log('9. The conversation moved to the Done tab');
 } finally {
-  const del = await api(amara, 'DELETE', `/api/v1/admin/shared-inboxes/${g.id}`).catch(() => null);
-  const del2 = await amara.evaluate(async ([id, email]) => (await fetch(`/api/v1/admin/shared-inboxes/${id}`, { method: 'DELETE', headers: { 'x-fllare-request': '1', 'x-fllare-confirm': email } })).status, [g.id, g.email]);
-  if (del2 !== 204) console.error('cleanup: shared inbox delete returned', del2, del && del.status);
+  cleanups.length = 0;
+  await dropShared().catch((e) => console.error('cleanup:', e.message));
 }
 console.log('10. Shared inbox deleted');
 await browser.close();

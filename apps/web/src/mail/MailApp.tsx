@@ -248,6 +248,8 @@ export function MailApp(p: MailAppProps) {
   const load = useCallback(async (keep = PAGE) => {
     const f = listFilter()
     const id = ++reqId.current
+    // A shared inbox whose folders haven't loaded yet has no Inbox to filter on: keep the skeleton instead of an empty list.
+    if (sharedId && !inboxId) return
     try {
       let res: { emails: Email[]; total: number }
       if (f === "scheduled") {
@@ -269,7 +271,7 @@ export function MailApp(p: MailAppProps) {
       setError(msg(e))
       if (!navigator.onLine || /fetch|network|server returned 5/i.test(msg(e))) setRetryIn(8)
     }
-  }, [client, ac, listFilter, sort, sharedId, sharedTab, me])
+  }, [client, ac, listFilter, sort, sharedId, sharedTab, me, inboxId])
 
   // Counts for splits, views and saved views, in one or two batched requests.
   const loadCounts = useCallback(async () => {
@@ -374,6 +376,15 @@ export function MailApp(p: MailAppProps) {
     }))
   }, [sharedList, sharedClients])
   useEffect(() => { void loadSharedAccounts().catch(() => undefined) }, [loadSharedAccounts, p.tick])
+  // The shared account's folders can be missing when the first load runs (the server creates them on the
+  // first delivery, or answers 429/5xx while busy). The open shared inbox keeps asking until its Inbox exists.
+  const [sharedTry, setSharedTry] = useState(0)
+  useEffect(() => {
+    if (!sharedId || inboxId) { setSharedTry(0); return }
+    if (sharedTry >= 15) { setError("This shared inbox isn’t ready yet."); return }
+    const t = setTimeout(() => { void loadSharedAccounts().catch(() => undefined).finally(() => setSharedTry((n) => n + 1)) }, 1200)
+    return () => clearTimeout(t)
+  }, [sharedId, inboxId, sharedTry, loadSharedAccounts])
 
   const loadSharedCounts = useCallback(async () => {
     for (const a of sharedList) {
@@ -536,7 +547,7 @@ export function MailApp(p: MailAppProps) {
     p.notify(label, undo ? () => { undoRef.current = null; void undo().then(() => { p.notify("Undone"); void refreshAll() }) } : undefined)
     void refreshAll()
   }
-  const refreshAll = async () => { await Promise.all([p.onBoxes(), load(emailsRef.current?.length ?? PAGE), loadCounts()]).catch(() => undefined) }
+  const refreshAll = async () => { await Promise.all([p.onBoxes(), sharedId ? loadSharedAccounts() : undefined, load(emailsRef.current?.length ?? PAGE), loadCounts()]).catch(() => undefined) }
 
   /** Patch every email of the given conversations; returns an undo that restores mailboxes and keywords. */
   const apply = async (rowIds: string[], patchFor: (e: Email) => Record<string, Json> | null) => {
