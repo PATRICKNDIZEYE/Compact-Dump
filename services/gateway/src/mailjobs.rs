@@ -523,10 +523,25 @@ pub async fn tick_with(state: &AppState, now: i64, scan_replies: bool, discover:
     let mut rep = TickReport::default();
 
     let users = if discover { state.sessions.active_emails() } else { Vec::new() };
+    let mut accounts: Option<Vec<String>> = None;
     for user in users {
         match discover_reminders(state, &user, now).await {
             Ok(n) => rep.discovered += n,
-            Err(e) => tracing::warn!(target: "worker", user = %user, error = %e.message, "reminder discovery failed"),
+            Err(e) => {
+                // A mailbox removed outside the gateway leaves sessions behind; signing in as it every few
+                // minutes would make Stalwart ban the gateway's address for authentication failures.
+                if e.message.contains("HTTP 401") {
+                    if accounts.is_none() {
+                        accounts = sw.list_managed().await.ok().map(|l| l.into_iter().map(|a| a.email).collect());
+                    }
+                    if accounts.as_ref().is_some_and(|l| !l.iter().any(|a| a.eq_ignore_ascii_case(&user))) {
+                        let n = state.sessions.remove_by_email(&user);
+                        tracing::info!(target: "worker", user = %user, sessions = n, "mailbox no longer exists; its sessions ended");
+                        continue;
+                    }
+                }
+                tracing::warn!(target: "worker", user = %user, error = %e.message, "reminder discovery failed")
+            }
         }
         match repair_rules(state, &user).await {
             Ok(true) => rep.repaired += 1,
