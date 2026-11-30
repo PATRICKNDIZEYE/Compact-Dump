@@ -39,7 +39,7 @@ async function fetchNotes(client: JmapClient, inboxId: string | undefined, me: s
   const acc = client.accountId
   const hasCal = Boolean((client.session.capabilities as Record<string, unknown> | undefined)?.[CALENDARS])
   const peopleF: Json = { operator: "AND", conditions: [{ inMailbox: inboxId ?? "" }, { notKeyword: "$seen" }, { after: iso(new Date(now.getTime() - 3 * 86400000)) },
-    { operator: "NOT", conditions: [{ header: ["List-Id"] }, { header: ["List-Unsubscribe"] }, { from: me }, { from: "noreply" }, { from: "no-reply" }, { from: "notifications@" }, CAL] }] }
+    { operator: "NOT", conditions: [{ header: ["List-Id"] }, { header: ["List-Unsubscribe"] }, { from: me }, { from: "noreply" }, { from: "no-reply" }, { from: "notifications@" }, { from: "mailer-daemon" }, { from: "postmaster" }, { from: "Mail Delivery" }, CAL] }] }
   const inviteF: Json = { operator: "AND", conditions: [{ inMailbox: inboxId ?? "" }, { notKeyword: "$seen" }, { after: iso(new Date(now.getTime() - 7 * 86400000)) }, CAL] }
   const ref = (id: string, name: string): Json => ({ resultOf: id, name, path: "/ids" })
   // One request for everything: two mail queries and the next fifteen minutes of the calendar.

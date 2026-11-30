@@ -2,7 +2,7 @@
 // expanded messages with quoted-text folding and attachment chips, and the docked reply composer.
 import {
   AlarmClock, Archive, ArrowLeft, ChevronDown, ChevronUp, Download, FileArchive, FileImage, FileSpreadsheet, FileText,
-  Forward, Link2, Loader2, Mail, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Star, Tag, Trash2, FolderInput, FileCode2,
+  Forward, Link2, Loader2, Mail, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Filter, BellOff, Ban, Star, Tag, Trash2, FolderInput, FileCode2,
 } from "lucide-react"
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
@@ -220,6 +220,8 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
 const CHEATS: [string, string][] = [["J K", "Next / previous"], ["E", "Archive"], ["R", "Reply"], ["C", "Compose"], ["H", "Snooze"], ["/", "Search"], ["⌘ K", "Commands"], ["?", "All shortcuts"]]
 
 interface Props {
+  /** Sieve-backed thread rules (same handlers as the context panel's Thread tab); null when unsupported. */
+  rules?: { muted: boolean; blocked: boolean; onCreateFilter: () => void; onMute: () => void; onBlock: () => void } | null
   messages: Email[] | null
   loading: boolean
   error: boolean
@@ -327,6 +329,12 @@ export function MailDisplay(p: Props) {
               <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => window.print()}><Printer /> Print</DropdownMenuItem>
               <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => last && p.onOriginal(last)}><FileCode2 /> Show original</DropdownMenuItem>
               <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onCopyLink}><Link2 /> Copy link</DropdownMenuItem>
+              {p.rules && <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.rules.onCreateFilter}><Filter /> Create filter…</DropdownMenuItem>
+                <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.rules.onMute}><BellOff /> {p.rules.muted ? 'Unmute conversation' : 'Mute conversation'}</DropdownMenuItem>
+                <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.rules.onBlock}><Ban /> {p.rules.blocked ? 'Unblock sender' : 'Block sender'}</DropdownMenuItem>
+              </>}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="h-8 text-[13px]" onSelect={p.onSpam}><ShieldAlert /> Report spam</DropdownMenuItem>
             </DropdownMenuContent>

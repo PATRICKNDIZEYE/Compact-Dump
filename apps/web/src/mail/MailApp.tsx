@@ -848,6 +848,12 @@ export function MailApp(p: MailAppProps) {
     />
   )
 
+  const threadRules = !sharedId && showing && sieveSupported(client) ? {
+    muted: Boolean(muteRuleFor(showing)), blocked: Boolean(blockRuleFor(showing)),
+    onCreateFilter: () => { setRuleDraft(draftRuleFrom(showing[showing.length - 1] ?? {})); setRulesOpen(true) },
+    onMute: () => void toggleMute(), onBlock: () => void toggleBlock(),
+  } : null
+
   const display = (
     <div data-reading className="flex h-full min-w-0 flex-col">
       {sharedId && showing && (
@@ -879,7 +885,7 @@ export function MailApp(p: MailAppProps) {
         labels={labels} folders={folders} position={openIdx >= 0 ? { index: openIdx + 1, total } : null}
         starred={Boolean(list[openIdx]?.keywords?.$flagged ?? latest?.keywords?.$flagged)}
         showBack={p.isPhone || mode === "full"} contextOpen={ctxOpen} canArchive={canArchive} canSchedule={canSchedule} maxDelay={client.maxDelayedSend}
-        contacts={p.contacts} reply={reply}
+        contacts={p.contacts} reply={reply} rules={threadRules}
         onBack={() => { setCursorId(openId); closeReader() }}
         onRetry={() => openId && void openEmail(openId)}
         onArchive={() => openId && void act("archive", [openId])}
@@ -925,11 +931,7 @@ export function MailApp(p: MailAppProps) {
   const ctx = (
     <ContextPanel client={client} thread={showing} person={person} me={p.me} inboxId={primaryInbox} labels={labels} people={p.contacts} vips={ctxVips} overlay={narrow}
       shared={sharedCtx}
-      rules={!sharedId && showing && sieveSupported(client) ? {
-        muted: Boolean(muteRuleFor(showing)), blocked: Boolean(blockRuleFor(showing)),
-        onCreateFilter: () => { setRuleDraft(draftRuleFrom(showing[showing.length - 1] ?? {})); setRulesOpen(true) },
-        onMute: () => void toggleMute(), onBlock: () => void toggleBlock(),
-      } : null}
+      rules={threadRules}
       onClose={() => setCtxOpen(false)} onCompose={(to) => p.onCompose({ to, body: p.sig })} onOpenEmail={(e) => void openEmail(e)}
       onSearchPerson={(email) => { const q = `from:${email}`; pick({ kind: "search", q }); p.onSearchUi(q) }}
       onLabel={(id, on) => openId && void act(on ? "label" : "unlabel", [openId], id)}

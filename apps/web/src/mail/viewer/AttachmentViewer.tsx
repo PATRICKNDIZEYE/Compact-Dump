@@ -297,7 +297,7 @@ export default function AttachmentViewer(p: ViewerProps) {
           {many && (
             <span className="ms-3 inline-flex items-center gap-0.5">
               <IconBtn label="Previous file" keys="⇧ ←" onClick={() => go(-1)}><ChevronLeft /></IconBtn>
-              <span className="font-mono text-xs text-muted-foreground">{p.index + 1} / {p.files.length}</span>
+              <span className="font-mono text-xs text-muted-foreground">Attachment {p.index + 1} of {p.files.length}</span>
               <IconBtn label="Next file" keys="⇧ →" onClick={() => go(1)}><ChevronRight /></IconBtn>
             </span>
           )}
