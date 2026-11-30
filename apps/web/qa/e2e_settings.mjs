@@ -82,6 +82,12 @@ console.log('8. Auto-reply turned off again');
 
 // Forwarding: a server-side rule (to a colleague), then off again.
 await openSettings(k, 'Forwarding and rules');
+await k.waitForSelector('[data-rules-list]');
+await k.waitForFunction(() => !document.querySelector('#s-fwd')?.disabled, null, { timeout: 10000 });
+if ((await k.inputValue('#s-fwd')).trim()) { // left over from an interrupted run: turn it off first
+  await k.fill('#s-fwd', ''); await k.click('[data-form-card] button[type=submit]');
+  await k.waitForFunction(async () => !((await (await fetch('/api/v1/prefs')).json())['mail.rules'] ?? []).some((r) => r.kind === 'forward'), null, { timeout: 15000 });
+}
 await k.fill('#s-fwd', 'amara@fllare.test');
 await k.click('[data-form-card] button[type=submit]');
 await k.waitForSelector('[data-form-card] :text("Forwarding to")', { timeout: 15000 }).catch(() => fail('forwarding not saved'));

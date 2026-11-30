@@ -80,7 +80,7 @@ export function DomainsPage({ nav }: { nav: AdminNav }) {
               <td><span className="flex items-center gap-2 font-semibold"><Star className="size-3.5 fill-current text-ink-2" aria-label="Primary domain" />{nav.domain}</span></td>
               <td>{!records ? "—" : ok === records.length ? <Status tone="ok">Verified</Status> : <Status tone="warn">{records.length - ok} of {records.length} records to fix</Status>}</td>
               <td><span className="flex gap-3">{(["mx", "spf", "dkim", "dmarc"] as const).map((k) => (
-                <span key={k} className="inline-flex items-center gap-1 font-mono text-xs uppercase">{health(k) ? <Check className="size-3.5" aria-label="ok" /> : <span className="size-1.5 rounded-full bg-destructive" aria-label="not verified" />}{k}</span>
+                <span key={k} className="inline-flex items-center gap-1 font-mono text-xs uppercase">{health(k) ? <Check className="size-3.5" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-destructive" aria-hidden="true" />}{k}<span className="sr-only">{health(k) ? " verified" : " not verified"}</span></span>
               ))}</span></td>
               <td className="tabular-nums">{people ?? "—"}</td>
             </tr></tbody>

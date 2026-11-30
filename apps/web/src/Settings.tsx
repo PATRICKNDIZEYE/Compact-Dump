@@ -54,7 +54,7 @@ export function Settings(p: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('[role=dialog]:not([data-settings]), [role=alertdialog]')) return;
+      if (document.querySelector('[role=dialog][data-state=open]:not([data-settings]), [role=alertdialog][data-state=open]')) return; // an open dialog on top handles Escape itself
       if (e.key === 'Escape') { e.preventDefault(); close(); }
       else if (e.key === '/' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target as HTMLElement).isContentEditable)) { e.preventDefault(); searchRef.current?.focus(); }
     };

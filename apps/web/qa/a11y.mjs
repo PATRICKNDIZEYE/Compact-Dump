@@ -48,12 +48,28 @@ for (const theme of ['t-light', 't-dark']) {
   const ap = await actx.newPage();
   await ap.goto(BASE + '/#/mail'); await ap.fill('#email', 'amara@fllare.test'); await ap.click('button[type=submit]'); await ap.waitForSelector('#password'); await ap.fill('#password', 'fllare-dev-1');
   await ap.click('button[type=submit]'); await ap.waitForSelector('.mail-list-head h1');
-  await ap.click('nav[aria-label=Apps] button[aria-label="Workspace admin"]'); await ap.waitForSelector('.people tbody tr');
-  await audit(ap, `${theme} admin people`);
-  await ap.click('button[role=tab]:has-text("Domain & DNS")'); await ap.waitForSelector('.dns-list tbody tr');
-  await audit(ap, `${theme} admin domain`);
-  await ap.click('button[role=tab]:has-text("People")'); await ap.click('button:has-text("Add person")'); await ap.waitForSelector('[role=dialog]'); await ap.waitForTimeout(500);
+  await ap.click('nav[aria-label=Apps] button[aria-label="Workspace admin"]');
+  // Every admin console page (Phase 5), then the add-person sheet.
+  for (const [hash, wait, name] of [
+    ['/admin/overview', '[data-attention], :text("Nothing needs your attention")', 'overview'], ['/admin/people', '.people-table tbody tr[data-email]', 'people'],
+    ['/admin/people/d', '[data-admin-page=user] h1', 'person'], ['/admin/groups', '[data-admin-page=groups] table', 'groups'],
+    ['/admin/shared', '[data-admin-page=shared] table', 'shared inboxes'], ['/admin/domains', '.dns-table tbody tr', 'domains'],
+    ['/admin/security', '[data-policy]', 'security'], ['/admin/audit', '.audit tbody tr', 'audit log'],
+    ['/admin/reports', '[data-storage] li', 'reports'], ['/admin/billing', '[data-seats]', 'billing'],
+  ]) {
+    await ap.evaluate((h) => { location.hash = h }, hash); await ap.waitForSelector(wait, { timeout: 30000 }); await ap.waitForTimeout(400);
+    await audit(ap, `${theme} admin ${name}`);
+  }
+  await ap.evaluate(() => { location.hash = '/admin/people' }); await ap.waitForSelector('[data-add-person]');
+  await ap.click('[data-add-person]'); await ap.waitForSelector('[role=dialog]'); await ap.waitForTimeout(500);
   await audit(ap, `${theme} add person`);
+  await ap.keyboard.press('Escape');
+  // Settings pages (Phase 6).
+  await ap.click('.nav-account'); await ap.click('[role=menuitem]:has-text("Settings")'); await ap.waitForSelector('[data-settings]');
+  for (const sec of ['Appearance', 'Mail', 'Signatures', 'Auto-reply', 'Forwarding and rules', 'Notifications', 'Password and two-step', 'Sessions and activity', 'App passwords']) {
+    await ap.click(`[data-settings-nav] button:has-text("${sec}")`); await ap.waitForTimeout(900);
+    await audit(ap, `${theme} settings ${sec.toLowerCase()}`);
+  }
   await actx.close();
 }
 await browser.close();

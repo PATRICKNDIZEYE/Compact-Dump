@@ -44,7 +44,7 @@ export function NotificationsPage({ ctx }: { ctx: SettingsCtx }) {
         <p>{perm === "granted" ? "Your browser allows notifications from Fllare." : perm === "denied" ? "Your browser is blocking notifications from Fllare. Allow them in the site settings." : perm === "unsupported" ? "This browser doesn’t support notifications." : "Your browser will ask the first time you turn them on."}</p>
       </RailCard>}>
       <div className="rounded-lg border bg-card">
-        <ToggleRow id="s-notify" label="Desktop notifications" help="Applies to this device only." checked={desktop} onChange={(v) => void toggleDesktop(v)}
+        <ToggleRow id="s-notify" label={desktop ? "Desktop notifications are on" : "Desktop notifications are off"} help="Applies to this device only." checked={desktop} onChange={(v) => void toggleDesktop(v)}
           locked={perm === "denied" ? "Blocked by your browser." : undefined} />
       </div>
       <section className="flex flex-col gap-3">
