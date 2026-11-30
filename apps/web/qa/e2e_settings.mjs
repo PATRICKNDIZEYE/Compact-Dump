@@ -31,8 +31,7 @@ console.log('1. Signature saved');
 await a.keyboard.press('Escape');
 await a.reload(); await a.waitForSelector('.mail-list-head h1');
 await a.keyboard.press('c'); await a.waitForSelector('.sheet');
-const body = await a.inputValue('.sheet-body');
-if (!body.includes(`Finance Lead ${stamp}`)) fail('signature not in new message: ' + JSON.stringify(body));
+await a.waitForSelector(`.sheet-body:has-text("Finance Lead ${stamp}")`, { timeout: 8000 }).catch(async () => fail('signature not in new message: ' + JSON.stringify(await a.innerText('.sheet-body'))));
 console.log('2. Signature persists after reload and appears in a new message');
 await a.keyboard.press('Escape');
 // Kwame turns on out-of-office

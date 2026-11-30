@@ -5,19 +5,28 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { parseAddresses } from './jmap';
 import { RecipientInput, type Contact } from './RecipientInput';
 import { useFocusTrap } from './useFocusTrap';
 import { SendButton, type SendOpts } from '@/mail/SendButton';
+import { RichEditor, type RichEditorHandle } from '@/mail/editor/RichEditor';
+import { MoreMenu } from '@/mail/editor/MoreMenu';
+import { composeBody, textToHtml, type InlineImage, type Quote } from '@/mail/editor/sanitize';
+import { useSignature } from '@/mail/editor/signatures';
+import { templateVars } from '@/mail/editor/templatesStore';
 
 export interface ComposeInit {
   title?: string;
   to?: string;
   cc?: string;
   subject?: string;
+  /** Plain-text starting body. */
   body?: string;
+  /** Rich starting body (already contains the signature); used when a reply is popped out. */
+  html?: string;
+  /** Quoted history, folded under "⋯" and appended on send. */
+  quote?: Quote;
   inReplyTo?: string[];
   references?: string[];
   attachments?: Uploaded[];
@@ -35,7 +44,7 @@ const fmt = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024
 interface Props {
   init: ComposeInit;
   from: string;
-  onSend: (c: { to: string; cc: string; bcc?: string; subject: string; body: string; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[]; at?: Date; remind?: boolean }) => Promise<void>;
+  onSend: (c: { to: string; cc: string; bcc?: string; subject: string; body: string; html?: string; inline?: InlineImage[]; draft?: { html: string; quote?: Quote }; inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[]; at?: Date; remind?: boolean }) => Promise<void>;
   canSchedule?: boolean;
   maxDelay?: number;
   /** Your company domain and name, for the external-recipient warning. */
@@ -56,7 +65,8 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
   const [remind, setRemind] = useState(false);
   const [later, setLater] = useState(Boolean(init.schedule));
   const [subject, setSubject] = useState(init.subject ?? '');
-  const [body, setBody] = useState(init.body ?? '');
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [imgUploading, setImgUploading] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<Pending[]>(() => (init.attachments ?? []).map((f) => ({ key: f.blobId, name: f.name, size: f.size, state: 'done', file: f })));
@@ -65,7 +75,10 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
   const [expanded, setExpanded] = useState(Boolean(init.window));
   const fileRef = useRef<HTMLInputElement>(null);
   const trap = useFocusTrap<HTMLFormElement>();
-  const uploading = files.some((f) => f.state === 'uploading');
+  const uploading = files.some((f) => f.state === 'uploading') || imgUploading > 0;
+  const sig = useSignature(from);
+  const editor = useRef<RichEditorHandle>(null);
+  const sigDone = useRef(false);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -77,15 +90,17 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
         .catch((e) => setFiles((cur) => cur.map((p) => (p.key === key ? { ...p, state: 'error', error: e instanceof Error ? e.message : 'Upload failed' } : p))));
     }
   };
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const toRef = useRef<HTMLInputElement>(null);
-  const dirty = to !== (init.to ?? '') || subject !== (init.subject ?? '') || body !== (init.body ?? '') || cc !== (init.cc ?? '') || files.length !== (init.attachments?.length ?? 0);
+  const dirty = to !== (init.to ?? '') || subject !== (init.subject ?? '') || editorDirty || cc !== (init.cc ?? '') || files.length !== (init.attachments?.length ?? 0);
 
+  // Signature goes in once, after the identities load, below whatever has been typed. Popped-out replies already carry it.
   useEffect(() => {
-    // Replies start in the body, above the quote; new messages start at To.
-    if (init.to && bodyRef.current) { bodyRef.current.focus(); bodyRef.current.setSelectionRange(0, 0); }
-    else toRef.current?.focus();
-  }, [init.to]);
+    if (!sig.ready || sigDone.current || init.html !== undefined) return;
+    sigDone.current = true;
+    if (sig.html) editor.current?.appendHtml(`<p></p><p>-- </p>${sig.html}`);
+  }, [sig.ready, sig.html]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (!init.to) toRef.current?.focus(); }, [init.to]);
 
   const close = () => {
     if (busy) return;
@@ -106,14 +121,17 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
     setBusy(true);
     setError(null);
     try {
-      await onSend({ to, cc, bcc, subject, body, inReplyTo: init.inReplyTo, references: init.references, attachments: files.flatMap((f) => (f.file ? [f.file] : [])), at: opts.at, remind: opts.remind ?? remind });
+      const raw = editor.current?.getHtml() ?? '';
+      const b = composeBody(raw, init.quote);
+      await onSend({ to, cc, bcc, subject, body: b.text, html: b.html, inline: b.inline, draft: { html: raw, quote: init.quote }, inReplyTo: init.inReplyTo, references: init.references, attachments: files.flatMap((f) => (f.file ? [f.file] : [])), at: opts.at, remind: opts.remind ?? remind });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Couldn’t send. Your message is still here.');
       setBusy(false);
     }
   };
 
-  const onKey = (e: KeyboardEvent) => {
+  const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (!e.currentTarget.contains(e.target as Node)) return; // keys from dialogs and menus portaled out of the form
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void submit(); }
   };
@@ -178,7 +196,9 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
             <label htmlFor="subject" className={labelCls}>Subject</label>
             <Input id="subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-8 flex-1 rounded-none border-0 bg-transparent px-1 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" />
           </div>
-          <Textarea ref={bodyRef} id="body" className="sheet-body min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 text-[14px] leading-[22px] focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" placeholder="Write your message" />
+          <RichEditor ref={editor} initialHtml={init.html ?? textToHtml(init.body ?? '')} placeholder="Write your message" ariaLabel="Message" contentClass="sheet-body"
+            quote={init.quote} autoFocus={Boolean(init.to)} onChange={() => setEditorDirty(true)} onUploading={setImgUploading} onError={setError}
+            uploadImage={(f) => onUpload(f)} vars={() => { const first = parseAddresses(to)[0]?.email ?? ''; return templateVars(first, contacts.find((c) => c.email.toLowerCase() === first.toLowerCase())?.name, sig.identity?.name || from.split('@')[0]!); }} />
           {files.length > 0 && (
             <ul className="sheet-files flex shrink-0 flex-wrap gap-1.5 border-t px-3 py-2" aria-label="Attachments">
               {files.map((f) => (
@@ -198,6 +218,7 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
             <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
             <IconBtn label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip /></IconBtn>
             <IconBtn label="Discard" onClick={close} disabled={busy}><Trash2 /></IconBtn>
+            <MoreMenu email={from} onSignatureSaved={sig.reload} />
             <span className="ms-auto">
               <SendButton busy={busy} disabled={uploading} canSchedule={canSchedule} maxDelay={maxDelay} remind={remind} onRemind={setRemind}
                 onSend={(o) => void submit(undefined, o)} scheduleOpen={later} onScheduleOpen={setLater} />

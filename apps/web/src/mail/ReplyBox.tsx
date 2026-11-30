@@ -7,15 +7,27 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { IconBtn, Key } from "@/frame/bits"
 import type { Email } from "@/jmap"
 import { fileSize } from "@/mail/model"
+import { MoreMenu } from "@/mail/editor/MoreMenu"
+import { RichEditor, type RichEditorHandle } from "@/mail/editor/RichEditor"
+import { composeBody, forwardQuote, replyQuote, type InlineImage, type Quote } from "@/mail/editor/sanitize"
+import { useSignature } from "@/mail/editor/signatures"
+import { templateVars } from "@/mail/editor/templatesStore"
 import { SendButton, type SendOpts } from "@/mail/SendButton"
 import { RecipientInput, type Contact } from "@/RecipientInput"
-import { displayName, forwardSubject, fullTime, quoteBody, replySubject } from "@/util"
+import { displayName, forwardSubject, fullTime, replySubject } from "@/util"
 import type { Uploaded } from "@/Compose"
 
 export type ReplyMode = "reply" | "all" | "forward"
 
 export interface Outgoing {
   to: string; cc: string; bcc?: string; subject: string; body: string
+  /** HTML alternative (editor content, signature and quote). */
+  html?: string
+  inline?: InlineImage[]
+  /** Editor content on its own plus the folded quote, to restore the composer (undo send, pop-out). */
+  draft?: { html: string; quote?: Quote }
+  /** Set only when popping the reply out into the full composer. */
+  quote?: Quote
   inReplyTo?: string[]; references?: string[]; attachments?: Uploaded[]
   at?: Date; remind?: boolean; archive?: boolean
 }
@@ -32,22 +44,29 @@ function textOf(e: Email): string {
     || Object.values(v).map((x) => x.value).join("\n").replace(/<[^>]+>/g, "") || e.preview || ""
 }
 
-/** Recipients and quoted body for a reply mode. */
-export function prefill(e: Email, mode: ReplyMode, me: string, sig: string): { to: string; cc: string; subject: string; tail: string; attachments: Uploaded[] } {
+function htmlOf(e: Email): string | null {
+  const v = e.bodyValues ?? {}
+  if (!e.htmlBody?.some((x) => x.type === "text/html")) return null
+  const h = e.htmlBody.map((x) => (x.partId ? v[x.partId]?.value ?? "" : "")).join("\n")
+  return h.trim() ? h : null
+}
+
+/** Recipients and quote (collapsed under ⋯ in the editor) for a reply mode. */
+export function prefill(e: Email, mode: ReplyMode, me: string): { to: string; cc: string; subject: string; quote: Quote; attachments: Uploaded[] } {
   const lower = me.toLowerCase()
   const fromMe = e.from?.[0]?.email?.toLowerCase() === lower
   const target = fromMe ? e.to ?? [] : e.replyTo?.length ? e.replyTo : e.from ?? []
   if (mode === "forward") {
     const addr = (a?: { name?: string | null; email: string }[] | null) => (a ?? []).map((x) => (x.name ? `${x.name} <${x.email}>` : x.email)).join(", ")
-    const header = ["---------- Forwarded message ----------", `From: ${addr(e.from)}`, `Date: ${fullTime(e.receivedAt)}`, `Subject: ${e.subject ?? ""}`, `To: ${addr(e.to)}`, ...(e.cc?.length ? [`Cc: ${addr(e.cc)}`] : [])].join("\n")
+    const header = ["---------- Forwarded message ----------", `From: ${addr(e.from)}`, `Date: ${fullTime(e.receivedAt)}`, `Subject: ${e.subject ?? ""}`, `To: ${addr(e.to)}`, ...(e.cc?.length ? [`Cc: ${addr(e.cc)}`] : [])]
     const files = (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ blobId: a.blobId, name: a.name || "attachment", type: a.type || "application/octet-stream", size: a.size ?? 0 }))
-    return { to: "", cc: "", subject: forwardSubject(e.subject), tail: `${sig}\n\n${header}\n\n${textOf(e)}`, attachments: files }
+    return { to: "", cc: "", subject: forwardSubject(e.subject), quote: forwardQuote(header, htmlOf(e), textOf(e)), attachments: files }
   }
   const others = mode === "all" ? [...(e.to ?? []), ...(e.cc ?? [])].filter((a) => a.email.toLowerCase() !== lower && !target.some((t) => t.email.toLowerCase() === a.email.toLowerCase())) : []
   return {
     // A trailing separator commits each address as a chip in the recipient field.
     to: target.map((a) => `${a.email}, `).join(""), cc: others.map((a) => `${a.email}, `).join(""), subject: replySubject(e.subject),
-    tail: sig + quoteBody(displayName(e.from), e.receivedAt, textOf(e)), attachments: [],
+    quote: replyQuote(displayName(e.from), new Date(e.receivedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }), htmlOf(e), textOf(e)), attachments: [],
   }
 }
 
@@ -55,7 +74,8 @@ interface Props {
   latest: Email
   mode: ReplyMode
   me: string
-  sig: string
+  /** Ignored: the editor inserts the identity's signature itself. */
+  sig?: string
   contacts: Contact[]
   canSchedule: boolean
   maxDelay: number
@@ -68,41 +88,56 @@ interface Props {
 }
 
 export function ReplyBox(p: Props) {
-  const init = useMemo(() => prefill(p.latest, p.mode, p.me, p.sig), [p.latest, p.mode, p.me, p.sig])
+  const init = useMemo(() => prefill(p.latest, p.mode, p.me), [p.latest, p.mode, p.me])
   const [to, setTo] = useState(init.to)
   const [cc, setCc] = useState(init.cc)
   const [showCc, setShowCc] = useState(Boolean(init.cc))
-  const [text, setText] = useState("")
+  const [dirty, setDirty] = useState(false)
+  const [imgUploading, setImgUploading] = useState(0)
+  const sig = useSignature(p.me)
+  const sigDone = useRef(false)
   const [files, setFiles] = useState<Uploaded[]>(init.attachments)
   const [uploading, setUploading] = useState(0)
   const [busy, setBusy] = useState(false)
   const [remind, setRemind] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const editor = useRef<HTMLTextAreaElement>(null)
+  const editor = useRef<RichEditorHandle>(null)
   const toRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setTo(init.to); setCc(init.cc); setShowCc(Boolean(init.cc)); setFiles(init.attachments); setError(null)
-    if (p.mode === "forward") toRef.current?.focus(); else editor.current?.focus()
+    if (p.mode === "forward") toRef.current?.focus(); else editor.current?.focus("start")
   }, [init]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const out = (o: SendOpts = {}): Outgoing => ({
-    to, cc, subject: init.subject, body: text + init.tail, attachments: files,
+  // The signature is added once, above the quote, after the identities load.
+  useEffect(() => {
+    if (!sig.ready || sigDone.current) return
+    sigDone.current = true
+    if (sig.html) editor.current?.appendHtml(`<p></p><p>-- </p>${sig.html}`)
+  }, [sig.ready, sig.html])
+
+  const out = (o: SendOpts = {}): Outgoing => {
+    const raw = editor.current?.getHtml() ?? ""
+    const b = composeBody(raw, init.quote)
+    return {
+    to, cc, subject: init.subject, body: b.text, html: b.html, inline: b.inline, draft: { html: raw, quote: init.quote }, attachments: files,
     inReplyTo: p.mode === "forward" ? undefined : p.latest.messageId ?? undefined,
     references: p.mode === "forward" ? undefined : [...(p.latest.references ?? []), ...(p.latest.messageId ?? [])],
     at: o.at, remind: o.remind ?? remind, archive: o.archive,
-  })
+    }
+  }
   const send = async (o: SendOpts = {}) => {
     if (busy) return
     if (!to.trim()) { setError("Add at least one recipient."); toRef.current?.focus(); return }
-    if (uploading) { setError("Wait for attachments to finish uploading."); return }
+    if (uploading || imgUploading) { setError("Wait for attachments to finish uploading."); return }
     setBusy(true); setError(null)
     try { await p.onSend(out(o)); p.onClose() } catch (e) { setError(e instanceof Error ? e.message : "Couldn’t send."); setBusy(false) }
   }
-  const onKey = (e: KeyboardEvent) => {
+  const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (!e.currentTarget.contains(e.target as Node)) return // keys from dialogs and menus portaled out of the form
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() }
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!text.trim() || window.confirm("Discard this reply?")) p.onClose() }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!dirty || window.confirm("Discard this reply?")) p.onClose() }
   }
   const mode = MODES.find((m) => m.id === p.mode)!
 
@@ -123,7 +158,7 @@ export function ReplyBox(p: Props) {
         <span className="text-xs text-muted-foreground">To</span>
         <div className="reply-to flex min-w-0 flex-1"><RecipientInput ref={toRef} value={to} onChange={setTo} contacts={p.contacts} ariaLabel="To" placeholder="name@company.com" /></div>
         {!showCc && <button type="button" onClick={() => setShowCc(true)} className="h-6 shrink-0 rounded px-1.5 text-xs text-muted-foreground hover:bg-panel hover:text-foreground">Cc</button>}
-        <IconBtn label="Open in a window" keys="⇧ C" onClick={() => { p.onPopOut(out()); p.onClose() }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></IconBtn>
+        <IconBtn label="Open in a window" keys="⇧ C" onClick={() => { const o = out(); p.onPopOut({ ...o, html: o.draft?.html, quote: o.draft?.quote, body: "" }); p.onClose() }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg></IconBtn>
         <IconBtn label="Close" keys="Esc" onClick={() => p.onClose()}><X /></IconBtn>
       </div>
       {showCc && (
@@ -132,9 +167,10 @@ export function ReplyBox(p: Props) {
           <RecipientInput value={cc} onChange={setCc} contacts={p.contacts} ariaLabel="Cc" />
         </div>
       )}
-      <textarea ref={editor} value={text} onChange={(e) => setText(e.target.value)} aria-label="Reply"
-        placeholder={p.mode === "forward" ? "Add a note…" : `Reply to ${displayName(p.latest.from)}…`}
-        className="reply-body min-h-24 flex-1 resize-none rounded-none border-0 bg-transparent px-4 py-3 text-[14px] leading-[22px] text-foreground outline-none placeholder:text-muted-foreground" />
+      <RichEditor ref={editor} initialHtml="" placeholder={p.mode === "forward" ? "Add a note…" : `Reply to ${displayName(p.latest.from)}…`} ariaLabel="Reply" contentClass="reply-body"
+        className="min-h-24" quote={init.quote} autoFocus={p.mode !== "forward"} onChange={() => setDirty(true)} onUploading={setImgUploading} onError={setError}
+        uploadImage={(f) => p.onUpload(f)}
+        vars={() => { const first = to.split(/[,;]/)[0]?.trim() ?? ""; return templateVars(first, p.contacts.find((c) => c.email.toLowerCase() === first.toLowerCase())?.name, sig.identity?.name || p.me.split("@")[0]!) }} />
       {files.length > 0 && (
         <ul className="flex flex-wrap gap-1.5 px-3 pb-2" aria-label="Attachments">
           {files.map((f) => (
@@ -157,6 +193,7 @@ export function ReplyBox(p: Props) {
         }} />
         <IconBtn label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip /></IconBtn>
         <IconBtn label="Discard" onClick={() => p.onClose()}><Trash2 /></IconBtn>
+        <MoreMenu email={p.me} onSignatureSaved={sig.reload} />
         {uploading > 0 && <span className="ms-1 text-xs text-muted-foreground">Uploading…</span>}
         <span className={cn("ms-auto")}>
           <SendButton busy={busy} disabled={uploading > 0} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive} remind={remind} onRemind={setRemind} onSend={(o) => void send(o)} />

@@ -21,7 +21,7 @@ await a.page.keyboard.press('c');
 await a.page.fill('.sheet-row input >> nth=0', 'kwame@fllare.test');
 await a.page.fill('.sheet-row input >> nth=1', subject);
 await a.page.fill('.sheet-body', 'Sent from the redesigned Fllare web app.');
-await a.page.setInputFiles('.sheet input[type=file]', { name: 'Fllare-brief.txt', mimeType: 'text/plain', buffer: Buffer.from('Fllare attachment test\n') });
+await a.page.setInputFiles('.sheet-foot input[type=file]', { name: 'Fllare-brief.txt', mimeType: 'text/plain', buffer: Buffer.from('Fllare attachment test\n') });
 await a.page.waitForSelector('.sheet-files li.done', { timeout: 15000 }).catch(() => fail('attachment did not upload'));
 console.log('1a. Attachment uploaded');
 await a.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');

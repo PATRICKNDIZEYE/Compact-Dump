@@ -3,21 +3,24 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { toast, Toaster } from 'sonner';
 import { Menu } from 'lucide-react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { HomeApp } from '@/apps/home/HomeApp';
 import { APPS, AppRail, type AppId } from '@/workspace/AppRail';
 import { buildActions, type Action } from '@/workspace/CommandPalette';
 import { GlobalSearch, type SearchHandle } from '@/frame/GlobalSearch';
-import { AccountButton, AccountMenu, ShortcutList, TopBar } from '@/frame/TopBar';
+import { AccountButton, AccountMenu, TopBar } from '@/frame/TopBar';
+import { HelpSheet } from '@/frame/HelpSheet';
+import { NotificationCentre } from '@/frame/NotificationCentre';
+import { WhatsNew } from '@/frame/WhatsNew';
 import { IconBtn, Key } from '@/frame/bits';
 import { MailApp } from '@/mail/MailApp';
 import { vipStore, type Loc } from '@/mail/model';
 import type { Outgoing } from '@/mail/ReplyBox';
 import { admin } from './adminApi';
-import { Compose, type ComposeInit } from './Compose';
+import type { ComposeInit } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
-import { displayName } from './util';
+import { ClientProvider } from '@/mail/editor/client';
+import { sendRich } from '@/mail/editor/send';
 
 /** Phone layout below 768px: one pane at a time. */
 function useIsPhone() {
@@ -38,6 +41,8 @@ interface Props {
   onLogout: () => void;
 }
 
+// The composer carries the rich-text editor (Tiptap), so it loads on first use.
+const Compose = lazy(() => import('./Compose').then((m) => ({ default: m.Compose })));
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
 const Calendar = lazy(() => import('./Calendar').then((m) => ({ default: m.Calendar })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
@@ -82,7 +87,6 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [help, setHelp] = useState(false);
   const [news, setNews] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const [bell, setBell] = useState<Email[]>([]);
   const [online, setOnline] = useState(() => navigator.onLine);
   const [searchReq, setSearchReq] = useState<{ q: string; n: number } | null>(null);
   const [openReq, setOpenReq] = useState<{ email: Email; n: number } | null>(null);
@@ -91,7 +95,6 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [threadOpen, setThreadOpen] = useState(false);
   const pendingRef = useRef<{ timer: ReturnType<typeof setTimeout>; draft: ComposeInit } | null>(null);
   const searchRef = useRef<SearchHandle>(null);
-  const knownBell = useRef<Set<string> | null>(null);
 
   // Hash routing (#/mail, #/calendar …).
   const readHash = (): AppId => {
@@ -111,30 +114,14 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const myName = identity?.name || me;
   const domain = org?.domain || me.split('@')[1] || '';
   const workspace = domain ? domain.split('.')[0]!.replace(/^./, (c) => c.toUpperCase()) : 'Workspace';
-  const sig = identity?.textSignature?.trim() ? `\n\n-- \n${identity.textSignature.trim()}` : '';
+  // Signatures are inserted by the editor itself (per identity, HTML + text), so the starting body is empty.
+  const sig = '';
 
   const refreshBoxes = useCallback(async () => {
     const bs = await client.mailboxes();
     setBoxes(bs);
-    // The bell: unread inbox mail from the last day. New arrivals also raise a desktop notification.
-    const inbox = roleId(bs, 'inbox');
-    if (!inbox) return;
-    const after = new Date(Date.now() - 86400000).toISOString().replace(/\.\d+Z$/, 'Z');
-    const r = await client.query({ operator: 'AND', conditions: [{ inMailbox: inbox }, { notKeyword: '$seen' }, { after }] }, { limit: 8 }).catch(() => null);
-    if (!r) return;
-    setBell(r.emails);
-    const prev = knownBell.current;
-    knownBell.current = new Set(r.emails.map((e) => e.id));
-    if (!prev) return;
-    const fresh = r.emails.filter((e) => !prev.has(e.id));
-    const allowed = localStorage.getItem('fllare.notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
-    if (!fresh.length || !allowed || !document.hidden) return;
-    for (const m of fresh.slice(0, 3)) {
-      const n = new Notification(displayName(m.from), { body: m.subject || '(no subject)', icon: '/icon-192.png', tag: m.id });
-      n.onclick = () => { window.focus(); setView('mail'); setOpenReq({ email: m, n: Date.now() }); n.close(); };
-    }
-    if (fresh.length > 3) new Notification('Fllare', { body: `${fresh.length - 3} more new messages`, icon: '/icon-192.png', tag: 'fllare-more' });
-  }, [client, setView]);
+    // Desktop notifications and the bell are driven by the notification centre (src/frame/NotificationCentre.tsx).
+  }, [client]);
 
   const refresh = useCallback(async () => {
     try { await refreshBoxes(); setTick((t) => t + 1); } catch { /* the list shows the error and retries */ }
@@ -196,19 +183,22 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     if (!draftsId || !sentId) throw new Error('Your Drafts or Sent folder is missing. Ask your admin to check the account.');
     if (!identity) throw new Error('No sending address is set up for this account.');
     const holdFor = c.at ? Math.max(1, Math.round((c.at.getTime() - Date.now()) / 1000)) : 0;
-    await client.sendEx({
+    const common = {
       identityId: identity.id,
       from: { name: identity.name || null, email: identity.email },
-      to: parseAddresses(c.to), cc: parseAddresses(c.cc), bcc: parseAddresses(c.bcc ?? ''), subject: c.subject, body: c.body,
+      to: parseAddresses(c.to), cc: parseAddresses(c.cc), bcc: parseAddresses(c.bcc ?? ''), subject: c.subject,
       draftsId, sentId, inReplyTo: c.inReplyTo, references: c.references, attachments: c.attachments,
       holdFor, keywords: { ...(c.remind ? { $remind: true } : {}), ...(holdFor ? { $scheduled: true } : {}) },
-    });
+    };
+    // Rich messages go out as multipart/alternative (HTML + generated plain text) with inline cid: images.
+    if (c.html) await sendRich(client, { ...common, text: c.body, html: c.html, inline: c.inline });
+    else await client.sendEx({ ...common, body: c.body });
   };
 
   const send = async (c: Outgoing) => {
     if (!roleId(boxes, 'drafts') || !roleId(boxes, 'sent')) throw new Error('Your Drafts or Sent folder is missing. Ask your admin to check the account.');
     if (!identity) throw new Error('No sending address is set up for this account.');
-    const draft: ComposeInit = { ...(compose ?? {}), to: c.to, cc: c.cc, subject: c.subject, body: c.body, attachments: c.attachments, inReplyTo: c.inReplyTo, references: c.references };
+    const draft: ComposeInit = { ...(compose ?? {}), to: c.to, cc: c.cc, subject: c.subject, body: c.body, html: c.draft?.html, quote: c.draft?.quote, attachments: c.attachments, inReplyTo: c.inReplyTo, references: c.references };
     setCompose(null);
     if (c.at) {
       // Scheduled: the server holds it (FUTURERELEASE); cancel it from Scheduled.
@@ -332,12 +322,14 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     : null;
 
   return (
+    <ClientProvider client={client}>
     <div className="flex h-svh flex-col overflow-hidden bg-background text-foreground">
       <TopBar
-        workspace={workspace} dark={dark} name={myName} email={me} isAdmin={Boolean(org?.isAdmin)} search={search} bell={bell} compact={isPhone}
+        workspace={workspace} dark={dark} name={myName} email={me} isAdmin={Boolean(org?.isAdmin)} search={search} compact={isPhone}
+        bell={<NotificationCentre client={client} tick={tick} inboxId={roleId(boxes, 'inbox')} me={me}
+          onOpenEmail={(e) => { setView('mail'); setOpenReq({ email: e, n: Date.now() }); }} onOpenCalendar={() => setView('calendar')} />}
         menuButton={isPhone ? <IconBtn size={32} label="Open navigation" onClick={() => setDrawer(true)} className="ms-2"><Menu /></IconBtn> : undefined}
         onHelp={() => setHelp(true)} onSettings={() => setSettings(true)} onAdmin={() => setView('admin')} onToggleTheme={onToggleTheme} onLogout={onLogout}
-        onOpenEmail={(e) => { setView('mail'); setOpenReq({ email: e, n: Date.now() }); }}
       />
       <div className="flex min-h-0 flex-1">
         {isPhone ? (
@@ -364,36 +356,20 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       <Toaster id="frame" position="bottom-left" offset={isPhone ? 16 : { left: 72 + (view === 'mail' ? 220 : 0), bottom: 16 }} gap={8} toastOptions={{ unstyled: true }} />
       {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)} /></Suspense>}
       {compose && (
-        <Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)}
-          canSchedule={client.maxDelayedSend > 0} maxDelay={client.maxDelayedSend} domain={domain} workspace={workspace} />
+        <Suspense fallback={null}><Compose init={compose} from={me} onSend={send} onUpload={(f) => client.upload(f)} contacts={contacts} onClose={() => setCompose(null)}
+          canSchedule={client.maxDelayedSend > 0} maxDelay={client.maxDelayedSend} domain={domain} workspace={workspace} /></Suspense>
       )}
-      <Dialog open={help} onOpenChange={setHelp}>
-        <DialogContent className="max-w-[640px] gap-4 rounded-lg p-6 sm:max-w-[640px]">
-          <div>
-            <DialogTitle className="text-[15px] font-semibold">Keyboard shortcuts</DialogTitle>
-            <DialogDescription className="text-[13px] text-muted-foreground">Every action has a key. Press ? any time to see this.</DialogDescription>
-          </div>
-          <ShortcutList />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={news} onOpenChange={setNews}>
-        <DialogContent className="max-w-[480px] gap-3 rounded-lg p-6">
-          <DialogTitle className="text-[15px] font-semibold">What’s new in Fllare</DialogTitle>
-          <DialogDescription className="sr-only">Recent changes</DialogDescription>
-          <ul className="flex flex-col gap-2.5 text-[13px] text-ink-2">
-            <li><span className="font-semibold text-foreground">Split inbox.</span> Important, Calendar, Team, Newsletters and Notifications get their own tabs.</li>
-            <li><span className="font-semibold text-foreground">Search everything.</span> Mail, people and files from one field. Try <span className="font-mono">from:</span> and <span className="font-mono">has:attachment</span>.</li>
-            <li><span className="font-semibold text-foreground">Snooze, send later and reminders.</span> Press H, or open the Send menu.</li>
-            <li><span className="font-semibold text-foreground">Details panel.</span> Press I to see who you’re talking to.</li>
-          </ul>
-        </DialogContent>
-      </Dialog>
+      <HelpSheet open={help} onOpenChange={setHelp} client={client} boxes={boxes} isAdmin={Boolean(org?.isAdmin)} email={me}
+        onCreateLabel={async (name) => { await client.createMailbox(name); await refreshBoxes(); notify(`Label “${name}” created`); }}
+        onOpenAdmin={() => setView('admin')} onWhatsNew={() => setNews(true)} />
+      <WhatsNew open={news} onOpenChange={setNews} />
       {!online && (
         <div role="status" className="fixed inset-x-0 top-14 z-50 mx-auto w-fit max-w-[92vw] rounded-md border bg-card px-3 py-2 text-[13px]">
           You’re offline. New mail will appear when you reconnect.
         </div>
       )}
     </div>
+    </ClientProvider>
   );
 }
 

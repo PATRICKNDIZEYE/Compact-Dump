@@ -4,7 +4,7 @@ import {
   AlarmClock, Archive, ArrowLeft, ChevronDown, ChevronUp, Download, FileArchive, FileImage, FileSpreadsheet, FileText,
   Forward, Link2, Loader2, Mail, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Star, Tag, Trash2, FolderInput, FileCode2,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import {
@@ -14,10 +14,19 @@ import { IconBtn, Key, LabelChip, LabelDot, PersonAvatar } from "@/frame/bits"
 import type { Attachment, Email, EmailAddress, Mailbox } from "@/jmap"
 import { HtmlMail } from "@/MailBody"
 import { clock, fileSize, labelsOf, rowTime } from "@/mail/model"
-import { ReplyBox, type Outgoing, type ReplyMode } from "@/mail/ReplyBox"
+import type { Outgoing, ReplyMode } from "@/mail/ReplyBox"
 import { SnoozeMenu } from "@/mail/SnoozeMenu"
 import type { Contact } from "@/RecipientInput"
 import type { Uploaded } from "@/Compose"
+import { previewable } from "@/mail/viewer/kinds"
+import { useClient } from "@/mail/editor/client"
+import { fetchBlob } from "@/mail/viewer/blob"
+import { thumbnail } from "@/mail/viewer/thumbs"
+
+// The viewer and its libraries (pdf.js, mammoth, SheetJS) load only when a file is opened.
+// The reply editor (Tiptap) loads when a reply is opened.
+const ReplyBox = lazy(() => import("@/mail/ReplyBox").then((m) => ({ default: m.ReplyBox })))
+const AttachmentViewer = lazy(() => import("@/mail/viewer/AttachmentViewer"))
 import { displayName, folderLabel, fullTime } from "@/util"
 
 function bodyOf(e: Email): { html?: string; text?: string } {
@@ -62,30 +71,34 @@ function fileIcon(a: Attachment) {
   return FileText
 }
 
-function AttachmentChip({ a, onDownload, thumb }: { a: Attachment; onDownload: (a: Attachment) => Promise<void>; thumb: (a: Attachment) => Promise<string> }) {
+function AttachmentChip({ a, onDownload, onOpen }: { a: Attachment; onDownload: (a: Attachment) => Promise<void>; onOpen: () => void }) {
+  const client = useClient()
   const [busy, setBusy] = useState(false)
   const [src, setSrc] = useState<string | null>(null)
-  const isImg = (a.type ?? "").startsWith("image/") && (a.size ?? 0) < 4_000_000
+  const canView = previewable(a)
   useEffect(() => {
-    if (!isImg) return
-    let url = ""
+    if (!client) return
     let live = true
-    thumb(a).then((u) => { url = u; if (live) setSrc(u) }).catch(() => undefined)
-    return () => { live = false; if (url) URL.revokeObjectURL(url) }
-  }, [a.blobId]) // eslint-disable-line react-hooks/exhaustive-deps
+    void thumbnail(a, client).then((u) => { if (live && u) setSrc(u) })
+    return () => { live = false }
+  }, [a.blobId, client]) // eslint-disable-line react-hooks/exhaustive-deps
   const Icon = fileIcon(a)
   const ext = (a.name?.split(".").pop() ?? "").slice(0, 4).toUpperCase()
   return (
-    <li className="group/att relative flex h-14 min-w-0 items-center gap-3 rounded-md border bg-card ps-2 pe-2">
-      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-panel">
-        {src ? <img src={src} alt="" className="size-full object-cover" /> : (
-          <span className="flex flex-col items-center gap-0.5"><Icon className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{ext && <span className="font-mono text-[8px] leading-none font-semibold text-muted-foreground">{ext}</span>}</span>
-        )}
-      </span>
-      <span className="grid min-w-0 flex-1 leading-tight">
-        <span className="truncate text-[13px] font-medium text-foreground">{a.name || "Untitled"}</span>
-        <span className="font-mono text-xs text-muted-foreground">{fileSize(a.size)}</span>
-      </span>
+    <li className="group/att relative flex h-14 min-w-0 items-center gap-3 rounded-md border bg-card ps-2 pe-2 hover:bg-panel">
+      <button type="button" onClick={() => (canView ? onOpen() : (setBusy(true), void onDownload(a).finally(() => setBusy(false))))}
+        aria-label={canView ? `Preview ${a.name ?? "attachment"}` : `Download ${a.name ?? "attachment"}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded text-start outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded bg-panel">
+          {src ? <img src={src} alt="" className="size-full object-cover object-top" /> : (
+            <span className="flex flex-col items-center gap-0.5"><Icon className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{ext && <span className="font-mono text-[8px] leading-none font-semibold text-muted-foreground">{ext}</span>}</span>
+          )}
+        </span>
+        <span className="grid min-w-0 flex-1 leading-tight">
+          <span className="truncate text-[13px] font-medium text-foreground">{a.name || "Untitled"}</span>
+          <span className="font-mono text-xs text-muted-foreground">{fileSize(a.size)}</span>
+        </span>
+      </button>
       <IconBtn label={`Download ${a.name ?? "attachment"}`} disabled={busy} onClick={() => { setBusy(true); void onDownload(a).finally(() => setBusy(false)) }}
         className="opacity-0 group-hover/att:opacity-100 focus-visible:opacity-100">
         {busy ? <Loader2 className="animate-spin" /> : <Download />}
@@ -94,14 +107,35 @@ function AttachmentChip({ a, onDownload, thumb }: { a: Attachment; onDownload: (
   )
 }
 
-function Message({ email, me, expanded, onToggle, onDownload, thumb, onReply, onReplyAll, onForward, onOriginal }: {
+/** Inline images (cid:) in HTML mail: fetched from the attachment blobs and swapped in as data URLs. */
+function useCidImages(email: Email, html: string | undefined): string | undefined {
+  const client = useClient()
+  const [map, setMap] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!client || !html || !/cid:/i.test(html)) return
+    const parts = (email.attachments ?? []).filter((a) => a.cid && (a.size ?? 0) < 6_000_000 && (a.type ?? "").startsWith("image/"))
+    let live = true
+    void Promise.all(parts.map(async (a) => {
+      const blob = await fetchBlob(client, a)
+      const data = await new Promise<string>((res) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.readAsDataURL(blob) })
+      return [a.cid!.replace(/^<|>$/g, ""), data] as const
+    })).then((pairs) => { if (live) setMap(Object.fromEntries(pairs)) }).catch(() => undefined)
+    return () => { live = false }
+  }, [email.id, html, client]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!html || !Object.keys(map).length) return html
+  return html.replace(/cid:([^"'\s)>]+)/gi, (m, id: string) => map[decodeURIComponent(id)] ?? m)
+}
+
+function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply, onReplyAll, onForward, onOriginal }: {
   email: Email; me: string; expanded: boolean; onToggle: () => void
-  onDownload: (a: Attachment) => Promise<void>; thumb: (a: Attachment) => Promise<string>
+  onDownload: (a: Attachment) => Promise<void>; onPreview: (files: Attachment[], i: number) => void
   onReply: () => void; onReplyAll: () => void; onForward: () => void; onOriginal: () => void
 }) {
   const name = displayName(email.from)
   const addr = email.from?.[0]?.email ?? ""
-  const body = useMemo(() => (expanded ? bodyOf(email) : {}), [email, expanded])
+  const body0 = useMemo(() => (expanded ? bodyOf(email) : {}), [email, expanded])
+  const cidHtml = useCidImages(email, body0.html)
+  const body = useMemo(() => (cidHtml !== undefined ? { ...body0, html: cidHtml } : body0), [body0, cidHtml])
   const text = useMemo(() => (body.text !== undefined ? splitQuote(body.text) : null), [body.text])
   const html = useMemo(() => (body.html ? splitHtmlQuote(body.html) : null), [body.html])
   const [showQuote, setShowQuote] = useState(false)
@@ -175,7 +209,7 @@ function Message({ email, me, expanded, onToggle, onDownload, thumb, onReply, on
         )}
         {files.length > 0 && (
           <ul className="mail-files mt-5 grid grid-cols-2 gap-2 xl:grid-cols-3" aria-label={`${files.length} attachment${files.length > 1 ? "s" : ""}`}>
-            {files.map((a) => <AttachmentChip key={a.blobId + (a.partId ?? "")} a={a} onDownload={onDownload} thumb={thumb} />)}
+            {files.map((a) => <AttachmentChip key={a.blobId + (a.partId ?? "")} a={a} onDownload={onDownload} onOpen={() => onPreview(files.filter(previewable), files.filter(previewable).indexOf(a))} />)}
           </ul>
         )}
       </div>
@@ -230,6 +264,7 @@ export function MailDisplay(p: Props) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [unfold, setUnfold] = useState(false)
   const [composer, setComposer] = useState<ReplyMode | null>(null)
+  const [viewer, setViewer] = useState<{ files: Attachment[]; index: number } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const msgs = p.messages
   const last = msgs?.[msgs.length - 1]
@@ -382,7 +417,7 @@ export function MailDisplay(p: Props) {
                 )
               }
               return (
-                <Message key={m.id} email={m} me={p.me} expanded={open.has(m.id)} onDownload={p.onDownload} thumb={p.thumb}
+                <Message key={m.id} email={m} me={p.me} expanded={open.has(m.id)} onDownload={p.onDownload} onPreview={(files, i) => setViewer({ files, index: i })}
                   onToggle={() => setOpen((s) => { const n = new Set(s); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })}
                   onReply={() => setComposer("reply")} onReplyAll={() => setComposer("all")} onForward={() => setComposer("forward")} onOriginal={() => p.onOriginal(m)} />
               )
@@ -392,8 +427,8 @@ export function MailDisplay(p: Props) {
       </div>
       <div className="mx-auto flex max-h-[55%] w-full max-w-[848px] shrink-0 flex-col px-8 pt-2 pb-4">
                       {composer ? (
-              <ReplyBox latest={last} mode={composer} me={p.me} sig={p.sig} contacts={p.contacts} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive}
-                onMode={setComposer} onSend={p.onSend} onUpload={p.onUpload} onClose={() => setComposer(null)} onPopOut={p.onPopOut} />
+              <Suspense fallback={<div className="flex h-40 items-center justify-center rounded-lg border text-[13px] text-muted-foreground">Opening reply…</div>}><ReplyBox latest={last} mode={composer} me={p.me} sig={p.sig} contacts={p.contacts} canSchedule={p.canSchedule} maxDelay={p.maxDelay} canArchive={p.canArchive}
+                onMode={setComposer} onSend={p.onSend} onUpload={p.onUpload} onClose={() => setComposer(null)} onPopOut={p.onPopOut} /></Suspense>
             ) : (
               <div className="flex h-11 items-center gap-1 rounded-lg border px-1.5">
                 <button type="button" onClick={() => setComposer("reply")} className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-ink-2 hover:bg-panel hover:text-foreground"><Reply className="size-4 stroke-[1.5]" aria-hidden="true" />Reply</button>
@@ -403,6 +438,12 @@ export function MailDisplay(p: Props) {
               </div>
             )}
           </div>
+      {viewer && (
+        <Suspense fallback={null}>
+          <AttachmentViewer files={viewer.files} index={viewer.index} onIndex={(index) => setViewer({ ...viewer, index })} onClose={() => setViewer(null)}
+            onDownload={p.onDownload} onOpenFiles={() => { window.location.hash = "/files" }} />
+        </Suspense>
+      )}
     </div>
   )
 }
