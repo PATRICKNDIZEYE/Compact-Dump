@@ -11,14 +11,15 @@ import { AppearancePage, ProfilePage } from '@/settings/Account';
 import { AutoReplyPage, ForwardingPage, MailPrefsPage, SignaturesPage } from '@/settings/Mail';
 import { NotificationsPage, ShortcutsPage } from '@/settings/Notifications';
 import { AppPasswordsPage, SecurityPage, SessionsPage } from '@/settings/Security';
+import { SelfImportPage } from '@/admin/import/SelfImport';
 import { dirtyForms, type SettingsCtx } from '@/settings/ui';
 import type { Identity, JmapClient } from './jmap';
 import { useFocusTrap } from './useFocusTrap';
 
-export type SettingsSection = 'profile' | 'appearance' | 'mail' | 'signatures' | 'auto-reply' | 'forwarding' | 'notifications' | 'shortcuts' | 'security' | 'sessions' | 'app-passwords';
+export type SettingsSection = 'profile' | 'appearance' | 'mail' | 'signatures' | 'auto-reply' | 'forwarding' | 'notifications' | 'shortcuts' | 'security' | 'sessions' | 'app-passwords' | 'import';
 
 const NAV: { group: string; items: [SettingsSection, string, string][] }[] = [
-  { group: 'Account', items: [['profile', 'Profile', 'name display language time zone photo'], ['appearance', 'Appearance', 'theme dark light layout time format week start density calendar']] },
+  { group: 'Account', items: [['profile', 'Profile', 'name display language time zone photo'], ['appearance', 'Appearance', 'theme dark light layout time format week start density calendar'], ['import', 'Import mail and contacts', 'import migrate gmail outlook imap vcard ics calendar contacts']] },
   { group: 'Mail', items: [['mail', 'Mail', 'reminder remind no reply split inbox tabs'], ['signatures', 'Signatures', 'signature'], ['auto-reply', 'Auto-reply', 'out of office vacation away'], ['forwarding', 'Forwarding and rules', 'forward filters rules redirect']] },
   { group: 'Workspace', items: [['notifications', 'Notifications', 'desktop bell alerts'], ['shortcuts', 'Keyboard shortcuts', 'keys']] },
   { group: 'Security', items: [['security', 'Password and two-step', 'password 2fa two-factor totp authenticator recovery codes'], ['sessions', 'Sessions and activity', 'devices sign out sign-in history login'], ['app-passwords', 'App passwords', 'imap smtp thunderbird outlook apple mail']] },
@@ -75,6 +76,7 @@ export function Settings(p: Props) {
       case 'auto-reply': return <AutoReplyPage client={p.client} ctx={ctx} />;
       case 'forwarding': return <ForwardingPage client={p.client} ctx={ctx} onOpenRules={p.onOpenRules && leaveTo(p.onOpenRules)} />;
       case 'notifications': return <NotificationsPage ctx={ctx} />;
+      case 'import': return <SelfImportPage ctx={ctx} />;
       case 'shortcuts': return <ShortcutsPage />;
       case 'security': return <SecurityPage ctx={ctx} />;
       case 'sessions': return <SessionsPage ctx={ctx} />;

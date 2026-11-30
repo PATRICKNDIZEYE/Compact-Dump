@@ -240,7 +240,10 @@ function AddPersonSheet({ nav, onClose, onCreated }: { nav: AdminNav; onClose: (
   const [deflt, setDeflt] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [domainList, setDomainList] = useState<string[]>([nav.domain])
+  const [dom, setDom] = useState(nav.domain)
   useEffect(() => { admin.storage().then((s) => setDeflt(s.defaultQuotaBytes)).catch(() => undefined) }, [])
+  useEffect(() => { admin.me().then((m) => { if (m.domains?.length) setDomainList(m.domains) }).catch(() => undefined) }, [])
   const suggested = [first, last].filter(Boolean).join(".").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9._-]/g, "")
   const addr = touched ? local : suggested
   const valid = LOCAL_PART.test(addr)
@@ -250,7 +253,7 @@ function AddPersonSheet({ nav, onClose, onCreated }: { nav: AdminNav; onClose: (
     if (!valid) { setError("Use letters, numbers, dots, dashes or underscores."); return }
     setBusy(true); setError(null)
     try {
-      const r = await admin.create(addr, name)
+      const r = await admin.create(addr, name, dom === nav.domain ? undefined : dom)
       if (quota !== "default") await admin.update(r.user.id, { quotaBytes: Number(quota) }).catch(() => undefined)
       onCreated(r.user.email, r.tempPassword)
     } catch (x) { setError(errText(x)); setBusy(false) }
@@ -261,7 +264,7 @@ function AddPersonSheet({ nav, onClose, onCreated }: { nav: AdminNav; onClose: (
         <form onSubmit={submit} className="flex h-full flex-col">
           <SheetHeader className="border-b px-5 py-4">
             <SheetTitle>Add a person</SheetTitle>
-            <SheetDescription>They get a mailbox, calendar, contacts and files on {nav.domain}, and a temporary password.</SheetDescription>
+            <SheetDescription>They get a mailbox, calendar, contacts and files on {dom}, and a temporary password.</SheetDescription>
           </SheetHeader>
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-5">
             <div className="grid grid-cols-2 gap-3">
@@ -272,9 +275,18 @@ function AddPersonSheet({ nav, onClose, onCreated }: { nav: AdminNav; onClose: (
               <FieldLabel htmlFor="a-local">Email address</FieldLabel>
               <InputGroup>
                 <InputGroupInput id="a-local" value={addr} onChange={(e) => { setTouched(true); setLocal(e.target.value.toLowerCase().replace(/\s/g, "")) }} spellCheck={false} autoComplete="off" aria-invalid={addr && !valid ? true : undefined} />
-                <InputGroupAddon align="inline-end"><InputGroupText>@{nav.domain}</InputGroupText></InputGroupAddon>
+                <InputGroupAddon align="inline-end"><InputGroupText>@{dom}</InputGroupText></InputGroupAddon>
               </InputGroup>
             </Field>
+            {domainList.length > 1 && (
+              <Field>
+                <FieldLabel htmlFor="a-domain">Domain</FieldLabel>
+                <Select value={dom} onValueChange={setDom}>
+                  <SelectTrigger id="a-domain" className="w-full" data-person-domain><SelectValue /></SelectTrigger>
+                  <SelectContent>{domainList.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+            )}
             <Field>
               <FieldLabel htmlFor="a-quota">Storage limit</FieldLabel>
               <Select value={quota} onValueChange={setQuota}>

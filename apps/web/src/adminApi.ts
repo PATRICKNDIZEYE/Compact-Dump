@@ -21,7 +21,7 @@ export interface MailStats {
   error?: string;
 }
 export interface Overview {
-  domain: string;
+  domain: string; domains?: number;
   users: { total: number; active: number; suspended: number; admins: number; twoFactor: number };
   storage: { usedBytes: number; quotaBytes: number; unlimited: number };
   groups: number; sharedInboxes: number; mail: MailStats;
@@ -107,11 +107,11 @@ const qs = (o: Record<string, string | number | undefined>) => {
 };
 
 export const admin = {
-  me: () => req<{ isAdmin: boolean; domain: string }>('GET', '/me'),
+  me: () => req<{ isAdmin: boolean; domain: string; domains?: string[] }>('GET', '/me'),
   overview: (refresh = false) => req<Overview>('GET', `/overview${refresh ? '?refresh=1' : ''}`),
   users: () => req<AdminUser[]>('GET', '/users'),
   user: (uid: string) => req<UserDetail>('GET', `/users/${id(uid)}`),
-  create: (localPart: string, name: string) => req<{ user: AdminUser; tempPassword: string }>('POST', '/users', { localPart, name }),
+  create: (localPart: string, name: string, domain?: string) => req<{ user: AdminUser; tempPassword: string }>('POST', '/users', { localPart, name, ...(domain ? { domain } : {}) }),
   update: (uid: string, patch: { name?: string; quotaBytes?: number | null }) => req<AdminUser>('PATCH', `/users/${id(uid)}`, patch),
   aliases: (uid: string, aliases: string[]) => req<AdminUser>('PUT', `/users/${id(uid)}/aliases`, { aliases }),
   reset: (uid: string) => req<{ tempPassword: string }>('POST', `/users/${id(uid)}/reset-password`, {}),

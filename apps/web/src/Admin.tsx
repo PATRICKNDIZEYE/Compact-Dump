@@ -1,7 +1,7 @@
 // Admin console (Phase 5, spec research_v2/admin/SPEC.md): 232px left nav + full-width content.
 // Sub-routes live in the hash: #/admin/<section>[/<id>].
 import {
-  Activity, ArrowLeft, BarChart3, Building2, CreditCard, Globe, Inbox, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldCheck, Users, UsersRound, type LucideIcon,
+  Activity, ArrowLeft, BarChart3, Building2, CreditCard, Download, Globe, Inbox, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldCheck, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -13,13 +13,14 @@ import { UserPage } from '@/admin/UserDetail';
 import { GroupsPage } from '@/admin/Groups';
 import { SharedInboxesPage } from '@/admin/SharedInboxes';
 import { DomainsPage } from '@/admin/Domains';
+import { ImportPage } from '@/admin/import/ImportPage';
 import { SecurityPage } from '@/admin/Security';
 import { AuditPage } from '@/admin/Audit';
 import { ReportsPage } from '@/admin/Reports';
 import { BillingPage } from '@/admin/Billing';
 import { SystemPage } from '@/admin/System';
 
-export type AdminSection = 'overview' | 'people' | 'groups' | 'shared' | 'domains' | 'security' | 'audit' | 'reports' | 'billing' | 'system';
+export type AdminSection = 'overview' | 'people' | 'groups' | 'shared' | 'domains' | 'import' | 'security' | 'audit' | 'reports' | 'billing' | 'system';
 
 const NAV: { group?: string; items: { id: AdminSection; label: string; icon: LucideIcon }[] }[] = [
   { items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }] },
@@ -30,6 +31,7 @@ const NAV: { group?: string; items: { id: AdminSection; label: string; icon: Luc
   ] },
   { group: 'Setup', items: [
     { id: 'domains', label: 'Domains', icon: Globe },
+    { id: 'import', label: 'Import', icon: Download },
     { id: 'security', label: 'Security', icon: ShieldCheck },
   ] },
   { group: 'Insights', items: [
@@ -79,7 +81,8 @@ export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
       case 'people': return route.id ? <UserPage key={route.id} nav={nav} id={route.id} /> : <PeoplePage nav={nav} />;
       case 'groups': return <GroupsPage nav={nav} openId={route.id} />;
       case 'shared': return <SharedInboxesPage nav={nav} />;
-      case 'domains': return <DomainsPage nav={nav} />;
+      case 'domains': return <DomainsPage nav={nav} openId={route.id} />;
+      case 'import': return <ImportPage nav={nav} />;
       case 'security': return <SecurityPage nav={nav} />;
       case 'audit': return <AuditPage nav={nav} />;
       case 'reports': return <ReportsPage nav={nav} />;

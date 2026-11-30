@@ -18,6 +18,7 @@ export const FIRST_RUN_PREF = "admin.firstrun.hidden"
 export function firstRunSteps(d: Overview, go: AdminNav["go"]): { id: string; icon: LucideIcon; title: string; help: string; done: boolean; action: string; go: () => void }[] {
   return [
     { id: "dns", icon: Globe, title: "Verify your domain’s DNS", help: "Publish the MX, SPF, DKIM and DMARC records so mail is delivered and trusted.", done: d.dns.total > 0 && d.dns.ok === d.dns.total, action: "Open DNS setup", go: () => go("domains") },
+    { id: "domain", icon: Globe, title: "Bring your own domain", help: "Use addresses like name@yourcompany.com. We guide the DNS records and check them for you.", done: (d.domains ?? 1) > 1, action: "Add a domain", go: () => go("domains", "new") },
     { id: "people", icon: UserPlus, title: "Add your people", help: "Everyone gets a mailbox, calendar, contacts and files.", done: d.users.total > 1, action: "Add people", go: () => go("people") },
     { id: "2fa", icon: ShieldAlert, title: "Set a two-step sign-in policy", help: "Ask admins, or everyone, for a second step when signing in.", done: d.twoFactorPolicy !== "off", action: "Choose a policy", go: () => go("security") },
     { id: "shared", icon: Inbox, title: "Create a shared inbox", help: "One address like support@ that a team reads and answers together.", done: d.sharedInboxes > 0, action: "Create one", go: () => go("shared") },
