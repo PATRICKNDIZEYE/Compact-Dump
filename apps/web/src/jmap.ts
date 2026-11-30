@@ -756,6 +756,36 @@ export class JmapClient {
     return getResponse<{ list: Email[] }>(r, 'g').list;
   }
 
+  /**
+   * Everything the person panel needs about one correspondent, in a single request:
+   * latest 4 conversations (from/to/cc them, newest first) with the total, the first message
+   * ever exchanged, the latest message they sent (for their Date-header offset), and recent attachments.
+   */
+  async personMail(email: string): Promise<{ recent: Email[]; total: number; first?: string; last?: string; lastFrom?: Email; files: Email[] }> {
+    const who: Json = { operator: 'OR', conditions: [{ from: email }, { to: email }, { cc: email }] };
+    const a = this.accountId;
+    const desc = [{ property: 'receivedAt', isAscending: false }];
+    const r = await this.call([
+      ['Email/query', { accountId: a, filter: who, sort: desc, collapseThreads: true, calculateTotal: true, limit: 4 }, 'rq'],
+      ['Email/get', { accountId: a, '#ids': { resultOf: 'rq', name: 'Email/query', path: '/ids' }, properties: LIST_PROPS }, 'rg'],
+      ['Email/query', { accountId: a, filter: who, sort: [{ property: 'receivedAt', isAscending: true }], limit: 1 }, 'fq'],
+      ['Email/get', { accountId: a, '#ids': { resultOf: 'fq', name: 'Email/query', path: '/ids' }, properties: ['receivedAt'] }, 'fg'],
+      ['Email/query', { accountId: a, filter: { from: email }, sort: desc, limit: 1 }, 'sq'],
+      ['Email/get', { accountId: a, '#ids': { resultOf: 'sq', name: 'Email/query', path: '/ids' }, properties: ['sentAt', 'receivedAt'] }, 'sg'],
+      ['Email/query', { accountId: a, filter: { operator: 'AND', conditions: [who, { hasAttachment: true }] }, sort: desc, limit: 6 }, 'aq'],
+      ['Email/get', { accountId: a, '#ids': { resultOf: 'aq', name: 'Email/query', path: '/ids' }, properties: ['from', 'receivedAt', 'attachments', 'subject', 'threadId'] }, 'ag'],
+    ]);
+    const recent = getResponse<{ list: Email[] }>(r, 'rg').list.sort((x, y) => y.receivedAt.localeCompare(x.receivedAt));
+    return {
+      recent,
+      total: getResponse<{ total?: number }>(r, 'rq').total ?? recent.length,
+      first: getResponse<{ list: Email[] }>(r, 'fg').list[0]?.receivedAt,
+      last: recent[0]?.receivedAt,
+      lastFrom: getResponse<{ list: Email[] }>(r, 'sg').list[0],
+      files: getResponse<{ list: Email[] }>(r, 'ag').list,
+    };
+  }
+
   /** Events in a window with participants, for "upcoming meetings with this person". */
   async eventsWithPeople(after: string, before: string): Promise<(CalEvent & { participants?: Record<string, { email?: string; name?: string; sendTo?: Record<string, string> }> })[]> {
     const r = await this.call([

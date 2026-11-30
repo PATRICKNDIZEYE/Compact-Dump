@@ -63,18 +63,26 @@ export const IconBtn = forwardRef<HTMLButtonElement, IconBtnProps>(function Icon
   )
 })
 
-/** Initials avatar on a muted tint of the person's colour (spec §7.4). */
+/** The person's colour: their email (or name) hashed onto the 8 label-dot colours. */
+// People skip the neutral grey swatch so every avatar carries a hue.
+const PEOPLE = LABEL_PALETTE.filter((c) => c !== "#5E5E5E")
+export const personColor = (key: string) => PEOPLE[hashIndex(key.trim().toLowerCase(), PEOPLE.length)]!
+
+/**
+ * Initials avatar (spec §7.4): the person's colour as a ~24 % tint behind initials in that colour at
+ * full strength. Dark mode uses a deeper tint with the colour lifted toward white so it stays legible.
+ */
 export function PersonAvatar({ name, email, size = 24, className }: { name: string; email?: string; size?: number; className?: string }) {
-  const c = LABEL_PALETTE[hashIndex(email || name, LABEL_PALETTE.length)]!
-  const style = { "--c": c, width: size, height: size, fontSize: size <= 16 ? 8 : size <= 24 ? 10 : size <= 32 ? 12 : 16 } as CSSProperties
+  const c = personColor(email || name)
+  const style = { "--c": c, width: size, height: size, fontSize: size <= 16 ? 8 : size <= 24 ? 10 : size <= 32 ? 12 : Math.round(size * 0.36) } as CSSProperties
   return (
     <span
       aria-hidden="true"
       style={style}
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full font-semibold tracking-[0.02em] select-none",
-        "bg-[color-mix(in_oklab,var(--c)_16%,var(--background))] text-[color-mix(in_oklab,var(--c)_72%,black)]",
-        "dark:bg-[color-mix(in_oklab,var(--c)_30%,var(--background))] dark:text-[color-mix(in_oklab,var(--c)_35%,white)]",
+        "bg-[color-mix(in_srgb,var(--c)_24%,var(--background))] text-(--c)",
+        "dark:bg-[color-mix(in_srgb,var(--c)_48%,var(--background))] dark:text-[color-mix(in_srgb,var(--c)_30%,white)]",
         className,
       )}
     >

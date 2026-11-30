@@ -537,7 +537,11 @@ export function MailApp(p: MailAppProps) {
   const curBox = loc?.kind === "box" ? boxes.find((b) => b.id === loc.id) : undefined
   const title = !loc ? "Mail" : loc.kind === "box" ? (curBox ? folderLabel(curBox) : "Mail") : loc.kind === "view" ? VIEW_LABEL[loc.id] : loc.kind === "saved" ? loc.name : "Search"
   const boxT = curBox as (Mailbox & { totalThreads?: number; unreadThreads?: number }) | undefined
-  const meta = boxT ? `${(boxT.totalThreads ?? boxT.totalEmails).toLocaleString()} · ${(boxT.unreadThreads ?? boxT.unreadEmails).toLocaleString()} unread` : `${total.toLocaleString()}`
+  // The header shows what needs attention ("27 unread"); the total is in the tooltip, so nothing truncates.
+  const unreadN = boxT ? boxT.unreadThreads ?? boxT.unreadEmails : 0
+  const totalN = boxT ? boxT.totalThreads ?? boxT.totalEmails : total
+  const meta = boxT && unreadN ? `${unreadN.toLocaleString()} unread` : `${totalN.toLocaleString()}`
+  const metaHint = `${totalN.toLocaleString()} conversation${totalN === 1 ? "" : "s"}${boxT ? ` · ${unreadN.toLocaleString()} unread` : ""}`
   const sentLike = curBox?.role === "sent" || curBox?.role === "drafts" || (loc?.kind === "view" && loc.id === "scheduled")
   const canArchive = !(curBox?.role === "archive")
   const splitTabs = splitsOn ? [...activeSplits(splitP), OTHER_SPLIT].map((s) => ({ id: s.id, name: s.name, count: counts[s.id] ?? 0 })).filter((s) => s.count > 0 || s.id === activeSplit || s.id === "other") : null
@@ -602,7 +606,7 @@ export function MailApp(p: MailAppProps) {
 
   const listEl = (
     <MailList
-      title={title} meta={meta} emails={emails} total={total} error={error} retryIn={retryIn} loadingMore={loadingMore} refreshing={refreshing}
+      title={title} meta={meta} metaHint={metaHint} emails={emails} total={total} error={error} retryIn={retryIn} loadingMore={loadingMore} refreshing={refreshing}
       labels={labels} folders={folders} mode={mode} splits={splitTabs} split={activeSplit ?? ""}
       openId={openId} cursorId={mode === "full" || selected.size ? cursorId : null} selected={selected} sort={sort} filters={filters}
       sentLike={sentLike} quiet={activeSplit === "newsletters"} snoozes={loc?.kind === "view" && loc.id === "snoozed" ? snoozes : {}}

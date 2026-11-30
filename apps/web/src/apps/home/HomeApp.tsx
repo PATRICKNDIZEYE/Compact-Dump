@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react"
 import { ArrowRight, CalendarDays, CalendarPlus, FileText, FolderClosed, Inbox, Menu, PenSquare, Upload, UserPlus, Users } from "lucide-react"
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { PersonAvatar } from "@/frame/bits"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { durationMinutes, zonedToUtc } from "@/calendarTime"
 import { authHeaders, roleId, type CalEvent, type Email, type JmapClient } from "@/jmap"
-import { displayName, initials, shortTime } from "@/util"
+import { displayName, shortTime } from "@/util"
 import type { AppId } from "@/workspace/AppRail"
 import type { Action } from "@/workspace/CommandPalette"
 
@@ -163,7 +163,7 @@ export function HomeApp({ client, name, email, showMenu, onMenu, onApp, onAction
                       {data.attention.map((m) => (
                         <li key={m.id}>
                           <button onClick={() => onOpenMail(m.id)} className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-start hover:bg-accent">
-                            <Avatar className="size-8"><AvatarFallback className="text-xs">{initials(displayName(m.from))}</AvatarFallback></Avatar>
+                            <PersonAvatar name={displayName(m.from)} email={m.from?.[0]?.email} size={32} />
                             <span className="grid min-w-0 flex-1">
                               <span className="flex items-center gap-2">
                                 <span className="truncate text-sm font-medium">{displayName(m.from)}</span>

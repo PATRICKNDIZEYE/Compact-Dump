@@ -5,7 +5,7 @@ import {
   AlarmClock, Archive, Check, ChevronDown, ChevronRight, Columns2, FolderInput, ListFilter, Mail, MailOpen, Menu,
   MoreHorizontal, Plus, Rows3, RotateCw, Tag, Trash2, TriangleAlert, Users, X, type LucideIcon,
 } from "lucide-react"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -30,6 +30,7 @@ export interface SplitTab { id: string; name: string; count: number }
 interface Props {
   title: string
   meta: string
+  metaHint: string
   emails: Email[] | null
   total: number
   error: string | null
@@ -169,7 +170,9 @@ export function MailList(p: Props) {
     <div className="mail-list-head flex h-11 shrink-0 items-center gap-2 border-b bg-background ps-4 pe-2">
       {p.showMenu && <IconBtn label="Open folders" onClick={p.onMenu} className="-ms-2"><Menu /></IconBtn>}
       <h1 className="max-w-[60%] shrink-0 truncate text-[15px] leading-5 font-semibold text-foreground">{p.title}</h1>
-      <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{p.meta}</span>
+      <Hint label={p.metaHint}>
+        <span tabIndex={0} aria-label={p.metaHint} className="shrink-0 rounded font-mono text-xs whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">{p.meta}</span>
+      </Hint>
       <div className="ms-auto flex shrink-0 items-center gap-0.5">
         <FilterMenu filters={p.filters} onFilters={p.onFilters} />
         <DropdownMenu>
@@ -198,29 +201,7 @@ export function MailList(p: Props) {
   return (
     <div className="relative flex h-full min-w-0 flex-col bg-background" aria-label={p.title}>
       {head}
-      {p.search ? <SearchChips {...p} /> : p.splits && (
-        <div className="flex h-9 shrink-0 items-stretch overflow-x-auto border-b bg-background px-2 [scrollbar-width:none]">
-          <div className="flex items-stretch" role="tablist" aria-label="Split inbox">
-          {p.splits.map((s) => {
-            const on = s.id === p.split
-            return (
-              <button key={s.id} type="button" role="tab" aria-selected={on} onClick={() => p.onSplit(s.id)}
-                className={cn("relative flex shrink-0 items-center gap-1.5 px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                  on ? "font-semibold text-foreground" : "font-medium text-ink-2 hover:text-foreground")}>
-                {s.name}
-                <span className={cn("font-mono text-xs font-normal tabular-nums", on ? "text-brand" : "text-muted-foreground")}>{s.count}</span>
-                {on && <span className="absolute inset-x-2 -bottom-px h-0.5 bg-brand" aria-hidden="true" />}
-              </button>
-            )
-          })}
-          </div>
-          <Hint label="Split inbox settings">
-            <button type="button" aria-label="Split inbox settings" onClick={p.onSplitSettings} className="my-auto ms-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-              <Plus className="size-3.5" aria-hidden="true" />
-            </button>
-          </Hint>
-        </div>
-      )}
+      {p.search ? <SearchChips {...p} /> : p.splits && <SplitTabs tabs={p.splits} active={p.split} onSplit={p.onSplit} onSettings={p.onSplitSettings} />}
       {p.retryIn !== null && (
         <div role="status" className="flex h-8 shrink-0 items-center gap-2 border-b bg-panel px-4 text-xs text-ink-2">
           <TriangleAlert className="size-3.5 stroke-[1.5] text-[#9A6700] dark:text-[#E3B341]" aria-hidden="true" />
@@ -526,4 +507,76 @@ function FileResults(p: Props) {
 
 function Hl({ text, q }: { text: string; q: string }) {
   return <>{highlight(text, q).map((x, i) => (x.hit ? <mark key={i} className="rounded-[2px] bg-highlight font-semibold text-inherit">{x.t}</mark> : x.t))}</>
+}
+
+/**
+ * Split tabs (spec §7.2). Only whole tabs are shown: whatever doesn't fit moves into "More ▾",
+ * and the active tab always stays visible. Widths come from an invisible measuring row.
+ */
+function SplitTabs({ tabs, active, onSplit, onSettings }: { tabs: SplitTab[]; active: string; onSplit: (id: string) => void; onSettings: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const measure = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(tabs.length)
+  useLayoutEffect(() => {
+    const el = box.current, m = measure.current
+    if (!el || !m) return
+    const calc = () => {
+      const widths = [...m.children].map((c) => (c as HTMLElement).offsetWidth)
+      const room = el.clientWidth - 16 - 28 // side padding, settings "+"
+      const total = widths.reduce((a, b) => a + b, 0)
+      if (total <= room) { setFit(tabs.length); return }
+      const more = 72 // "More ▾" with its count
+      let used = 0, n = 0
+      for (const w of widths) { if (used + w > room - more) break; used += w; n++ }
+      setFit(Math.max(1, n))
+    }
+    calc()
+    const ro = new ResizeObserver(calc)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [tabs])
+  let shown = tabs.slice(0, fit)
+  if (!shown.some((t) => t.id === active)) {
+    const a = tabs.find((t) => t.id === active)
+    if (a) shown = [...shown.slice(0, Math.max(0, fit - 1)), a]
+  }
+  const hidden = tabs.filter((t) => !shown.includes(t))
+  const tab = (s: SplitTab, on: boolean, measuring = false) => (
+    <button key={s.id} type="button" role={measuring ? undefined : "tab"} aria-selected={measuring ? undefined : on} tabIndex={measuring ? -1 : undefined} onClick={() => onSplit(s.id)}
+      className={cn("relative flex shrink-0 items-center gap-1.5 px-2.5 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        on ? "font-semibold text-foreground" : "font-medium text-ink-2 hover:text-foreground")}>
+      {s.name}
+      <span className={cn("font-mono text-xs font-normal tabular-nums", on ? "text-brand" : "text-muted-foreground")}>{s.count}</span>
+      {on && <span className="absolute inset-x-2 -bottom-px h-0.5 bg-brand" aria-hidden="true" />}
+    </button>
+  )
+  return (
+    <div ref={box} className="relative flex h-9 shrink-0 items-stretch overflow-hidden border-b bg-background px-2">
+      <div ref={measure} className="pointer-events-none invisible absolute flex h-9 items-stretch" aria-hidden="true">{tabs.map((t) => tab(t, t.id === active, true))}</div>
+      <div className="flex min-w-0 items-stretch" role="tablist" aria-label="Split inbox">
+        {shown.map((t) => tab(t, t.id === active))}
+      </div>
+      {hidden.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="flex shrink-0 items-center gap-1 px-2.5 text-[13px] font-medium text-ink-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-expanded:text-foreground">
+              More<span className="font-mono text-xs font-normal text-muted-foreground">{hidden.reduce((a, t) => a + t.count, 0)}</span><ChevronDown className="size-3.5 stroke-[1.5]" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-52 rounded-lg">
+            {hidden.map((t) => (
+              <DropdownMenuItem key={t.id} className="h-8 text-[13px]" onSelect={() => onSplit(t.id)}>
+                {t.name}<span className="ms-auto font-mono text-xs text-muted-foreground">{t.count}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <Hint label="Split inbox settings">
+        <button type="button" aria-label="Split inbox settings" onClick={onSettings} className="my-auto ms-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-panel-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <Plus className="size-3.5" aria-hidden="true" />
+        </button>
+      </Hint>
+    </div>
+  )
 }

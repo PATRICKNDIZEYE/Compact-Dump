@@ -6,7 +6,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { PersonAvatar } from '@/frame/bits';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -19,7 +19,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { admin, LOCAL_PART, type AdminUser, type DnsRecord } from './adminApi';
-import { initials } from './util';
 
 type Tab = 'users' | 'domain';
 const mb = (n?: number) => (n === undefined ? '—' : n < 1024 * 1024 ? `${Math.max(0, Math.round(n / 1024))} KB` : n < 1024 ** 3 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`);
@@ -221,7 +220,7 @@ export function Admin({ me, domain, onBack, onOpenNav }: Props) {
                         <TableRow key={u.id}>
                           <TableCell>
                             <span className="flex items-center gap-2">
-                              <Avatar size="sm"><AvatarFallback>{initials(u.name || u.email)}</AvatarFallback></Avatar>
+                              <PersonAvatar name={u.name || u.email} email={u.email} size={24} />
                               <span className="min-w-0">
                                 <span className="font-medium">{u.name || '—'}</span>
                                 <span className="block truncate text-xs text-muted-foreground md:hidden">{u.email}</span>

@@ -238,7 +238,7 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
                       {c.name && <span className="truncate text-xs text-muted-foreground">{c.email}</span>}
                     </Cmdk.Item>
                   ))}
-                  {people.length > 4 && <SeeAll id="people" n={people.length} onSelect={() => submit()} />}
+                  {people.length > 4 && <SeeAll id="people" inset="avatar" n={people.length} onSelect={() => submit()} />}
                 </Group>
               )}
 
@@ -250,7 +250,7 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
                       <span className="w-full truncate text-xs text-muted-foreground">{displayName(m.from)} · <span className="font-mono">{rowTime(m.receivedAt)}</span></span>
                     </Cmdk.Item>
                   ))}
-                  {msgs.length >= 4 && <SeeAll id="msgs" onSelect={() => submit()} />}
+                  {msgs.length >= 4 && <SeeAll id="msgs" inset="none" onSelect={() => submit()} />}
                 </Group>
               )}
 
@@ -268,7 +268,7 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
                       </Cmdk.Item>
                     )
                   })}
-                  {allFiles.length > 4 && <SeeAll id="files" n={allFiles.length} onSelect={() => submit()} />}
+                  {allFiles.length > 4 && <SeeAll id="files" inset="icon" n={allFiles.length} onSelect={() => submit()} />}
                 </Group>
               )}
 
@@ -308,9 +308,10 @@ export const GlobalSearch = forwardRef<SearchHandle, Props>(function GlobalSearc
   )
 })
 
-function SeeAll({ id, n, onSelect }: { id: string; n?: number; onSelect: () => void }) {
+/** "See all" aligned with the text column of its group: after a 24px avatar, a 16px icon, or flush. */
+function SeeAll({ id, n, onSelect, inset }: { id: string; n?: number; onSelect: () => void; inset: "avatar" | "icon" | "none" }) {
   return (
-    <Cmdk.Item value={`see-all-${id}`} onSelect={onSelect} className={cn(itemCls, "h-8 ps-[38px] text-xs font-medium text-brand data-[selected=true]:bg-panel")}>
+    <Cmdk.Item value={`see-all-${id}`} onSelect={onSelect} className={cn(itemCls, "h-8 text-xs font-medium text-brand data-[selected=true]:bg-panel", inset === "avatar" ? "ps-[42px]" : inset === "icon" ? "ps-[34px]" : "ps-2")}>
       See all{n ? ` ${n}` : ""}
     </Cmdk.Item>
   )

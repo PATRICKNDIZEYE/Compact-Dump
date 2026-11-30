@@ -6,7 +6,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { PersonAvatar } from "@/frame/bits"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -18,7 +18,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { JmapClient } from "@/jmap"
-import { initials } from "@/util"
 import {
   createContact, deleteContact, listContacts, listDirectory, mergeContacts, updateContact,
   type Contact, type ContactInput,
@@ -221,7 +220,7 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify }: App
                             active && "bg-muted hover:bg-muted",
                           )}
                         >
-                          <Avatar><AvatarFallback className="text-xs font-medium">{initials(c.name)}</AvatarFallback></Avatar>
+                          <PersonAvatar name={c.name} email={c.emails[0]} size={32} />
                           <span className="grid min-w-0 flex-1 leading-tight">
                             <span className="truncate text-sm font-medium">{c.name}</span>
                             {subtitle(c) && <span className="truncate text-xs text-muted-foreground">{subtitle(c)}</span>}
@@ -367,7 +366,7 @@ function ContactDetail({ contact: c, onEmail, onCopied, onEdit, onDelete }: {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-8">
         <header className="flex flex-col gap-5">
           <div className="flex items-center gap-4">
-            <Avatar className="size-16"><AvatarFallback className="text-xl font-medium">{initials(c.name)}</AvatarFallback></Avatar>
+            <PersonAvatar name={c.name} email={c.emails[0]} size={64} />
             <div className="grid min-w-0 gap-1">
               <h2 className="contact-name truncate text-2xl font-semibold tracking-tight">{c.name}</h2>
               {role && <p className="contact-role truncate text-sm text-muted-foreground">{role}</p>}

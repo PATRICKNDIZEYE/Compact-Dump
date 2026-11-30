@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { Checkbox } from "@/components/ui/checkbox"
 import { IconBtn, LabelDot, PersonAvatar } from "@/frame/bits"
-import type { Attachment, Email, EmailAddress, JmapClient, Json, Mailbox } from "@/jmap"
+import type { Attachment, Email, EmailAddress, JmapClient, Mailbox } from "@/jmap"
 import { listContacts, createContact, type Contact } from "@/apps/contacts/api"
 import { activityStore, clock, domainOf, fileSize, labelsOf, notesStore, prefs, rowTime } from "@/mail/model"
 import { displayName } from "@/util"
@@ -79,38 +79,39 @@ export function ContextPanel(p: Props) {
   const [saved, setSaved] = useState(false)
   const email = p.person?.email ?? ""
 
+  const [loadError, setLoadError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    setData(null)
+    setData(null); setLoadError(false)
     if (!email) return
     setNote(notesStore.get(email))
     let live = true
     const c = p.client
-    const who: Json = { operator: "OR", conditions: [{ from: email }, { to: email }, { cc: email }] as Json[] }
     const now = new Date()
+    const iso = (d: Date) => d.toISOString().replace(/\.\d+Z$/, "Z")
+    // Mail facts come from one batched request, retried once; a failure shows an error, never a false "0".
+    const mail = () => c.personMail(email).catch(() => new Promise((r) => setTimeout(r, 600)).then(() => c.personMail(email)))
     Promise.all([
+      mail(),
       listContacts(c).catch(() => [] as Contact[]),
-      c.query(who, { limit: 4 }).catch(() => ({ emails: [] as Email[], total: 0 })),
-      c.query(who, { limit: 1, ascending: true, collapse: false }).catch(() => ({ emails: [] as Email[], total: 0 })),
-      c.query({ operator: "AND", conditions: [who, { hasAttachment: true }] }, { limit: 6, collapse: false, props: ["from", "receivedAt", "attachments", "subject", "threadId"] }).catch(() => ({ emails: [] as Email[], total: 0 })),
-      c.eventsWithPeople(now.toISOString().replace(/\.\d+Z$/, "Z"), new Date(now.getTime() + 60 * 86400000).toISOString().replace(/\.\d+Z$/, "Z")).catch(() => []),
-      c.query({ from: email }, { limit: 1, collapse: false, props: ["sentAt", "receivedAt"] }).catch(() => ({ emails: [] as Email[], total: 0 })),
-    ]).then(([contacts, recent, first, att, events, lastFrom]) => {
+      c.eventsWithPeople(iso(now), iso(new Date(now.getTime() + 60 * 86400000))).catch(() => []),
+    ]).then(([m, contacts, events]) => {
       if (!live) return
-      const contact = contacts.find((x) => x.emails.some((m) => m.toLowerCase() === email.toLowerCase())) ?? null
-      const files = att.emails.flatMap((e) => (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ a, e }))).slice(0, 6)
-      const first4 = (p.person?.name ?? "").toLowerCase().split(" ")[0] ?? ""
+      const contact = contacts.find((x) => x.emails.some((e) => e.toLowerCase() === email.toLowerCase())) ?? null
+      const files = m.files.flatMap((e) => (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ a, e }))).slice(0, 6)
+      const firstName = (p.person?.name ?? "").toLowerCase().split(" ")[0] ?? ""
       const meetings = events
         .filter((ev) => Object.values(ev.participants ?? {}).some((x) => (x.email ?? Object.values(x.sendTo ?? {})[0] ?? "").toLowerCase().replace(/^mailto:/, "") === email.toLowerCase())
-          || (first4.length > 2 && `${ev.title ?? ""} ${ev.description ?? ""}`.toLowerCase().includes(first4)))
+          || (firstName.length > 2 && `${ev.title ?? ""} ${ev.description ?? ""}`.toLowerCase().includes(firstName)))
         .map((ev) => { const start = new Date(ev.start); return { title: ev.title || "Untitled event", start, time: ev.showWithoutTime ? "All day" : clock(start) } })
-        .filter((m) => m.start.getTime() >= now.getTime() - 3600000)
+        .filter((x) => x.start.getTime() >= now.getTime() - 3600000)
         .sort((a, b) => a.start.getTime() - b.start.getTime()).slice(0, 3)
-      const sentAt = (lastFrom.emails[0] as Email & { sentAt?: string } | undefined)?.sentAt
+      const sentAt = (m.lastFrom as (Email & { sentAt?: string }) | undefined)?.sentAt
       const offset = sentAt?.match(/([+-]\d{2}):?(\d{2})$/) ? sentAt.slice(-6) : null
-      setData({ contact, recent: recent.emails, total: recent.total, first: first.emails[0]?.receivedAt, last: recent.emails[0]?.receivedAt, files, meetings, offset })
-    })
+      setData({ contact, recent: m.recent, total: m.total, first: m.first, last: m.last, files, meetings, offset })
+    }).catch(() => { if (live) setLoadError(true) })
     return () => { live = false }
-  }, [email]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [email, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!email) return
@@ -199,12 +200,16 @@ export function ContextPanel(p: Props) {
               <Row k="Role" v={data?.contact?.title || undefined} onAdd={() => void addContact()} />
               <Row k="Phone" v={data?.contact?.phones[0] || undefined} onAdd={() => void addContact()} />
               <Row k="Website" v={domain && company ? domain : undefined} onAdd={() => void addContact()} />
-              <Row k="First contacted" v={fmtDate(data?.first) ?? (data ? "—" : "…")} />
-              <Row k="Last contacted" v={fmtDate(data?.last) ?? (data ? "—" : "…")} />
+              <Row k="First contacted" v={fmtDate(data?.first) ?? (data ? "—" : loadError ? "Unavailable" : "…")} />
+              <Row k="Last contacted" v={fmtDate(data?.last) ?? (data ? "—" : loadError ? "Unavailable" : "…")} />
             </Section>
 
             <Section id="recent" title="Recent conversations" count={data?.total}>
-              {!data && <div className="h-12 animate-[pulse_1.2s_ease-in-out_infinite] rounded-md bg-panel-2" />}
+              {loadError && (
+                <p className="flex items-center gap-2 text-[13px] text-muted-foreground">Couldn’t load mail with {p.person.name.split(" ")[0]}.
+                  <button type="button" onClick={() => setAttempt((n) => n + 1)} className="font-medium text-brand hover:underline">Try again</button></p>
+              )}
+              {!data && !loadError && <div className="flex flex-col gap-1.5">{[0, 1, 2].map((i) => <div key={i} className="h-[52px] animate-[pulse_1.2s_ease-in-out_infinite] rounded-md bg-panel-2" />)}</div>}
               {data?.recent.length === 0 && <p className="text-[13px] text-muted-foreground">No conversations yet.</p>}
               <ul className="flex flex-col gap-1.5">
                 {data?.recent.map((e) => {
