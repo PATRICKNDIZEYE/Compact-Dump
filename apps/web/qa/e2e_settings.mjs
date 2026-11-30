@@ -17,6 +17,11 @@ async function openSettings(page, section) {
   if (!(await page.locator('[data-settings]').count())) { await page.click('.nav-account'); await page.click('[role=menuitem]:has-text("Settings")'); await page.waitForSelector('[data-settings]'); }
   await page.click(`[data-settings-nav] button:has-text("${section}")`);
 }
+// page.waitForFunction does not wait for an async predicate (a Promise is always truthy), so poll with evaluate.
+const until = async (page, fn, timeout = 15000) => {
+  for (const end = Date.now() + timeout; Date.now() < end; await page.waitForTimeout(250)) if (await page.evaluate(fn)) return true;
+  throw new Error('condition not met within ' + timeout + ' ms');
+};
 const prefs = (page) => page.evaluate(async () => (await fetch('/api/v1/prefs')).json());
 const stamp = Date.now();
 
@@ -38,15 +43,15 @@ await a.waitForSelector('[data-choice=time]');
 console.log('2. Leaving a page with unsaved changes asks first');
 // Appearance saves to the account instantly.
 await a.click('[data-choice=week] button:has-text("Sunday")');
-await a.waitForFunction(async () => (await (await fetch('/api/v1/prefs')).json()).appearance?.weekStart === '0', null, { timeout: 8000 }).catch(() => fail('week start not saved'));
+await until(a, async () => (await (await fetch('/api/v1/prefs')).json()).appearance?.weekStart === '0', 8000).catch(() => fail('week start not saved'));
 await a.click('[data-choice=week] button:has-text("Monday")');
-await a.waitForFunction(async () => (await (await fetch('/api/v1/prefs')).json()).appearance?.weekStart === '1', null, { timeout: 8000 }).catch(() => fail('week start not restored'));
+await until(a, async () => (await (await fetch('/api/v1/prefs')).json()).appearance?.weekStart === '1', 8000).catch(() => fail('week start not restored'));
 console.log('3. Appearance choices save instantly to the account');
 await openSettings(a, 'Notifications');
 await a.click('#s-note-meeting');
-await a.waitForFunction(async () => (await (await fetch('/api/v1/prefs')).json())['notifications.types']?.meeting === false, null, { timeout: 8000 }).catch(() => fail('notification type not saved'));
+await until(a, async () => (await (await fetch('/api/v1/prefs')).json())['notifications.types']?.meeting === false, 8000).catch(() => fail('notification type not saved'));
 await a.click('#s-note-meeting');
-await a.waitForFunction(async () => (await (await fetch('/api/v1/prefs')).json())['notifications.types']?.meeting === true, null, { timeout: 8000 }).catch(() => fail('notification type not restored'));
+await until(a, async () => (await (await fetch('/api/v1/prefs')).json())['notifications.types']?.meeting === true, 8000).catch(() => fail('notification type not restored'));
 console.log('4. Per-type notification toggles save to the account');
 await a.keyboard.press('Escape');
 await a.reload(); await a.waitForSelector('.mail-list-head h1');
@@ -86,7 +91,7 @@ await k.waitForSelector('[data-rules-list]');
 await k.waitForFunction(() => !document.querySelector('#s-fwd')?.disabled, null, { timeout: 10000 });
 if ((await k.inputValue('#s-fwd')).trim()) { // left over from an interrupted run: turn it off first
   await k.fill('#s-fwd', ''); await k.click('[data-form-card] button[type=submit]');
-  await k.waitForFunction(async () => !((await (await fetch('/api/v1/prefs')).json())['mail.rules'] ?? []).some((r) => r.kind === 'forward'), null, { timeout: 15000 });
+  await until(k, async () => !((await (await fetch('/api/v1/prefs')).json())['mail.rules'] ?? []).some((r) => r.kind === 'forward'), 15000);
 }
 await k.fill('#s-fwd', 'amara@fllare.test');
 await k.click('[data-form-card] button[type=submit]');
@@ -95,7 +100,7 @@ const rules = (await prefs(k))['mail.rules'] ?? [];
 if (!rules.some((r) => r.kind === 'forward' && r.actions?.[0]?.to === 'amara@fllare.test')) fail('forward rule not stored');
 await k.fill('#s-fwd', '');
 await k.click('[data-form-card] button[type=submit]');
-await k.waitForFunction(async () => !((await (await fetch('/api/v1/prefs')).json())['mail.rules'] ?? []).some((r) => r.kind === 'forward'), null, { timeout: 15000 }).catch(() => fail('forwarding not turned off'));
+await until(k, async () => !((await (await fetch('/api/v1/prefs')).json())['mail.rules'] ?? []).some((r) => r.kind === 'forward'), 15000).catch(() => fail('forwarding not turned off'));
 console.log('9. Forwarding saved as a server rule and turned off again');
 await browser.close();
 console.log('PASS');

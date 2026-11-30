@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4000/';
 const STALWART = 'http://127.0.0.1:8081/jmap';
 const AUTH = 'Basic ' + Buffer.from('kwame@fllare.test:fllare-dev-1').toString('base64');
-const jmap = async (calls, using) => (await (await fetch(STALWART, { method: 'POST', headers: { Authorization: AUTH, 'Content-Type': 'application/json' }, body: JSON.stringify({ using: ['urn:ietf:params:jmap:core', ...using], methodCalls: calls }) })).json()).methodResponses;
+const jmap = async (calls, using, auth = AUTH) => (await (await fetch(STALWART, { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ using: ['urn:ietf:params:jmap:core', ...using], methodCalls: calls }) })).json()).methodResponses;
 const CT = 'urn:ietf:params:jmap:contacts', CAL = 'urn:ietf:params:jmap:calendars';
 const stamp = Date.now().toString(36);
+let meetSent = false;
 
 const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
@@ -25,6 +26,15 @@ async function cleanup() {
     const ev = await jmap([['CalendarEvent/query', { accountId: 'd' }, 'q'], ['CalendarEvent/get', { accountId: 'd', '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' }, properties: ['title'] }, 'g']], [CAL]);
     const eids = ev[1][1].list.filter((e) => (e.title ?? '').includes(stamp)).map((e) => e.id);
     if (eids.length) await jmap([['CalendarEvent/set', { accountId: 'd', destroy: eids }, 's']], [CAL]);
+    // The invitation also created the event in amara's calendar (account 'c').
+    const AMARA = 'Basic ' + Buffer.from('amara@fllare.test:fllare-dev-1').toString('base64');
+    let aids = [];
+    for (let i = 0; i < 10 && !aids.length; i++) { // the invitation is delivered a moment after it is sent
+      const av = await jmap([['CalendarEvent/query', { accountId: 'c' }, 'q'], ['CalendarEvent/get', { accountId: 'c', '#ids': { resultOf: 'q', name: 'CalendarEvent/query', path: '/ids' }, properties: ['title'] }, 'g']], [CAL], AMARA);
+      aids = av[1][1].list.filter((e) => (e.title ?? '').includes(stamp)).map((e) => e.id);
+      if (!aids.length && meetSent) await new Promise((r) => setTimeout(r, 1000)); else break;
+    }
+    if (aids.length) await jmap([['CalendarEvent/set', { accountId: 'c', destroy: aids }, 's']], [CAL], AMARA);
     await jmap([['Core/echo', {}, 'e']], []);
   } catch (e) { console.error('cleanup failed', e.message); }
 }
@@ -111,6 +121,7 @@ await title.waitFor({ timeout: 15000 }).catch(() => fail('Meet did not open the 
 await title.fill(`Sync with Amara ${stamp}`);
 if (!(await p.getByRole('dialog').textContent()).includes('amara@fllare.test')) await fail('Meet editor does not have amara as a guest');
 await p.getByRole('dialog').getByRole('button', { name: /^(Save|Send|Create)/ }).last().click();
+meetSent = true;
 await p.getByRole('dialog').waitFor({ state: 'detached', timeout: 15000 }).catch(() => fail('Meet did not save'));
 console.log('6. Email opens the composer; Meet saves a real invitation to amara');
 await p.locator('[data-record] header button:has-text("Contacts"), header:has-text("Contacts") button:has-text("Contacts")').first().click();
