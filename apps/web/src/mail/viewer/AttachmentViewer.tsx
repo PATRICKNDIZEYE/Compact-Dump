@@ -25,6 +25,8 @@ export interface ViewerProps {
   onDownload: (a: Attachment) => Promise<void>
   /** Called after Save to Files, to offer opening the Files app. */
   onOpenFiles?: () => void
+  /** Files app: the file is already in Files, so hide "Save to Files", and call the counter "File" instead of "Attachment". */
+  fromFiles?: boolean
 }
 
 type Blobish = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; url: string; buffer: () => Promise<ArrayBuffer> }
@@ -297,12 +299,12 @@ export default function AttachmentViewer(p: ViewerProps) {
           {many && (
             <span className="ms-3 inline-flex items-center gap-0.5">
               <IconBtn label="Previous file" keys="⇧ ←" onClick={() => go(-1)}><ChevronLeft /></IconBtn>
-              <span className="font-mono text-xs text-muted-foreground">Attachment {p.index + 1} of {p.files.length}</span>
+              <span className="font-mono text-xs text-muted-foreground">{p.fromFiles ? "File" : "Attachment"} {p.index + 1} of {p.files.length}</span>
               <IconBtn label="Next file" keys="⇧ →" onClick={() => go(1)}><ChevronRight /></IconBtn>
             </span>
           )}
           <span className="ms-auto inline-flex items-center gap-1">
-            {client && <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-[13px]" onClick={() => void save()} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <FolderInput />}Save to Files</Button>}
+            {client && !p.fromFiles && <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-[13px]" onClick={() => void save()} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <FolderInput />}Save to Files</Button>}
             <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-[13px]" onClick={() => void p.onDownload(a)}><Download />Download</Button>
             <IconBtn label="Close" keys="Esc" size={32} onClick={p.onClose}><X /></IconBtn>
           </span>

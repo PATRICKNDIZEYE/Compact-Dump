@@ -38,6 +38,7 @@ step "e2e: paging"                    node apps/web/qa/paging.mjs
 step "e2e: installable PWA"           node apps/web/qa/pwa.mjs
 step "a11y: WCAG 2.2 AA (axe)"        node apps/web/qa/a11y.mjs
 step "a11y: composer, help, viewer"   node apps/web/qa/a11y_frame.mjs
+step "a11y: contacts and files"       node apps/web/qa/a11y_apps.mjs
 
 echo
 echo "$pass passed, $fail failed"

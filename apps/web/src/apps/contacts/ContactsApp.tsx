@@ -1,539 +1,538 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react"
-import { ArrowLeft, Building2, Check, Copy, Loader2, Mail, Menu, Pencil, Phone, Plus, Search, Trash2, UserRound, Users, X } from "lucide-react"
+// Contacts (UI v2, phase 3). Spec: Fllare_Design/research_v2/contacts/SPEC.md.
+// Address book (JMAP ContactCard) plus company-directory colleagues, with last-contacted from mail,
+// a record per person and company, duplicate review, CSV/vCard import and export.
+import { Download, GitMerge, Mail, Menu, Plus, Search, Trash2, UserPlus, Users, X } from "lucide-react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
 import { cn } from "@/lib/utils"
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { PersonAvatar } from "@/frame/bits"
-import { Badge } from "@/components/ui/badge"
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Textarea } from "@/components/ui/textarea"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { JmapClient } from "@/jmap"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { IconBtn, Key, PersonAvatar } from "@/frame/bits"
+import type { Attachment, JmapClient } from "@/jmap"
+import { syncedPrefs, usePref } from "@/mail/model"
 import {
-  createContact, deleteContact, listContacts, listDirectory, mergeContacts, updateContact,
-  type Contact, type ContactInput,
+  createContact, createContacts, deleteContacts, listContacts, listDirectory, mailStats, mergeCards, mergeContacts, restoreContacts, setGroup, updateContact,
+  type Card,
 } from "./api"
+import { ColumnsButton, FilterButton, filterText, SortButton } from "./FilterBar"
+import { ContactDrawer } from "./ContactDrawer"
+import { ContactsNav, type NavId } from "./ContactsNav"
+import { ContactsTable, DEFAULT_COLS, type ColId, type Row } from "./ContactsTable"
+import { ImportDialog } from "./ImportDialog"
+import { MergeDialog } from "./MergeDialog"
+import {
+  compareBy, EMAIL_RE, findDuplicates, inputOf, lc, matchFilter, relTime, statFor, toCsv, toVcf, validFilter,
+  type Contact, type ContactInput, type Filter, type SavedView, type SortKey, type SortSpec, type Stat,
+} from "./model"
+import { CompanyRecord, ContactRecord, type RecordHandlers } from "./RecordView"
+import { ReviewView } from "./ReviewView"
+import { sharedMeetings, forgetMeetings, useActivity } from "./Timeline"
+import { Bar, downloadAttachment, message } from "./ui"
+
+const MeetDialog = lazy(() => import("./MeetDialog"))
+const AttachmentViewer = lazy(() => import("@/mail/viewer/AttachmentViewer"))
 
 export interface AppProps {
   client: JmapClient
   showMenu?: boolean
   onMenu?: () => void
   onCompose?: (to: string) => void
-  notify?: (text: string) => void
+  notify?: (text: string, undo?: () => void) => void
+  /** Open the Mail app on one message (the timeline links to it). */
+  onOpenEmail?: (id: string) => void
 }
 
-type Filter = "all" | "book" | "directory"
+const mq = (q: string) => () => useSyncExternalStore(
+  (cb) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb) },
+  () => window.matchMedia(q).matches, () => false,
+)
+const useIsPhone = mq("(max-width: 767px)")
+const useWide = mq("(min-width: 1280px)")
 
-const PHONE_QUERY = "(max-width: 767px)"
-function useIsPhone() {
-  return useSyncExternalStore(
-    (cb) => { const m = window.matchMedia(PHONE_QUERY); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb) },
-    () => window.matchMedia(PHONE_QUERY).matches,
-    () => false,
-  )
+type Route = { kind: "list" } | { kind: "record"; id: string } | { kind: "company"; name: string } | { kind: "review" }
+
+const NAV_TITLE: Record<string, string> = { all: "All contacts", frequent: "Frequent", colleagues: "Colleagues" }
+const save = (name: string, text: string, type: string) => {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-const letterOf = (name: string) => {
-  const c = name.normalize("NFD").replace(/[̀-ͯ]/g, "").charAt(0).toUpperCase()
-  return /[A-Z]/.test(c) ? c : "#"
-}
-const subtitle = (c: Contact) => c.emails[0] || c.company || c.phones[0] || ""
-const roleLine = (c: Contact) => [c.title, c.company].filter(Boolean).join(" · ")
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-export function ContactsApp({ client, showMenu, onMenu, onCompose, notify }: AppProps) {
+export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast, onOpenEmail }: AppProps) {
+  const me = client.session.username
+  const notify = useCallback((t: string, undo?: () => void) => toast?.(t, undo), [toast])
+  const isPhone = useIsPhone()
+  const wide = useWide()
   const [book, setBook] = useState<Contact[] | null>(null)
   const [directory, setDirectory] = useState<Contact[]>([])
+  const [stats, setStats] = useState<Map<string, Stat>>(new Map())
+  const [statsReady, setStatsReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [filter, setFilter] = useState<Filter>("all")
-  const [query, setQuery] = useState("")
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [editing, setEditing] = useState<Contact | "new" | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<Contact | null>(null)
-  const [deleting, setDeleting] = useState(false)
-  const isPhone = useIsPhone()
+
+  const [route, setRoute] = useState<Route>({ kind: "list" })
+  const [nav, setNav] = useState<NavId>("all")
+  const [q, setQ] = useState("")
+  const [filters, setFilters] = useState<Filter[]>([])
+  const [sort, setSort] = usePref<SortSpec>("contacts.sort", { key: "name", dir: "asc" })
+  const [sortOverride, setSortOverride] = useState<SortSpec | null>(null)
+  const [layout, setLayout] = usePref<{ cols: ColId[]; widths: Record<string, number> }>("contacts.cols", { cols: DEFAULT_COLS, widths: {} })
+  const [groupPref, setGroupPref] = usePref<"company" | "none">("contacts.groupBy", "none") // the server refuses a bare null, so "none" is stored
+  const groupBy = groupPref === "company" ? "company" : null
+  const setGroupBy = (g: "company" | null) => setGroupPref(g ?? "none")
+  const [views, setViews] = usePref<SavedView[]>("contacts.views", [])
+  const [emptyGroups, setEmptyGroups] = usePref<string[]>("contacts.groups", [])
+  const [notDup, setNotDup] = usePref<string[]>("contacts.notdup", [])
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [cursor, setCursor] = useState<string | null>(null)
+  const lastClicked = useRef<string | null>(null)
+  const [quick, setQuick] = useState<string | null>(null)
+  const [drawer, setDrawer] = useState<{ contact: Contact | null } | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [merging, setMerging] = useState<Contact[] | null>(null)
+  const [meet, setMeet] = useState<Contact | null>(null)
+  const [viewer, setViewer] = useState<{ files: Attachment[]; index: number } | null>(null)
+  const [confirm, setConfirm] = useState<{ title: string; body: string; yes: string; run: () => void } | null>(null)
+  const [savingView, setSavingView] = useState(false)
+  const [viewName, setViewName] = useState("")
   const searchRef = useRef<HTMLInputElement>(null)
+
+  const effectiveSort = sortOverride ?? sort
+
+  /* ---------------- data ---------------- */
+
+  useEffect(() => { void syncedPrefs.load().catch(() => undefined) }, []) // saved views, columns and groups come from the account
 
   const load = useCallback(async () => {
     setError(null)
     const [b, d] = await Promise.allSettled([listContacts(client), listDirectory()])
-    if (b.status === "rejected") { setError(message(b.reason)); setBook(null); return }
+    if (b.status === "rejected") { setError(message(b.reason)); setBook((x) => x); return }
     setBook(b.value)
     setDirectory(d.status === "fulfilled" ? d.value : [])
   }, [client])
-
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let live = true
+    mailStats(client, me).then((s) => { if (live) { setStats(s); setStatsReady(true) } }).catch(() => { if (live) setStatsReady(true) })
+    return () => { live = false }
+  }, [client, me])
 
-  const all = useMemo(
-    () => mergeContacts(book ?? [], directory).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
-    [book, directory],
-  )
-  const inSegment = useMemo(() => all.filter((c) => filter === "all" || c.source === filter), [all, filter])
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return inSegment
-    return inSegment.filter((c) => [c.name, c.company, ...c.emails].some((v) => v.toLowerCase().includes(q)))
-  }, [inSegment, query])
-  const groups = useMemo(() => {
-    const out: { letter: string; items: Contact[] }[] = []
-    for (const c of visible) {
-      const l = letterOf(c.name)
-      const last = out[out.length - 1]
-      if (last?.letter === l) last.items.push(c)
-      else out.push({ letter: l, items: [c] })
+  const all = useMemo(() => mergeContacts(book ?? [], directory.filter((d) => lc(d.emails[0] ?? "") !== lc(me))), [book, directory, me])
+  const byId = useMemo(() => new Map(all.map((c) => [c.id, c])), [all])
+  const groupNames = useMemo(() => [...new Set([...(book ?? []).flatMap((c) => c.groups), ...emptyGroups])].sort((a, b) => a.localeCompare(b)), [book, emptyGroups])
+  const groupCounts = useMemo(() => { const m = new Map<string, number>(); for (const c of book ?? []) for (const g of c.groups) m.set(g, (m.get(g) ?? 0) + 1); return m }, [book])
+  const companies = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const c of all) if (c.company) m.set(c.company, (m.get(c.company) ?? 0) + 1)
+    return [...m.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  }, [all])
+  const dupGroups = useMemo(() => findDuplicates(book ?? []).filter((g) => !notDup.includes(g.map((c) => c.id).sort().join("+"))), [book, notDup])
+
+  const frequentIds = useMemo(() => new Set(all.filter((c) => statFor(c, stats).count > 0).sort((a, b) => statFor(b, stats).count - statFor(a, stats).count).slice(0, 30).map((c) => c.id)), [all, stats])
+  const activeView = nav.startsWith("view:") ? views.find((v) => v.id === nav.slice(5)) : undefined
+
+  const inNav = useCallback((c: Contact, n: NavId) =>
+    n === "all" || (n === "frequent" && frequentIds.has(c.id)) || (n === "colleagues" && c.source === "directory") || (n.startsWith("group:") && c.groups.includes(n.slice(6))) || n.startsWith("view:"), [frequentIds])
+  const viewCount = (v: SavedView) => all.filter((c) => v.filters.filter(validFilter).every((f) => matchFilter(c, f, statFor(c, stats)))).length
+
+  const list = useMemo(() => {
+    const needle = lc(q)
+    const active = filters.filter(validFilter)
+    const out = all.filter((c) => inNav(c, nav)
+      && (!needle || [c.name, c.company, c.title, ...c.emails, ...c.phones, ...c.groups].some((v) => v.toLowerCase().includes(needle)))
+      && active.every((f) => matchFilter(c, f, statFor(c, stats))))
+    return out.sort(compareBy(effectiveSort, stats))
+  }, [all, nav, q, filters, effectiveSort, stats, inNav])
+
+  const rows: Row[] = useMemo(() => {
+    if (groupBy !== "company") return list.map((c) => ({ t: "contact", c }))
+    const m = new Map<string, Contact[]>()
+    for (const c of list) { const k = c.company || ""; m.set(k, [...(m.get(k) ?? []), c]) }
+    const keys = [...m.keys()].sort((a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b)))
+    return keys.flatMap((k): Row[] => [{ t: "group", key: k || "__none", label: k || "No company", count: m.get(k)!.length, collapsed: collapsed.has(k || "__none") }, ...(collapsed.has(k || "__none") ? [] : m.get(k)!.map((c): Row => ({ t: "contact", c })))])
+  }, [list, groupBy, collapsed])
+
+  /* ---------------- navigation ---------------- */
+
+  const pick = (n: NavId) => {
+    setRoute({ kind: "list" }); setNav(n); setSelected(new Set()); setQuick(null); setQ("")
+    setSortOverride(n === "frequent" ? { key: "count", dir: "desc" } : null)
+    const v = n.startsWith("view:") ? views.find((x) => x.id === n.slice(5)) : undefined
+    setFilters(v?.filters ?? [])
+    if (v?.sort) setSortOverride(v.sort)
+    if (v && v.groupBy !== undefined && v.groupBy !== groupBy) setGroupBy(v.groupBy)
+  }
+  const openRecord = (c: Contact) => { setQuick(null); setRoute({ kind: "record", id: c.id }) }
+  const back = () => setRoute({ kind: "list" })
+
+  // Deep link from Mail: #/contacts?email=person@company.com opens that person (or offers to add them).
+  const deepLink = useRef<string | null>(null)
+  useEffect(() => {
+    if (!book) return
+    const m = /[?&]email=([^&]+)/.exec(window.location.hash)
+    const email = m ? decodeURIComponent(m[1]!) : null
+    if (!email || deepLink.current === email) return
+    deepLink.current = email
+    const c = all.find((x) => x.emails.some((e) => lc(e) === lc(email)))
+    if (c) setRoute({ kind: "record", id: c.id })
+    else setDrawer({ contact: { id: "", name: "", emails: [email], phones: [], company: "", title: "", notes: "", noteList: [], groups: [], address: "", website: "", source: "book" } })
+    window.history.replaceState(null, "", "#/contacts")
+  }, [book, all])
+
+  /* ---------------- mutations ---------------- */
+
+  const saveContact = async (c: Contact, input: ContactInput) => {
+    await updateContact(client, c.id, input, c.raw as Card | undefined)
+    await load()
+  }
+  const submitDrawer = async (input: ContactInput, id: string | null) => {
+    if (id) { await updateContact(client, id, input, byId.get(id)?.raw as Card | undefined); await load(); notify("Contact updated"); setDrawer(null) }
+    else {
+      const nid = await createContact(client, input)
+      await load(); notify(`${input.name} added`)
+      if (!drawerAnother.current) { setDrawer(null); if (route.kind === "list") setCursor(nid) }
     }
-    return out.sort((a, b) => (a.letter === "#" ? 1 : b.letter === "#" ? -1 : 0))
-  }, [visible])
+  }
+  const drawerAnother = useRef(false)
 
-  const selected = all.find((c) => c.id === selectedId) ?? null
-  useEffect(() => { if (book && selectedId && !selected) setSelectedId(null) }, [book, selectedId, selected])
-
-  const save = async (input: ContactInput) => {
-    if (editing === "new") {
-      const id = await createContact(client, input)
-      await load()
-      setSelectedId(id)
-      notify?.(`${input.name.trim()} added`)
-    } else if (editing) {
-      await updateContact(client, editing.id, input)
-      await load()
-      notify?.("Contact updated")
-    }
-    setEditing(null)
+  const inlineEdit = async (c: Contact, col: "company" | "email" | "phone" | "title", value: string) => {
+    const input = inputOf(c)
+    if (col === "company") input.company = value
+    else if (col === "title") input.title = value
+    else if (col === "email") {
+      if (value && !EMAIL_RE.test(value)) { notify("That isn’t a valid email address."); return }
+      input.emails = [value, ...c.emails.slice(1)].filter(Boolean); input.email = input.emails[0] ?? ""
+    } else { input.phones = [value, ...c.phones.slice(1)].filter(Boolean); input.phone = input.phones[0] ?? "" }
+    try { await updateContact(client, c.id, input, c.raw as Card | undefined); await load() } catch (e) { notify(`Couldn’t save: ${message(e)}`) }
   }
 
-  const remove = async () => {
-    if (!confirmDelete) return
-    setDeleting(true)
+  const remove = async (list: Contact[]) => {
+    const cards = list.filter((c) => c.source === "book")
+    if (!cards.length) return
     try {
-      await deleteContact(client, confirmDelete.id)
-      notify?.(`${confirmDelete.name} deleted`)
-      setSelectedId(null)
-      setConfirmDelete(null)
+      await deleteContacts(client, cards.map((c) => c.id))
+      setSelected(new Set()); setQuick(null)
+      if (route.kind === "record") setRoute({ kind: "list" })
       await load()
-    } catch (e) {
-      notify?.(`Couldn’t delete: ${message(e)}`)
-    } finally {
-      setDeleting(false)
-    }
+      notify(cards.length === 1 ? `${cards[0]!.name} deleted` : `${cards.length} contacts deleted`, () => {
+        restoreContacts(client, cards.map((c) => c.raw!)).then(() => load()).then(() => notify("Restored")).catch((e) => notify(`Couldn’t restore: ${message(e)}`))
+      })
+    } catch (e) { notify(`Couldn’t delete: ${message(e)}`) }
   }
 
-  const showList = !isPhone || !selected
-  const showDetail = !isPhone || !!selected
-  const emptyBook = !!book && all.length === 0
+  const changeGroups = async (c: Contact, groups: string[]) => {
+    await updateContact(client, c.id, { ...inputOf(c), groups }, c.raw as Card | undefined)
+    await load()
+  }
+  const bulkGroup = async (ids: string[], g: string, on: boolean) => {
+    try { await setGroup(client, ids.map((i) => byId.get(i)!).filter(Boolean), g, on); await load(); notify(`${on ? "Added" : "Removed"} ${ids.length} ${ids.length === 1 ? "contact" : "contacts"} ${on ? "to" : "from"} “${g}”`) } catch (e) { notify(`Couldn’t update: ${message(e)}`) }
+  }
+  const newGroup = (name: string): string | null => {
+    const g = name.trim().replace(/\s+/g, " ")
+    if (!g) return "Enter a name."
+    if (/[/~]/.test(g)) return "Names can’t contain / or ~."
+    if (groupNames.some((x) => lc(x) === lc(g))) return "That group already exists."
+    setEmptyGroups([...emptyGroups, g]); notify(`Group “${g}” created`)
+    return null
+  }
+  const deleteGroup = (g: string) => setConfirm({
+    title: `Delete the group “${g}”?`, body: "The contacts in it stay in your address book. Only the group goes.", yes: "Delete group",
+    run: async () => {
+      const ids = (book ?? []).filter((c) => c.groups.includes(g))
+      try {
+        if (ids.length) await setGroup(client, ids, g, false)
+        setEmptyGroups(emptyGroups.filter((x) => x !== g)); if (nav === `group:${g}`) pick("all")
+        await load(); notify(`Group “${g}” deleted`)
+      } catch (e) { notify(`Couldn’t delete the group: ${message(e)}`) }
+    },
+  })
 
-  return (
-    <div className="flex h-full min-h-0" aria-label="Contacts">
-      {showList && (
-        <section className={cn("flex h-full min-h-0 flex-col", isPhone ? "w-full" : "w-[360px] shrink-0 border-e")} aria-label="Contact list">
-          <div className="flex h-[52px] items-center gap-2 px-4">
-            {showMenu && <Button variant="ghost" size="icon" className="-ms-2" onClick={onMenu} aria-label="Open menu"><Menu /></Button>}
-            <h1 className="text-xl font-medium tracking-[-0.02em]">Contacts</h1>
-            {book && <span className="text-sm text-muted-foreground tabular-nums" aria-label={`${inSegment.length} contacts`}>{inSegment.length}</span>}
-            <Button size="sm" className="ms-auto" onClick={() => setEditing("new")}><Plus />New contact</Button>
+  const merge = async (primary: Contact, others: Contact[], input: ContactInput) => {
+    const before = { primary: primary.raw, others: others.map((o) => o.raw!) }
+    await mergeCards(client, primary, others, input)
+    setMerging(null); setSelected(new Set()); await load()
+    notify(`Merged ${others.length + 1} contacts into ${primary.name}`, () => {
+      void (async () => {
+        try {
+          // Undo: put the primary back as it was and recreate the others.
+          await restoreContacts(client, [...before.others]); await deleteContacts(client, [primary.id]); await restoreContacts(client, [before.primary!]); await load(); notify("Merge undone")
+        } catch (e) { notify(`Couldn’t undo the merge: ${message(e)}`) }
+      })()
+    })
+  }
+
+  const doImport = async (inputs: ContactInput[], onProgress: (n: number) => void) => {
+    const r = await createContacts(client, inputs, onProgress)
+    await load()
+    notify(`Imported ${r.created.length} ${r.created.length === 1 ? "contact" : "contacts"}`)
+    return { created: r.created.length, errors: r.errors }
+  }
+
+  const exportList = (kind: "vcf" | "csv", items: Contact[]) => {
+    const list = items.filter((c) => c.source === "book").length ? items : items
+    if (!list.length) { notify("There’s nobody to export."); return }
+    if (kind === "vcf") save(list.length === 1 ? `${list[0]!.name}.vcf` : "contacts.vcf", toVcf(list), "text/vcard")
+    else save("contacts.csv", toCsv(list), "text/csv")
+    notify(`Exported ${list.length} ${list.length === 1 ? "contact" : "contacts"}`)
+  }
+
+  const saveColleague = async (c: Contact) => {
+    try { const id = await createContact(client, { ...inputOf(c) }); await load(); setRoute({ kind: "record", id }); notify(`${c.name} saved to your contacts`) } catch (e) { notify(`Couldn’t save: ${message(e)}`) }
+  }
+
+  const handlers: RecordHandlers = {
+    onBack: back,
+    onCompany: (name) => setRoute({ kind: "company", name }),
+    onOpenContact: openRecord,
+    onEmail: (to) => onCompose?.(to),
+    onMeet: (c) => setMeet(c),
+    onSave: saveContact,
+    onGroups: changeGroups,
+    onDelete: (c) => setConfirm({ title: `Delete ${c.name}?`, body: "You can undo this for a few seconds afterwards.", yes: "Delete contact", run: () => void remove([c]) }),
+    onSaveColleague: saveColleague,
+    onEditDrawer: (c) => setDrawer({ contact: c }),
+    onExport: (c) => exportList("vcf", [c]),
+    onOpenEmail: (id) => (onOpenEmail ? onOpenEmail(id) : undefined),
+    onOpenCalendar: () => { window.location.hash = "/calendar" },
+    onViewFiles: (files, index) => setViewer({ files, index }),
+    onNotesChanged: () => void load(),
+    notify: (t) => notify(t),
+  }
+
+  /* ---------------- selection and keys ---------------- */
+
+  const select = (c: Contact, shift: boolean) => {
+    setSelected((cur) => {
+      const next = new Set(cur)
+      const ids = rows.filter((r): r is Extract<Row, { t: "contact" }> => r.t === "contact").map((r) => r.c.id)
+      if (shift && lastClicked.current && ids.includes(lastClicked.current)) {
+        const [a, b] = [ids.indexOf(lastClicked.current), ids.indexOf(c.id)].sort((x, y) => x - y) as [number, number]
+        for (const id of ids.slice(a, b + 1)) next.add(id)
+      } else if (next.has(c.id)) next.delete(c.id)
+      else next.add(c.id)
+      return next
+    })
+    lastClicked.current = c.id
+  }
+  const selectAll = (on: boolean) => setSelected(on ? new Set(list.map((c) => c.id)) : new Set())
+
+  useEffect(() => {
+    if (route.kind !== "list" || drawer || importing || merging || meet || viewer || confirm) return
+    const on = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (t.matches("input, textarea, select, [contenteditable=true]") || document.querySelector("[role=dialog], [role=alertdialog], [role=menu]")) return
+      const ids = rows.filter((r): r is Extract<Row, { t: "contact" }> => r.t === "contact").map((r) => r.c.id)
+      const i = cursor ? ids.indexOf(cursor) : -1
+      if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); setCursor(ids[Math.min(ids.length - 1, i + 1)] ?? null) }
+      else if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); setCursor(ids[Math.max(0, i - 1)] ?? null) }
+      else if (e.key === "Enter" && cursor && !t.closest("button, a")) { const c = byId.get(cursor); if (c) openRecord(c) }
+      else if (e.key === " " && cursor && !t.closest("button, a")) { e.preventDefault(); setQuick((x) => (x === cursor ? null : cursor)) }
+      else if (e.key === "x" && cursor) { const c = byId.get(cursor); if (c) select(c, false) }
+      else if (e.key === "c") { e.preventDefault(); drawerAnother.current = false; setDrawer({ contact: null }) }
+      else if (e.key === "Escape") { if (quick) setQuick(null); else if (selected.size) setSelected(new Set()) }
+    }
+    window.addEventListener("keydown", on)
+    return () => window.removeEventListener("keydown", on)
+  }) // re-bound every render so it always sees the latest list and cursor
+
+  /* ---------------- render ---------------- */
+
+  const loading = book === null && !error
+  const selList = list.filter((c) => selected.has(c.id))
+  const title = route.kind === "review" ? "Needs review" : activeView?.name ?? (nav.startsWith("group:") ? nav.slice(6) : NAV_TITLE[nav] ?? "All contacts")
+  const noContacts = !!book && all.length === 0
+  const hasFilters = filters.length > 0 || q.trim() !== ""
+  const changedView = activeView && JSON.stringify(activeView.filters) !== JSON.stringify(filters)
+
+  const navEl = (
+    <ContactsNav
+      nav={route.kind === "review" ? "review" : nav} company={route.kind === "company" ? route.name : null} loading={loading}
+      counts={{ all: all.length, frequent: frequentIds.size, colleagues: directory.filter((d) => !(book ?? []).some((b) => b.emails.some((e) => lc(e) === lc(d.emails[0] ?? "")))).length, review: dupGroups.length }}
+      groups={groupNames.map((name) => ({ name, count: groupCounts.get(name) ?? 0 }))} companies={companies} views={views.map((v) => ({ id: v.id, name: v.name, count: viewCount(v) }))}
+      onPick={pick} onCompany={(name) => setRoute({ kind: "company", name })} onNew={() => { drawerAnother.current = false; setDrawer({ contact: null }) }}
+      onNewGroup={newGroup} onDeleteGroup={deleteGroup} onDeleteView={(id) => { setViews(views.filter((v) => v.id !== id)); if (nav === `view:${id}`) pick("all") }}
+      onImport={() => setImporting(true)} onExport={(k) => exportList(k, (nav === "all" ? all : list).filter((c) => c.source === "book"))} onReview={() => { setRoute({ kind: "review" }); setNav("all") }}
+    />
+  )
+
+  const phoneNav = isPhone && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-7 text-[13px]" aria-label="Choose a list">{title}</Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56 rounded-lg">
+        {["all", "frequent", "colleagues"].map((n) => <DropdownMenuItem key={n} className="h-8 text-[13px]" onSelect={() => pick(n)}>{NAV_TITLE[n]}</DropdownMenuItem>)}
+        <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => setRoute({ kind: "review" })}>Needs review ({dupGroups.length})</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {groupNames.map((g) => <DropdownMenuItem key={g} className="h-8 text-[13px]" onSelect={() => pick(`group:${g}`)}>{g}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  const quickC = quick ? byId.get(quick) : undefined
+
+  let main
+  if (route.kind === "record" && byId.get(route.id)) {
+    main = <ContactRecord key={route.id} client={client} me={me} c={byId.get(route.id)!} all={all} stats={stats} wide={wide} noteReq={0} h={handlers} />
+  } else if (route.kind === "company") {
+    main = <CompanyRecord key={route.name} client={client} me={me} name={route.name} people={all.filter((c) => lc(c.company) === lc(route.name))} stats={stats} wide={wide} h={handlers} />
+  } else if (route.kind === "review") {
+    main = (
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          {showMenu && <IconBtn size={32} label="Open menu" onClick={onMenu} className="-ms-2"><Menu /></IconBtn>}
+          {phoneNav}
+          {!isPhone && <h1 className="text-[15px] font-semibold">Needs review</h1>}
+          {!loading && <span className="font-mono text-xs text-muted-foreground">{dupGroups.length}</span>}
+        </header>
+        <ReviewView groups={dupGroups} loading={loading} onReview={setMerging} onDismiss={(g) => { setNotDup([...notDup, g.map((c) => c.id).sort().join("+")]); notify("Marked as not duplicates") }} />
+      </div>
+    )
+  } else {
+    main = (
+      <div className="flex h-full min-h-0 flex-col" aria-label="Contact list">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          {showMenu && <IconBtn size={32} label="Open menu" onClick={onMenu} className="-ms-2"><Menu /></IconBtn>}
+          {phoneNav}
+          {!isPhone && <h1 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h1>}
+          {!loading && <span className="font-mono text-xs text-muted-foreground tabular-nums" aria-label={`${list.length} contacts`}>{list.length.toLocaleString()}</span>}
+          <span className="ms-auto flex items-center gap-1.5">
+            <ColumnsButton cols={layout.cols} onChange={(cols) => setLayout({ ...layout, cols })} onReset={() => setLayout({ cols: DEFAULT_COLS, widths: {} })} />
+            {isPhone ? <IconBtn size={32} label="New contact" keys="C" onClick={() => { drawerAnother.current = false; setDrawer({ contact: null }) }}><Plus /></IconBtn>
+              : <Button size="sm" className="h-7 gap-1.5" onClick={() => { drawerAnother.current = false; setDrawer({ contact: null }) }}><Plus />New contact</Button>}
+          </span>
+        </header>
+        {selected.size > 0 ? (
+          <div className="flex h-10 shrink-0 items-center gap-1 border-b bg-brand-tint px-3" role="toolbar" aria-label="Bulk actions">
+            <span className="me-2 text-[13px] font-semibold text-brand" aria-live="polite">{selected.size} selected</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="h-7 gap-1.5 text-[13px]"><Users />Add to group</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52 rounded-lg">
+                {groupNames.map((g) => <DropdownMenuItem key={g} className="h-8 text-[13px]" onSelect={() => void bulkGroup(selList.filter((c) => c.source === "book").map((c) => c.id), g, true)}>{g}</DropdownMenuItem>)}
+                {!groupNames.length && <p className="px-2 py-1.5 text-[13px] text-muted-foreground">Create a group in the sidebar first.</p>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-[13px]" onClick={() => onCompose?.(selList.flatMap((c) => c.emails.slice(0, 1)).join(", "))}><Mail />Email</Button>
+            <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-[13px]" disabled={selList.filter((c) => c.source === "book").length < 2} onClick={() => setMerging(selList.filter((c) => c.source === "book"))}><GitMerge />Merge</Button>
+            <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-[13px]" onClick={() => exportList("vcf", selList)}><Download />Export</Button>
+            <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-[13px] text-destructive hover:text-destructive" disabled={!selList.some((c) => c.source === "book")} onClick={() => setConfirm({ title: `Delete ${selList.filter((c) => c.source === "book").length} contacts?`, body: "You can undo this for a few seconds afterwards.", yes: "Delete", run: () => void remove(selList) })}><Trash2 />Delete</Button>
+            <IconBtn label="Clear selection" keys="Esc" className="ms-auto" onClick={() => setSelected(new Set())}><X /></IconBtn>
           </div>
-          <Separator />
-          <div className="flex flex-col gap-3 p-4">
-            <div className="relative" role="search">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Escape" && query) { e.stopPropagation(); setQuery("") } }}
-                placeholder="Search name, email or company"
-                aria-label="Search contacts"
-                className="ps-8 pe-9 [&::-webkit-search-cancel-button]:hidden"
-              />
-              {query && (
-                <Button variant="ghost" size="icon-xs" className="absolute end-1.5 top-1/2 -translate-y-1/2" onClick={() => { setQuery(""); searchRef.current?.focus() }} aria-label="Clear search"><X /></Button>
-              )}
+        ) : (
+          <div className="flex h-10 shrink-0 items-center gap-2 border-b px-3" role="toolbar" aria-label="List tools">
+            <div className="relative w-60 max-w-[45%]" role="search">
+              <Search className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contacts" aria-label="Search contacts"
+                className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
             </div>
-            <ToggleGroup type="single" variant="outline" size="sm" spacing={0} className="w-full" value={filter} onValueChange={(v) => v && setFilter(v as Filter)} aria-label="Show contacts from">
-              <ToggleGroupItem value="all" className="flex-1">All</ToggleGroupItem>
-              <ToggleGroupItem value="book" className="flex-1">My contacts</ToggleGroupItem>
-              <ToggleGroupItem value="directory" className="flex-1">Organisation</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-          <Separator />
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {error && (
-              <div className="flex flex-col items-center gap-2 p-10 text-center text-sm">
-                <p className="font-medium">Couldn’t load contacts</p>
-                <p className="text-muted-foreground">{error}</p>
-                <Button variant="outline" size="sm" onClick={() => { setBook(null); void load() }}>Try again</Button>
-              </div>
+            <SortButton sort={effectiveSort} onChange={(s) => { setSortOverride(null); setSort(s) }} />
+            <FilterButton filters={filters} groups={groupNames} onChange={setFilters} />
+            {!isPhone && <Button variant="outline" size="sm" aria-pressed={groupBy === "company"} onClick={() => setGroupBy(groupBy === "company" ? null : "company")}
+              className={cn("h-7 gap-1.5 border-dashed px-2.5 text-[13px] font-normal", groupBy === "company" ? "border-solid border-brand bg-brand-tint text-brand" : "text-ink-2")}>Group by company</Button>}
+            {filters.length > 0 && !activeView && (
+              <Popover open={savingView} onOpenChange={setSavingView}>
+                <PopoverTrigger asChild><Button variant="ghost" size="sm" className="h-7 text-[13px] text-brand">Save view</Button></PopoverTrigger>
+                <PopoverContent align="start" className="w-64 gap-2 rounded-lg p-3">
+                  <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (!viewName.trim()) return; const v: SavedView = { id: Date.now().toString(36), name: viewName.trim(), filters: filters.filter(validFilter), sort: effectiveSort, groupBy }; setViews([...views, v]); setSavingView(false); setViewName(""); setNav(`view:${v.id}`); notify(`View “${v.name}” saved`) }}>
+                    <label htmlFor="view-name" className="text-[13px] font-medium">View name</label>
+                    <input id="view-name" autoFocus value={viewName} onChange={(e) => setViewName(e.target.value)} className="h-8 rounded-md border bg-card px-2 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+                    <Button type="submit" size="sm" disabled={!viewName.trim()}>Save</Button>
+                  </form>
+                </PopoverContent>
+              </Popover>
             )}
-            {!error && !book && <ListSkeleton />}
-            {!error && book && emptyBook && (
-              <div className="flex flex-col items-center gap-3 px-8 py-14 text-center text-sm">
-                <div className="flex size-10 items-center justify-center rounded-full border"><Users className="size-4 text-muted-foreground" aria-hidden="true" /></div>
-                <div className="grid gap-1">
-                  <p className="font-medium">No contacts yet</p>
-                  <p className="text-muted-foreground">Save the people you work with to reach them in one click.</p>
-                </div>
-                <Button size="sm" onClick={() => setEditing("new")}><Plus />New contact</Button>
-              </div>
-            )}
-            {!error && book && !emptyBook && visible.length === 0 && (
-              <div className="flex flex-col items-center gap-3 px-8 py-14 text-center text-sm">
-                <div className="grid gap-1">
-                  <p className="font-medium">{query ? "No results" : filter === "book" ? "No saved contacts" : "No one here yet"}</p>
-                  <p className="text-muted-foreground">
-                    {query ? `Nothing matches “${query.trim()}”.` : filter === "book" ? "People you save appear here." : "Colleagues on your domain appear here."}
-                  </p>
-                </div>
-                {query ? (
-                  <Button variant="outline" size="sm" onClick={() => setQuery("")}>Clear search</Button>
-                ) : filter === "book" && (
-                  <Button size="sm" onClick={() => setEditing("new")}><Plus />New contact</Button>
-                )}
-              </div>
-            )}
-            {!error && groups.map((g) => (
-              <section key={g.letter} aria-labelledby={`contacts-letter-${g.letter}`}>
-                <h2 id={`contacts-letter-${g.letter}`} className="sticky top-0 z-10 bg-background px-4 py-1.5 text-xs font-medium text-muted-foreground">
-                  {g.letter}
-                </h2>
-                <ul className="flex flex-col p-1.5">
-                  {g.items.map((c) => {
-                    const active = c.id === selectedId
-                    return (
-                      <li key={c.id}>
-                        <button
-                          type="button"
-                          data-contact-row={c.id}
-                          aria-current={active ? "true" : undefined}
-                          onClick={() => setSelectedId(c.id)}
-                          className={cn(
-                            "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
-                            active && "bg-muted hover:bg-muted",
-                          )}
-                        >
-                          <PersonAvatar name={c.name} email={c.emails[0]} size={32} />
-                          <span className="grid min-w-0 flex-1 leading-tight">
-                            <span className="truncate text-sm font-medium">{c.name}</span>
-                            {subtitle(c) && <span className="truncate text-xs text-muted-foreground">{subtitle(c)}</span>}
-                          </span>
-                          {c.source === "directory" && (
-                            <>
-                              <Building2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                              <span className="sr-only">From your organisation</span>
-                            </>
-                          )}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
+            {changedView && <Button variant="ghost" size="sm" className="h-7 text-[13px] text-brand" onClick={() => { setViews(views.map((v) => (v.id === activeView!.id ? { ...v, filters: filters.filter(validFilter), sort: effectiveSort, groupBy } : v))); notify("View updated") }}>Update view</Button>}
+            {filters.map((f, i) => (
+              <span key={i} className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border bg-card ps-2 pe-1 text-xs" data-filter-chip>
+                {filterText(f)}<button type="button" aria-label={`Remove filter ${filterText(f)}`} onClick={() => setFilters(filters.filter((_, j) => j !== i))} className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:bg-panel-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3" /></button>
+              </span>
             ))}
           </div>
-        </section>
-      )}
-      {showDetail && (
-        <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col" aria-label="Contact details">
-          <div className="flex h-[52px] items-center gap-2 px-4">
-            {isPhone && selected && (
-              <Button variant="ghost" size="icon" className="-ms-2" onClick={() => setSelectedId(null)} aria-label="Back to contacts"><ArrowLeft /></Button>
-            )}
-            {selected && (
-              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                {selected.source === "book" ? <UserRound className="size-4" aria-hidden="true" /> : <Building2 className="size-4" aria-hidden="true" />}
-                {selected.source === "book" ? "My contacts" : "Organisation"}
-              </span>
-            )}
-          </div>
-          <Separator />
-          {selected ? (
-            <ContactDetail
-              key={selected.id}
-              contact={selected}
-              onEmail={onCompose ? (e) => onCompose(e) : undefined}
-              onCopied={() => notify?.("Email copied")}
-              onEdit={() => setEditing(selected)}
-              onDelete={() => setConfirmDelete(selected)}
-            />
-          ) : !book && !error ? (
-            <DetailSkeleton />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-              <div className="flex size-10 items-center justify-center rounded-full border"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" /></div>
-              <p className="text-sm font-medium">No contact selected</p>
-              <p className="text-sm text-muted-foreground">Choose someone from the list to see their details.</p>
+        )}
+        {error && (
+          <div role="alert" className="flex shrink-0 items-center gap-3 border-b bg-panel px-4 py-2 text-[13px]">Couldn’t load contacts. {error}<Button size="sm" variant="outline" className="ms-auto" onClick={() => void load()}>Try again</Button></div>
+        )}
+        <ContactsTable
+          rows={rows} loading={loading} stats={stats} statsReady={statsReady} cols={layout.cols} widths={layout.widths} sort={effectiveSort} selected={selected} cursor={cursor}
+          onSort={(k: SortKey) => { const s: SortSpec = effectiveSort.key === k ? { key: k, dir: effectiveSort.dir === "asc" ? "desc" : "asc" } : { key: k, dir: k === "last" || k === "count" ? "desc" : "asc" }; setSortOverride(null); setSort(s) }}
+          onResize={(id, w) => setLayout({ ...layout, widths: { ...layout.widths, [id]: w } })} onSelect={select} onSelectAll={selectAll} onCursor={setCursor}
+          onOpen={openRecord} onCompany={(name) => setRoute({ kind: "company", name })} onToggleGroup={(k) => setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })}
+          onEdit={inlineEdit} onQuick={(c) => setQuick(c.id)}
+          empty={
+            <div className="mx-auto flex max-w-[320px] flex-col items-center gap-3 px-4 py-16 text-center" data-empty>
+              <Users className="size-6 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
+              {noContacts ? <>
+                <p className="text-[13px] font-medium">No contacts yet</p>
+                <p className="text-[13px] text-muted-foreground">Import a CSV or vCard file, or add someone by hand.</p>
+                <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setImporting(true)}>Import</Button><Button size="sm" onClick={() => setDrawer({ contact: null })}><UserPlus />New contact</Button></div>
+              </> : <>
+                <p className="text-[13px] font-medium">{hasFilters ? "No contacts match" : nav.startsWith("group:") ? "Nobody is in this group yet" : "Nothing here yet"}</p>
+                {hasFilters && <Button size="sm" variant="outline" onClick={() => { setQ(""); setFilters([]) }}>Clear filters</Button>}
+              </>}
             </div>
-          )}
-        </section>
+          }
+        />
+        <footer className="flex h-8 shrink-0 items-center gap-4 border-t bg-background px-4 font-mono text-xs text-muted-foreground" aria-label="Summary">
+          {loading ? <Bar className="h-2.5 w-24" /> : <span>{list.length.toLocaleString()} {list.length === 1 ? "contact" : "contacts"}</span>}
+          {!statsReady && !loading && <span>Reading mail…</span>}
+        </footer>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full min-h-0 bg-background" aria-label="Contacts" data-contacts>
+      {!isPhone && route.kind !== "record" && route.kind !== "company" && navEl}
+      <div className="min-w-0 flex-1">{main}</div>
+      {quickC && route.kind === "list" && !isPhone && (
+        <QuickLook client={client} me={me} c={quickC} stats={stats} onClose={() => setQuick(null)} onOpen={() => openRecord(quickC)} onEmail={() => onCompose?.(quickC.emails.join(", "))} />
       )}
-
-      <ContactDialog
-        open={editing !== null}
-        contact={editing === "new" ? null : editing}
-        onOpenChange={(o) => { if (!o) setEditing(null) }}
-        onSave={save}
-      />
-
-      <AlertDialog open={confirmDelete !== null} onOpenChange={(o) => { if (!o && !deleting) setConfirmDelete(null) }}>
+      {drawer && <ContactDrawer key={drawer.contact?.id ?? "new"} contact={drawer.contact?.id ? drawer.contact : null} seed={drawer.contact && !drawer.contact.id ? drawer.contact : null} all={all} groups={groupNames} companies={companies.map((c) => c.name)}
+        onSave={async (input, id) => { await submitDrawer(input, id) }} onAnother={(v) => { drawerAnother.current = v }} onOpenExisting={(c) => { setDrawer(null); openRecord(c) }} onClose={() => setDrawer(null)} />}
+      {importing && <ImportDialog existing={all} onImport={doImport} onClose={() => setImporting(false)} />}
+      {merging && <MergeDialog group={merging} onMerge={merge} onClose={() => setMerging(null)} onKeepSeparate={route.kind === "review" ? () => { setNotDup([...notDup, merging.map((c) => c.id).sort().join("+")]); setMerging(null); notify("Marked as not duplicates") } : undefined} />}
+      {meet && <Suspense fallback={null}><MeetDialog client={client} contact={meet} onClose={() => setMeet(null)} onDone={(t) => { forgetMeetings(); void sharedMeetings(client).catch(() => undefined); setMeet(null); notify(t) }} /></Suspense>}
+      {viewer && <Suspense fallback={null}><AttachmentViewer files={viewer.files} index={viewer.index} onIndex={(i) => setViewer({ ...viewer, index: i })} onClose={() => setViewer(null)} onDownload={(a) => downloadAttachment(client, a)} /></Suspense>}
+      <AlertDialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null) }}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {confirmDelete?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>This removes the contact from your address book. Mail you’ve exchanged isn’t affected.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" disabled={deleting} onClick={(e) => { e.preventDefault(); void remove() }}>
-              {deleting && <Loader2 className="animate-spin" />}Delete contact
-            </AlertDialogAction>
-          </AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>{confirm?.title}</AlertDialogTitle><AlertDialogDescription>{confirm?.body}</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { confirm?.run(); setConfirm(null) }}>{confirm?.yes}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
   )
 }
 
-function ListSkeleton() {
+/** Quick look (spec §5): the person at a glance without leaving the list. */
+function QuickLook({ client, me, c, stats, onClose, onOpen, onEmail }: { client: JmapClient; me: string; c: Contact; stats: Map<string, Stat>; onClose: () => void; onOpen: () => void; onEmail: () => void }) {
+  const { data, error } = useActivity(client, c.emails, me)
+  const last = statFor(c, stats).last ?? data?.mail[0]?.at
   return (
-    <div className="flex flex-col gap-1 p-1.5" aria-label="Loading contacts">
-      <Skeleton className="mx-2.5 my-2 h-3 w-4" />
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-        <div key={i} className="flex items-center gap-3 px-2.5 py-2">
-          <Skeleton className="size-8 rounded-full" />
-          <div className="grid flex-1 gap-1.5">
-            <Skeleton className="h-3.5" style={{ width: `${40 + ((i * 17) % 35)}%` }} />
-            <Skeleton className="h-3" style={{ width: `${55 + ((i * 11) % 30)}%` }} />
-          </div>
+    <aside aria-label={`Quick look: ${c.name}`} className="flex w-[420px] shrink-0 flex-col border-s bg-panel" data-quicklook>
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b ps-4 pe-2">
+        <span className="text-[13px] font-semibold">Quick look</span>
+        <IconBtn label="Close" keys="Esc" className="ms-auto" onClick={onClose}><X /></IconBtn>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+        <div className="flex items-center gap-3">
+          <PersonAvatar name={c.name} email={c.emails[0]} size={48} />
+          <div className="min-w-0"><h2 className="truncate text-base font-semibold">{c.name}</h2><p className="truncate text-[13px] text-ink-2">{[c.title, c.company].filter(Boolean).join(" · ") || "—"}</p></div>
         </div>
-      ))}
-    </div>
-  )
-}
-
-function DetailSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8" aria-hidden="true">
-      <div className="flex items-center gap-4">
-        <Skeleton className="size-16 rounded-full" />
-        <div className="grid flex-1 gap-2"><Skeleton className="h-6 w-48" /><Skeleton className="h-4 w-32" /></div>
+        <dl className="mt-4 text-[13px]">
+          {c.emails.map((e) => <div key={e} className="flex h-8 items-center gap-3"><dt className="w-16 text-muted-foreground">Email</dt><dd className="truncate font-mono text-xs">{e}</dd></div>)}
+          {c.phones.map((p) => <div key={p} className="flex h-8 items-center gap-3"><dt className="w-16 text-muted-foreground">Phone</dt><dd className="truncate font-mono text-xs">{p}</dd></div>)}
+          <div className="flex h-8 items-center gap-3"><dt className="w-16 text-muted-foreground">Last email</dt><dd>{last ? relTime(last) : "—"}</dd></div>
+        </dl>
+        <h3 className="mt-4 mb-1 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Recent conversations</h3>
+        {error ? <p className="text-[13px] text-destructive" role="alert">{error}</p> : !data ? <div className="flex flex-col gap-3 py-1" aria-hidden="true"><Bar className="h-2.5 w-3/4" /><Bar className="h-2.5 w-2/3" /></div>
+          : !data.mail.length ? <p className="text-[13px] text-muted-foreground">No emails yet.</p>
+          : <ul>{data.mail.slice(0, 5).map((m) => <li key={m.id} className="flex h-9 items-center gap-2 text-[13px]"><Mail className="size-3.5 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{m.subject}</span><span className="font-mono text-xs text-muted-foreground">{relTime(m.at)}</span></li>)}</ul>}
       </div>
-      <Skeleton className="h-8 w-72" />
-      <Skeleton className="h-40 w-full rounded-lg" />
-    </div>
-  )
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid gap-1 px-4 py-3 sm:grid-cols-[8rem_1fr] sm:gap-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm">{children}</dd>
-    </div>
-  )
-}
-
-function ContactDetail({ contact: c, onEmail, onCopied, onEdit, onDelete }: {
-  contact: Contact
-  onEmail?: (email: string) => void
-  onCopied: () => void
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  const [copied, setCopied] = useState(false)
-  const email = c.emails[0]
-  const editable = c.source === "book"
-  const role = roleLine(c)
-  const hasDetails = c.emails.length > 0 || c.phones.length > 0 || !!c.company || !!c.title
-
-  const copy = async () => {
-    if (!email) return
-    try { await navigator.clipboard.writeText(email) } catch { return }
-    setCopied(true)
-    onCopied()
-    window.setTimeout(() => setCopied(false), 1500)
-  }
-
-  return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-6 py-8">
-        <header className="flex flex-col gap-5">
-          <div className="flex items-center gap-4">
-            <PersonAvatar name={c.name} email={c.emails[0]} size={64} />
-            <div className="grid min-w-0 gap-1">
-              <h2 className="contact-name truncate text-2xl font-semibold tracking-tight">{c.name}</h2>
-              {role && <p className="contact-role truncate text-sm text-muted-foreground">{role}</p>}
-              {!editable && (
-                <Badge variant="outline" className="mt-1 w-fit gap-1 text-muted-foreground"><Building2 className="size-3" aria-hidden="true" />From your organisation</Badge>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {email && onEmail && <Button size="sm" onClick={() => onEmail(email)}><Mail />Email</Button>}
-            {email && (
-              <Button variant="outline" size="sm" onClick={() => void copy()}>
-                {copied ? <Check /> : <Copy />}{copied ? "Copied" : "Copy email"}
-              </Button>
-            )}
-            {editable && (
-              <>
-                <Button variant="outline" size="sm" onClick={onEdit}><Pencil />Edit</Button>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive" onClick={onDelete} aria-label="Delete contact"><Trash2 /></Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Delete contact</TooltipContent>
-                </Tooltip>
-              </>
-            )}
-          </div>
-        </header>
-
-        <section className="flex flex-col gap-2" aria-labelledby="contact-details-heading">
-          <h3 id="contact-details-heading" className="text-sm font-medium">Details</h3>
-          {hasDetails ? (
-            <dl className="divide-y rounded-lg border">
-              {c.emails.length > 0 && (
-                <Row label={c.emails.length > 1 ? "Emails" : "Email"}>
-                  <ul className="grid gap-1">
-                    {c.emails.map((e) => (
-                      <li key={e} className="truncate">
-                        {onEmail ? (
-                          <button type="button" className="truncate underline-offset-4 hover:underline" onClick={() => onEmail(e)} aria-label={`Email ${e}`}>{e}</button>
-                        ) : e}
-                      </li>
-                    ))}
-                  </ul>
-                </Row>
-              )}
-              {c.phones.length > 0 && (
-                <Row label={c.phones.length > 1 ? "Phones" : "Phone"}>
-                  <ul className="grid gap-1">
-                    {c.phones.map((p) => (
-                      <li key={p}>
-                        <a href={`tel:${p.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 tabular-nums underline-offset-4 hover:underline">
-                          <Phone className="size-3.5 text-muted-foreground" aria-hidden="true" />{p}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </Row>
-              )}
-              {c.company && <Row label="Company"><span className="contact-company">{c.company}</span></Row>}
-              {c.title && <Row label="Title">{c.title}</Row>}
-            </dl>
-          ) : (
-            <div className="flex items-center justify-between gap-4 rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-              No email, phone or company yet.
-              {editable && <Button variant="outline" size="sm" onClick={onEdit}>Add details</Button>}
-            </div>
-          )}
-        </section>
-
-        {c.notes && (
-          <section className="flex flex-col gap-2" aria-labelledby="contact-notes-heading">
-            <h3 id="contact-notes-heading" className="text-sm font-medium">Notes</h3>
-            <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">{c.notes}</p>
-          </section>
-        )}
+      <div className="flex shrink-0 items-center gap-2 border-t p-3">
+        <Button size="sm" onClick={onOpen}>Open record<Key tone="onBrand">↵</Key></Button>
+        <Button size="sm" variant="outline" onClick={onEmail} disabled={!c.emails.length}><Mail />Email</Button>
       </div>
-    </div>
-  )
-}
-
-const EMPTY: ContactInput = { name: "", email: "", phone: "", company: "", title: "", notes: "" }
-type Errors = Partial<Record<keyof ContactInput | "form", string>>
-
-function validate(v: ContactInput): Errors {
-  const e: Errors = {}
-  if (!v.name.trim()) e.name = "Enter a name."
-  else if (v.name.trim().length > 200) e.name = "Keep the name under 200 characters."
-  if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) e.email = "Enter a valid email, like name@company.com."
-  if (v.phone.trim() && !/^[+()\d\s.-]{3,}$/.test(v.phone.trim())) e.phone = "Use digits, spaces and + ( ) - only."
-  return e
-}
-
-function ContactDialog({ open, contact, onOpenChange, onSave }: {
-  open: boolean
-  contact: Contact | null
-  onOpenChange: (open: boolean) => void
-  onSave: (v: ContactInput) => Promise<void>
-}) {
-  const [v, setV] = useState<ContactInput>(EMPTY)
-  const [errors, setErrors] = useState<Errors>({})
-  const [saving, setSaving] = useState(false)
-  const formRef = useRef<HTMLFormElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    setErrors({})
-    setSaving(false)
-    setV(contact
-      ? { name: contact.name, email: contact.emails[0] ?? "", phone: contact.phones[0] ?? "", company: contact.company, title: contact.title, notes: contact.notes }
-      : EMPTY)
-  }, [open, contact])
-
-  const set = (k: keyof ContactInput) => (e: { target: { value: string } }) => {
-    const value = e.target.value
-    setV((s) => ({ ...s, [k]: value }))
-    if (errors[k]) setErrors((s) => ({ ...s, [k]: undefined }))
-  }
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const errs = validate(v)
-    setErrors(errs)
-    const first = (Object.keys(errs) as (keyof Errors)[])[0]
-    if (first) { formRef.current?.querySelector<HTMLElement>(`#cf-${first}`)?.focus(); return }
-    setSaving(true)
-    try { await onSave(v) } catch (err) { setErrors({ form: message(err) }); setSaving(false) }
-  }
-
-  const field = (k: keyof ContactInput, label: string, props: React.ComponentProps<typeof Input> = {}) => (
-    <Field data-invalid={errors[k] ? true : undefined}>
-      <FieldLabel htmlFor={`cf-${k}`}>{label}</FieldLabel>
-      <Input id={`cf-${k}`} value={v[k]} onChange={set(k)} aria-invalid={errors[k] ? true : undefined} aria-describedby={errors[k] ? `cf-${k}-error` : undefined} {...props} />
-      {errors[k] && <FieldError id={`cf-${k}-error`}>{errors[k]}</FieldError>}
-    </Field>
-  )
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!saving) onOpenChange(o) }}>
-      <DialogContent className="sm:max-w-lg">
-        <form ref={formRef} onSubmit={submit} noValidate className="contact-form grid gap-6">
-          <DialogHeader>
-            <DialogTitle>{contact ? "Edit contact" : "New contact"}</DialogTitle>
-            <DialogDescription>{contact ? `Update ${contact.name}’s details.` : "Saved to your address book."}</DialogDescription>
-          </DialogHeader>
-          <FieldGroup className="gap-4">
-            {field("name", "Name", { autoFocus: true, autoComplete: "off", placeholder: "Full name", "aria-required": true })}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {field("email", "Email", { type: "email", autoComplete: "off", placeholder: "name@company.com" })}
-              {field("phone", "Phone", { type: "tel", autoComplete: "off", placeholder: "+1 555 0100" })}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {field("company", "Company", { autoComplete: "off" })}
-              {field("title", "Title", { autoComplete: "off" })}
-            </div>
-            <Field>
-              <FieldLabel htmlFor="cf-notes">Notes</FieldLabel>
-              <Textarea id="cf-notes" value={v.notes} onChange={set("notes")} className="min-h-20 resize-none" />
-            </Field>
-            {errors.form && <FieldError>Couldn’t save: {errors.form}</FieldError>}
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 className="animate-spin" />}{contact ? "Save changes" : "Create contact"}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    </aside>
   )
 }

@@ -317,8 +317,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       <HomeApp client={client} name={myName} email={me} showMenu={isPhone} onMenu={() => setDrawer(true)}
         onApp={go} onAction={act} onOpenMail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} />
     ) : view === 'calendar' ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
-    : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text) => notify(text)} /></Suspense>
-    : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text) => notify(text)} /></Suspense>
+    : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onOpenEmail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
+    : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={isPhone} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onComposeWith={(init) => setCompose({ ...init, body: sig })} /></Suspense>
     : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} /></div></Suspense>
     : null;
 

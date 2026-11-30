@@ -1,5 +1,5 @@
-import { ChevronUp, Maximize2, Minimize2, Minus, Paperclip, Trash2, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { ChevronUp, FolderOpen, Maximize2, Minimize2, Minus, Paperclip, Trash2, TriangleAlert, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -9,12 +9,16 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { parseAddresses } from './jmap';
 import { RecipientInput, type Contact } from './RecipientInput';
 import { useFocusTrap } from './useFocusTrap';
+import { useClient } from '@/mail/editor/client';
 import { SendButton, type SendOpts } from '@/mail/SendButton';
 import { RichEditor, type RichEditorHandle } from '@/mail/editor/RichEditor';
 import { MoreMenu } from '@/mail/editor/MoreMenu';
 import { composeBody, textToHtml, type InlineImage, type Quote } from '@/mail/editor/sanitize';
 import { useSignature } from '@/mail/editor/signatures';
 import { templateVars } from '@/mail/editor/templatesStore';
+
+// Attach from Files (Files app picker), loaded on first use.
+const FilePicker = lazy(() => import('@/apps/files/FilePicker'));
 
 export interface ComposeInit {
   title?: string;
@@ -80,6 +84,8 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
   const editor = useRef<RichEditorHandle>(null);
   const sigDone = useRef(false);
 
+  const client = useClient();
+  const [picker, setPicker] = useState(false);
   const addFiles = (list: FileList | null) => {
     if (!list) return;
     for (const f of Array.from(list)) {
@@ -217,6 +223,7 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
           <footer className="sheet-foot flex h-12 shrink-0 items-center gap-1 border-t ps-2 pe-3">
             <input ref={fileRef} type="file" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
             <IconBtn label="Attach files" onClick={() => fileRef.current?.click()}><Paperclip /></IconBtn>
+            {client && <IconBtn label="Attach from Files" onClick={() => setPicker(true)}><FolderOpen /></IconBtn>}
             <IconBtn label="Discard" onClick={close} disabled={busy}><Trash2 /></IconBtn>
             <MoreMenu email={from} onSignatureSaved={sig.reload} />
             <span className="ms-auto">
@@ -226,6 +233,12 @@ export function Compose({ init, from, onSend, onUpload, contacts, onClose, canSc
           </footer>
         </div>
       </form>
+      {picker && client && (
+        <Suspense fallback={null}>
+          <FilePicker client={client} onClose={() => setPicker(false)}
+            onPick={(picked) => { setPicker(false); setFiles((cur) => [...cur, ...picked.filter((f) => !cur.some((c) => c.key === f.blobId)).map((f) => ({ key: f.blobId, name: f.name, size: f.size, state: 'done' as const, file: f }))]); }} />
+        </Suspense>
+      )}
     </>
   );
 }

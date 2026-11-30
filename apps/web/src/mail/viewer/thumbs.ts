@@ -4,10 +4,10 @@ import { fetchBlob } from "@/mail/viewer/blob"
 import { kindOf } from "@/mail/viewer/kinds"
 import { pdfjs } from "@/mail/viewer/pdf"
 
-const SIZE = 80 // CSS px; drawn at 2x
+const SIZE = 80 // default CSS px; drawn at 2x
 const cache = new Map<string, Promise<string | null>>()
 
-async function fromImage(blob: Blob): Promise<string> {
+async function fromImage(blob: Blob, SIZE: number): Promise<string> {
   const url = URL.createObjectURL(blob)
   try {
   const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("decode")); i.src = url })
@@ -21,7 +21,7 @@ async function fromImage(blob: Blob): Promise<string> {
   } finally { URL.revokeObjectURL(url) }
 }
 
-async function fromPdf(blob: Blob): Promise<string> {
+async function fromPdf(blob: Blob, SIZE: number): Promise<string> {
   const lib = await pdfjs()
   const loading = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) })
   const doc = await loading.promise
@@ -39,16 +39,18 @@ async function fromPdf(blob: Blob): Promise<string> {
 }
 
 /** A small data URL for the attachment, or null when it has no thumbnail. */
-export function thumbnail(a: Attachment, client: JmapClient): Promise<string | null> {
+/** `size` is the CSS pixel width wanted (drawn at 2x); the Files grid asks for larger tiles than mail does. */
+export function thumbnail(a: Attachment, client: JmapClient, size = SIZE): Promise<string | null> {
   const kind = kindOf(a)
   if ((kind !== "image" && kind !== "pdf") || (a.size ?? 0) > 12_000_000) return Promise.resolve(null)
-  let p = cache.get(a.blobId)
+  const key = `${a.blobId}:${size}`
+  let p = cache.get(key)
   if (!p) {
     p = (async () => {
       const blob = await fetchBlob(client, a)
-      return kind === "image" ? await fromImage(blob) : await fromPdf(blob)
+      return kind === "image" ? await fromImage(blob, size) : await fromPdf(blob, size)
     })().catch(() => null)
-    cache.set(a.blobId, p)
+    cache.set(key, p)
   }
   return p
 }

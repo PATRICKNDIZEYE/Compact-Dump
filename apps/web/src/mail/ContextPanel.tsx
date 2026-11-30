@@ -1,7 +1,7 @@
 // Right context panel (spec §9): Person tab (header, details, recent conversations, shared files,
 // upcoming meetings, private notes, company) and Thread tab (shared-inbox assignment, status and
 // internal notes; participants, labels, files, rules for this conversation, activity).
-import { BellOff, Ban, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Filter, Mail, Star, Trash2, UserPlus, X } from "lucide-react"
+import { BellOff, Ban, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Filter, Mail, Star, Trash2, UserPlus, UserRound, X } from "lucide-react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -179,7 +179,7 @@ export function ContextPanel(p: Props) {
     try {
       await createContact(p.client, { name: p.person?.name ?? email, email, phone: "", company, title: "", notes: "" })
       p.notify("Added to Contacts")
-      setData((d) => (d ? { ...d, contact: { id: "new", name: p.person?.name ?? email, emails: [email], phones: [], company, title: "", notes: "", source: "book" } } : d))
+      setData((d) => (d ? { ...d, contact: { id: "new", name: p.person?.name ?? email, emails: [email], phones: [], company, title: "", notes: "", noteList: [], groups: [], address: "", website: "", source: "book" } } : d))
     } catch (e) { p.notify(e instanceof Error ? e.message : "Couldn’t add the contact") }
   }
 
@@ -214,6 +214,8 @@ export function ContextPanel(p: Props) {
               <div className="mt-3 flex gap-1">
                 <IconBtn label="New email" onClick={() => p.onCompose(email)} className="border bg-background"><Mail /></IconBtn>
                 <IconBtn label="Copy email" onClick={() => { void navigator.clipboard?.writeText(email); p.notify("Email address copied") }} className="border bg-background"><Copy /></IconBtn>
+                {/* Hook for the Contacts app: opens this person's record (or the new-contact form). Handled in src/apps/contacts/ContactsApp.tsx. */}
+                <IconBtn label="Open in Contacts" onClick={() => { window.location.hash = `/contacts?email=${encodeURIComponent(email)}` }} className="border bg-background"><UserRound /></IconBtn>
                 {!data?.contact && <IconBtn label="Add to contacts" onClick={() => void addContact()} className="border bg-background"><UserPlus /></IconBtn>}
                 <IconBtn label={isVip ? "Remove VIP" : "Mark as VIP"} active={isVip} aria-pressed={isVip} onClick={() => p.onVip(email, !isVip)} className={cn(!isVip && "border bg-background")}><Star className={cn(isVip && "fill-current")} /></IconBtn>
                 <IconBtn label="All mail with this person" onClick={() => p.onSearchPerson(email)} className="border bg-background"><ExternalLink /></IconBtn>
