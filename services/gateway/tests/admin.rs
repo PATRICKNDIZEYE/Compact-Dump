@@ -225,6 +225,7 @@ async fn setup() -> T {
         cookie_secure: false,
         org_admins: fllare_gateway::config::parse_admins(" Amara@fllare.test, bob@other.test "),
         audit_log: audit.clone(),
+        db_path: ":memory:".into(),
     };
     let mut state = AppState::new(config).unwrap();
     let clock = Arc::new(ManualClock::new());

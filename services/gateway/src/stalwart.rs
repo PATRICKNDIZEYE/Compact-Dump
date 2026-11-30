@@ -44,20 +44,52 @@ impl Stalwart<'_> {
         format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(raw))
     }
 
-    /// Send JMAP method calls; return `methodResponses` as an array.
-    async fn call(&self, calls: Value) -> Result<Vec<Value>, ApiError> {
+    /// Basic auth that signs in to `user`'s own mailbox with the server
+    /// admin's secret. Stalwart treats `user%admin` as a master-user login
+    /// ("impersonation"): the session is `user`'s, with `user`'s rights, and
+    /// only principals holding the impersonate permission (the server admin)
+    /// may do it. A wrong secret is a 401, a non-admin master a 403.
+    fn master_auth(&self, user: &str) -> String {
+        let raw = zeroize::Zeroizing::new(format!("{user}%{}:{}", self.config.admin_user, self.config.admin_password));
+        format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(raw.as_bytes()))
+    }
+
+    async fn post_jmap(&self, auth: String, using: &[&str], calls: Value) -> Result<Vec<Value>, ApiError> {
+        let mut auth = reqwest::header::HeaderValue::from_str(&auth).map_err(|_| ApiError::bad_request("bad credentials"))?;
+        auth.set_sensitive(true);
+        self.post_jmap_with(auth, using, calls).await
+    }
+
+    /// JMAP calls with the caller's own `Authorization` header (a cookie
+    /// session's credentials), so Stalwart applies that user's rights.
+    pub async fn call_as(
+        &self,
+        auth: reqwest::header::HeaderValue,
+        using: &[&str],
+        calls: Value,
+    ) -> Result<Vec<Value>, ApiError> {
+        self.post_jmap_with(auth, using, calls).await
+    }
+
+    async fn post_jmap_with(
+        &self,
+        auth: reqwest::header::HeaderValue,
+        using: &[&str],
+        calls: Value,
+    ) -> Result<Vec<Value>, ApiError> {
         let url = format!("{}/jmap/", self.config.stalwart_url);
         let resp = self
             .http
             .post(&url)
-            .header("authorization", self.auth())
-            .json(&json!({"using": USING, "methodCalls": calls}))
+            .header("authorization", auth)
+            .timeout(std::time::Duration::from_secs(30))
+            .json(&json!({"using": using, "methodCalls": calls}))
             .send()
             .await
-            .map_err(|e| ApiError::upstream(format!("cannot reach Stalwart: {e}")))?;
+            .map_err(|e| ApiError::upstream(format!("cannot reach Stalwart: {}", e.without_url())))?;
         let status = resp.status();
         if !status.is_success() {
-            tracing::warn!(%status, "stalwart management call rejected");
+            tracing::warn!(%status, "stalwart call rejected");
             return Err(ApiError::upstream(format!("Stalwart returned HTTP {status}")));
         }
         let v: Value = resp
@@ -70,11 +102,102 @@ impl Stalwart<'_> {
             .ok_or_else(|| ApiError::upstream("Stalwart response lacks methodResponses"))?;
         for r in arr {
             if r.get(0).and_then(Value::as_str) == Some("error") {
-                let desc = r.pointer("/1/description").and_then(Value::as_str).unwrap_or("unknown");
+                let desc = r
+                    .pointer("/1/description")
+                    .or_else(|| r.pointer("/1/type"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown");
                 return Err(ApiError::upstream(format!("Stalwart error: {desc}")));
             }
         }
         Ok(arr.clone())
+    }
+
+    /// Send JMAP method calls; return `methodResponses` as an array.
+    async fn call(&self, calls: Value) -> Result<Vec<Value>, ApiError> {
+        self.post_jmap(self.auth(), &USING, calls).await
+    }
+
+    /// JMAP calls in `user`'s own mailbox via the master login (no password
+    /// of theirs needed). Used by the snooze and reminder worker.
+    pub async fn user_call(&self, user: &str, using: &[&str], calls: Value) -> Result<Vec<Value>, ApiError> {
+        self.post_jmap(self.master_auth(user), using, calls).await
+    }
+
+    /// `user`'s primary mail account id, via the master login.
+    pub async fn user_account(&self, user: &str) -> Result<String, ApiError> {
+        let url = format!("{}/jmap/session", self.config.stalwart_url);
+        let resp = self
+            .http
+            .get(&url)
+            .header("authorization", self.master_auth(user))
+            .timeout(std::time::Duration::from_secs(15))
+            .send()
+            .await
+            .map_err(|e| ApiError::upstream(format!("cannot reach Stalwart: {}", e.without_url())))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(ApiError::upstream(format!("master login for {user} returned HTTP {status}")));
+        }
+        let v: Value = resp.json().await.map_err(|e| ApiError::upstream(format!("bad JSON from Stalwart: {e}")))?;
+        v.pointer("/primaryAccounts/urn:ietf:params:jmap:mail")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| ApiError::upstream("session lacks a mail account"))
+    }
+
+    /// Every principal (users and groups) with type and group membership.
+    pub async fn principals(&self) -> Result<Vec<Principal>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:Account/query", {}, "q"],
+                ["x:Account/get", {
+                    "#ids": {"resultOf": "q", "name": "x:Account/query", "path": "/ids"},
+                    "properties": ["name", "emailAddress", "description", "roles", "@type", "memberGroupIds"]
+                }, "g"]
+            ]))
+            .await?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array);
+        Ok(list.map(|l| l.iter().filter_map(parse_principal).collect()).unwrap_or_default())
+    }
+
+    /// Create a group principal `local@domain`. Mail to the address is
+    /// stored in the group's own mailbox, which members open as an extra JMAP
+    /// account (and send from, with the group's identity).
+    pub async fn create_group(&self, email: &str, description: &str) -> Result<String, ApiError> {
+        let (local, domain) = split_email(email)?;
+        let domain_id = self.ensure_domain(domain).await?;
+        let mut g = json!({"@type": "Group", "name": local, "domainId": domain_id});
+        if !description.is_empty() {
+            g["description"] = json!(description);
+        }
+        let r = self.call(json!([["x:Account/set", {"create": {"g": g}}, "c"]])).await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if let Some(id) = resp.pointer("/created/g/id").and_then(Value::as_str) {
+            return Ok(id.to_string());
+        }
+        let kind = resp.pointer("/notCreated/g/type").and_then(Value::as_str).unwrap_or("unknown");
+        let desc = resp.pointer("/notCreated/g/description").and_then(Value::as_str).unwrap_or("");
+        Err(if kind == "alreadyExists" || kind == "primaryKeyViolation" || desc.contains("exist") {
+            ApiError::new(axum::http::StatusCode::CONFLICT, "already_exists", "that address is already taken")
+        } else {
+            ApiError::upstream(format!("Stalwart refused group: {kind} {desc}"))
+        })
+    }
+
+    /// Patch accounts in one call; fails if any update is refused.
+    pub async fn update_accounts(&self, updates: Value) -> Result<(), ApiError> {
+        if updates.as_object().is_none_or(|o| o.is_empty()) {
+            return Ok(());
+        }
+        let r = self.call(json!([["x:Account/set", {"update": updates}, "u"]])).await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if let Some(nu) = resp.get("notUpdated").and_then(Value::as_object).filter(|o| !o.is_empty()) {
+            let (id, e) = nu.iter().next().expect("not empty");
+            let kind = e.get("type").and_then(Value::as_str).unwrap_or("unknown");
+            return Err(ApiError::upstream(format!("Stalwart refused update of {id}: {kind}")));
+        }
+        Ok(())
     }
 
     /// Return the id of domain `name`, creating the domain principal if needed.
@@ -268,6 +391,37 @@ impl Stalwart<'_> {
     }
 }
 
+/// A user or group with its group memberships.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Principal {
+    pub id: String,
+    pub kind: String,
+    pub email: String,
+    pub description: Option<String>,
+    pub privileged: bool,
+    pub groups: Vec<String>,
+}
+
+fn parse_principal(v: &Value) -> Option<Principal> {
+    let id = v.get("id")?.as_str()?.to_string();
+    let email = v.get("emailAddress").and_then(Value::as_str)?.to_ascii_lowercase();
+    let kind = v.get("@type").and_then(Value::as_str).unwrap_or("User").to_string();
+    let role = v.pointer("/roles/@type").and_then(Value::as_str).unwrap_or("User");
+    let groups = v
+        .get("memberGroupIds")
+        .and_then(Value::as_object)
+        .map(|o| o.iter().filter(|(_, on)| on.as_bool() != Some(false)).map(|(k, _)| k.clone()).collect())
+        .unwrap_or_default();
+    Some(Principal {
+        id,
+        email,
+        description: v.get("description").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string),
+        privileged: kind == "User" && role != "User",
+        kind,
+        groups,
+    })
+}
+
 const MANAGED_PROPS: [&str; 7] = ["name", "emailAddress", "description", "usedDiskQuota", "quotas", "roles", "@type"];
 
 /// An account as the workspace admin API sees it.
@@ -337,6 +491,17 @@ mod tests {
         let v = json!({"id":"c","name":"amara","emailAddress":"amara@fllare.test"});
         let a = parse_account(&v).unwrap();
         assert_eq!(a.email, "amara@fllare.test");
+    }
+
+    #[test]
+    fn parses_principals() {
+        let g = json!({"id":"0","name":"support","emailAddress":"Support@fllare.test","description":"Support","@type":"Group","roles":{"@type":"Default"}});
+        let p = parse_principal(&g).unwrap();
+        assert_eq!((p.kind.as_str(), p.email.as_str(), p.privileged), ("Group", "support@fllare.test", false));
+        let u = json!({"id":"o","emailAddress":"elena@fllare.test","@type":"User","roles":{"@type":"User"},"memberGroupIds":{"0":true,"9":true}});
+        let mut groups = parse_principal(&u).unwrap().groups;
+        groups.sort();
+        assert_eq!(groups, vec!["0", "9"]);
     }
 
     #[test]

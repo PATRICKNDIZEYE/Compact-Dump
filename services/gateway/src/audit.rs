@@ -48,7 +48,7 @@ pub fn rfc3339_now() -> String {
     format_utc(secs)
 }
 
-fn format_utc(secs: u64) -> String {
+pub fn format_utc(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
     // Civil-from-days (Howard Hinnant's algorithm).

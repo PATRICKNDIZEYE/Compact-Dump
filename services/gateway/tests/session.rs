@@ -46,6 +46,7 @@ fn cfg(upstream: &str, cookie_secure: bool) -> Config {
         cookie_secure,
         org_admins: Vec::new(),
         audit_log: std::env::temp_dir().join("fllare-test-audit.log"),
+        db_path: ":memory:".into(),
     }
 }
 

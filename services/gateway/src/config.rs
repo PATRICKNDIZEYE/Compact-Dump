@@ -14,6 +14,9 @@ pub struct Config {
     pub org_admins: Vec<String>,
     /// Append-only audit trail (`FLLARE_AUDIT_LOG`, default `dev/audit.log`).
     pub audit_log: PathBuf,
+    /// SQLite store for preferences, schedules and shared-inbox state
+    /// (`FLLARE_DB`, default `dev/fllare.db`; `:memory:` for tests).
+    pub db_path: PathBuf,
 }
 
 impl Config {
@@ -32,6 +35,9 @@ impl Config {
             audit_log: get("FLLARE_AUDIT_LOG")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../dev/audit.log")),
+            db_path: get("FLLARE_DB")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../dev/fllare.db")),
         }
     }
 }

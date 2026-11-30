@@ -55,16 +55,16 @@ pub fn valid_local_part(s: &str) -> bool {
 }
 
 /// The signed-in admin making the request.
-struct Admin {
-    email: String,
-    domain: String,
+pub(crate) struct Admin {
+    pub email: String,
+    pub domain: String,
 }
 
 fn not_admin() -> ApiError {
     ApiError::new(StatusCode::FORBIDDEN, "not_admin", "workspace admins only")
 }
 
-fn not_found() -> ApiError {
+pub(crate) fn not_found() -> ApiError {
     ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such user")
 }
 
@@ -83,7 +83,7 @@ fn is_admin(state: &AppState, email: &str) -> bool {
     !domain_of(email).is_empty() && state.config.org_admins.iter().any(|a| a == email)
 }
 
-fn require_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<Admin, ApiError> {
+pub(crate) fn require_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<Admin, ApiError> {
     let email = signed_in(state, headers)?;
     if !session::csrf_ok(method, headers) {
         return Err(csrf_rejected());
@@ -95,7 +95,7 @@ fn require_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Resu
     Ok(Admin { email, domain })
 }
 
-fn stalwart(state: &AppState) -> Stalwart<'_> {
+pub(crate) fn stalwart(state: &AppState) -> Stalwart<'_> {
     Stalwart { http: &state.http, config: &state.config }
 }
 
@@ -137,13 +137,13 @@ fn user_json(a: &ManagedAccount) -> Value {
 }
 
 /// JSON body that must never be cached (it carries a temporary password).
-fn no_store(status: StatusCode, body: Value) -> Response {
+pub(crate) fn no_store(status: StatusCode, body: Value) -> Response {
     let mut resp = (status, Json(body)).into_response();
     resp.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     resp
 }
 
-fn audit(state: &AppState, admin: &Admin, action: &str, target: &str, result: Result<(), &ApiError>) {
+pub(crate) fn audit(state: &AppState, admin: &Admin, action: &str, target: &str, result: Result<(), &ApiError>) {
     let outcome = match result {
         Ok(()) => "ok",
         Err(e) => e.code,

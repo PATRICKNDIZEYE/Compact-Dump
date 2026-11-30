@@ -38,6 +38,21 @@ pub fn csrf_rejected() -> ApiError {
     ApiError::new(StatusCode::FORBIDDEN, "csrf_header_required", "missing x-fllare-request: 1")
 }
 
+/// The cookie session's credentials (401 without one), enforcing the CSRF
+/// header on anything but GET and HEAD (403). The email is lower-cased.
+pub(crate) fn require_session(
+    state: &AppState,
+    method: &axum::http::Method,
+    headers: &axum::http::HeaderMap,
+) -> Result<Credentials, ApiError> {
+    let id = session::cookie_from_headers(headers).ok_or_else(|| ApiError::unauthorized("not signed in"))?;
+    let creds = state.sessions.get(id).ok_or_else(session_expired)?;
+    if !session::csrf_ok(method, headers) {
+        return Err(csrf_rejected());
+    }
+    Ok(creds)
+}
+
 /// Result of asking Stalwart for the JMAP session with some credentials.
 enum Upstream {
     Ok(Bytes),
@@ -68,6 +83,14 @@ async fn fetch_jmap_session(state: &AppState, creds: &Credentials) -> Result<Ups
             tracing::warn!(status = s, "unexpected jmap session status");
             Err(ApiError::upstream("unexpected response from Stalwart"))
         }
+    }
+}
+
+/// The JMAP session document for a cookie session's credentials.
+pub(crate) async fn jmap_session(state: &AppState, creds: &Credentials) -> Result<serde_json::Value, ApiError> {
+    match fetch_jmap_session(state, creds).await? {
+        Upstream::Ok(body) => serde_json::from_slice(&body).map_err(|_| ApiError::upstream("bad session JSON")),
+        Upstream::Unauthorized => Err(session_expired()),
     }
 }
 

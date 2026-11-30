@@ -24,12 +24,12 @@ Every agent builds against this file. Change it only by agreement.
 - `GET /*` serves the built web app from `apps/web/dist`, with a single-page-app fallback to `index.html`.
 - Hardening (all responses):
   - Security headers: `X-Content-Type-Options: nosniff` everywhere; `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a `Permissions-Policy` that disables camera, microphone and geolocation. A `Content-Security-Policy` (see `services/gateway/src/middleware.rs`) is sent on everything except proxied JMAP responses. The web app must not use inline scripts or third-party origins other than Google Fonts.
-  - Body limits: 50 MB for `/jmap/upload/*`, 1 MB for other `/jmap` requests, 16 KB for `/api`. Larger bodies get `413`.
+  - Body limits: 50 MB for `/jmap/upload/*`, 1 MB for other `/jmap` requests, 64 KB for `PUT /api/v1/prefs/{key}`, 16 KB for the rest of `/api`. Larger bodies get `413`.
   - Sign-in lockout: proxied requests that carry `Authorization` and get `401` from Stalwart count as failures per connecting IP (`X-Forwarded-For` is ignored). 10 failures in 10 minutes lock the IP out of the proxy for 10 minutes: `429` with `Retry-After` and `{"error":{"code":"too_many_attempts",..}}`. A `2xx` with credentials resets the count. State is in memory.
   - Access log: one line per request (method, path without query, status, duration, upstream time). Headers are never logged.
   - Shutdown: SIGINT and SIGTERM drain in-flight requests for up to 10 seconds.
 - Dev: `scripts/dev.sh` starts Stalwart, builds the web app and runs the gateway in the foreground.
-- Environment: `STALWART_URL` (default `http://127.0.0.1:8081`), `STALWART_ADMIN_USER`, `STALWART_ADMIN_PASSWORD`, `FLLARE_ADMIN_TOKEN` and `FLLARE_WEB_DIST`. A `.env` file at the repo root or in `dev/.env` is loaded if present.
+- Environment: `STALWART_URL` (default `http://127.0.0.1:8081`), `STALWART_ADMIN_USER`, `STALWART_ADMIN_PASSWORD`, `FLLARE_ADMIN_TOKEN`, `FLLARE_WEB_DIST` and `FLLARE_DB`. A `.env` file at the repo root or in `dev/.env` is loaded if present.
 
 ## Sessions (v1): the browser never holds the password
 - `POST /api/v1/auth/login`, body `{ "email", "password" }`.
@@ -64,6 +64,47 @@ Every agent builds against this file. Change it only by agreement.
   - It returns `[{ "name", "email" }]` for every individual account on the caller's own email domain, sorted by name (case-insensitive), then email. `name` falls back to the local part.
   - Like the admin API, it hides the Stalwart server admin account and other Admin-role accounts. It returns no ids, quota or roles.
   - Results are cached in memory per domain for 60 seconds. Creating or deleting a user through the admin API invalidates that domain's cache.
+
+## Gateway store (v1.5)
+- SQLite at env `FLLARE_DB` (default `dev/fllare.db`, git-ignored; `:memory:` in tests). Migrations run on start (`PRAGMA user_version`).
+- It holds only what Stalwart has no place for: preferences, snooze/reminder schedules, shared-inbox assignments and notes. Mail state (folders, keywords, Sieve rules) stays in Stalwart.
+
+## Preferences API (v1.5)
+Cookie session; CSRF header on writes; 401 without a session.
+- `GET /api/v1/prefs` returns `{ "<key>": <json> }` for the caller.
+- `PUT /api/v1/prefs/{key}` stores any JSON body (≤ 64 KB, 413 above). Keys are `[a-z0-9._-]{1,64}` (400 `invalid_key`); at most 200 keys per user (422 `too_many_keys`). 204.
+- `DELETE /api/v1/prefs/{key}` 204, idempotent.
+- Keys used by the web app: `mail.vips`, `mail.notes`, `mail.splits`, `mail.views`, `mail.labelcolors`, `mail.rules`, `mail.muted`, `mail.blocked`.
+
+## Snooze and reminders (v1.5)
+Cookie session; CSRF on writes. `until` is RFC 3339 (any offset; at most a year ahead, a past time fires on the next pass; 422 `invalid_until`). Ids are JMAP ids (422 `invalid_ids`).
+- `POST /api/v1/mail/snooze { "emailIds": [..≤500], "until" }` → 200 `{ "count", "until" }`. The client still archives and sets `$snoozed` itself; this records the return time.
+- `GET /api/v1/mail/snooze` → `{ "<emailId>": "<until>" }`; `DELETE /api/v1/mail/snooze/{emailId}` → 204.
+- `POST /api/v1/mail/remind { "emailId", "threadId", "until" }` → 201; `GET /api/v1/mail/remind` → `[{ "emailId", "threadId", "until" }]`; `DELETE /api/v1/mail/remind/{emailId}` → 204.
+- **Worker:** every 30 s the gateway wakes due items whether or not the user is signed in.
+  - Snooze: each listed email that still has `$snoozed` goes back to the Inbox (and leaves Archive; labels are kept), loses `$snoozed`, and the newest one loses `$seen`.
+  - Reminder: if anyone other than the user (any of their identities) wrote in the thread after the sent message, the reminder is cancelled and `$remind` removed. Otherwise the sent message is also put in the Inbox, marked unread, `$remind` → `$reminder`. Pending reminders are also checked for replies every 5 minutes.
+  - Failures are retried with a 1-minute linear backoff, then dropped after 30 attempts.
+- **How the worker reaches a mailbox without the user's password:** Stalwart's master-user login. HTTP Basic with username `<user>%<STALWART_ADMIN_USER>` and the Stalwart admin's secret opens `<user>`'s own JMAP session with `<user>`'s rights (verified on Stalwart 1.2.1: `username` and accounts are the user's; a wrong secret is 401; a non-admin master such as `elena%amara` is 403). The secret never leaves the gateway.
+
+## Mail rules (v1.5)
+- Stalwart 1.2.1 advertises JMAP for Sieve (`urn:ietf:params:jmap:sieve`, RFC 9661) with `fileinto`, `mailboxid`, `imap4flags`, `special-use`, `copy`, `redirect` (max 1 redirect) and more. The web app manages the user's script directly through `/jmap/`: upload the script blob, `SieveScript/validate`, `SieveScript/set` with `onSuccessActivateScript`. No gateway endpoint is needed.
+- The web app stores the structured rules in `mail.rules` and compiles them to one script named `fllare` (`apps/web/src/mail/rules.ts`). Mute and Block sender are rules too.
+- `addflag` must come before `fileinto`: imap4flags only affects actions that follow it.
+
+## Shared inboxes (v1.5)
+- A shared inbox is a Stalwart **Group** principal (`x:Account` `@type: "Group"`) with its own address. Mail to it is stored in the group's mailbox. Members are users with the group in `memberGroupIds`; Stalwart then lists the group as an extra non-personal account (`isPersonal: false`) in each member's JMAP session with full mail and submission rights and the group's identity, so members read and send from it through `/jmap/`. Removing a member removes the account from their session at once.
+- Admin (same rules as the workspace admin API, audited):
+  - `GET /api/v1/admin/shared-inboxes` → `[{ "id", "email", "name", "members": [email] }]`.
+  - `POST /api/v1/admin/shared-inboxes { "localPart", "name", "members": [email] }` → 201. 409 `already_exists`, 422 `invalid_local_part` / `unknown_member` (members must be plain users on the admin's domain).
+  - `PUT /api/v1/admin/shared-inboxes/{id}/members { "members": [email] }` replaces the member list.
+  - `DELETE /api/v1/admin/shared-inboxes/{id}` with `x-fllare-confirm: <inbox address>` detaches the members, then deletes the group and its mail. 204.
+- Members (404 unless the account is a shared account in the caller's own JMAP session):
+  - `GET /api/v1/shared/{accountId}/members` → `[{ "email", "name" }]`.
+  - `GET /api/v1/shared/{accountId}/assignments` → `{ "<threadId>": "<assignee email>" }`.
+  - `GET /api/v1/shared/{accountId}/threads/{threadId}` → `{ "status": "open"|"done", "assignee", "updatedBy", "updatedAt", "notes": [{ "id", "author", "body", "createdAt" }] }`.
+  - `PUT` the same path with `{ "assignee"?: email|null, "status"?: "open"|"done" }`. The assignee must be a member (422 `invalid_assignee`). Status is stored as JMAP keywords on every email of the thread (`$fllare_done` or `$fllare_open`), written with the member's own credentials. A thread is Done when its newest email has `$fllare_done`, so a new customer message reopens it.
+  - `POST .../threads/{threadId}/notes { "body" }` (1–4000 characters) → 201; `DELETE .../notes/{id}` → 204, author only (403 `not_author`). Notes are internal and never sent.
 
 ## Web app → backend
 - Vite's dev server proxies `/jmap`, `/.well-known`, `/api` and `/health` to `http://127.0.0.1:4000`.

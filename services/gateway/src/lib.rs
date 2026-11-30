@@ -3,18 +3,22 @@ pub mod admin;
 pub mod audit;
 pub mod auth;
 pub mod config;
+pub mod db;
 pub mod directory;
 pub mod dns;
 pub mod error;
+pub mod mailjobs;
 pub mod middleware;
+pub mod prefs;
 pub mod proxy;
 pub mod ratelimit;
 pub mod session;
+pub mod shared;
 pub mod stalwart;
 
 use std::{sync::Arc, time::Duration};
 
-use axum::{extract::State, middleware::from_fn, routing::any, routing::delete, routing::get, routing::post, Json, Router};
+use axum::{extract::State, middleware::from_fn, routing::any, routing::delete, routing::get, routing::post, routing::put, Json, Router};
 use serde_json::{json, Value};
 use tower_http::{
     cors::CorsLayer,
@@ -23,6 +27,7 @@ use tower_http::{
 };
 
 use config::Config;
+use db::Db;
 use directory::DirectoryCache;
 use error::ApiError;
 use ratelimit::{AuthLimiter, SystemClock};
@@ -36,10 +41,14 @@ pub struct AppState {
     pub sessions: Arc<SessionStore>,
     /// Replaceable in tests to inject a manual clock.
     pub directory: Arc<DirectoryCache>,
+    /// Preferences, schedules and shared-inbox state (`FLLARE_DB`).
+    pub db: Arc<Db>,
 }
 
+pub type InitError = Box<dyn std::error::Error + Send + Sync>;
+
 impl AppState {
-    pub fn new(config: Config) -> Result<Self, reqwest::Error> {
+    pub fn new(config: Config) -> Result<Self, InitError> {
         // FLLARE_AUTH_MAX_FAILURES raises the per-IP sign-in failure limit (dev and test runs only;
         // production keeps the default of 10 in 10 minutes).
         let max = std::env::var("FLLARE_AUTH_MAX_FAILURES").ok().and_then(|v| v.parse().ok())
@@ -49,18 +58,19 @@ impl AppState {
     }
 
     /// Build with a custom limiter (tests inject a manual clock this way).
-    pub fn with_limiter(config: Config, limiter: AuthLimiter) -> Result<Self, reqwest::Error> {
+    pub fn with_limiter(config: Config, limiter: AuthLimiter) -> Result<Self, InitError> {
         Self::with_parts(config, limiter, SessionStore::new(Arc::new(SystemClock)))
     }
 
     /// Build with a custom limiter and session store (tests inject clocks).
-    pub fn with_parts(config: Config, limiter: AuthLimiter, sessions: SessionStore) -> Result<Self, reqwest::Error> {
+    pub fn with_parts(config: Config, limiter: AuthLimiter, sessions: SessionStore) -> Result<Self, InitError> {
         let http = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
             .build()?;
         let directory = Arc::new(DirectoryCache::new(Arc::new(SystemClock)));
-        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter), sessions: Arc::new(sessions), directory })
+        let db = Arc::new(Db::open(&config.db_path)?);
+        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter), sessions: Arc::new(sessions), directory, db })
     }
 }
 
@@ -106,13 +116,31 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/users/{id}/reset-password", post(admin::reset_password))
         .route("/api/v1/admin/dns", get(admin::dns_records))
         .route("/api/v1/directory", get(directory::list))
+        .route("/api/v1/prefs", get(prefs::list))
+        .route("/api/v1/mail/snooze", get(mailjobs::snoozes).post(mailjobs::snooze))
+        .route("/api/v1/mail/snooze/{id}", delete(mailjobs::unsnooze))
+        .route("/api/v1/mail/remind", get(mailjobs::reminders).post(mailjobs::remind))
+        .route("/api/v1/mail/remind/{id}", delete(mailjobs::unremind))
+        .route("/api/v1/admin/shared-inboxes", get(shared::admin_list).post(shared::admin_create))
+        .route("/api/v1/admin/shared-inboxes/{id}", delete(shared::admin_delete))
+        .route("/api/v1/admin/shared-inboxes/{id}/members", put(shared::admin_set_members))
+        .route("/api/v1/shared/{account}/members", get(shared::members))
+        .route("/api/v1/shared/{account}/assignments", get(shared::assignments))
+        .route("/api/v1/shared/{account}/threads/{thread}", get(shared::get_thread).put(shared::put_thread))
+        .route("/api/v1/shared/{account}/threads/{thread}/notes", post(shared::add_note))
+        .route("/api/v1/shared/{account}/threads/{thread}/notes/{note}", delete(shared::delete_note))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
+    // Preference values may be up to 64 KB.
+    let prefs = Router::new()
+        .route("/api/v1/prefs/{key}", put(prefs::put).delete(prefs::delete))
+        .layer(RequestBodyLimitLayer::new(prefs::MAX_VALUE));
 
     Router::new()
         .route("/health", get(health))
         .merge(jmap)
         .merge(upload)
+        .merge(prefs)
         .merge(api)
         .fallback_service(static_files)
         .layer(from_fn(middleware::security_headers))

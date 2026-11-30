@@ -22,7 +22,7 @@ async fn main() {
     }
 }
 
-async fn run() -> Result<(), Box<dyn std::error::Error>> {
+async fn run() -> Result<(), fllare_gateway::InitError> {
     let cfg = config::Config::from_env();
     if cfg.admin_token.is_none() {
         tracing::warn!("FLLARE_ADMIN_TOKEN unset: /api/v1/accounts is disabled");
@@ -33,6 +33,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!(stalwart = %cfg.stalwart_url, dist = %cfg.web_dist.display(), bind = %cfg.bind, "starting fllare-gateway");
     let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
     let state = AppState::new(cfg)?;
+    fllare_gateway::mailjobs::spawn_worker(state.clone());
     let sessions = state.sessions.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SESSION_PURGE_EVERY);

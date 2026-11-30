@@ -29,3 +29,5 @@ rand = "0.8"
 secrecy = { version = "0.10", features = ["serde"] }
 zeroize = "1"
 hickory-resolver = "0.26"
+rusqlite = { version = "0.37", features = ["bundled"] }
+time = { version = "0.3", features = ["parsing", "formatting"] }
