@@ -78,7 +78,7 @@ export function DetailsPanel({ client, nodes, folder, byId, ownerName, ownerEmai
   const row = (k: string, v: React.ReactNode) => <div className="flex min-h-8 items-center gap-3 text-[13px]"><dt className="w-20 shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 flex-1 truncate">{v}</dd></div>
   const loc = target ? pathTo(byId, target.parentId) : []
   return (
-    <aside aria-label="Details" data-files-details className="flex w-[360px] shrink-0 flex-col border-s bg-panel">
+    <aside aria-label="Details" data-files-details className="flex w-full shrink-0 flex-col border-s bg-panel md:w-[360px]">
       <div className="flex h-12 shrink-0 items-center border-b ps-4 pe-2"><span className="text-[13px] font-semibold">Details</span><IconBtn label="Close details" keys="I" className="ms-auto" onClick={onClose}><X /></IconBtn></div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {nodes.length > 1 ? (
@@ -104,10 +104,10 @@ export function DetailsPanel({ client, nodes, folder, byId, ownerName, ownerEmai
                 </span>)}
               </dl>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => onAction("open", target)}>{target["@type"] === "Directory" ? "Open" : "Preview"}</Button>
-                {target["@type"] === "File" && <Button size="sm" variant="outline" onClick={() => onAction("download", target)}><Download />Download</Button>}
-                {target["@type"] === "File" && <Button size="sm" variant="outline" onClick={() => onAction("email", target)}><Mail />Send by email</Button>}
-                <Button size="sm" variant="outline" onClick={() => onAction("star", target)}><Star className={cn(starred && "fill-current")} />{starred ? "Unstar" : "Star"}</Button>
+                <Button size="sm" onClick={() => onAction("open", target)} className="pointer-coarse:h-11">{target["@type"] === "Directory" ? "Open" : "Preview"}</Button>
+                {target["@type"] === "File" && <Button size="sm" variant="outline" onClick={() => onAction("download", target)} className="pointer-coarse:h-11"><Download />Download</Button>}
+                {target["@type"] === "File" && <Button size="sm" variant="outline" onClick={() => onAction("email", target)} className="pointer-coarse:h-11"><Mail />Send by email</Button>}
+                <Button size="sm" variant="outline" onClick={() => onAction("star", target)} className="pointer-coarse:h-11"><Star className={cn(starred && "fill-current")} />{starred ? "Unstar" : "Star"}</Button>
               </div>
             </div>
           </>
@@ -142,7 +142,7 @@ export function MovePicker({ nodes, moving, onPick, onClose }: { nodes: FileNode
             </button>
           ))}
         </div>
-        <DialogFooter className="border-t px-4 py-3"><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={choice === undefined || blocked(choice)} onClick={() => onPick(choice ?? null)}>Move here</Button></DialogFooter>
+        <DialogFooter className="border-t px-4 py-3"><Button variant="ghost" onClick={onClose} className="pointer-coarse:h-11">Cancel</Button><Button disabled={choice === undefined || blocked(choice)} onClick={() => onPick(choice ?? null)} className="pointer-coarse:h-11">Move here</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -171,7 +171,7 @@ export function NameDialog({ title, label, initial, action, siblings, onSubmit, 
               className="h-8 rounded-md border bg-card px-2.5 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive" />
             {err && <p id="files-name-error" role="alert" className="text-xs text-destructive">{err}</p>}
           </div>
-          <DialogFooter><Button type="button" variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy}>{action}</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="ghost" onClick={onClose} disabled={busy} className="pointer-coarse:h-11">Cancel</Button><Button type="submit" disabled={busy} className="pointer-coarse:h-11">{action}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

@@ -4,7 +4,7 @@
 //   ("directory queries disabled"), so a share can't be addressed and there is no web link template
 //   (webUrlTemplate is null). So there is no share dialog and no "Copy link"; "Send by email" attaches the file.
 // - Trash: the server has no trash (webTrashUrl is null). Delete is delayed 6 s with Undo, then permanent.
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Download, FolderInput, FolderPlus, Info, LayoutGrid, List, Mail, Menu, Search, Star, Trash2, Upload, X } from "lucide-react"
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Download, FolderInput, FolderPlus, Info, LayoutGrid, List, Mail, Search, Star, Trash2, Upload, X } from "lucide-react"
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react"
 
 import { cn } from "@/lib/utils"
@@ -16,6 +16,7 @@ import type { Attachment, JmapClient } from "@/jmap"
 import { syncedPrefs, usePref } from "@/mail/model"
 import { copyNode, deleteNodes, downloadNode, getQuota, listAll, moveNodes, renameNode, validateName, createFolder, type FileNode, type Quota } from "./api"
 import { FileGrid, FileList, KindIcon, type NodeAction } from "./FileViews"
+import { NewMenu, PhoneRows, useIsCompact, useIsPhone } from "./PhoneFiles"
 import { DetailsPanel, FilesNav, MovePicker, NameDialog, type Place } from "./FilesPanels"
 import { FILTER_KINDS, formatBytes, folderStats, inModified, isInside, KIND_LABEL, kindOf, MODIFIED_LABEL, pathTo, sortNodes, type Kind, type Modified, type Sort, type SortKey } from "./model"
 import { collectDropped, fromPicker, UploadTray, useUploads } from "./uploads"
@@ -37,7 +38,9 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const PLACE_TITLE: Record<Place, string> = { files: "My files", recent: "Recent", starred: "Starred" }
 const UNDO_MS = 6000
 
-export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWith }: AppProps) {
+export function FilesApp({ client, notify: toast, onComposeWith }: AppProps) {
+  const phone = useIsPhone()
+  const compact = useIsCompact()
   const notify = useCallback((t: string, undo?: () => void) => toast?.(t, undo), [toast])
   const me = client.session.username
   const [nodes, setNodes] = useState<FileNode[] | null>(null)
@@ -300,6 +303,9 @@ export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWit
   const segs = loc.place === "files" ? [{ id: null as string | null, name: "My files" }, ...trail.map((f) => ({ id: f.id as string | null, name: f.name }))] : [{ id: null as string | null, name: PLACE_TITLE[loc.place] }]
   const collapsedSegs = segs.length > 4 ? [segs[0]!, null, ...segs.slice(-2)] : segs
   const usedFallback = live.reduce((s, n) => s + (n.size ?? 0), 0)
+  const canUp = loc.place !== "files" || loc.folder !== null
+  const goUp = () => { if (loc.place !== "files") goPlace("files"); else openFolder(folder?.parentId ?? null) }
+  const phoneTitle = loc.place === "files" ? (folder?.name ?? "Files") : PLACE_TITLE[loc.place]
   const folderEmpty = !loading && !error && !searching && shown.length === 0
 
   const viewProps = {
@@ -312,18 +318,24 @@ export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWit
 
   return (
     <div className="relative flex h-full min-h-0 bg-background" aria-label="Files" data-files onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(e) => { if (hasFiles(e)) e.preventDefault() }} onDrop={(e) => void onDrop(e)}>
-      {!showMenu && (
+      {!compact && (
         <FilesNav place={loc.place} quota={quota} fallbackUsed={usedFallback} rootOver={rootOver} onPlace={goPlace}
           onNewFolder={() => setNewFolder(true)} onUploadFiles={() => fileInput.current?.click()} onUploadFolder={() => dirInput.current?.click()}
           onDragRoot={setRootOver} onDropRoot={(e) => { e.preventDefault(); dropOnFolder(null, e) }} />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-1 border-b px-3">
-          {showMenu && <IconBtn size={32} label="Open menu" onClick={onMenu}><Menu /></IconBtn>}
-          <IconBtn label="Back" disabled={hist.i === 0} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))}><ChevronLeft /></IconBtn>
-          <IconBtn label="Forward" disabled={hist.i >= hist.stack.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))}><ChevronRight /></IconBtn>
-          <nav aria-label="Breadcrumb" className="ms-1 flex min-w-0 items-center">
-            <h1 className="sr-only">Files</h1>
+        <header className={cn("flex shrink-0 items-center gap-1 border-b px-3", phone ? "h-[52px]" : "h-12")}>
+          {phone ? (
+            canUp && <IconBtn size={32} label="Up one level" onClick={goUp} className="pointer-coarse:size-11"><ChevronLeft /></IconBtn>
+          ) : (
+            <>
+              <IconBtn label="Back" disabled={hist.i === 0} onClick={() => setHist((h) => ({ ...h, i: h.i - 1 }))}><ChevronLeft /></IconBtn>
+              <IconBtn label="Forward" disabled={hist.i >= hist.stack.length - 1} onClick={() => setHist((h) => ({ ...h, i: h.i + 1 }))}><ChevronRight /></IconBtn>
+            </>
+          )}
+          {phone && <h1 className="ms-1 min-w-0 flex-1 truncate text-xl font-medium tracking-[-0.02em]" data-files-title>{phoneTitle}</h1>}
+          <nav aria-label="Breadcrumb" className={cn("ms-1 flex min-w-0 items-center", phone && "hidden")}>
+            {!phone && <h1 className="sr-only">Files</h1>}
             <ol className="flex min-w-0 items-center">
               {collapsedSegs.map((s, i) => (
                 <li key={s ? (s.id ?? "root") : "gap"} className="flex min-w-0 items-center">
@@ -341,20 +353,21 @@ export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWit
               ))}
             </ol>
           </nav>
-          <span className="ms-auto flex items-center gap-1">
+          <span className={cn("flex items-center gap-1", phone ? "" : "ms-auto")}>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[13px] font-normal text-ink-2" aria-label={`Sort: ${sort.key}, ${sort.dir === "asc" ? "ascending" : "descending"}`}>{sort.dir === "asc" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}<span className="capitalize">{sort.key}</span><ChevronsUpDown className="size-3 text-muted-foreground" /></Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[13px] font-normal text-ink-2 pointer-coarse:h-11 pointer-coarse:min-w-11" aria-label={`Sort: ${sort.key}, ${sort.dir === "asc" ? "ascending" : "descending"}`}>{sort.dir === "asc" ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}<span className={cn("capitalize", phone && "sr-only")}>{sort.key}</span><ChevronsUpDown className={cn("size-3 text-muted-foreground", phone && "hidden")} /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44 rounded-lg [&_[role=menuitemradio]]:h-8 [&_[role=menuitemradio]]:text-[13px]">
                 <DropdownMenuRadioGroup value={sort.key} onValueChange={(v) => setSort({ ...sort, key: v as SortKey })}>{(["name", "modified", "size"] as const).map((k) => <DropdownMenuRadioItem key={k} value={k} className="capitalize">{k}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuRadioGroup value={sort.dir} onValueChange={(v) => setSort({ ...sort, dir: v as "asc" | "desc" })}><DropdownMenuRadioItem value="asc">Ascending</DropdownMenuRadioItem><DropdownMenuRadioItem value="desc">Descending</DropdownMenuRadioItem></DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <span className="mx-1 flex rounded-md bg-panel p-0.5" role="group" aria-label="View">
+            {!phone && <span className="mx-1 flex rounded-md bg-panel p-0.5" role="group" aria-label="View">
               <IconBtn label="List view" keys="V" active={view === "list"} aria-pressed={view === "list"} onClick={() => setView("list")}><List /></IconBtn>
               <IconBtn label="Grid view" keys="V" active={view === "grid"} aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid /></IconBtn>
-            </span>
-            <IconBtn label="Details" keys="I" active={detailsOpen} aria-pressed={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}><Info /></IconBtn>
+            </span>}
+            {!phone && <IconBtn label="Details" keys="I" active={detailsOpen} aria-pressed={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}><Info /></IconBtn>}
+            {compact && <NewMenu onFolder={() => setNewFolder(true)} onUpload={() => fileInput.current?.click()} onUploadFolder={() => dirInput.current?.click()} />}
           </span>
         </header>
         {selected.size > 0 ? (
@@ -368,20 +381,34 @@ export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWit
             <IconBtn label="Clear selection" keys="Esc" className="ms-auto" onClick={() => setSelected(new Set())}><X /></IconBtn>
           </div>
         ) : (
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b px-3" role="toolbar" aria-label="Search and filters">
-            <div className="relative w-64 max-w-[40%]" role="search">
+          <div className={cn("flex shrink-0 gap-2 border-b px-3", phone ? "flex-col items-stretch py-2" : "h-10 items-center")} role="toolbar" aria-label="Search and filters">
+            {phone && <div className="relative" role="search">
+              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files" aria-label="Search files"
+                className="h-11 w-full rounded-md border bg-card ps-9 pe-2 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+            </div>}
+            <div className={cn("flex min-w-0 items-center gap-2", phone && "overflow-x-auto")}>
+            {compact && (
+              <span className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Places">
+                {(["files", "recent", "starred"] as const).map((pl) => (
+                  <button key={pl} type="button" aria-pressed={loc.place === pl} onClick={() => goPlace(pl)}
+                    className={cn("h-7 shrink-0 rounded-full border px-3 text-[13px] pointer-coarse:h-11", loc.place === pl ? "border-brand bg-brand-tint font-medium text-brand" : "text-ink-2")}>{PLACE_TITLE[pl]}</button>
+                ))}
+              </span>
+            )}
+            {!phone && <div className="relative w-64 max-w-[40%]" role="search">
               <Search className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files" aria-label="Search files"
-                className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
-            </div>
+                className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none pointer-coarse:h-11 pointer-coarse:text-base placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+            </div>}
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={cn("h-7 rounded-full px-3 text-[13px] font-normal", kinds.length ? "border-brand bg-brand-tint text-brand" : "text-ink-2")}>{kinds.length ? `Type: ${kinds.length === 1 ? KIND_LABEL[kinds[0]!] : `${kinds.length} types`}` : "Type"}</Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={cn("h-7 shrink-0 rounded-full px-3 text-[13px] font-normal pointer-coarse:h-11", kinds.length ? "border-brand bg-brand-tint text-brand" : "text-ink-2")}>{kinds.length ? `Type: ${kinds.length === 1 ? KIND_LABEL[kinds[0]!] : `${kinds.length} types`}` : "Type"}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48 rounded-lg">
                 {FILTER_KINDS.map((k) => <DropdownMenuCheckboxItem key={k} checked={kinds.includes(k)} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => setKinds(on ? [...kinds, k] : kinds.filter((x) => x !== k))} className="h-8 text-[13px]">{KIND_LABEL[k]}</DropdownMenuCheckboxItem>)}
               </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={cn("h-7 rounded-full px-3 text-[13px] font-normal", mod !== "any" ? "border-brand bg-brand-tint text-brand" : "text-ink-2")}>{mod === "any" ? "Modified" : `Modified: ${MODIFIED_LABEL[mod]}`}</Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={cn("h-7 shrink-0 rounded-full px-3 text-[13px] font-normal pointer-coarse:h-11", mod !== "any" ? "border-brand bg-brand-tint text-brand" : "text-ink-2")}>{mod === "any" ? "Modified" : `Modified: ${MODIFIED_LABEL[mod]}`}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-44 rounded-lg">
                 <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Modified</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={mod} onValueChange={(v) => setMod(v as Modified)}>{(Object.keys(MODIFIED_LABEL) as Modified[]).map((m) => <DropdownMenuRadioItem key={m} value={m} className="h-8 text-[13px]">{MODIFIED_LABEL[m]}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>
@@ -389,6 +416,7 @@ export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWit
             </DropdownMenu>
             {(filtersOn || q) && <Button variant="ghost" size="sm" className="h-7 px-2 text-[13px] text-muted-foreground" onClick={() => { setQ(""); setKinds([]); setMod("any") }}>Clear</Button>}
             {searching && !loading && <span className="font-mono text-xs text-muted-foreground" aria-live="polite">{shown.length} {shown.length === 1 ? "result" : "results"}</span>}
+            </div>
           </div>
         )}
         {error && <div role="alert" className="flex shrink-0 items-center gap-3 border-b bg-panel px-4 py-2 text-[13px]">Couldn’t load your files. {error}<Button size="sm" variant="outline" className="ms-auto" onClick={() => void load()}>Try again</Button></div>}
@@ -405,17 +433,17 @@ export function FilesApp({ client, showMenu, onMenu, notify: toast, onComposeWit
                   : loc.place === "starred" ? <><p className="text-[13px] font-medium">Nothing starred yet</p><p className="text-[13px] text-muted-foreground">Star files and folders to find them here.</p></>
                   : loc.place === "recent" ? <p className="text-[13px] font-medium">No files yet</p>
                   : <><p className="text-[13px] font-medium">This folder is empty</p><p className="text-[13px] text-muted-foreground">Drop files here or use New.</p>
-                    <div className="flex gap-2"><Button size="sm" onClick={() => fileInput.current?.click()}><Upload />Upload</Button><Button size="sm" variant="outline" onClick={() => setNewFolder(true)}><FolderPlus />New folder</Button></div></>}
+                    <div className="flex gap-2"><Button size={phone ? "lg" : "sm"} onClick={() => fileInput.current?.click()}><Upload />Upload</Button><Button size={phone ? "lg" : "sm"} variant="outline" onClick={() => setNewFolder(true)}><FolderPlus />New folder</Button></div></>}
               </div>
-            ) : view === "list" ? <FileList {...viewProps} /> : <FileGrid {...viewProps} />}
+            ) : phone ? <PhoneRows {...viewProps} /> : view === "list" ? <FileList {...viewProps} /> : <FileGrid {...viewProps} />}
             {!loading && !folderEmpty && (
               <footer className="flex h-8 shrink-0 items-center border-t px-4 font-mono text-xs text-muted-foreground" aria-label="Summary">
                 {shown.length} {shown.length === 1 ? "item" : "items"}{!searching && loc.place === "files" && ` · ${formatBytes(shown.reduce((t, n) => t + (n.size ?? info.get(n.id)?.bytes ?? 0), 0))}`}
               </footer>
             )}
           </div>
-          {detailsOpen && !showMenu && <DetailsPanel client={client} nodes={selNodes} folder={folder} byId={byId} ownerName={viewProps.ownerName} ownerEmail={me} starred={selNodes.length === 1 && starred.has(selNodes[0]!.id)} folderInfo={info}
-            onClose={() => setDetailsOpen(false)} onGoto={openFolder} onAction={(a, n) => act(a, n)} />}
+          {detailsOpen && <div className={cn(compact && "absolute inset-y-0 end-0 z-30 flex w-full max-w-[360px] bg-panel md:border-s", phone && "fixed inset-0 z-50 max-w-none")}><DetailsPanel client={client} nodes={selNodes} folder={folder} byId={byId} ownerName={viewProps.ownerName} ownerEmail={me} starred={selNodes.length === 1 && starred.has(selNodes[0]!.id)} folderInfo={info}
+            onClose={() => setDetailsOpen(false)} onGoto={openFolder} onAction={(a, n) => act(a, n)} /></div>}
           <UploadTray items={uploads.items} onCancel={uploads.cancel} onRetry={uploads.retry} onClear={uploads.clear}
             onShow={(i) => { const n = i.nodeId ? byId.get(i.nodeId) : undefined; if (n) { go({ place: "files", folder: n.parentId }); setSelected(new Set([n.id])); setCursor(n.id) } }} />
         </div>

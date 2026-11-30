@@ -39,7 +39,7 @@ export function MergeDialog({ group, onMerge, onKeepSeparate, onClose }: Props) 
           <DialogDescription className="text-[13px]">Choose the contact to keep. Its name and role stay; every email, phone, group and note from the others is added to it.</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <div role="radiogroup" aria-label="Contact to keep" className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.min(group.length, 3)}, minmax(0, 1fr))` }}>
+          <div role="radiogroup" aria-label="Contact to keep" className="grid grid-cols-1 gap-3 sm:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]" style={{ "--n": Math.min(group.length, 3) } as React.CSSProperties}>
             {group.map((c) => (
               <label key={c.id} className={cn("flex cursor-pointer flex-col gap-3 rounded-lg border p-3", c.id === primaryId ? "border-brand bg-brand-tint-2" : "hover:bg-panel")}>
                 <span className="flex items-center gap-2">
@@ -65,9 +65,9 @@ export function MergeDialog({ group, onMerge, onKeepSeparate, onClose }: Props) 
           {error && <p role="alert" className="mt-3 text-[13px] text-destructive">{error}</p>}
         </div>
         <DialogFooter className="shrink-0 border-t px-5 py-3">
-          {onKeepSeparate && <Button variant="ghost" className="me-auto text-muted-foreground" onClick={onKeepSeparate} disabled={busy}>Not duplicates</Button>}
-          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button onClick={() => void run()} disabled={busy}>{busy && <Loader2 className="animate-spin" />}Merge {group.length} contacts</Button>
+          {onKeepSeparate && <Button variant="ghost" className="pointer-coarse:h-11 me-auto text-muted-foreground" onClick={onKeepSeparate} disabled={busy}>Not duplicates</Button>}
+          <Button variant="ghost" onClick={onClose} disabled={busy} className="pointer-coarse:h-11">Cancel</Button>
+          <Button onClick={() => void run()} disabled={busy} className="pointer-coarse:h-11">{busy && <Loader2 className="animate-spin" />}Merge {group.length} contacts</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

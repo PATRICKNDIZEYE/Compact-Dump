@@ -24,7 +24,7 @@ interface Props {
 }
 
 const label = "text-[13px] font-medium"
-const field = "h-8 w-full rounded-md border bg-card px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive"
+const field = "h-8 pointer-coarse:h-11 pointer-coarse:text-base w-full rounded-md border bg-card px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive"
 
 export function ContactDrawer({ contact, seed, onAnother, all, groups, companies, onSave, onOpenExisting, onClose }: Props) {
   const base = contact || seed ? inputOf((contact ?? seed)!) : null
@@ -74,7 +74,7 @@ export function ContactDrawer({ contact, seed, onAnother, all, groups, companies
 
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose() }}>
-      <SheetContent side="right" className="w-[440px] gap-0 p-0 sm:max-w-[440px]" aria-describedby="cf-desc" data-contact-drawer>
+      <SheetContent side="right" className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:max-w-none data-[side=right]:sm:w-[440px] data-[side=right]:sm:max-w-[440px]" aria-describedby="cf-desc" data-contact-drawer>
         <SheetHeader className="h-[52px] shrink-0 justify-center border-b px-4 py-0">
           <SheetTitle className="text-[15px] font-semibold">{contact ? "Edit contact" : "New contact"}</SheetTitle>
           <SheetDescription id="cf-desc" className="sr-only">Contact details. Email, name, phone, company, job title and groups.</SheetDescription>
@@ -120,23 +120,23 @@ export function ContactDrawer({ contact, seed, onAnother, all, groups, companies
                   const on = picked.includes(g)
                   return (
                     <button key={g} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== g) : [...picked, g])}
-                      className={`inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "border-brand bg-brand-tint text-brand" : "bg-panel text-ink-2 hover:bg-panel-2"}`}>
+                      className={`inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs pointer-coarse:h-11 pointer-coarse:px-3 pointer-coarse:text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "border-brand bg-brand-tint text-brand" : "bg-panel text-ink-2 hover:bg-panel-2"}`}>
                       {on ? <X className="size-3" aria-hidden="true" /> : <Plus className="size-3" aria-hidden="true" />}{g}
                     </button>
                   )
                 })}
                 <input value={newGroup} onChange={(e) => setNewGroup(e.target.value)} aria-label="New group" placeholder="New group" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addGroup() } }} onBlur={addGroup}
-                  className="h-6 w-24 rounded-md border border-dashed bg-transparent px-1.5 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+                  className="h-6 w-24 pointer-coarse:h-11 pointer-coarse:w-32 pointer-coarse:text-base rounded-md border border-dashed bg-transparent px-1.5 text-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
               </div>
               {errors.group && <p role="alert" className="text-xs text-destructive">{errors.group}</p>}
               {picked.length > 0 && <div className="sr-only">{picked.map((g) => <LabelChip key={g} name={g} />)}</div>}
             </div>
             {errors.form && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-[13px] text-destructive">{errors.form}</p>}
           </div>
-          <SheetFooter className="shrink-0 flex-row items-center gap-2 border-t p-3">
-            <Button type="submit" disabled={busy}>{contact ? "Save" : "Create"}</Button>
-            {!contact && <Button type="button" variant="outline" disabled={busy} onClick={(e) => void submit(e as unknown as FormEvent, true)}>Create and add another</Button>}
-            <Button type="button" variant="ghost" className="ms-auto" onClick={onClose}>Cancel</Button>
+          <SheetFooter className="shrink-0 flex-row flex-wrap items-center gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <Button type="submit" disabled={busy} className="pointer-coarse:h-11 pointer-coarse:px-5">{contact ? "Save" : "Create"}</Button>
+            {!contact && <Button type="button" variant="outline" disabled={busy} className="pointer-coarse:h-11" onClick={(e) => void submit(e as unknown as FormEvent, true)}>Create and add another</Button>}
+            <Button type="button" variant="ghost" className="ms-auto pointer-coarse:h-11" onClick={onClose}>Cancel</Button>
           </SheetFooter>
         </form>
       </SheetContent>

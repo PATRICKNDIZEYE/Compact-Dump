@@ -13,6 +13,7 @@ import { Key, PersonAvatar } from "@/frame/bits"
 import type { JmapClient } from "@/jmap"
 import { thumbnail } from "@/mail/viewer/thumbs"
 import type { FileNode } from "./api"
+import { textKind, textPreview } from "./textThumb"
 import { formatBytes, formatModified, KIND_LABEL, kindOf, relative, type Kind, type Sort, type SortKey } from "./model"
 
 export type NodeAction = "open" | "preview" | "move" | "star" | "rename" | "copy" | "download" | "email" | "details" | "delete"
@@ -36,8 +37,18 @@ export function Thumb({ node, client, size, className, eager }: { node: FileNode
   const kind = kindOf(node)
   const ref = useRef<HTMLDivElement>(null)
   const [src, setSrc] = useState<string | null | undefined>(undefined)
+  const [text, setText] = useState<string | null>(null)
+  const tk = textKind(node)
   useEffect(() => {
-    setSrc(undefined)
+    setSrc(undefined); setText(null)
+    if (tk && node.blobId) {
+      let live = true
+      const goText = () => { void textPreview(client, node).then((t) => { if (live) { setText(t); setSrc(null) } }) }
+      if (eager || typeof IntersectionObserver === "undefined") { goText(); return () => { live = false } }
+      const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) { io.disconnect(); goText() } }, { rootMargin: "200px" })
+      if (ref.current) io.observe(ref.current)
+      return () => { live = false; io.disconnect() }
+    }
     if ((kind !== "image" && kind !== "pdf") || !node.blobId) { setSrc(null); return }
     let live = true
     const go = () => { void thumbnail({ blobId: node.blobId!, name: node.name, type: node.mediaType, size: node.size }, client, size).then((u) => { if (live) setSrc(u) }) }
@@ -45,11 +56,12 @@ export function Thumb({ node, client, size, className, eager }: { node: FileNode
     const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) { io.disconnect(); go() } }, { rootMargin: "200px" })
     if (ref.current) io.observe(ref.current)
     return () => { live = false; io.disconnect() }
-  }, [node.blobId, node.name, node.mediaType, node.size, client, kind, size, eager])
+  }, [node.blobId, node.name, node.mediaType, node.size, client, kind, size, eager, tk]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={ref} className={cn("flex items-center justify-center overflow-hidden bg-panel", className)} data-thumb={src ? "ready" : src === null ? "none" : "loading"}>
-      {src ? <img src={src} alt="" draggable={false} className="size-full object-cover object-top" />
-        : src === undefined && (kind === "image" || kind === "pdf") ? <span className="size-full animate-[pulse_1.2s_ease-in-out_infinite] bg-panel-2" aria-hidden="true" />
+    <div ref={ref} className={cn("flex items-center justify-center overflow-hidden bg-panel", className)} data-thumb={src || text ? "ready" : src === null ? "none" : "loading"}>
+      {text ? <pre data-text-thumb className="size-full overflow-hidden bg-card px-2.5 py-2 font-mono text-[8px] leading-[11px] whitespace-pre-wrap break-words text-ink-2">{text}</pre>
+        : src ? <img src={src} alt="" draggable={false} className="size-full object-cover object-top" />
+        : src === undefined && (kind === "image" || kind === "pdf" || tk) ? <span className="size-full animate-[pulse_1.2s_ease-in-out_infinite] bg-panel-2" aria-hidden="true" />
         : <KindIcon kind={kind} size={Math.min(40, Math.round(size / 4))} />}
     </div>
   )
@@ -132,7 +144,7 @@ export interface ViewProps {
   pending: Set<string>
 }
 
-function RenameInput({ n, onRename, onCancel, className }: { n: FileNode; onRename: ViewProps["onRename"]; onCancel: () => void; className?: string }) {
+export function RenameInput({ n, onRename, onCancel, className }: { n: FileNode; onRename: ViewProps["onRename"]; onCancel: () => void; className?: string }) {
   const [v, setV] = useState(n.name)
   const [err, setErr] = useState<string | null>(null)
   const done = useRef(false)

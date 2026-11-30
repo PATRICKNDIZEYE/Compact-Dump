@@ -11,7 +11,7 @@ import { fileSize } from "@/mail/model"
 import { addNote, removeNote, groupNameError, groupName } from "./api"
 import { domainOf, EMAIL_RE, inputOf, isFreeMail, lc, relTime, statFor, type Contact, type ContactInput, type Stat } from "./model"
 import { buildActivity, Timeline, useActivity, type Activity } from "./Timeline"
-import { Bar, CopyButton, EditableList, EditableText, Section } from "./ui"
+import { Bar, CopyButton, EditableList, EditableText, Section, useIsPhone } from "./ui"
 
 export interface RecordHandlers {
   onBack: () => void
@@ -33,7 +33,7 @@ export interface RecordHandlers {
 }
 
 const Round = ({ label, children, onClick, href, primary, disabled }: { label: string; children: ReactNode; onClick?: () => void; href?: string; primary?: boolean; disabled?: boolean }) => {
-  const cls = cn("flex size-8 items-center justify-center rounded-full border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:size-4 [&_svg]:stroke-[1.5]",
+  const cls = cn("flex size-8 items-center justify-center rounded-full border pointer-coarse:size-11 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_svg]:size-4 [&_svg]:stroke-[1.5]",
     primary ? "border-brand bg-brand text-brand-foreground hover:bg-brand-hover" : "bg-background text-foreground hover:bg-panel-2", disabled && "pointer-events-none opacity-40")
   return (
     <div className="flex w-14 flex-col items-center gap-1.5">
@@ -44,6 +44,13 @@ const Round = ({ label, children, onClick, href, primary, disabled }: { label: s
 }
 
 function Breadcrumb({ trail, actions, onBack }: { trail: string; actions?: ReactNode; onBack: () => void }) {
+  if (useIsPhone()) return (
+    <header className="flex h-[52px] shrink-0 items-center gap-1 border-b ps-1 pe-2">
+      <IconBtn label="Back to contacts" size={32} className="size-11" onClick={onBack}><ChevronLeft /></IconBtn>
+      <h1 className="min-w-0 flex-1 truncate ps-1 text-[15px] font-medium tracking-[-0.01em]">{trail}</h1>
+      <span className="flex items-center gap-1">{actions}</span>
+    </header>
+  )
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b ps-3 pe-3">
       <Button variant="ghost" size="sm" className="h-7 gap-1 ps-1.5 pe-2 text-[13px] text-ink-2" onClick={onBack}><ChevronLeft className="size-4" />Contacts</Button>
@@ -116,6 +123,7 @@ export function ContactRecord({ client, me, c, all, stats, wide, noteReq, h }: {
   const items = useMemo(() => buildActivity(data, c.noteList), [data, c.noteList])
   const facts = useFacts(items, statFor(c, stats))
   const files = useMemo(() => items.filter((i) => i.kind === "file").map((i) => i.att!), [items])
+  const phone = useIsPhone()
   const [tab, setTab] = useState<"activity" | "details">("activity")
   const [noteBump, setNoteBump] = useState(0)
   const save = (patch: Partial<ContactInput>) => h.onSave(c, { ...inputOf(c), ...patch })
@@ -129,20 +137,8 @@ export function ContactRecord({ client, me, c, all, stats, wide, noteReq, h }: {
     if (!c.groups.includes(g)) await h.onGroups(c, [...c.groups, g])
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-record={c.id}>
-      <Breadcrumb trail={c.name} onBack={h.onBack} actions={
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-7 gap-1 text-[13px]" aria-label="Actions"><MoreHorizontal className="size-4" />Actions</Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52 rounded-lg">
-            {book ? <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => h.onEditDrawer(c)}><Pencil />Edit contact</DropdownMenuItem> : <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => void h.onSaveColleague(c)}><UserPlus />Save to my contacts</DropdownMenuItem>}
-            <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => h.onExport(c)}><Download />Export vCard</DropdownMenuItem>
-            {book && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" className="h-8 text-[13px]" onSelect={() => h.onDelete(c)}><Trash2 />Delete contact</DropdownMenuItem></>}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      } />
-      <div className="flex min-h-0 flex-1">
-        <aside aria-label="About" className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-e">
+  const aboutBody = (
+    <>
           <div className="flex flex-col items-start gap-2 border-b p-4">
             <PersonAvatar name={c.name} email={c.emails[0]} size={64} />
             <div className="min-w-0 max-w-full">
@@ -154,7 +150,7 @@ export function ContactRecord({ client, me, c, all, stats, wide, noteReq, h }: {
             </div>
             {c.emails[0] && <div className="-mt-1 flex w-full items-center gap-1"><span className="min-w-0 truncate font-mono text-xs">{c.emails[0]}</span><CopyButton text={c.emails[0]} label="Copy email" /></div>}
             {c.phones[0] && <div className="-mt-2 flex w-full items-center gap-1"><span className="min-w-0 truncate font-mono text-xs text-ink-2">{c.phones[0]}</span><CopyButton text={c.phones[0]} label="Copy phone" /></div>}
-            <div className="mt-2 flex w-full items-start gap-1" role="group" aria-label="Actions">
+            <div className="mt-2 flex w-full items-start justify-between gap-1 md:justify-start" role="group" aria-label="Actions">
               <Round label="Email" primary onClick={() => h.onEmail(c.emails.join(", "))} disabled={!c.emails.length}><Mail /></Round>
               <Round label="Meet" onClick={() => h.onMeet(c)} disabled={!c.emails.length}><CalendarPlus /></Round>
               <Round label="Note" onClick={() => { setTab("activity"); setNoteBump((n) => n + 1) }} disabled={!book}><StickyNote /></Round>
@@ -195,7 +191,52 @@ export function ContactRecord({ client, me, c, all, stats, wide, noteReq, h }: {
               </button>
             </Section>
           )}
-        </aside>
+    </>
+  )
+
+  const actionsMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-7 gap-1 text-[13px] pointer-coarse:h-11 pointer-coarse:min-w-11" aria-label="Actions"><MoreHorizontal className="size-4" /><span className="max-md:sr-only">Actions</span></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52 rounded-lg">
+        {book ? <DropdownMenuItem className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => h.onEditDrawer(c)}><Pencil />Edit contact</DropdownMenuItem> : <DropdownMenuItem className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => void h.onSaveColleague(c)}><UserPlus />Save to my contacts</DropdownMenuItem>}
+        <DropdownMenuItem className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => h.onExport(c)}><Download />Export vCard</DropdownMenuItem>
+        {book && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => h.onDelete(c)}><Trash2 />Delete contact</DropdownMenuItem></>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  // Phones: one stacked page, no side panels. About, details, then the activity timeline.
+  if (phone) return (
+    <div className="flex h-full min-h-0 flex-col" data-record={c.id} data-record-phone>
+      <Breadcrumb trail={c.name} onBack={h.onBack} actions={actionsMenu} />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {aboutBody}
+        <DetailsPane facts={facts} items={items} loading={!data && !error} total={data?.mailTotal ?? 0} h={h} files={files} />
+        <Section id="activity" title="Activity">
+          <Timeline stacked items={items} loading={!data && !error} error={error} onRetry={reload} notesEnabled={book} noteAuthorFocus={noteReq + noteBump}
+            onAddNote={async (text) => { await addNote(client, c, text); h.onNotesChanged(); h.notify("Note added") }}
+            onDeleteNote={(id) => { void removeNote(client, c.id, id).then(() => { h.onNotesChanged(); h.notify("Note deleted") }).catch((e) => h.notify(`Couldn’t delete the note: ${e instanceof Error ? e.message : ""}`)) }}
+            onOpenEmail={h.onOpenEmail} onOpenMeeting={h.onOpenCalendar} onOpenFile={(a) => h.onViewFiles(files, Math.max(0, files.findIndex((f) => f.blobId === a.blobId)))}
+            empty={<><p>No activity yet.</p><p className="mt-1">Send an email or schedule a meeting.</p></>} />
+        </Section>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex h-full min-h-0 flex-col" data-record={c.id}>
+      <Breadcrumb trail={c.name} onBack={h.onBack} actions={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-7 gap-1 text-[13px] pointer-coarse:h-11 pointer-coarse:min-w-11" aria-label="Actions"><MoreHorizontal className="size-4" /><span className="max-md:sr-only">Actions</span></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52 rounded-lg">
+            {book ? <DropdownMenuItem className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => h.onEditDrawer(c)}><Pencil />Edit contact</DropdownMenuItem> : <DropdownMenuItem className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => void h.onSaveColleague(c)}><UserPlus />Save to my contacts</DropdownMenuItem>}
+            <DropdownMenuItem className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => h.onExport(c)}><Download />Export vCard</DropdownMenuItem>
+            {book && <><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" className="h-8 text-[13px] pointer-coarse:h-11" onSelect={() => h.onDelete(c)}><Trash2 />Delete contact</DropdownMenuItem></>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      } />
+      <div className="flex min-h-0 flex-1">
+        {!phone && <aside aria-label="About" className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-e">{aboutBody}</aside>}
         <section aria-label="Activity" className="flex min-w-0 flex-1 flex-col">
           {!wide && (
             <div className="flex h-9 shrink-0 items-center gap-1 border-b px-3" role="group" aria-label="Pane">
@@ -252,25 +293,11 @@ export function CompanyRecord({ client, me, name, people, stats, wide, h }: { cl
   const counts = new Map<string, number>()
   for (const e of people.flatMap((p) => p.emails)) { const d = domainOf(e); if (d && !isFreeMail(d)) counts.set(d, (counts.get(d) ?? 0) + 1) }
   const domain = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ""
+  const phone = useIsPhone()
   const [tab, setTab] = useState<"activity" | "people">("activity")
 
-  const peopleList = (
-    <Section id="co-people" title="People" count={people.length}>
-      <ul className="flex flex-col">{ranked.map((p) => (
-        <li key={p.id}><button type="button" onClick={() => h.onOpenContact(p)} aria-label={`Open ${p.name}`} data-company-person className="flex h-10 w-full items-center gap-2.5 rounded-md px-1 text-start hover:bg-panel-2">
-          <PersonAvatar name={p.name} email={p.emails[0]} size={24} />
-          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{p.title || p.emails[0]}</span></span>
-          <span className="font-mono text-xs text-muted-foreground">{relTime(statFor(p, stats).last)}</span>
-        </button></li>
-      ))}</ul>
-    </Section>
-  )
-
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-company={name}>
-      <Breadcrumb trail={name} onBack={h.onBack} />
-      <div className="flex min-h-0 flex-1">
-        <aside aria-label="About" className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-e">
+  const aboutBody = (
+    <>
           <div className="flex flex-col items-start gap-2 border-b p-4">
             <span className="flex size-16 items-center justify-center rounded-lg bg-panel-2"><Building2 className="size-7 stroke-[1.25] text-ink-2" aria-hidden="true" /></span>
             <h2 className="company-name max-w-full truncate text-xl font-semibold tracking-[-0.02em]">{name}</h2>
@@ -282,7 +309,41 @@ export function CompanyRecord({ client, me, name, people, stats, wide, h }: { cl
             <EditableText label="Last contacted" value={last ? relTime(last) : ""} readOnly onSave={() => undefined} />
             <EditableText label="Emails exchanged" value={data ? String(data.mailTotal) : ""} readOnly onSave={() => undefined} />
           </Section>
-        </aside>
+    </>
+  )
+
+  const peopleList = (
+    <Section id="co-people" title="People" count={people.length}>
+      <ul className="flex flex-col">{ranked.map((p) => (
+        <li key={p.id}><button type="button" onClick={() => h.onOpenContact(p)} aria-label={`Open ${p.name}`} data-company-person className="flex h-10 w-full items-center gap-2.5 rounded-md px-1 text-start pointer-coarse:h-12 hover:bg-panel-2">
+          <PersonAvatar name={p.name} email={p.emails[0]} size={24} />
+          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{p.title || p.emails[0]}</span></span>
+          <span className="font-mono text-xs text-muted-foreground">{relTime(statFor(p, stats).last)}</span>
+        </button></li>
+      ))}</ul>
+    </Section>
+  )
+
+  if (phone) return (
+    <div className="flex h-full min-h-0 flex-col" data-company={name} data-record-phone>
+      <Breadcrumb trail={name} onBack={h.onBack} />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {aboutBody}
+        {peopleList}
+        <Section id="co-activity" title="Activity">
+          <Timeline stacked items={items} loading={!data && !error} error={error} onRetry={reload} notesEnabled={false}
+            onOpenEmail={h.onOpenEmail} onOpenMeeting={h.onOpenCalendar} onOpenFile={(a) => h.onViewFiles(files, Math.max(0, files.findIndex((f) => f.blobId === a.blobId)))}
+            empty={<p>No activity with {name} yet.</p>} />
+        </Section>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className="flex h-full min-h-0 flex-col" data-company={name}>
+      <Breadcrumb trail={name} onBack={h.onBack} />
+      <div className="flex min-h-0 flex-1">
+        {!phone && <aside aria-label="About" className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-e">{aboutBody}</aside>}
         <section aria-label="Activity" className="flex min-w-0 flex-1 flex-col">
           {!wide && (
             <div className="flex h-9 shrink-0 items-center gap-1 border-b px-3" role="group" aria-label="Pane">

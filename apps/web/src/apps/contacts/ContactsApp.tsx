@@ -1,13 +1,13 @@
 // Contacts (UI v2, phase 3). Spec: Fllare_Design/research_v2/contacts/SPEC.md.
 // Address book (JMAP ContactCard) plus company-directory colleagues, with last-contacted from mail,
 // a record per person and company, duplicate review, CSV/vCard import and export.
-import { Download, GitMerge, Mail, Menu, Plus, Search, Trash2, UserPlus, Users, X } from "lucide-react"
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { Download, GitMerge, Mail, Plus, Search, Trash2, UserPlus, Users, X } from "lucide-react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { IconBtn, Key, PersonAvatar } from "@/frame/bits"
 import type { Attachment, JmapClient } from "@/jmap"
@@ -29,7 +29,8 @@ import {
 import { CompanyRecord, ContactRecord, type RecordHandlers } from "./RecordView"
 import { ReviewView } from "./ReviewView"
 import { sharedMeetings, forgetMeetings, useActivity } from "./Timeline"
-import { Bar, downloadAttachment, message } from "./ui"
+import { Bar, downloadAttachment, message, mq, useIsCompact, useIsPhone } from "./ui"
+import { PhoneContactList } from "./PhoneContacts"
 
 const MeetDialog = lazy(() => import("./MeetDialog"))
 const AttachmentViewer = lazy(() => import("@/mail/viewer/AttachmentViewer"))
@@ -44,11 +45,6 @@ export interface AppProps {
   onOpenEmail?: (id: string) => void
 }
 
-const mq = (q: string) => () => useSyncExternalStore(
-  (cb) => { const m = window.matchMedia(q); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb) },
-  () => window.matchMedia(q).matches, () => false,
-)
-const useIsPhone = mq("(max-width: 767px)")
 const useWide = mq("(min-width: 1280px)")
 
 type Route = { kind: "list" } | { kind: "record"; id: string } | { kind: "company"; name: string } | { kind: "review" }
@@ -60,10 +56,11 @@ const save = (name: string, text: string, type: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast, onOpenEmail }: AppProps) {
+export function ContactsApp({ client, onCompose, notify: toast, onOpenEmail }: AppProps) {
   const me = client.session.username
   const notify = useCallback((t: string, undo?: () => void) => toast?.(t, undo), [toast])
   const isPhone = useIsPhone()
+  const compact = useIsCompact()
   const wide = useWide()
   const [book, setBook] = useState<Contact[] | null>(null)
   const [directory, setDirectory] = useState<Contact[]>([])
@@ -358,16 +355,14 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast
     />
   )
 
-  const phoneNav = isPhone && (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="h-7 text-[13px]" aria-label="Choose a list">{title}</Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56 rounded-lg">
-        {["all", "frequent", "colleagues"].map((n) => <DropdownMenuItem key={n} className="h-8 text-[13px]" onSelect={() => pick(n)}>{NAV_TITLE[n]}</DropdownMenuItem>)}
-        <DropdownMenuItem className="h-8 text-[13px]" onSelect={() => setRoute({ kind: "review" })}>Needs review ({dupGroups.length})</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        {groupNames.map((g) => <DropdownMenuItem key={g} className="h-8 text-[13px]" onSelect={() => pick(`group:${g}`)}>{g}</DropdownMenuItem>)}
-      </DropdownMenuContent>
-    </DropdownMenu>
+  /** Phones and small tablets: the list picker as a row of chips instead of the left nav. */
+  const chip = (on: boolean) => cn("inline-flex h-7 shrink-0 items-center rounded-full border px-3 text-[13px] pointer-coarse:h-11", on ? "border-brand bg-brand-tint font-medium text-brand" : "text-ink-2")
+  const navChips = compact && (
+    <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b px-3 py-1.5" role="group" aria-label="Lists" data-contact-chips>
+      {["all", "frequent", "colleagues"].map((n) => <button key={n} type="button" aria-pressed={route.kind === "list" && nav === n} className={chip(route.kind === "list" && nav === n)} onClick={() => { setRoute({ kind: "list" }); pick(n) }}>{NAV_TITLE[n]}</button>)}
+      <button type="button" aria-pressed={route.kind === "review"} className={chip(route.kind === "review")} onClick={() => setRoute({ kind: "review" })}>Needs review{dupGroups.length ? ` (${dupGroups.length})` : ""}</button>
+      {groupNames.map((g) => <button key={g} type="button" aria-pressed={route.kind === "list" && nav === `group:${g}`} className={chip(route.kind === "list" && nav === `group:${g}`)} onClick={() => { setRoute({ kind: "list" }); pick(`group:${g}`) }}>{g}</button>)}
+    </div>
   )
 
   const quickC = quick ? byId.get(quick) : undefined
@@ -380,26 +375,23 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast
   } else if (route.kind === "review") {
     main = (
       <div className="flex h-full min-h-0 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-          {showMenu && <IconBtn size={32} label="Open menu" onClick={onMenu} className="-ms-2"><Menu /></IconBtn>}
-          {phoneNav}
-          {!isPhone && <h1 className="text-[15px] font-semibold">Needs review</h1>}
+        <header className={cn("flex shrink-0 items-center gap-2 border-b px-4", isPhone ? "h-[52px]" : "h-12")}>
+          <h1 className={isPhone ? "text-xl font-medium tracking-[-0.02em]" : "text-[15px] font-semibold"}>Needs review</h1>
           {!loading && <span className="font-mono text-xs text-muted-foreground">{dupGroups.length}</span>}
         </header>
+        {navChips}
         <ReviewView groups={dupGroups} loading={loading} onReview={setMerging} onDismiss={(g) => { setNotDup([...notDup, g.map((c) => c.id).sort().join("+")]); notify("Marked as not duplicates") }} />
       </div>
     )
   } else {
     main = (
       <div className="flex h-full min-h-0 flex-col" aria-label="Contact list">
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-          {showMenu && <IconBtn size={32} label="Open menu" onClick={onMenu} className="-ms-2"><Menu /></IconBtn>}
-          {phoneNav}
-          {!isPhone && <h1 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h1>}
+        <header className={cn("flex shrink-0 items-center gap-2 border-b px-4", isPhone ? "h-[52px]" : "h-12")}>
+          <h1 className={isPhone ? "text-xl font-medium tracking-[-0.02em]" : "text-[15px] font-semibold tracking-[-0.01em]"}>{isPhone ? "Contacts" : title}</h1>
           {!loading && <span className="font-mono text-xs text-muted-foreground tabular-nums" aria-label={`${list.length} contacts`}>{list.length.toLocaleString()}</span>}
           <span className="ms-auto flex items-center gap-1.5">
-            <ColumnsButton cols={layout.cols} onChange={(cols) => setLayout({ ...layout, cols })} onReset={() => setLayout({ cols: DEFAULT_COLS, widths: {} })} />
-            {isPhone ? <IconBtn size={32} label="New contact" keys="C" onClick={() => { drawerAnother.current = false; setDrawer({ contact: null }) }}><Plus /></IconBtn>
+            {!isPhone && <ColumnsButton cols={layout.cols} onChange={(cols) => setLayout({ ...layout, cols })} onReset={() => setLayout({ cols: DEFAULT_COLS, widths: {} })} />}
+            {isPhone ? <IconBtn size={32} className="size-11" label="New contact" keys="C" onClick={() => { drawerAnother.current = false; setDrawer({ contact: null }) }}><Plus /></IconBtn>
               : <Button size="sm" className="h-7 gap-1.5" onClick={() => { drawerAnother.current = false; setDrawer({ contact: null }) }}><Plus />New contact</Button>}
           </span>
         </header>
@@ -420,11 +412,13 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast
             <IconBtn label="Clear selection" keys="Esc" className="ms-auto" onClick={() => setSelected(new Set())}><X /></IconBtn>
           </div>
         ) : (
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b px-3" role="toolbar" aria-label="List tools">
-            <div className="relative w-60 max-w-[45%]" role="search">
+          <>
+          {navChips}
+          <div className={cn("flex shrink-0 items-center gap-2 border-b px-3", isPhone ? "h-14 overflow-x-auto" : "h-10")} role="toolbar" aria-label="List tools">
+            <div className={cn("relative w-60 max-w-[45%]", isPhone && "w-44 max-w-none shrink-0")} role="search">
               <Search className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input ref={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contacts" aria-label="Search contacts"
-                className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+                className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 pointer-coarse:h-11 pointer-coarse:text-base" />
             </div>
             <SortButton sort={effectiveSort} onChange={(s) => { setSortOverride(null); setSort(s) }} />
             <FilterButton filters={filters} groups={groupNames} onChange={setFilters} />
@@ -449,11 +443,19 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast
               </span>
             ))}
           </div>
+          </>
         )}
         {error && (
           <div role="alert" className="flex shrink-0 items-center gap-3 border-b bg-panel px-4 py-2 text-[13px]">Couldn’t load contacts. {error}<Button size="sm" variant="outline" className="ms-auto" onClick={() => void load()}>Try again</Button></div>
         )}
-        <ContactsTable
+        {isPhone ? <PhoneContactList rows={rows} loading={loading} stats={stats} onOpen={openRecord} onToggleGroup={(k) => setCollapsed((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n })}
+          empty={<div className="mx-auto flex max-w-[320px] flex-col items-center gap-3 px-4 py-16 text-center" data-empty>
+            <Users className="size-6 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
+            {noContacts ? <><p className="text-sm font-medium">No contacts yet</p><p className="text-sm text-muted-foreground">Import a CSV or vCard file, or add someone by hand.</p>
+              <div className="flex gap-2"><Button variant="outline" className="h-11" onClick={() => setImporting(true)}>Import</Button><Button className="h-11" onClick={() => setDrawer({ contact: null })}><UserPlus />New contact</Button></div></>
+              : <><p className="text-sm font-medium">{hasFilters ? "No contacts match" : nav.startsWith("group:") ? "Nobody is in this group yet" : "Nothing here yet"}</p>
+                {hasFilters && <Button variant="outline" className="h-11" onClick={() => { setQ(""); setFilters([]) }}>Clear filters</Button>}</>}
+          </div>} /> : <ContactsTable
           rows={rows} loading={loading} stats={stats} statsReady={statsReady} cols={layout.cols} widths={layout.widths} sort={effectiveSort} selected={selected} cursor={cursor}
           onSort={(k: SortKey) => { const s: SortSpec = effectiveSort.key === k ? { key: k, dir: effectiveSort.dir === "asc" ? "desc" : "asc" } : { key: k, dir: k === "last" || k === "count" ? "desc" : "asc" }; setSortOverride(null); setSort(s) }}
           onResize={(id, w) => setLayout({ ...layout, widths: { ...layout.widths, [id]: w } })} onSelect={select} onSelectAll={selectAll} onCursor={setCursor}
@@ -472,7 +474,7 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast
               </>}
             </div>
           }
-        />
+        />}
         <footer className="flex h-8 shrink-0 items-center gap-4 border-t bg-background px-4 font-mono text-xs text-muted-foreground" aria-label="Summary">
           {loading ? <Bar className="h-2.5 w-24" /> : <span>{list.length.toLocaleString()} {list.length === 1 ? "contact" : "contacts"}</span>}
           {!statsReady && !loading && <span>Reading mail…</span>}
@@ -483,7 +485,7 @@ export function ContactsApp({ client, showMenu, onMenu, onCompose, notify: toast
 
   return (
     <div className="flex h-full min-h-0 bg-background" aria-label="Contacts" data-contacts>
-      {!isPhone && route.kind !== "record" && route.kind !== "company" && navEl}
+      {!compact && route.kind !== "record" && route.kind !== "company" && navEl}
       <div className="min-w-0 flex-1">{main}</div>
       {quickC && route.kind === "list" && !isPhone && (
         <QuickLook client={client} me={me} c={quickC} stats={stats} onClose={() => setQuick(null)} onOpen={() => openRecord(quickC)} onEmail={() => onCompose?.(quickC.emails.join(", "))} />

@@ -57,8 +57,8 @@ export default function FilePicker({ client, onPick, onClose }: { client: JmapCl
         </div>
         <DialogFooter className="shrink-0 border-t px-4 py-3 sm:justify-between">
           <span className="self-center text-xs text-muted-foreground">{chosen.length ? `${chosen.length} selected · ${formatBytes(chosen.reduce((t, n) => t + (n.size ?? 0), 0))}` : ""}</span>
-          <div className="flex gap-2"><Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button disabled={!chosen.length} onClick={() => onPick(chosen.map((n) => ({ blobId: n.blobId!, name: n.name, type: n.mediaType ?? "application/octet-stream", size: n.size ?? 0 })))}>Attach {chosen.length || ""}</Button></div>
+          <div className="flex gap-2"><Button variant="ghost" onClick={onClose} className="pointer-coarse:h-11">Cancel</Button>
+            <Button disabled={!chosen.length} onClick={() => onPick(chosen.map((n) => ({ blobId: n.blobId!, name: n.name, type: n.mediaType ?? "application/octet-stream", size: n.size ?? 0 })))} className="pointer-coarse:h-11">Attach {chosen.length || ""}</Button></div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

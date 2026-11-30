@@ -31,14 +31,14 @@ export function ReviewView({ groups, loading, onReview, onDismiss }: { groups: C
   return (
     <ul className="min-h-0 flex-1 overflow-y-auto p-4" aria-label="Possible duplicates">
       {groups.map((g) => (
-        <li key={g.map((c) => c.id).join()} data-review-group className="mb-3 flex items-center gap-4 rounded-lg border px-4 py-3">
+        <li key={g.map((c) => c.id).join()} data-review-group className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3">
           <span className="flex -space-x-2">{g.slice(0, 3).map((c) => <span key={c.id} className="rounded-full ring-2 ring-background"><PersonAvatar name={c.name} email={c.emails[0]} size={32} /></span>)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-medium">{g.map((c) => c.name).join(" · ")}</span>
             <span className="block truncate text-xs text-muted-foreground">{g.length} contacts · {reason(g)}</span>
           </span>
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onDismiss(g)}>Not duplicates</Button>
-          <Button size="sm" onClick={() => onReview(g)}>Review and merge</Button>
+          <Button variant="ghost" size="sm" className="pointer-coarse:h-11 text-muted-foreground" onClick={() => onDismiss(g)}>Not duplicates</Button>
+          <Button size="sm" onClick={() => onReview(g)} className="pointer-coarse:h-11">Review and merge</Button>
         </li>
       ))}
     </ul>

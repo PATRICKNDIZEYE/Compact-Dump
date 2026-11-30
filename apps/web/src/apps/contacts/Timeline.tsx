@@ -74,13 +74,15 @@ const TABS: { id: Tab; label: string }[] = [{ id: "all", label: "Activity" }, { 
 const ICON = { email: Mail, meeting: CalendarDays, note: StickyNote, file: FileText }
 const when = (iso: string) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })
 
-export function Timeline({ items, loading, error, onRetry, notesEnabled, onAddNote, onDeleteNote, onOpenEmail, onOpenMeeting, onOpenFile, empty, noteAuthorFocus }: {
+export function Timeline({ items, loading, error, onRetry, notesEnabled, onAddNote, onDeleteNote, onOpenEmail, onOpenMeeting, onOpenFile, empty, noteAuthorFocus, stacked }: {
   items: Activity[]; loading: boolean; error: string | null; onRetry: () => void
   notesEnabled: boolean; onAddNote?: (text: string) => Promise<void>; onDeleteNote?: (id: string) => void
   onOpenEmail: (id: string) => void; onOpenMeeting: () => void; onOpenFile: (a: Attachment) => void
   empty: React.ReactNode
   /** Bumps when the Note action is pressed, to open the composer. */
   noteAuthorFocus?: number
+  /** Phone record: no inner scroll, the page scrolls; the search field drops under the tabs. */
+  stacked?: boolean
 }) {
   const [tab, setTab] = useState<Tab>("all")
   const [q, setQ] = useState("")
@@ -117,7 +119,7 @@ export function Timeline({ items, loading, error, onRetry, notesEnabled, onAddNo
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <StickyNote className="size-3.5 stroke-[1.5]" aria-hidden="true" /><span className="font-medium text-ink-2">Note</span>
             <time dateTime={i.at} className="ms-auto font-mono">{i.at.startsWith("1970") ? "" : when(i.at)}</time>
-            {onDeleteNote && <IconBtn label="Delete note" className="-me-1 opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100" onClick={() => onDeleteNote(i.noteId!)}><Trash2 /></IconBtn>}
+            {onDeleteNote && <IconBtn label="Delete note" className="-me-1 opacity-0 group-hover/note:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" onClick={() => onDeleteNote(i.noteId!)}><Trash2 /></IconBtn>}
           </div>
           <p className="mt-1.5 text-[13px] leading-5 whitespace-pre-wrap">{i.title}</p>
         </li>
@@ -127,7 +129,7 @@ export function Timeline({ items, loading, error, onRetry, notesEnabled, onAddNo
     const label = i.kind === "email" ? `Open email: ${i.title}` : i.kind === "meeting" ? `Open calendar: ${i.title}` : `Preview ${i.title}`
     return (
       <li key={i.key} data-activity={i.kind}>
-        <button type="button" onClick={click} aria-label={label} className="flex h-10 w-full items-center gap-3 rounded-md px-2 text-start outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+        <button type="button" onClick={click} aria-label={label} className="flex h-10 w-full items-center gap-3 rounded-md px-2 text-start outline-none pointer-coarse:h-12 hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
           <Icon className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-[13px]">
             <span className="font-medium">{i.title}</span>
@@ -143,24 +145,24 @@ export function Timeline({ items, loading, error, onRetry, notesEnabled, onAddNo
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-10 shrink-0 items-stretch gap-1 border-b px-4">
-        <div className="flex items-stretch gap-1" role="tablist" aria-label="Activity filters">
+    <div className={cn("flex flex-col", stacked ? "-mx-4" : "min-h-0 flex-1")}>
+      <div className={cn("flex shrink-0 items-stretch gap-1 border-b px-4", stacked ? "flex-col" : "min-h-10 flex-wrap")}>
+        <div className={cn("flex h-10 items-stretch gap-1", stacked && "h-11 overflow-x-auto")} role="tablist" aria-label="Activity filters">
         {TABS.filter((t) => notesEnabled || t.id !== "note").map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className={cn("relative flex items-center gap-1.5 px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", tab === t.id ? "font-semibold text-foreground" : "font-medium text-ink-2 hover:text-foreground")}>
+            className={cn("relative flex shrink-0 items-center gap-1.5 px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", tab === t.id ? "font-semibold text-foreground" : "font-medium text-ink-2 hover:text-foreground")}>
             {t.label}<sup className="font-mono text-[10px] font-normal text-muted-foreground">{loading ? "" : counts[t.id] ?? 0}</sup>
             {tab === t.id && <span className="absolute inset-x-2.5 -bottom-px h-0.5 bg-brand" aria-hidden="true" />}
           </button>
         ))}
         </div>
-        <div className="relative my-auto ms-auto w-52">
+        <div className={cn("relative", stacked ? "my-2 w-full" : "my-1.5 ms-auto w-52")}>
           <Search className="pointer-events-none absolute start-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search activity" aria-label="Search activity"
-            className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30" />
+            className="h-7 w-full rounded-md border bg-card ps-7 pe-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 pointer-coarse:h-11 pointer-coarse:text-base" />
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
+      <div className={cn("px-4 py-3", !stacked && "min-h-0 flex-1 overflow-y-auto")} aria-live="polite">
         {notesEnabled && (composing ? (
           <div className="mb-3 rounded-md border bg-card p-2" data-note-composer>
             <textarea ref={area} value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="Write a note. Only you can see it." aria-label="Note"

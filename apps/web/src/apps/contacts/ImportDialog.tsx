@@ -82,7 +82,7 @@ export function ImportDialog({ existing, onImport, onClose }: Props) {
               className={cn("flex h-48 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-center", over ? "border-brand bg-brand-tint" : "bg-panel")}>
               <FileUp className="size-6 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
               <p className="text-[13px] text-ink-2">Drop a .csv or .vcf file here</p>
-              <Button variant="outline" size="sm" onClick={() => input.current?.click()}>Choose file</Button>
+              <Button variant="outline" size="sm" onClick={() => input.current?.click()} className="pointer-coarse:h-11">Choose file</Button>
               <input ref={input} type="file" accept=".csv,.vcf,.txt,text/csv,text/vcard,text/x-vcard" hidden aria-label="Contacts file" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = "" }} />
             </div>
           )}
@@ -147,11 +147,11 @@ export function ImportDialog({ existing, onImport, onClose }: Props) {
         <DialogFooter className="shrink-0 border-t px-5 py-3 sm:justify-between">
           <span className="self-center text-xs text-muted-foreground">{busy ? `Importing ${progress} of ${toImport.length}…` : ""}</span>
           <div className="flex gap-2">
-            {step === "done" ? <Button onClick={onClose}>Done</Button> : <>
-              <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-              {step === "review" && !vcf && <Button variant="outline" onClick={() => setStep("map")} disabled={busy}>Back</Button>}
-              {step === "map" && <Button onClick={() => setStep("review")} disabled={!hasKey}>Review</Button>}
-              {step === "review" && <Button onClick={() => void run()} disabled={busy || !toImport.length}>{busy && <Loader2 className="animate-spin" />}Import {toImport.length} {toImport.length === 1 ? "contact" : "contacts"}</Button>}
+            {step === "done" ? <Button onClick={onClose} className="pointer-coarse:h-11">Done</Button> : <>
+              <Button variant="ghost" onClick={onClose} disabled={busy} className="pointer-coarse:h-11">Cancel</Button>
+              {step === "review" && !vcf && <Button variant="outline" onClick={() => setStep("map")} disabled={busy} className="pointer-coarse:h-11">Back</Button>}
+              {step === "map" && <Button onClick={() => setStep("review")} disabled={!hasKey} className="pointer-coarse:h-11">Review</Button>}
+              {step === "review" && <Button onClick={() => void run()} disabled={busy || !toImport.length} className="pointer-coarse:h-11">{busy && <Loader2 className="animate-spin" />}Import {toImport.length} {toImport.length === 1 ? "contact" : "contacts"}</Button>}
             </>}
           </div>
         </DialogFooter>

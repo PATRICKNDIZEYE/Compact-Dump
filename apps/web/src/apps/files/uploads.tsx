@@ -136,8 +136,8 @@ export function UploadTray({ items, onCancel, onRetry, onClear, onShow }: { item
   const failed = items.filter((i) => i.status === "failed").length
   const title = active ? `Uploading ${active} ${active === 1 ? "item" : "items"}` : failed ? `${failed} ${failed === 1 ? "upload" : "uploads"} failed` : `${items.filter((i) => i.status === "done").length} uploaded`
   return (
-    <section aria-label="Uploads" data-upload-tray className="absolute end-4 bottom-4 z-30 w-[360px] overflow-hidden rounded-lg border bg-popover text-popover-foreground">
-      <header className="flex h-10 items-center gap-1 border-b ps-3 pe-1">
+    <section aria-label="Uploads" data-upload-tray className="absolute inset-x-3 bottom-3 z-30 overflow-hidden md:inset-x-auto md:end-4 md:bottom-4 md:w-[360px] rounded-lg border bg-popover text-popover-foreground">
+      <header className="flex h-10 items-center gap-1 border-b ps-3 pe-1 pointer-coarse:h-12">
         <h2 className="flex-1 text-[13px] font-semibold" aria-live="polite">{title}</h2>
         <IconBtn label={open ? "Collapse uploads" : "Expand uploads"} onClick={() => setOpen(!open)}>{open ? <ChevronDown /> : <ChevronUp />}</IconBtn>
         {!active && <IconBtn label="Close uploads" onClick={onClear}><X /></IconBtn>}
@@ -145,12 +145,12 @@ export function UploadTray({ items, onCancel, onRetry, onClear, onShow }: { item
       {open && (
         <ul className="max-h-[216px] overflow-y-auto">
           {items.map((i) => (
-            <li key={i.key} data-upload={i.status} className="relative flex h-9 items-center gap-2 px-3 text-[13px]">
+            <li key={i.key} data-upload={i.status} className="relative flex h-9 items-center gap-2 px-3 text-[13px] pointer-coarse:h-12">
               <span className={cn("min-w-0 flex-1 truncate", i.status === "failed" && "text-destructive", i.status === "cancelled" && "text-muted-foreground")} title={i.error}>{i.name}</span>
               <span className="shrink-0 font-mono text-xs text-muted-foreground">
                 {i.status === "uploading" ? `${Math.round(i.progress * 100)}%` : i.status === "queued" ? "Waiting" : i.status === "failed" ? "Failed" : i.status === "cancelled" ? "Cancelled" : formatBytes(i.size)}
               </span>
-              {i.status === "done" && <button type="button" aria-label={`Uploaded ${i.name}. Show in folder`} onClick={() => onShow(i)} className="inline-flex size-6 items-center justify-center rounded text-brand hover:bg-panel-2"><Check className="size-4" /></button>}
+              {i.status === "done" && <button type="button" aria-label={`Uploaded ${i.name}. Show in folder`} onClick={() => onShow(i)} className="inline-flex size-6 items-center justify-center rounded text-brand hover:bg-panel-2 pointer-coarse:size-11"><Check className="size-4" /></button>}
               {(i.status === "uploading" || i.status === "queued") && <IconBtn label={`Cancel ${i.name}`} onClick={() => onCancel(i.key)}><X /></IconBtn>}
               {i.status === "failed" && <IconBtn label={`Retry ${i.name}`} onClick={() => onRetry(i.key)}><RotateCw /></IconBtn>}
               {i.status === "uploading" && <span className="absolute inset-x-3 bottom-0 h-[3px] bg-panel-2"><span className="block h-full bg-brand" style={{ width: `${i.progress * 100}%` }} /></span>}
