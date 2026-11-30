@@ -67,6 +67,22 @@ pub fn client_ip(req: &Request<Body>) -> IpAddr {
         .unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
 }
 
+/// The lower-cased user of a `Basic` header and whether the secret is an
+/// app password (Stalwart issues them with an `app_` prefix).
+pub fn basic_user(headers: &HeaderMap) -> Option<(String, bool)> {
+    use base64::Engine;
+    let v = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let b64 = v.strip_prefix("Basic ").or_else(|| v.strip_prefix("basic "))?;
+    let raw = zeroize::Zeroizing::new(base64::engine::general_purpose::STANDARD.decode(b64.trim()).ok()?);
+    let text = std::str::from_utf8(&raw).ok()?;
+    let (user, pw) = text.split_once(':')?;
+    // A master login (`user%admin`) is the gateway's own worker, not a person.
+    if user.contains('%') {
+        return None;
+    }
+    Some((user.trim().to_ascii_lowercase(), pw.starts_with("app_")))
+}
+
 pub fn locked_out(retry_after: std::time::Duration) -> Response<Body> {
     let secs = retry_after_secs(retry_after);
     let mut resp = ApiError::new(
@@ -92,6 +108,22 @@ pub async fn handler(
     // attempts; credentials injected from a session do not.
     let has_auth = parts.headers.contains_key(header::AUTHORIZATION);
     let mut headers = filter_request_headers(&parts.headers);
+    if has_auth {
+        if let Some((user, is_app_password)) = basic_user(&parts.headers) {
+            // Two-step sign-in cannot be skipped by sending the password
+            // straight through the proxy; app passwords are the way for apps.
+            if state.db.suspended(&user)? {
+                return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
+            }
+            if !is_app_password && crate::security::two_factor_on(&state, &user)? {
+                return Err(ApiError::new(
+                    StatusCode::UNAUTHORIZED,
+                    "two_factor_required",
+                    "this account uses two-step sign-in; sign in on the web or use an app password",
+                ));
+            }
+        }
+    }
     if !has_auth {
         if let Some(id) = session::cookie_from_headers(&parts.headers) {
             if !session::csrf_ok(&parts.method, &parts.headers) {
@@ -157,6 +189,21 @@ mod tests {
         assert!(out.get(header::COOKIE).is_none());
         assert!(out.get("x-fllare-admin-token").is_none());
         assert_eq!(out.get(header::AUTHORIZATION).unwrap(), "Basic abc");
+    }
+
+    #[test]
+    fn basic_user_parsing() {
+        use base64::Engine;
+        let mut h = HeaderMap::new();
+        let enc = |s: &str| format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(s));
+        h.insert(header::AUTHORIZATION, HeaderValue::from_str(&enc("Kwame@X.test:pw")).unwrap());
+        assert_eq!(basic_user(&h), Some(("kwame@x.test".into(), false)));
+        h.insert(header::AUTHORIZATION, HeaderValue::from_str(&enc("k@x:app_abc")).unwrap());
+        assert_eq!(basic_user(&h), Some(("k@x".into(), true)));
+        h.insert(header::AUTHORIZATION, HeaderValue::from_str(&enc("k@x%admin:pw")).unwrap());
+        assert_eq!(basic_user(&h), None);
+        h.insert(header::AUTHORIZATION, HeaderValue::from_static("Bearer x"));
+        assert_eq!(basic_user(&h), None);
     }
 
     #[test]

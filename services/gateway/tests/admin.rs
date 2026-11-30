@@ -226,6 +226,8 @@ async fn setup() -> T {
         org_admins: fllare_gateway::config::parse_admins(" Amara@fllare.test, bob@other.test "),
         audit_log: audit.clone(),
         db_path: ":memory:".into(),
+        secret_key: Some("test-secret-key-0123456789".into()),
+        gateway_egress: Vec::new(),
     };
     let mut state = AppState::new(config).unwrap();
     let clock = Arc::new(ManualClock::new());
@@ -389,11 +391,15 @@ async fn lists_only_plain_users_on_own_domain_sorted() {
     let amara = t.cookie("amara@fllare.test").await;
     let (s, v) = t.get("/users", Some(&amara)).await;
     assert_eq!(s, 200);
+    let last = v[0]["lastSignIn"].as_str().expect("amara's sign-in above was recorded").to_string();
+    assert!(last.ends_with('Z'));
     assert_eq!(
         v,
         json!([
-            {"id": "c", "email": "amara@fllare.test", "name": "Amara Okafor", "usedBytes": 1234, "quotaBytes": 5_000_000},
-            {"id": "d", "email": "kwame@fllare.test", "name": "kwame", "usedBytes": 1234},
+            {"id": "c", "email": "amara@fllare.test", "name": "Amara Okafor", "usedBytes": 1234, "quotaBytes": 5_000_000,
+             "status": "active", "role": "admin", "twoFactor": false, "lastSignIn": last, "aliases": []},
+            {"id": "d", "email": "kwame@fllare.test", "name": "kwame", "usedBytes": 1234,
+             "status": "active", "role": "member", "twoFactor": false, "lastSignIn": null, "aliases": []},
         ])
     );
 }

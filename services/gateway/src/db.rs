@@ -47,6 +47,30 @@ const MIGRATIONS: &[&str] = &[
      DROP TABLE snoozes;
      ALTER TABLE snoozes2 RENAME TO snoozes;
      CREATE INDEX snoozes_until ON snoozes (until);",
+    // 3: admin console and account security. The audit trail is append-only:
+    // triggers refuse every UPDATE and DELETE.
+    "CREATE TABLE audit_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
+        target TEXT NOT NULL, result TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '');
+     CREATE INDEX audit_ts ON audit_events (ts);
+     CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+     CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_events BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
+     CREATE TABLE signins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, email TEXT NOT NULL, ip TEXT NOT NULL,
+        agent TEXT NOT NULL, result TEXT NOT NULL);
+     CREATE INDEX signins_email ON signins (email, ts);
+     CREATE INDEX signins_ts ON signins (ts);
+     CREATE TABLE mfa (
+        email TEXT PRIMARY KEY, secret BLOB NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
+        last_step INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, enabled_at INTEGER);
+     CREATE TABLE recovery_codes (
+        email TEXT NOT NULL, hash TEXT NOT NULL, used_at INTEGER, PRIMARY KEY (email, hash));
+     CREATE TABLE account_status (
+        email TEXT PRIMARY KEY, suspended INTEGER NOT NULL DEFAULT 0, changed_at INTEGER NOT NULL,
+        changed_by TEXT NOT NULL);
+     CREATE TABLE org_settings (
+        domain TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL,
+        updated_by TEXT NOT NULL, PRIMARY KEY (domain, key));",
 ];
 
 pub struct Db {
@@ -392,6 +416,322 @@ impl Db {
     }
 }
 
+/// One audit event as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuditEvent {
+    pub id: i64,
+    pub ts: i64,
+    pub actor: String,
+    pub action: String,
+    pub target: String,
+    pub result: String,
+    pub ip: String,
+}
+
+/// Filters for the audit query; empty strings and zero mean "any".
+#[derive(Debug, Clone, Default)]
+pub struct AuditFilter {
+    pub actor: String,
+    pub action: String,
+    pub target: String,
+    pub from: i64,
+    pub to: i64,
+    /// Only events with `id < before` (cursor paging); 0 = newest.
+    pub before: i64,
+    pub limit: i64,
+    /// Restrict to events whose actor or target is on this domain.
+    pub domain: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignIn {
+    pub ts: i64,
+    pub email: String,
+    pub ip: String,
+    pub agent: String,
+    pub result: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mfa {
+    pub secret: Vec<u8>,
+    pub enabled: bool,
+    pub last_step: i64,
+    pub enabled_at: Option<i64>,
+}
+
+impl Db {
+    /* ---------------- audit (append-only) ---------------- */
+
+    pub fn add_audit(&self, ts: i64, actor: &str, action: &str, target: &str, result: &str, ip: &str) -> R<()> {
+        self.c()
+            .execute(
+                "INSERT INTO audit_events (ts, actor, action, target, result, ip) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![ts, actor, action, target, result, ip],
+            )
+            .map(|_| ())
+            .map_err(internal)
+    }
+
+    pub fn audit(&self, f: &AuditFilter) -> R<Vec<AuditEvent>> {
+        let c = self.c();
+        let like = |s: &str| format!("%{}%", s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+        let dom = if f.domain.is_empty() { String::new() } else { format!("%@{}", f.domain) };
+        let mut st = c
+            .prepare_cached(
+                "SELECT id, ts, actor, action, target, result, ip FROM audit_events
+                 WHERE (?1 = '' OR actor LIKE ?2 ESCAPE '\\')
+                   AND (?3 = '' OR action = ?3 OR action LIKE ?4 ESCAPE '\\')
+                   AND (?5 = '' OR target LIKE ?6 ESCAPE '\\')
+                   AND (?7 = 0 OR ts >= ?7) AND (?8 = 0 OR ts < ?8) AND (?9 = 0 OR id < ?9)
+                   AND (?10 = '' OR actor LIKE ?10 OR target LIKE ?10)
+                 ORDER BY id DESC LIMIT ?11",
+            )
+            .map_err(internal)?;
+        let prefix = format!("{}.%", f.action);
+        let rows = st
+            .query_map(
+                params![f.actor, like(&f.actor), f.action, prefix, f.target, like(&f.target), f.from, f.to, f.before, dom, f.limit.clamp(1, 500)],
+                |r| {
+                    Ok(AuditEvent {
+                        id: r.get(0)?,
+                        ts: r.get(1)?,
+                        actor: r.get(2)?,
+                        action: r.get(3)?,
+                        target: r.get(4)?,
+                        result: r.get(5)?,
+                        ip: r.get(6)?,
+                    })
+                },
+            )
+            .map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    /// Copy the pre-SQLite history from the JSON-lines audit file: every line
+    /// older than the oldest event already in the table (all of them on first
+    /// run; none afterwards). Returns the number imported.
+    pub fn import_audit_file(&self, path: &Path) -> R<usize> {
+        let oldest: Option<i64> = self.c().query_row("SELECT MIN(ts) FROM audit_events", [], |r| r.get(0)).map_err(internal)?;
+        let Ok(text) = std::fs::read_to_string(path) else { return Ok(0) };
+        let mut n = 0;
+        for line in text.lines() {
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
+            let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let ts = time::OffsetDateTime::parse(&s("ts"), &time::format_description::well_known::Rfc3339)
+                .map(|t| t.unix_timestamp())
+                .unwrap_or(0);
+            if oldest.is_some_and(|o| ts >= o) {
+                continue;
+            }
+            self.add_audit(ts, &s("actor"), &s("action"), &s("target"), &s("result"), "")?;
+            n += 1;
+        }
+        Ok(n)
+    }
+
+    /// Distinct actions ever recorded on a domain (for the filter menu).
+    pub fn audit_actions(&self, domain: &str) -> R<Vec<String>> {
+        let c = self.c();
+        let dom = format!("%@{domain}");
+        let mut st = c
+            .prepare_cached("SELECT DISTINCT action FROM audit_events WHERE actor LIKE ?1 OR target LIKE ?1 ORDER BY action")
+            .map_err(internal)?;
+        let rows = st.query_map(params![dom], |r| r.get(0)).map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    /* ---------------- sign-ins ---------------- */
+
+    pub fn add_signin(&self, ts: i64, email: &str, ip: &str, agent: &str, result: &str) -> R<()> {
+        self.c()
+            .execute(
+                "INSERT INTO signins (ts, email, ip, agent, result) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![ts, email, ip, agent, result],
+            )
+            .map(|_| ())
+            .map_err(internal)
+    }
+
+    /// Newest first. `email` exact (or '' for all on `domain`).
+    pub fn signins(&self, email: &str, domain: &str, since: i64, limit: i64) -> R<Vec<SignIn>> {
+        let c = self.c();
+        let dom = format!("%@{domain}");
+        let mut st = c
+            .prepare_cached(
+                "SELECT ts, email, ip, agent, result FROM signins
+                 WHERE (?1 = '' OR email = ?1) AND (?1 <> '' OR email LIKE ?2) AND ts >= ?3
+                 ORDER BY id DESC LIMIT ?4",
+            )
+            .map_err(internal)?;
+        let rows = st
+            .query_map(params![email, dom, since, limit.clamp(1, 1000)], |r| {
+                Ok(SignIn { ts: r.get(0)?, email: r.get(1)?, ip: r.get(2)?, agent: r.get(3)?, result: r.get(4)? })
+            })
+            .map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    /// `email → last successful sign-in` for a domain.
+    pub fn last_signins(&self, domain: &str) -> R<Vec<(String, i64)>> {
+        let c = self.c();
+        let dom = format!("%@{domain}");
+        let mut st = c
+            .prepare_cached("SELECT email, MAX(ts) FROM signins WHERE result = 'ok' AND email LIKE ?1 GROUP BY email")
+            .map_err(internal)?;
+        let rows = st.query_map(params![dom], |r| Ok((r.get(0)?, r.get(1)?))).map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    /* ---------------- two-step sign-in ---------------- */
+
+    pub fn mfa(&self, email: &str) -> R<Option<Mfa>> {
+        self.c()
+            .query_row("SELECT secret, enabled, last_step, enabled_at FROM mfa WHERE email = ?1", params![email], |r| {
+                Ok(Mfa { secret: r.get(0)?, enabled: r.get::<_, i64>(1)? != 0, last_step: r.get(2)?, enabled_at: r.get(3)? })
+            })
+            .optional()
+            .map_err(internal)
+    }
+
+    /// Emails with two-step sign-in turned on, on a domain.
+    pub fn mfa_enabled(&self, domain: &str) -> R<Vec<String>> {
+        let c = self.c();
+        let mut st = c.prepare_cached("SELECT email FROM mfa WHERE enabled = 1 AND email LIKE ?1").map_err(internal)?;
+        let rows = st.query_map(params![format!("%@{domain}")], |r| r.get(0)).map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    /// Store a new, not yet enabled secret (replaces any pending one; refuses
+    /// to overwrite an enabled one).
+    pub fn mfa_begin(&self, email: &str, sealed: &[u8], now: i64) -> R<bool> {
+        let n = self
+            .c()
+            .execute(
+                "INSERT INTO mfa (email, secret, enabled, last_step, created_at) VALUES (?1, ?2, 0, 0, ?3)
+                 ON CONFLICT (email) DO UPDATE SET secret = excluded.secret, last_step = 0, created_at = excluded.created_at
+                 WHERE mfa.enabled = 0",
+                params![email, sealed, now],
+            )
+            .map_err(internal)?;
+        Ok(n > 0)
+    }
+
+    /// Accept time step `step` if it is newer than the last accepted one
+    /// (replay protection), atomically. Optionally turn the secret on.
+    pub fn mfa_accept_step(&self, email: &str, step: i64, enable: bool, now: i64) -> R<bool> {
+        let n = self
+            .c()
+            .execute(
+                "UPDATE mfa SET last_step = ?2,
+                    enabled = CASE WHEN ?3 THEN 1 ELSE enabled END,
+                    enabled_at = CASE WHEN ?3 AND enabled = 0 THEN ?4 ELSE enabled_at END
+                 WHERE email = ?1 AND last_step < ?2",
+                params![email, step, enable, now],
+            )
+            .map_err(internal)?;
+        Ok(n > 0)
+    }
+
+    /// Turn two-step sign-in off: forget the secret and the recovery codes.
+    pub fn mfa_clear(&self, email: &str) -> R<()> {
+        let mut c = self.c();
+        let tx = c.transaction().map_err(internal)?;
+        tx.execute("DELETE FROM mfa WHERE email = ?1", params![email]).map_err(internal)?;
+        tx.execute("DELETE FROM recovery_codes WHERE email = ?1", params![email]).map_err(internal)?;
+        tx.commit().map_err(internal)
+    }
+
+    pub fn set_recovery_codes(&self, email: &str, hashes: &[String]) -> R<()> {
+        let mut c = self.c();
+        let tx = c.transaction().map_err(internal)?;
+        tx.execute("DELETE FROM recovery_codes WHERE email = ?1", params![email]).map_err(internal)?;
+        for h in hashes {
+            tx.execute("INSERT INTO recovery_codes (email, hash) VALUES (?1, ?2)", params![email, h]).map_err(internal)?;
+        }
+        tx.commit().map_err(internal)
+    }
+
+    /// Unused recovery-code hashes.
+    pub fn recovery_hashes(&self, email: &str) -> R<Vec<String>> {
+        let c = self.c();
+        let mut st = c.prepare_cached("SELECT hash FROM recovery_codes WHERE email = ?1 AND used_at IS NULL").map_err(internal)?;
+        let rows = st.query_map(params![email], |r| r.get(0)).map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    /// Mark a code used; false if it was already used (a race).
+    pub fn use_recovery_code(&self, email: &str, hash: &str, now: i64) -> R<bool> {
+        let n = self
+            .c()
+            .execute(
+                "UPDATE recovery_codes SET used_at = ?3 WHERE email = ?1 AND hash = ?2 AND used_at IS NULL",
+                params![email, hash, now],
+            )
+            .map_err(internal)?;
+        Ok(n > 0)
+    }
+
+    /* ---------------- suspension ---------------- */
+
+    pub fn suspended(&self, email: &str) -> R<bool> {
+        Ok(self
+            .c()
+            .query_row("SELECT suspended FROM account_status WHERE email = ?1", params![email], |r| r.get::<_, i64>(0))
+            .optional()
+            .map_err(internal)?
+            .is_some_and(|s| s != 0))
+    }
+
+    pub fn suspended_on(&self, domain: &str) -> R<Vec<String>> {
+        let c = self.c();
+        let mut st = c.prepare_cached("SELECT email FROM account_status WHERE suspended = 1 AND email LIKE ?1").map_err(internal)?;
+        let rows = st.query_map(params![format!("%@{domain}")], |r| r.get(0)).map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    pub fn set_suspended(&self, email: &str, on: bool, by: &str, now: i64) -> R<()> {
+        self.c()
+            .execute(
+                "INSERT INTO account_status (email, suspended, changed_at, changed_by) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (email) DO UPDATE SET suspended = excluded.suspended, changed_at = excluded.changed_at,
+                   changed_by = excluded.changed_by",
+                params![email, on, now, by],
+            )
+            .map(|_| ())
+            .map_err(internal)
+    }
+
+    /// Forget per-account security state of a deleted account (the audit
+    /// trail and sign-in history stay).
+    pub fn forget_account(&self, email: &str) -> R<()> {
+        self.mfa_clear(email)?;
+        self.c().execute("DELETE FROM account_status WHERE email = ?1", params![email]).map_err(internal)?;
+        Ok(())
+    }
+
+    /* ---------------- organisation settings ---------------- */
+
+    pub fn org_setting(&self, domain: &str, key: &str) -> R<Option<String>> {
+        self.c()
+            .query_row("SELECT value FROM org_settings WHERE domain = ?1 AND key = ?2", params![domain, key], |r| r.get(0))
+            .optional()
+            .map_err(internal)
+    }
+
+    pub fn set_org_setting(&self, domain: &str, key: &str, value: &str, by: &str, now: i64) -> R<()> {
+        self.c()
+            .execute(
+                "INSERT INTO org_settings (domain, key, value, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (domain, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at,
+                   updated_by = excluded.updated_by",
+                params![domain, key, value, now, by],
+            )
+            .map(|_| ())
+            .map_err(internal)
+    }
+}
+
 fn migrate(conn: &Connection) -> Result<(), rusqlite::Error> {
     let have: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(have.max(0) as usize) {
@@ -484,5 +824,75 @@ mod tests {
         d.set_assignment("acc", "t1", None, "a@x", 2).unwrap();
         assert_eq!(d.assignment("acc", "t1").unwrap().unwrap().assignee, None);
         assert!(d.assignments("acc").unwrap().is_empty());
+    }
+
+    #[test]
+    fn audit_is_append_only_and_filterable() {
+        let d = db();
+        d.add_audit(10, "amara@x.test", "user.create", "bo@x.test", "ok", "127.0.0.1").unwrap();
+        d.add_audit(20, "amara@x.test", "user.suspend", "bo@x.test", "ok", "").unwrap();
+        d.add_audit(30, "kwame@x.test", "account.password_change", "kwame@x.test", "ok", "").unwrap();
+        d.add_audit(40, "eve@y.test", "user.create", "z@y.test", "ok", "").unwrap();
+        let f = |a: &str, act: &str| AuditFilter { actor: a.into(), action: act.into(), limit: 50, domain: "x.test".into(), ..Default::default() };
+        assert_eq!(d.audit(&f("", "")).unwrap().len(), 3, "other domains are hidden");
+        assert_eq!(d.audit(&f("kwame", "")).unwrap().len(), 1);
+        assert_eq!(d.audit(&f("", "user")).unwrap().len(), 2, "action prefix");
+        assert_eq!(d.audit(&f("", "user.create")).unwrap().len(), 1);
+        let page = d.audit(&AuditFilter { before: 3, limit: 1, domain: "x.test".into(), ..Default::default() }).unwrap();
+        assert_eq!(page[0].action, "user.suspend");
+        assert!(d.c().execute("UPDATE audit_events SET result = 'x'", []).is_err(), "updates are refused");
+        assert!(d.c().execute("DELETE FROM audit_events", []).is_err(), "deletes are refused");
+        assert_eq!(d.audit_actions("x.test").unwrap(), vec!["account.password_change", "user.create", "user.suspend"]);
+    }
+
+    #[test]
+    fn imports_the_legacy_audit_file_once() {
+        let d = db();
+        let path = std::env::temp_dir().join(format!("fllare-audit-import-{}.log", std::process::id()));
+        std::fs::write(&path, "{\"ts\":\"2026-11-28T00:30:45Z\",\"actor\":\"a@x\",\"action\":\"user.create\",\"target\":\"b@x\",\"result\":\"ok\"}\nnot json\n").unwrap();
+        assert_eq!(d.import_audit_file(&path).unwrap(), 1);
+        assert_eq!(d.import_audit_file(&path).unwrap(), 0, "already imported");
+        let e = d.audit(&AuditFilter { limit: 10, ..Default::default() }).unwrap();
+        assert_eq!((e[0].ts, e[0].action.as_str()), (1_795_825_845, "user.create"));
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn mfa_steps_only_move_forward() {
+        let d = db();
+        assert!(d.mfa_begin("a@x", b"s1", 1).unwrap());
+        assert!(d.mfa_accept_step("a@x", 100, true, 5).unwrap());
+        assert!(d.mfa("a@x").unwrap().unwrap().enabled);
+        assert!(!d.mfa_accept_step("a@x", 100, false, 6).unwrap(), "same step is a replay");
+        assert!(!d.mfa_accept_step("a@x", 99, false, 6).unwrap(), "older step is refused");
+        assert!(d.mfa_accept_step("a@x", 101, false, 6).unwrap());
+        assert!(!d.mfa_begin("a@x", b"s2", 7).unwrap(), "an enabled secret is not replaced");
+        d.set_recovery_codes("a@x", &["h1".into(), "h2".into()]).unwrap();
+        assert!(d.use_recovery_code("a@x", "h1", 8).unwrap());
+        assert!(!d.use_recovery_code("a@x", "h1", 9).unwrap(), "single use");
+        assert_eq!(d.recovery_hashes("a@x").unwrap(), vec!["h2".to_string()]);
+        d.mfa_clear("a@x").unwrap();
+        assert!(d.mfa("a@x").unwrap().is_none());
+        assert!(d.recovery_hashes("a@x").unwrap().is_empty());
+    }
+
+    #[test]
+    fn signins_and_suspension() {
+        let d = db();
+        d.add_signin(1, "a@x", "1.1.1.1", "ua", "ok").unwrap();
+        d.add_signin(5, "a@x", "1.1.1.1", "ua", "invalid_credentials").unwrap();
+        d.add_signin(3, "b@x", "1.1.1.1", "ua", "ok").unwrap();
+        d.add_signin(9, "c@y", "1.1.1.1", "ua", "ok").unwrap();
+        assert_eq!(d.signins("a@x", "x", 0, 10).unwrap().len(), 2);
+        assert_eq!(d.signins("", "x", 0, 10).unwrap().len(), 3);
+        let mut last = d.last_signins("x").unwrap();
+        last.sort();
+        assert_eq!(last, vec![("a@x".to_string(), 1), ("b@x".to_string(), 3)]);
+        assert!(!d.suspended("a@x").unwrap());
+        d.set_suspended("a@x", true, "admin@x", 1).unwrap();
+        assert!(d.suspended("a@x").unwrap());
+        assert_eq!(d.suspended_on("x").unwrap(), vec!["a@x".to_string()]);
+        d.set_suspended("a@x", false, "admin@x", 2).unwrap();
+        assert!(!d.suspended("a@x").unwrap());
     }
 }

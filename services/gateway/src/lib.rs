@@ -3,6 +3,8 @@ pub mod admin;
 pub mod audit;
 pub mod auth;
 pub mod config;
+pub mod console;
+pub mod crypto;
 pub mod db;
 pub mod directory;
 pub mod dns;
@@ -12,6 +14,7 @@ pub mod middleware;
 pub mod prefs;
 pub mod proxy;
 pub mod ratelimit;
+pub mod security;
 pub mod session;
 pub mod shared;
 pub mod stalwart;
@@ -31,7 +34,7 @@ use db::Db;
 use directory::DirectoryCache;
 use error::ApiError;
 use ratelimit::{AuthLimiter, SystemClock};
-use session::SessionStore;
+use session::{ChallengeStore, SessionStore};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -43,6 +46,12 @@ pub struct AppState {
     pub directory: Arc<DirectoryCache>,
     /// Preferences, schedules and shared-inbox state (`FLLARE_DB`).
     pub db: Arc<Db>,
+    /// Sign-ins waiting for their second step.
+    pub challenges: Arc<ChallengeStore>,
+    /// Keys derived from `FLLARE_SECRET_KEY` (None when unset).
+    pub keys: Option<Arc<crypto::Keys>>,
+    /// Short-lived caches for the admin console's expensive reads.
+    pub console_cache: Arc<console::Cache>,
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -70,7 +79,26 @@ impl AppState {
             .build()?;
         let directory = Arc::new(DirectoryCache::new(Arc::new(SystemClock)));
         let db = Arc::new(Db::open(&config.db_path)?);
-        Ok(Self { config: Arc::new(config), http, limiter: Arc::new(limiter), sessions: Arc::new(sessions), directory, db })
+        match db.import_audit_file(&config.audit_log) {
+            Ok(n) if n > 0 => tracing::info!(lines = n, "imported the audit file into the database"),
+            Ok(_) => {}
+            Err(e) => tracing::warn!(error = %e.message, "could not import the audit file"),
+        }
+        let keys = config.secret_key.as_deref().and_then(crypto::Keys::from_secret).map(Arc::new);
+        if config.secret_key.is_some() && keys.is_none() {
+            tracing::warn!("FLLARE_SECRET_KEY is shorter than 16 characters; two-step sign-in is disabled");
+        }
+        Ok(Self {
+            config: Arc::new(config),
+            http,
+            limiter: Arc::new(limiter),
+            sessions: Arc::new(sessions),
+            directory,
+            db,
+            challenges: Arc::new(ChallengeStore::new(Arc::new(SystemClock))),
+            keys,
+            console_cache: Arc::new(console::Cache::default()),
+        })
     }
 }
 
@@ -110,9 +138,37 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/session", get(auth::current))
         .route("/api/v1/auth/logout", post(auth::logout))
+        .route("/api/v1/auth/login/verify", post(security::login_verify))
+        .route("/api/v1/account/security", get(security::overview))
+        .route("/api/v1/account/password", post(security::change_password))
+        .route("/api/v1/account/2fa/setup", post(security::twofa_setup))
+        .route("/api/v1/account/2fa/enable", post(security::twofa_enable))
+        .route("/api/v1/account/2fa/disable", post(security::twofa_disable))
+        .route("/api/v1/account/2fa/recovery-codes", post(security::twofa_recovery))
+        .route("/api/v1/account/sessions", get(security::sessions))
+        .route("/api/v1/account/sessions/revoke-others", post(security::revoke_others))
+        .route("/api/v1/account/sessions/{id}", delete(security::revoke_session))
+        .route("/api/v1/account/signins", get(security::signins))
+        .route("/api/v1/account/app-passwords", get(security::app_passwords).post(security::create_app_password))
+        .route("/api/v1/account/app-passwords/{id}", delete(security::delete_app_password))
+        .route("/api/v1/admin/overview", get(console::overview))
+        .route("/api/v1/admin/users/import", post(console::import))
+        .route("/api/v1/admin/users/{id}/suspend", post(console::suspend))
+        .route("/api/v1/admin/users/{id}/unsuspend", post(console::unsuspend))
+        .route("/api/v1/admin/users/{id}/sign-out", post(console::sign_out))
+        .route("/api/v1/admin/users/{id}/reset-2fa", post(console::reset_two_factor))
+        .route("/api/v1/admin/users/{id}/aliases", put(console::set_aliases))
+        .route("/api/v1/admin/groups", get(console::groups).post(console::create_group))
+        .route("/api/v1/admin/groups/{id}", put(console::update_group).delete(console::delete_group))
+        .route("/api/v1/admin/security", get(console::security_get).put(console::security_put))
+        .route("/api/v1/admin/signins", get(console::signins))
+        .route("/api/v1/admin/sessions", get(console::sessions))
+        .route("/api/v1/admin/sessions/{id}", delete(console::revoke_session))
+        .route("/api/v1/admin/audit", get(console::audit_log))
+        .route("/api/v1/admin/reports", get(console::reports))
         .route("/api/v1/admin/me", get(admin::me))
         .route("/api/v1/admin/users", get(admin::list_users).post(admin::create_user))
-        .route("/api/v1/admin/users/{id}", delete(admin::delete_user))
+        .route("/api/v1/admin/users/{id}", get(console::user_detail).patch(console::patch_user).delete(admin::delete_user))
         .route("/api/v1/admin/users/{id}/reset-password", post(admin::reset_password))
         .route("/api/v1/admin/dns", get(admin::dns_records))
         .route("/api/v1/directory", get(directory::list))
@@ -143,6 +199,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(prefs)
         .merge(api)
         .fallback_service(static_files)
+        .layer(from_fn(security::peer_layer))
         .layer(from_fn(middleware::security_headers))
         .layer(from_fn(middleware::access_log))
         .layer(CorsLayer::permissive())

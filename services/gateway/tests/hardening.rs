@@ -44,6 +44,8 @@ fn cfg(upstream: &str) -> Config {
         org_admins: Vec::new(),
         audit_log: std::env::temp_dir().join("fllare-test-audit.log"),
         db_path: ":memory:".into(),
+        secret_key: Some("test-secret-key-0123456789".into()),
+        gateway_egress: Vec::new(),
     }
 }
 

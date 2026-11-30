@@ -365,6 +365,176 @@ impl Stalwart<'_> {
         })
     }
 
+    /// The full account object (users only) for the admin detail page.
+    pub async fn account_raw(&self, id: &str) -> Result<Option<Value>, ApiError> {
+        let r = self
+            .call(json!([["x:Account/get", {"ids": [id], "properties": [
+                "name", "emailAddress", "description", "usedDiskQuota", "quotas", "roles", "@type",
+                "aliases", "memberGroupIds", "createdAt", "domainId"
+            ]}, "g"]]))
+            .await?;
+        Ok(r.first().and_then(|m| m.pointer("/1/list/0")).cloned())
+    }
+
+    /// Patch one account; `notUpdated` becomes a 422 with Stalwart's reason.
+    pub async fn patch_account(&self, id: &str, patch: Value) -> Result<(), ApiError> {
+        let r = self.call(json!([["x:Account/set", {"update": {id: patch}}, "u"]])).await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if let Some(e) = resp.pointer(&format!("/notUpdated/{id}")) {
+            let kind = e.get("type").and_then(Value::as_str).unwrap_or("unknown");
+            let desc = e.get("description").and_then(Value::as_str).unwrap_or("");
+            return Err(ApiError::new(
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "rejected",
+                format!("Stalwart refused the change: {kind} {desc}").trim().to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Restrict (or, with an empty list, free) the addresses the account's
+    /// password works from. Used for suspension and for two-step sign-in
+    /// lockdown; app passwords are separate credentials.
+    pub async fn set_password_ips(&self, id: &str, ips: &[String]) -> Result<(), ApiError> {
+        let r = self
+            .call(json!([["x:Account/get", {"ids": [id], "properties": ["credentials"]}, "g"]]))
+            .await?;
+        let creds = r.first().and_then(|m| m.pointer("/1/list/0/credentials")).and_then(Value::as_object);
+        let Some(key) = creds.and_then(|c| {
+            c.iter().find(|(_, v)| v.get("@type").and_then(Value::as_str) == Some("Password")).map(|(k, _)| k.clone())
+        }) else {
+            return Ok(());
+        };
+        let set: serde_json::Map<String, Value> = ips.iter().map(|i| (i.clone(), json!(true))).collect();
+        self.patch_account(id, json!({ format!("credentials/{key}/allowedIps"): set })).await
+    }
+
+    /// The addresses the account's password is currently restricted to.
+    pub async fn password_ips(&self, id: &str) -> Result<Vec<String>, ApiError> {
+        let r = self
+            .call(json!([["x:Account/get", {"ids": [id], "properties": ["credentials"]}, "g"]]))
+            .await?;
+        let creds = r.first().and_then(|m| m.pointer("/1/list/0/credentials")).and_then(Value::as_object);
+        Ok(creds
+            .and_then(|c| c.values().find(|v| v.get("@type").and_then(Value::as_str) == Some("Password")))
+            .and_then(|v| v.get("allowedIps"))
+            .and_then(Value::as_object)
+            .map(|o| o.keys().cloned().collect())
+            .unwrap_or_default())
+    }
+
+    /* ---------------- mailing lists (distribution groups) ---------------- */
+
+    pub async fn lists(&self) -> Result<Vec<Value>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:MailingList/query", {}, "q"],
+                ["x:MailingList/get", {"#ids": {"resultOf": "q", "name": "x:MailingList/query", "path": "/ids"}}, "g"]
+            ]))
+            .await?;
+        Ok(r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).cloned().unwrap_or_default())
+    }
+
+    pub async fn create_list(&self, local: &str, domain: &str, description: &str, recipients: &[String]) -> Result<String, ApiError> {
+        let domain_id = self.ensure_domain(domain).await?;
+        let rec: serde_json::Map<String, Value> = recipients.iter().map(|e| (e.clone(), json!(true))).collect();
+        let mut l = json!({"name": local, "domainId": domain_id, "recipients": rec});
+        if !description.is_empty() {
+            l["description"] = json!(description);
+        }
+        let r = self.call(json!([["x:MailingList/set", {"create": {"l": l}}, "c"]])).await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if let Some(id) = resp.pointer("/created/l/id").and_then(Value::as_str) {
+            return Ok(id.to_string());
+        }
+        let kind = resp.pointer("/notCreated/l/type").and_then(Value::as_str).unwrap_or("unknown");
+        let desc = resp.pointer("/notCreated/l/description").and_then(Value::as_str).unwrap_or("");
+        Err(if kind == "alreadyExists" || kind == "primaryKeyViolation" || desc.contains("exist") {
+            ApiError::new(axum::http::StatusCode::CONFLICT, "already_exists", "that address is already taken")
+        } else {
+            ApiError::upstream(format!("Stalwart refused the group: {kind} {desc}"))
+        })
+    }
+
+    pub async fn update_list(&self, id: &str, patch: Value) -> Result<(), ApiError> {
+        let r = self.call(json!([["x:MailingList/set", {"update": {id: patch}}, "u"]])).await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if let Some(e) = resp.pointer(&format!("/notUpdated/{id}")) {
+            let kind = e.get("type").and_then(Value::as_str).unwrap_or("unknown");
+            return Err(ApiError::upstream(format!("Stalwart refused the change: {kind}")));
+        }
+        Ok(())
+    }
+
+    pub async fn delete_list(&self, id: &str) -> Result<(), ApiError> {
+        let r = self.call(json!([["x:MailingList/set", {"destroy": [id]}, "d"]])).await?;
+        let ok = r
+            .first()
+            .and_then(|m| m.pointer("/1/destroyed"))
+            .and_then(Value::as_array)
+            .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(id)));
+        if ok {
+            Ok(())
+        } else {
+            Err(ApiError::upstream("Stalwart refused to delete the group"))
+        }
+    }
+
+    /* ---------------- app passwords (as the user, via the master login) ---------------- */
+
+    pub async fn app_passwords(&self, user: &str) -> Result<Vec<Value>, ApiError> {
+        let r = self
+            .user_call(user, &USING, json!([
+                ["x:AppPassword/query", {}, "q"],
+                ["x:AppPassword/get", {"#ids": {"resultOf": "q", "name": "x:AppPassword/query", "path": "/ids"},
+                    "properties": ["description", "createdAt", "expiresAt", "allowedIps"]}, "g"]
+            ]))
+            .await?;
+        Ok(r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).cloned().unwrap_or_default())
+    }
+
+    /// Create an app password; returns `(id, secret)`. The secret is shown once.
+    pub async fn create_app_password(&self, user: &str, description: &str) -> Result<(String, zeroize::Zeroizing<String>), ApiError> {
+        let r = self
+            .user_call(user, &USING, json!([["x:AppPassword/set", {"create": {"a": {"description": description}}}, "c"]]))
+            .await?;
+        let resp = r.first().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        let id = resp.pointer("/created/a/id").and_then(Value::as_str);
+        let secret = resp.pointer("/created/a/secret").and_then(Value::as_str);
+        match (id, secret) {
+            (Some(id), Some(secret)) => Ok((id.to_string(), zeroize::Zeroizing::new(secret.to_string()))),
+            _ => {
+                let kind = resp.pointer("/notCreated/a/type").and_then(Value::as_str).unwrap_or("unknown");
+                Err(ApiError::new(axum::http::StatusCode::UNPROCESSABLE_ENTITY, "rejected", format!("Stalwart refused the app password: {kind}")))
+            }
+        }
+    }
+
+    pub async fn delete_app_password(&self, user: &str, id: &str) -> Result<bool, ApiError> {
+        let r = self.user_call(user, &USING, json!([["x:AppPassword/set", {"destroy": [id]}, "d"]])).await?;
+        Ok(r.first()
+            .and_then(|m| m.pointer("/1/destroyed"))
+            .and_then(Value::as_array)
+            .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(id))))
+    }
+
+    /// Restrict every app password of `user` (suspension) or free them.
+    pub async fn set_app_password_ips(&self, user: &str, ips: &[String]) -> Result<(), ApiError> {
+        let list = self.app_passwords(user).await?;
+        let set: serde_json::Map<String, Value> = ips.iter().map(|i| (i.clone(), json!(true))).collect();
+        let mut update = serde_json::Map::new();
+        for a in &list {
+            if let Some(id) = a.get("id").and_then(Value::as_str) {
+                update.insert(id.to_string(), json!({"allowedIps": set}));
+            }
+        }
+        if update.is_empty() {
+            return Ok(());
+        }
+        self.user_call(user, &USING, json!([["x:AppPassword/set", {"update": update}, "u"]])).await?;
+        Ok(())
+    }
+
     /// The DNS zone Stalwart recommends for `domain` (the server-set
     /// `dnsZoneFile` property of `x:Domain`, which includes the DKIM public
     /// keys). `None` if the domain is unknown.
@@ -422,7 +592,7 @@ fn parse_principal(v: &Value) -> Option<Principal> {
     })
 }
 
-const MANAGED_PROPS: [&str; 7] = ["name", "emailAddress", "description", "usedDiskQuota", "quotas", "roles", "@type"];
+const MANAGED_PROPS: [&str; 9] = ["name", "emailAddress", "description", "usedDiskQuota", "quotas", "roles", "@type", "aliases", "createdAt"];
 
 /// An account as the workspace admin API sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -434,6 +604,9 @@ pub struct ManagedAccount {
     pub quota_bytes: Option<u64>,
     /// Stalwart role is something other than a plain `User` (e.g. `Admin`).
     pub privileged: bool,
+    /// Local parts of the account's aliases (on its own domain).
+    pub aliases: Vec<String>,
+    pub created_at: Option<String>,
 }
 
 fn parse_managed(v: &Value) -> Option<ManagedAccount> {
@@ -458,6 +631,16 @@ fn parse_managed(v: &Value) -> Option<ManagedAccount> {
             .and_then(Value::as_u64)
             .filter(|q| *q > 0),
         privileged: role != "User",
+        aliases: v
+            .get("aliases")
+            .and_then(Value::as_object)
+            .map(|o| {
+                let mut a: Vec<String> = o.values().filter_map(|x| x.get("name").and_then(Value::as_str)).map(str::to_string).collect();
+                a.sort();
+                a
+            })
+            .unwrap_or_default(),
+        created_at: v.get("createdAt").and_then(Value::as_str).map(str::to_string),
     })
 }
 

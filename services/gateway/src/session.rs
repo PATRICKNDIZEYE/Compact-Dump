@@ -65,6 +65,35 @@ struct Session {
     creds: Credentials,
     created_at: Instant,
     last_seen: Instant,
+    /// Public handle for listing and revoking (never the cookie value).
+    handle: String,
+    ip: String,
+    agent: String,
+    /// Wall-clock seconds, for display.
+    created_wall: i64,
+    last_wall: i64,
+}
+
+/// Where a session was opened from (shown in the sessions list).
+#[derive(Debug, Clone, Default)]
+pub struct Origin {
+    pub ip: String,
+    pub agent: String,
+}
+
+/// A live session as the sessions list shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionInfo {
+    pub handle: String,
+    pub email: String,
+    pub ip: String,
+    pub agent: String,
+    pub created_at: i64,
+    pub last_seen: i64,
+}
+
+fn wall_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 impl Session {
@@ -96,10 +125,76 @@ impl SessionStore {
 
     /// Store the credentials and return the new session id.
     pub fn create(&self, creds: Credentials) -> String {
+        self.create_from(creds, Origin::default())
+    }
+
+    /// Store the credentials with where the sign-in came from.
+    pub fn create_from(&self, creds: Credentials, origin: Origin) -> String {
         let now = self.clock.now();
         let id = new_id();
-        self.map().insert(id.clone(), Session { creds, created_at: now, last_seen: now });
+        let wall = wall_now();
+        let handle = new_id()[..22].to_string();
+        let agent: String = origin.agent.chars().take(300).collect();
+        self.map().insert(
+            id.clone(),
+            Session { creds, created_at: now, last_seen: now, handle, ip: origin.ip, agent, created_wall: wall, last_wall: wall },
+        );
         id
+    }
+
+    /// The public handle of a live session id.
+    pub fn handle_of(&self, id: &str) -> Option<String> {
+        self.map().get(id).map(|s| s.handle.clone())
+    }
+
+    /// Live sessions whose (lower-cased) email passes `keep`, newest activity first.
+    pub fn list(&self, keep: impl Fn(&str) -> bool) -> Vec<SessionInfo> {
+        let now = self.clock.now();
+        let (idle, absolute) = (self.idle, self.absolute);
+        let mut out: Vec<SessionInfo> = self
+            .map()
+            .values()
+            .filter(|s| !s.expired(now, idle, absolute))
+            .filter_map(|s| {
+                let email = s.creds.email.trim().to_ascii_lowercase();
+                keep(&email).then(|| SessionInfo {
+                    handle: s.handle.clone(),
+                    email,
+                    ip: s.ip.clone(),
+                    agent: s.agent.clone(),
+                    created_at: s.created_wall,
+                    last_seen: s.last_wall,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| b.last_seen.cmp(&a.last_seen).then_with(|| a.handle.cmp(&b.handle)));
+        out
+    }
+
+    /// Remove the session with `handle` if its email passes `allowed`.
+    /// Returns the email it belonged to.
+    pub fn remove_handle(&self, handle: &str, allowed: impl Fn(&str) -> bool) -> Option<String> {
+        let mut map = self.map();
+        let id = map
+            .iter()
+            .find(|(_, s)| s.handle == handle && allowed(&s.creds.email.trim().to_ascii_lowercase()))
+            .map(|(id, _)| id.clone())?;
+        map.remove(&id).map(|s| s.creds.email.trim().to_ascii_lowercase())
+    }
+
+    /// Drop every session of `email` except `keep` (the caller's own).
+    pub fn remove_others(&self, email: &str, keep: &str) -> usize {
+        let mut map = self.map();
+        let before = map.len();
+        map.retain(|id, s| id == keep || !s.creds.email.eq_ignore_ascii_case(email));
+        before - map.len()
+    }
+
+    /// Swap the credentials of one session (after a password change).
+    pub fn replace_credentials(&self, id: &str, creds: Credentials) {
+        if let Some(s) = self.map().get_mut(id) {
+            s.creds = creds;
+        }
     }
 
     /// Credentials for a live session, extending its idle timer. An expired
@@ -113,6 +208,7 @@ impl SessionStore {
             return None;
         }
         s.last_seen = now;
+        s.last_wall = wall_now();
         Some(s.creds.clone())
     }
 
@@ -162,6 +258,84 @@ impl SessionStore {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+/// How long the second sign-in step may take, and how many codes it may try.
+pub const CHALLENGE_TTL: Duration = Duration::from_secs(5 * 60);
+pub const CHALLENGE_ATTEMPTS: u32 = 5;
+
+/// What the second step of a sign-in must do.
+#[derive(Clone)]
+pub enum ChallengeKind {
+    /// Enter a code from the enrolled authenticator (or a recovery code).
+    Verify,
+    /// The organisation requires two-step sign-in and the user has none yet:
+    /// scan this (sealed) secret and confirm a code.
+    Setup { sealed: Vec<u8> },
+}
+
+/// A password that was accepted but still needs its second step.
+#[derive(Clone)]
+pub struct Challenge {
+    pub creds: Credentials,
+    pub kind: ChallengeKind,
+    pub origin: Origin,
+    created: Instant,
+    pub attempts: u32,
+}
+
+/// Pending second steps, in memory (a restart asks people to sign in again).
+pub struct ChallengeStore {
+    clock: Arc<dyn Clock>,
+    map: Mutex<HashMap<String, Challenge>>,
+}
+
+impl ChallengeStore {
+    pub fn new(clock: Arc<dyn Clock>) -> Self {
+        Self { clock, map: Mutex::new(HashMap::new()) }
+    }
+
+    fn m(&self) -> std::sync::MutexGuard<'_, HashMap<String, Challenge>> {
+        self.map.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn create(&self, creds: Credentials, kind: ChallengeKind, origin: Origin) -> String {
+        let now = self.clock.now();
+        let id = new_id();
+        let mut m = self.m();
+        m.retain(|_, c| now.duration_since(c.created) < CHALLENGE_TTL);
+        m.insert(id.clone(), Challenge { creds, kind, origin, created: now, attempts: 0 });
+        id
+    }
+
+    /// A live challenge (expired ones are dropped).
+    pub fn get(&self, id: &str) -> Option<Challenge> {
+        let now = self.clock.now();
+        let mut m = self.m();
+        let c = m.get(id)?;
+        if now.duration_since(c.created) >= CHALLENGE_TTL {
+            m.remove(id);
+            return None;
+        }
+        Some(c.clone())
+    }
+
+    /// Count a wrong code; the challenge dies after `CHALLENGE_ATTEMPTS`.
+    /// Returns the attempts left.
+    pub fn fail(&self, id: &str) -> u32 {
+        let mut m = self.m();
+        let Some(c) = m.get_mut(id) else { return 0 };
+        c.attempts += 1;
+        let left = CHALLENGE_ATTEMPTS.saturating_sub(c.attempts);
+        if left == 0 {
+            m.remove(id);
+        }
+        left
+    }
+
+    pub fn remove(&self, id: &str) {
+        self.m().remove(id);
     }
 }
 

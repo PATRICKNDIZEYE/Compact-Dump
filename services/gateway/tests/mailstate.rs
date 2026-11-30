@@ -319,6 +319,8 @@ async fn setup() -> T {
         org_admins: vec!["amara@fllare.test".into()],
         audit_log: std::env::temp_dir().join("fllare-test-audit.log"),
         db_path: ":memory:".into(),
+        secret_key: Some("test-secret-key-0123456789".into()),
+        gateway_egress: Vec::new(),
     };
     let state = AppState::new(config).unwrap();
     T { gw: serve(build_router(state.clone())).await, world, state, http: reqwest::Client::new() }

@@ -58,6 +58,8 @@ pub fn valid_local_part(s: &str) -> bool {
 pub(crate) struct Admin {
     pub email: String,
     pub domain: String,
+    /// The connecting IP, for the audit trail.
+    pub ip: String,
 }
 
 fn not_admin() -> ApiError {
@@ -80,7 +82,7 @@ pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String,
 }
 
 fn is_admin(state: &AppState, email: &str) -> bool {
-    !domain_of(email).is_empty() && state.config.org_admins.iter().any(|a| a == email)
+    crate::security::is_org_admin(state, email)
 }
 
 pub(crate) fn require_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<Admin, ApiError> {
@@ -92,7 +94,7 @@ pub(crate) fn require_admin(state: &AppState, method: &Method, headers: &HeaderM
         return Err(not_admin());
     }
     let domain = domain_of(&email).to_string();
-    Ok(Admin { email, domain })
+    Ok(Admin { email, domain, ip: crate::security::peer(headers) })
 }
 
 pub(crate) fn stalwart(state: &AppState) -> Stalwart<'_> {
@@ -109,29 +111,55 @@ pub(crate) fn is_hidden(state: &AppState, a: &ManagedAccount) -> bool {
 
 /// Plain user on the admin's domain, and not the gateway's own Stalwart
 /// admin login.
-fn in_scope(state: &AppState, admin: &Admin, a: &ManagedAccount) -> bool {
+pub(crate) fn in_scope(state: &AppState, admin: &Admin, a: &ManagedAccount) -> bool {
     domain_of(&a.email) == admin.domain && !is_hidden(state, a)
 }
 
-async fn scoped_account(state: &AppState, admin: &Admin, id: &str) -> Result<ManagedAccount, ApiError> {
+pub(crate) async fn scoped_account(state: &AppState, admin: &Admin, id: &str) -> Result<ManagedAccount, ApiError> {
     match stalwart(state).get_managed(id).await? {
         Some(a) if in_scope(state, admin, &a) => Ok(a),
         _ => Err(not_found()),
     }
 }
 
-fn user_json(a: &ManagedAccount) -> Value {
-    let local = a.email.rsplit_once('@').map_or(a.email.as_str(), |(l, _)| l);
+/// Security state for a set of people (one DB pass per list).
+#[derive(Default)]
+pub(crate) struct PeopleCtx {
+    pub suspended: std::collections::HashSet<String>,
+    pub two_factor: std::collections::HashSet<String>,
+    pub last_signin: std::collections::HashMap<String, i64>,
+}
+
+impl PeopleCtx {
+    pub fn load(state: &AppState, domain: &str) -> Result<Self, ApiError> {
+        Ok(Self {
+            suspended: state.db.suspended_on(domain)?.into_iter().collect(),
+            two_factor: state.db.mfa_enabled(domain)?.into_iter().collect(),
+            last_signin: state.db.last_signins(domain)?.into_iter().collect(),
+        })
+    }
+}
+
+pub(crate) fn user_json(state: &AppState, a: &ManagedAccount, ctx: &PeopleCtx) -> Value {
+    let (local, domain) = a.email.rsplit_once('@').unwrap_or((a.email.as_str(), ""));
     let mut v = json!({
         "id": a.id,
         "email": a.email,
         "name": a.display_name.as_deref().unwrap_or(local),
+        "status": if ctx.suspended.contains(&a.email) { "suspended" } else { "active" },
+        "role": if is_admin(state, &a.email) { "admin" } else { "member" },
+        "twoFactor": ctx.two_factor.contains(&a.email),
+        "lastSignIn": ctx.last_signin.get(&a.email).map(|t| audit::format_utc((*t).max(0) as u64)),
+        "aliases": a.aliases.iter().map(|l| format!("{l}@{domain}")).collect::<Vec<_>>(),
     });
     if let Some(u) = a.used_bytes {
         v["usedBytes"] = json!(u);
     }
     if let Some(q) = a.quota_bytes {
         v["quotaBytes"] = json!(q);
+    }
+    if let Some(c) = &a.created_at {
+        v["createdAt"] = json!(c);
     }
     v
 }
@@ -148,7 +176,7 @@ pub(crate) fn audit(state: &AppState, admin: &Admin, action: &str, target: &str,
         Ok(()) => "ok",
         Err(e) => e.code,
     };
-    audit::record(&state.config.audit_log, &admin.email, action, target, outcome);
+    crate::security::record(state, &admin.email, action, target, outcome, &admin.ip);
 }
 
 /// `GET /api/v1/admin/me`
@@ -171,7 +199,8 @@ pub async fn list_users(
         .filter(|a| in_scope(&state, &admin, a))
         .collect();
     users.sort_by(|a, b| a.email.cmp(&b.email));
-    Ok(Json(Value::Array(users.iter().map(user_json).collect())))
+    let ctx = PeopleCtx::load(&state, &admin.domain)?;
+    Ok(Json(Value::Array(users.iter().map(|u| user_json(&state, u, &ctx)).collect())))
 }
 
 #[derive(Deserialize)]
@@ -201,11 +230,11 @@ pub async fn create_user(
     let (account, password) = result?;
     Ok(no_store(
         StatusCode::CREATED,
-        json!({"user": user_json(&account), "tempPassword": password.as_str()}),
+        json!({"user": user_json(&state, &account, &PeopleCtx::default()), "tempPassword": password.as_str()}),
     ))
 }
 
-async fn create_inner(
+pub(crate) async fn create_inner(
     state: &AppState,
     admin: &Admin,
     local_part: &str,
@@ -242,6 +271,8 @@ async fn create_inner(
         used_bytes: None,
         quota_bytes: None,
         privileged: false,
+        aliases: Vec::new(),
+        created_at: None,
     };
     Ok((account, password))
 }
@@ -298,6 +329,7 @@ pub async fn delete_user(
         stalwart(&state).delete_account(&account.id).await?;
         state.directory.invalidate(&admin.domain);
         state.sessions.remove_by_email(&account.email);
+        state.db.forget_account(&account.email)?;
         Ok(())
     }
     .await;

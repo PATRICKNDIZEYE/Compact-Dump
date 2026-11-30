@@ -10,11 +10,14 @@ use axum::{
 };
 use secrecy::SecretString;
 use serde::Deserialize;
+use serde_json::json;
 
 use crate::{
     error::ApiError,
+    crypto, db,
     proxy::{client_ip, locked_out},
-    session::{self, Credentials},
+    security,
+    session::{self, ChallengeKind, Credentials},
     AppState,
 };
 
@@ -57,6 +60,12 @@ pub(crate) fn require_session(
 enum Upstream {
     Ok(Bytes),
     Unauthorized,
+}
+
+/// Does Stalwart accept these credentials? (Used to re-check the current
+/// password before sensitive changes.)
+pub(crate) async fn password_ok(state: &AppState, creds: &Credentials) -> Result<bool, ApiError> {
+    Ok(matches!(fetch_jmap_session(state, creds).await?, Upstream::Ok(_)))
 }
 
 async fn fetch_jmap_session(state: &AppState, creds: &Credentials) -> Result<Upstream, ApiError> {
@@ -109,8 +118,15 @@ fn set_cookie(resp: &mut Response<Body>, cookie: String) {
 }
 
 /// `POST /api/v1/auth/login`. Exempt from the CSRF header rule.
+///
+/// A correct password for an account with two-step sign-in (or one whose
+/// organisation requires it) does not create a session: it answers
+/// `{"twoFactor": "verify"|"setup", "challenge", …}` and the session comes
+/// from `/api/v1/auth/login/verify`. Every outcome is written to the
+/// sign-in history.
 pub async fn login(State(state): State<AppState>, req: Request) -> Result<Response<Body>, ApiError> {
     let ip = client_ip(&req);
+    let origin = security::origin(req.headers());
     if let Err(retry_after) = state.limiter.check(ip) {
         return Ok(locked_out(retry_after));
     }
@@ -123,12 +139,44 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
     if email.is_empty() {
         return Err(invalid_credentials());
     }
+    let lower = email.to_ascii_lowercase();
+    let log = |result: &str| {
+        if let Err(e) = state.db.add_signin(db::now(), &lower, &origin.ip, &origin.agent, result) {
+            tracing::error!(error = %e.message, "cannot record sign-in");
+        }
+    };
+    if state.db.suspended(&lower)? {
+        log("suspended");
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended; contact your workspace admin"));
+    }
     let creds = Credentials::new(email, password);
 
     match fetch_jmap_session(&state, &creds).await? {
         Upstream::Ok(json) => {
             state.limiter.record_success(ip);
-            let id = state.sessions.create(creds);
+            if security::two_factor_on(&state, &lower)? {
+                let challenge = state.challenges.create(creds, ChallengeKind::Verify, origin.clone());
+                log("password_ok");
+                return Ok(json_response(Bytes::from(serde_json::to_vec(&json!({"twoFactor": "verify", "challenge": challenge})).unwrap_or_default())));
+            }
+            if security::two_factor_required(&state, &lower)? {
+                if let Some(k) = state.keys.as_deref() {
+                    let secret = crypto::new_secret();
+                    let sealed = k.seal(&lower, &secret);
+                    let challenge = state.challenges.create(creds, ChallengeKind::Setup { sealed }, origin.clone());
+                    log("password_ok");
+                    let body = json!({
+                        "twoFactor": "setup", "challenge": challenge,
+                        "secret": crypto::base32(&secret), "otpauth": crypto::otpauth_uri(&lower, &secret),
+                    });
+                    return Ok(json_response(Bytes::from(serde_json::to_vec(&body).unwrap_or_default())));
+                }
+                tracing::error!("two-step sign-in is required but FLLARE_SECRET_KEY is missing; refusing sign-in");
+                log("secret_key_missing");
+                return Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "secret_key_missing", "two-step sign-in is unavailable"));
+            }
+            let id = state.sessions.create_from(creds, origin.clone());
+            log("ok");
             let mut resp = json_response(json);
             set_cookie(&mut resp, session::session_cookie(&id, state.config.cookie_secure));
             Ok(resp)
@@ -137,6 +185,7 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
             if state.limiter.record_failure(ip).is_some() {
                 tracing::warn!(%ip, "too many failed sign-in attempts; locking out");
             }
+            log("invalid_credentials");
             Err(invalid_credentials())
         }
     }

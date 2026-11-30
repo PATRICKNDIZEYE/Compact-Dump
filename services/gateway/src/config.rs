@@ -17,6 +17,16 @@ pub struct Config {
     /// SQLite store for preferences, schedules and shared-inbox state
     /// (`FLLARE_DB`, default `dev/fllare.db`; `:memory:` for tests).
     pub db_path: PathBuf,
+    /// Server secret for sealing two-step sign-in secrets
+    /// (`FLLARE_SECRET_KEY`, at least 16 characters). Without it, turning on
+    /// two-step sign-in is refused (503 `secret_key_missing`).
+    pub secret_key: Option<String>,
+    /// Addresses (IP or CIDR) Stalwart sees the gateway connect from
+    /// (`FLLARE_GATEWAY_EGRESS`, comma-separated). When set, an account with
+    /// two-step sign-in has its Stalwart password restricted to these
+    /// addresses, so the password alone no longer opens IMAP, SMTP or JMAP
+    /// directly; mail apps use app passwords instead.
+    pub gateway_egress: Vec<String>,
 }
 
 impl Config {
@@ -38,6 +48,10 @@ impl Config {
             db_path: get("FLLARE_DB")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../dev/fllare.db")),
+            secret_key: get("FLLARE_SECRET_KEY"),
+            gateway_egress: get("FLLARE_GATEWAY_EGRESS")
+                .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+                .unwrap_or_default(),
         }
     }
 }
