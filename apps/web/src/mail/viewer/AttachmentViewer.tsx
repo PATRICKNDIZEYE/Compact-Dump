@@ -96,14 +96,25 @@ function PdfView({ buffer }: { buffer: () => Promise<ArrayBuffer> }) {
     return () => { live = false; void loading?.destroy() }
   }, [buffer])
 
+  // One canvas, so renders run one after another: a new render waits for the cancelled one to finish
+  // (pdf.js refuses a second render on a canvas that is still being drawn, which left the page blank).
+  const last = useRef<Promise<unknown>>(Promise.resolve())
+  const [painted, setPainted] = useState<string | null>(null)
   useEffect(() => {
     if (!doc || !canvas.current || !box.current) return
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null
     let live = true
-    void (async () => {
+    const prev = last.current
+    last.current = (async () => {
+      await prev
+      if (!live) return
       const pg = await doc.getPage(page)
       if (!live) return
-      const width = box.current!.clientWidth - 48
+      // Wait for layout: inside a dialog that is still opening the box can measure 0.
+      const b = box.current!
+      for (let i = 0; i < 20 && b.clientWidth < 100 && live; i++) await new Promise((r) => requestAnimationFrame(r))
+      if (!live) return
+      const width = b.clientWidth - 48
       const base = pg.getViewport({ scale: 1 })
       const cssScale = Math.max(0.2, (width / base.width) * z)
       const dpr = window.devicePixelRatio || 1
@@ -114,8 +125,9 @@ function PdfView({ buffer }: { buffer: () => Promise<ArrayBuffer> }) {
       const ctx = c.getContext("2d")!
       ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height)
       task = pg.render({ canvas: c, canvasContext: ctx, viewport: vp })
-      await task.promise.catch(() => undefined)
-    })()
+      const ok = await task.promise.then(() => true, () => false)
+      if (ok && live) setPainted(`${page}`)
+    })().catch(() => undefined)
     return () => { live = false; task?.cancel() }
   }, [doc, page, z])
 
@@ -147,7 +159,7 @@ function PdfView({ buffer }: { buffer: () => Promise<ArrayBuffer> }) {
         <Zoom z={z} set={setZ} min={0.5} />
       </Bar>
       <div ref={box} tabIndex={0} aria-label="PDF pages" className="min-h-0 flex-1 overflow-auto bg-panel-2 p-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" data-pdf-ready={doc ? "1" : undefined}>
-        <canvas ref={canvas} aria-label={`Page ${page} of ${doc.numPages}`} className="mx-auto block border" />
+        <canvas ref={canvas} aria-label={`Page ${page} of ${doc.numPages}`} data-painted={painted === `${page}` ? "1" : undefined} className="mx-auto block border" />
       </div>
     </div>
   )

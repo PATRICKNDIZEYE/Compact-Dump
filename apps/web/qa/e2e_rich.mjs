@@ -87,7 +87,7 @@ console.log('3. Reader shows bold text and the inline image');
 await k.waitForSelector('.mail-files li:has-text("Fllare-brief.pdf") img[src^="data:"]', { timeout: 15000 }).catch(() => fail('no PDF thumbnail on the attachment chip'));
 console.log('3a. PDF attachment chip has a first-page thumbnail');
 await k.click('button[aria-label="Preview Fllare-brief.pdf"]');
-await k.waitForSelector('[data-viewer] canvas[aria-label^="Page 1 of 1"]', { timeout: 15000 }).catch(() => fail('PDF viewer did not open'));
+await k.waitForSelector('[data-viewer] canvas[aria-label^="Page 1 of 1"][data-painted="1"]', { timeout: 15000 }).catch(() => fail('PDF viewer did not open'));
 const painted = await k.evaluate(() => { const c = document.querySelector('[data-viewer] canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) dark++; return dark; });
 if (painted < 50) fail('PDF page rendered blank');
 console.log('4. PDF viewer opened and rendered page 1');
