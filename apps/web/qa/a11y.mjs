@@ -29,8 +29,18 @@ for (const theme of ['t-light', 't-dark']) {
   await page.keyboard.press('Escape');
   await page.click('nav[aria-label=Apps] button[aria-label="Calendar"]'); await page.waitForSelector('[data-cal=day-head]'); await page.waitForTimeout(600);
   await audit(page, `${theme} calendar`);
-  await page.click('[data-cal=new]'); await page.waitForSelector('[data-cal=event-dialog]'); await page.waitForTimeout(500);
-  await audit(page, `${theme} event dialog`);
+  if (await page.locator('[data-cal=event]').count()) {
+    await page.locator('[data-cal=event]').first().click(); await page.waitForSelector('[data-cal=popover]'); await page.waitForTimeout(300);
+    await audit(page, `${theme} event popover`);
+    await page.keyboard.press('Escape');
+  }
+  await page.click('[data-cal=views] [data-view=month]'); await page.waitForSelector('[data-cal=month]'); await page.waitForTimeout(400);
+  await audit(page, `${theme} calendar month`);
+  await page.click('[data-cal=views] [data-view=agenda]'); await page.waitForSelector('[data-cal=agenda]'); await page.waitForTimeout(400);
+  await audit(page, `${theme} calendar agenda`);
+  await page.click('[data-cal=views] [data-view=week]'); await page.waitForSelector('[data-cal=grid-body]');
+  await page.click('[data-cal=new]'); await page.waitForSelector('[data-cal=editor]'); await page.waitForTimeout(500);
+  await audit(page, `${theme} event editor`);
   await ctx.close();
   // Admin console as the workspace admin
   const actx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
