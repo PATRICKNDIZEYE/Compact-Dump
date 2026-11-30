@@ -122,7 +122,8 @@ for (const act of ['user.create', 'user.suspend', 'user.unsuspend', 'user.reset_
 console.log('7. Audit log shows create, suspend, reactivate, reset, group create/delete and delete');
 
 await go(a, 'Domains');
-await a.waitForSelector('.dns-table tbody tr', { timeout: 20000 }).catch(() => fail('no DNS records'));
+await a.click('[data-domain-row="fllare.test"] button');
+await a.waitForSelector('.dns-table tbody tr[data-record]', { timeout: 20000 }).catch(() => fail('no DNS records'));
 const types = await a.locator('.dns-rtype').allTextContents();
 for (const t of ['MX', 'TXT']) if (!types.includes(t)) fail('missing DNS record type ' + t);
 await go(a, 'Billing');

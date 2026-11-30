@@ -35,6 +35,8 @@ step "e2e: two-step sign-in, password" node apps/web/qa/e2e_security.mjs
 step "e2e: error reports, system health" node apps/web/qa/e2e_ops.mjs
 step "e2e: first-run welcome + 2FA cancel" node apps/web/qa/e2e_onboarding.mjs
 step "e2e: deliverability + DMARC"    node apps/web/qa/e2e_deliverability.mjs
+step "e2e: bring your domain"         node apps/web/qa/e2e_domains.mjs
+step "e2e: mail import"               node apps/web/qa/e2e_import.mjs
 step "e2e: calendar"                  node apps/web/qa/e2e_calendar.mjs
 step "e2e: contacts"                  node apps/web/qa/e2e_contacts.mjs
 step "e2e: files"                     node apps/web/qa/e2e_files.mjs

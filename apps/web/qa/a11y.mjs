@@ -53,7 +53,7 @@ for (const theme of ['t-light', 't-dark']) {
   for (const [hash, wait, name] of [
     ['/admin/overview', '[data-attention], :text("Nothing needs your attention")', 'overview'], ['/admin/people', '.people-table tbody tr[data-email]', 'people'],
     ['/admin/people/d', '[data-admin-page=user] h1', 'person'], ['/admin/groups', '[data-admin-page=groups] table', 'groups'],
-    ['/admin/shared', '[data-admin-page=shared] table', 'shared inboxes'], ['/admin/domains', '.dns-table tbody tr', 'domains'],
+    ['/admin/shared', '[data-admin-page=shared] table', 'shared inboxes'], ['/admin/domains', '[data-domains-table] tbody tr', 'domains'],
     ['/admin/security', '[data-policy]', 'security'], ['/admin/audit', '.audit tbody tr', 'audit log'],
     ['/admin/reports', '[data-storage] li', 'reports'], ['/admin/billing', '[data-seats]', 'billing'],
   ]) {

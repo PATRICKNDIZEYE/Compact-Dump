@@ -48,3 +48,10 @@ Not verified here: the compose file is validated with `docker compose config`; I
 - [ ] Someone looks at Admin > System health weekly: errors people ran into, the outgoing queue, the last backup.
 - [ ] Deliverability: Needs attention on the Overview lists any DNS check that used to pass. Add `rua=mailto:dmarc@<domain>` after turning on DMARC collection.
 - [ ] Disk space on the volumes (Stalwart data grows with mail).
+
+## Domains and mail import
+- [ ] Outbound IMAP (993, or 143 with STARTTLS) is allowed from the gateway so Admin > Import can reach Gmail, Outlook and others. The gateway refuses private and loopback addresses, and certificate-skipping options, when `FLLARE_ENV=production`.
+- [ ] Outbound DNS (UDP/TCP 53) is allowed from the gateway: domain checks ask each domain's own nameservers directly.
+- [ ] `FLLARE_SECRET_KEY` is set (imports keep the source password sealed with it so they can resume; Cloudflare tokens are never kept).
+- [ ] `FLLARE_DEV_VERIFIED_DOMAINS`, `FLLARE_DEV_DNS_FILE` and `dev/dns.json` are development tools and are ignored in production; do not set them.
+- [ ] `FLLARE_DOMAIN_CHECK_MINUTES` (default 5) sets how often domains that are not ready are re-checked.
