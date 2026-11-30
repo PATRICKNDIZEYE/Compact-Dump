@@ -23,6 +23,7 @@ step "gateway: cargo test"            cargo test -q -p fllare-gateway
 step "gateway: clippy"                cargo clippy -q --all-targets -- -D warnings
 step "web: unit tests"                bash -c 'cd apps/web && pnpm -s test'
 step "web: typecheck + build"         bash -c 'cd apps/web && pnpm -s build'
+step "engine: contract suite (pinned)" bash scripts/engine_contract.sh
 step "backup + restore round trip"    bash scripts/test_restore.sh
 step "api: JMAP send/receive"         python3 scripts/e2e_send.py
 step "e2e: mail flow"                 node apps/web/qa/e2e.mjs
