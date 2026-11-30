@@ -1,7 +1,9 @@
 pub mod accounts;
 pub mod admin;
 pub mod audit;
+pub mod authdns;
 pub mod auth;
+pub mod cloudflare;
 pub mod config;
 pub mod console;
 pub mod crypto;
@@ -10,16 +12,21 @@ pub mod deliverability;
 pub mod directory;
 pub mod dmarc;
 pub mod dns;
+pub mod domains_setup;
 pub mod error;
+pub mod imapc;
+pub mod import;
 pub mod mailjobs;
 pub mod middleware;
 pub mod ops;
 pub mod prefs;
 pub mod proxy;
+pub mod registrar;
 pub mod ratelimit;
 pub mod security;
 pub mod session;
 pub mod shared;
+pub mod spf;
 pub mod stalwart;
 
 use std::{sync::Arc, time::Duration};
@@ -58,6 +65,10 @@ pub struct AppState {
     pub console_cache: Arc<console::Cache>,
     /// Where DNS answers come from (tests script it).
     pub dns: Arc<dyn deliverability::DnsSource>,
+    /// Questions to a domain's authoritative nameservers (tests script it).
+    pub auth_dns: Arc<dyn authdns::AuthDns>,
+    /// Verified domains per workspace, briefly remembered.
+    pub domain_cache: Arc<domains_setup::DomainCache>,
     /// Budget for `POST /api/v1/client-errors`.
     pub report_limiter: Arc<ops::ReportLimiter>,
     /// Unix seconds when this process started.
@@ -89,11 +100,14 @@ impl AppState {
             .build()?;
         let directory = Arc::new(DirectoryCache::new(Arc::new(SystemClock)));
         let db = Arc::new(Db::open(&config.db_path)?);
+        domains_setup::init(&db)?;
+        import::init(&db)?;
         match db.import_audit_file(&config.audit_log) {
             Ok(n) if n > 0 => tracing::info!(lines = n, "imported the audit file into the database"),
             Ok(_) => {}
             Err(e) => tracing::warn!(error = %e.message, "could not import the audit file"),
         }
+        let production = config.production;
         let keys = config.secret_key.as_deref().and_then(crypto::Keys::from_secret).map(Arc::new);
         if config.secret_key.is_some() && keys.is_none() {
             tracing::warn!("FLLARE_SECRET_KEY is shorter than 16 characters; two-step sign-in is disabled");
@@ -109,6 +123,8 @@ impl AppState {
             keys,
             console_cache: Arc::new(console::Cache::default()),
             dns: deliverability::system_dns(),
+            auth_dns: authdns::for_config(production),
+            domain_cache: Arc::new(domains_setup::DomainCache::default()),
             report_limiter: Arc::new(ops::ReportLimiter::default()),
             started_at: db::now(),
         })
@@ -206,6 +222,24 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/users/{id}", get(console::user_detail).patch(console::patch_user).delete(admin::delete_user))
         .route("/api/v1/admin/users/{id}/reset-password", post(admin::reset_password))
         .route("/api/v1/admin/dns", get(admin::dns_records))
+        .route("/api/v1/admin/domains", get(domains_setup::list).post(domains_setup::add))
+        .route("/api/v1/admin/domains/{domain}", get(domains_setup::detail).delete(domains_setup::remove))
+        .route("/api/v1/admin/domains/{domain}/check", post(domains_setup::check_now))
+        .route("/api/v1/admin/domains/{domain}/send-steps", post(domains_setup::send_steps))
+        .route("/api/v1/admin/domains/{domain}/cloudflare/verify", post(domains_setup::cloudflare_verify))
+        .route("/api/v1/admin/domains/{domain}/cloudflare/apply", post(domains_setup::cloudflare_apply))
+        .route("/api/v1/admin/domains/{domain}/cutover", get(domains_setup::cutover))
+        .route("/api/v1/admin/import/jobs", get(import::admin_list).post(import::admin_create))
+        .route("/api/v1/admin/import/jobs/{id}", get(import::admin_get).delete(import::admin_delete))
+        .route("/api/v1/admin/import/jobs/{id}/sync", post(import::admin_sync))
+        .route("/api/v1/admin/import/test", post(import::admin_test))
+        .route("/api/v1/admin/import/presets", get(import::presets))
+        .route("/api/v1/import/jobs", get(import::my_list).post(import::my_create))
+        .route("/api/v1/import/jobs/{id}", get(import::my_get).delete(import::my_delete))
+        .route("/api/v1/import/jobs/{id}/sync", post(import::my_sync))
+        .route("/api/v1/import/test", post(import::my_test))
+        .route("/api/v1/import/contacts", post(import::my_contacts))
+        .route("/api/v1/import/calendar", post(import::my_calendar))
         .route("/api/v1/directory", get(directory::list))
         .route("/api/v1/prefs", get(prefs::list))
         .route("/api/v1/mail/snooze", get(mailjobs::snoozes).post(mailjobs::snooze))

@@ -186,7 +186,7 @@ pub async fn overview(
 ) -> Result<Json<Value>, ApiError> {
     let admin = require_admin(&state, &method, &headers)?;
     let users = people(&state, &admin).await?;
-    let ctx = PeopleCtx::load(&state, &admin.domain)?;
+    let ctx = PeopleCtx::load_all(&state, &crate::domains_setup::workspace_domains(&state, &admin.domain))?;
     let sw = admin::stalwart(&state);
     let lists = sw.lists().await?;
     let groups = lists.iter().filter(|l| list_domain(l) == admin.domain).count();
@@ -216,6 +216,7 @@ pub async fn overview(
     let admins = users.iter().filter(|u| security::is_org_admin(&state, &u.email)).count();
     Ok(Json(json!({
         "domain": admin.domain,
+        "domains": crate::domains_setup::workspace_domains(&state, &admin.domain).len(),
         "users": {"total": users.len(), "active": users.len() - suspended, "suspended": suspended, "admins": admins,
                   "twoFactor": users.len() - without.len()},
         "storage": {"usedBytes": used, "quotaBytes": quota, "unlimited": unlimited},
@@ -256,7 +257,7 @@ async fn user_groups(state: &AppState, email: &str, domain: &str) -> Result<(Vec
 pub async fn user_detail(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
     let admin = require_admin(&state, &method, &headers)?;
     let a = scoped_account(&state, &admin, &id).await?;
-    let ctx = PeopleCtx::load(&state, &admin.domain)?;
+    let ctx = PeopleCtx::load_all(&state, &crate::domains_setup::workspace_domains(&state, &admin.domain))?;
     let mut v = user_json(&state, &a, &ctx);
     let (groups, shared) = user_groups(&state, &a.email, &admin.domain).await?;
     let sessions = state.sessions.list(|e| e == a.email);
@@ -316,7 +317,7 @@ pub async fn patch_user(State(state): State<AppState>, method: Method, headers: 
         admin::stalwart(&state).patch_account(&a.id, Value::Object(patch)).await?;
         state.directory.invalidate(&admin.domain);
         let a = scoped_account(&state, &admin, &id).await?;
-        Ok(user_json(&state, &a, &PeopleCtx::load(&state, &admin.domain)?))
+        Ok(user_json(&state, &a, &PeopleCtx::load_all(&state, &crate::domains_setup::workspace_domains(&state, &admin.domain))?))
     }
     .await;
     audit(&state, &admin, "user.update", &target, result.as_ref().map(|_| ()));
@@ -377,7 +378,7 @@ pub async fn set_aliases(State(state): State<AppState>, method: Method, headers:
             .collect();
         sw.patch_account(&a.id, json!({"aliases": map})).await?;
         let a = scoped_account(&state, &admin, &id).await?;
-        Ok(user_json(&state, &a, &PeopleCtx::load(&state, &admin.domain)?))
+        Ok(user_json(&state, &a, &PeopleCtx::load_all(&state, &crate::domains_setup::workspace_domains(&state, &admin.domain))?))
     }
     .await;
     audit(&state, &admin, "user.aliases", &target, result.as_ref().map(|_| ()));
@@ -654,7 +655,7 @@ pub async fn delete_group(State(state): State<AppState>, method: Method, headers
 pub async fn security_get(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let admin = require_admin(&state, &method, &headers)?;
     let users = people(&state, &admin).await?;
-    let ctx = PeopleCtx::load(&state, &admin.domain)?;
+    let ctx = PeopleCtx::load_all(&state, &crate::domains_setup::workspace_domains(&state, &admin.domain))?;
     let without: Vec<&str> = users.iter().filter(|u| !ctx.two_factor.contains(&u.email)).map(|u| u.email.as_str()).collect();
     Ok(Json(json!({
         "twoFactor": security::two_factor_policy(&state, &admin.domain)?.as_str(),

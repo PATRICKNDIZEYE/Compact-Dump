@@ -370,7 +370,7 @@ async fn no_session_is_401_and_non_admin_is_403() {
     assert!(t.audit_lines().is_empty(), "denied requests are not mutations");
 
     let amara = t.cookie("amara@fllare.test").await;
-    assert_eq!(t.get("/me", Some(&amara)).await.1, json!({"isAdmin": true, "domain": "fllare.test"}));
+    assert_eq!(t.get("/me", Some(&amara)).await.1, json!({"isAdmin": true, "domain": "fllare.test", "domains": ["fllare.test"]}));
 }
 
 #[tokio::test]

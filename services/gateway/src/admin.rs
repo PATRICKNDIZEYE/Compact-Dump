@@ -57,6 +57,7 @@ pub fn valid_local_part(s: &str) -> bool {
 /// The signed-in admin making the request.
 pub(crate) struct Admin {
     pub email: String,
+    /// The workspace's primary domain: the admin's own.
     pub domain: String,
     /// The connecting IP, for the audit trail.
     pub ip: String,
@@ -112,7 +113,7 @@ pub(crate) fn is_hidden(state: &AppState, a: &ManagedAccount) -> bool {
 /// Plain user on the admin's domain, and not the gateway's own Stalwart
 /// admin login.
 pub(crate) fn in_scope(state: &AppState, admin: &Admin, a: &ManagedAccount) -> bool {
-    domain_of(&a.email) == admin.domain && !is_hidden(state, a)
+    crate::domains_setup::workspace_domains(state, &admin.domain).iter().any(|d| d == domain_of(&a.email)) && !is_hidden(state, a)
 }
 
 pub(crate) async fn scoped_account(state: &AppState, admin: &Admin, id: &str) -> Result<ManagedAccount, ApiError> {
@@ -131,6 +132,18 @@ pub(crate) struct PeopleCtx {
 }
 
 impl PeopleCtx {
+    /// Security state for everyone on every domain of the workspace.
+    pub fn load_all(state: &AppState, domains: &[String]) -> Result<Self, ApiError> {
+        let mut ctx = Self::default();
+        for d in domains {
+            let one = Self::load(state, d)?;
+            ctx.suspended.extend(one.suspended);
+            ctx.two_factor.extend(one.two_factor);
+            ctx.last_signin.extend(one.last_signin);
+        }
+        Ok(ctx)
+    }
+
     pub fn load(state: &AppState, domain: &str) -> Result<Self, ApiError> {
         Ok(Self {
             suspended: state.db.suspended_on(domain)?.into_iter().collect(),
@@ -182,7 +195,12 @@ pub(crate) fn audit(state: &AppState, admin: &Admin, action: &str, target: &str,
 /// `GET /api/v1/admin/me`
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let email = signed_in(&state, &headers)?;
-    Ok(Json(json!({"isAdmin": is_admin(&state, &email), "domain": domain_of(&email)})))
+    let domain = domain_of(&email);
+    if is_admin(&state, &email) {
+        let domains = crate::domains_setup::workspace_domains(&state, domain);
+        return Ok(Json(json!({"isAdmin": true, "domain": domain, "domains": domains})));
+    }
+    Ok(Json(json!({"isAdmin": false, "domain": domain})))
 }
 
 /// `GET /api/v1/admin/users`
@@ -199,7 +217,7 @@ pub async fn list_users(
         .filter(|a| in_scope(&state, &admin, a))
         .collect();
     users.sort_by(|a, b| a.email.cmp(&b.email));
-    let ctx = PeopleCtx::load(&state, &admin.domain)?;
+    let ctx = PeopleCtx::load_all(&state, &crate::domains_setup::workspace_domains(&state, &admin.domain))?;
     Ok(Json(Value::Array(users.iter().map(|u| user_json(&state, u, &ctx)).collect())))
 }
 
@@ -209,6 +227,9 @@ struct CreateBody {
     local_part: String,
     #[serde(default)]
     name: Option<String>,
+    /// One of the workspace's verified domains; the primary when omitted.
+    #[serde(default)]
+    domain: Option<String>,
 }
 
 /// `POST /api/v1/admin/users`
@@ -219,12 +240,13 @@ pub async fn create_user(
     body: Bytes,
 ) -> Result<Response, ApiError> {
     let admin = require_admin(&state, &method, &headers)?;
-    let CreateBody { local_part, name } = serde_json::from_slice(&body)
+    let CreateBody { local_part, name, domain } = serde_json::from_slice(&body)
         .map_err(|_| ApiError::bad_request("expected {\"localPart\",\"name\"}"))?;
-    let target = format!("{local_part}@{}", admin.domain);
-    let result = create_inner(&state, &admin, &local_part, name.as_deref().map(str::trim)).await;
+    let domain = domain.map(|d| d.trim().to_ascii_lowercase()).filter(|d| !d.is_empty()).unwrap_or_else(|| admin.domain.clone());
+    let target = format!("{local_part}@{domain}");
+    let result = create_on(&state, &admin, &domain, &local_part, name.as_deref().map(str::trim)).await;
     if result.is_ok() {
-        state.directory.invalidate(&admin.domain);
+        state.directory.invalidate(&domain);
         mark_new_user(&state, &target);
     }
     audit(&state, &admin, "user.create", &target, result.as_ref().map(|_| ()));
@@ -253,6 +275,24 @@ pub(crate) async fn create_inner(
     local_part: &str,
     name: Option<&str>,
 ) -> Result<(ManagedAccount, Zeroizing<String>), ApiError> {
+    create_on(state, admin, &admin.domain, local_part, name).await
+}
+
+/// Create a person on `domain`, which must be one of the workspace's verified domains.
+pub(crate) async fn create_on(
+    state: &AppState,
+    admin: &Admin,
+    domain: &str,
+    local_part: &str,
+    name: Option<&str>,
+) -> Result<(ManagedAccount, Zeroizing<String>), ApiError> {
+    if !crate::domains_setup::workspace_domains(state, &admin.domain).iter().any(|d| d == domain) {
+        return Err(ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "unknown_domain",
+            "that domain is not verified for this workspace yet",
+        ));
+    }
     if !valid_local_part(local_part) {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -263,7 +303,7 @@ pub(crate) async fn create_inner(
     if name.is_some_and(|n| n.chars().count() > 128) {
         return Err(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_name", "name is too long"));
     }
-    let email = format!("{local_part}@{}", admin.domain);
+    let email = format!("{local_part}@{domain}");
     let conflict = || ApiError::new(StatusCode::CONFLICT, "already_exists", "that address is already taken");
     let sw = stalwart(state);
     if sw.list_managed().await?.iter().any(|a| a.email == email) {

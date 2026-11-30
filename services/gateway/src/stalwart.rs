@@ -146,6 +146,26 @@ impl Stalwart<'_> {
             .ok_or_else(|| ApiError::upstream("session lacks a mail account"))
     }
 
+    /// Upload `body` to `user`'s account (master login) and return the blob id.
+    pub async fn user_upload(&self, user: &str, account: &str, body: Vec<u8>, content_type: &str) -> Result<String, ApiError> {
+        let url = format!("{}/jmap/upload/{account}/", self.config.stalwart_url);
+        let resp = self
+            .http
+            .post(&url)
+            .header("authorization", self.master_auth(user))
+            .header("content-type", content_type)
+            .timeout(std::time::Duration::from_secs(120))
+            .body(body)
+            .send()
+            .await
+            .map_err(|e| ApiError::upstream(format!("cannot reach Stalwart: {}", e.without_url())))?;
+        if !resp.status().is_success() {
+            return Err(ApiError::upstream(format!("Stalwart refused an upload (HTTP {})", resp.status())));
+        }
+        let v: Value = resp.json().await.map_err(|e| ApiError::upstream(format!("bad JSON from Stalwart: {e}")))?;
+        v.get("blobId").and_then(Value::as_str).map(str::to_string).ok_or_else(|| ApiError::upstream("upload answered without a blob id"))
+    }
+
     /// A blob of `user`'s mailbox (an attachment), via the master login. At most `max` bytes.
     pub async fn user_blob(&self, user: &str, account: &str, blob: &str, max: usize) -> Result<Vec<u8>, ApiError> {
         let url = format!("{}/jmap/download/{account}/{blob}/report?accept=application/octet-stream", self.config.stalwart_url);
@@ -594,6 +614,53 @@ impl Stalwart<'_> {
             .and_then(|d| d.get("dnsZoneFile"))
             .and_then(Value::as_str)
             .map(str::to_string))
+    }
+
+    /// The id of domain `name`, or `None` when Stalwart has no such domain.
+    pub async fn find_domain(&self, name: &str) -> Result<Option<String>, ApiError> {
+        let r = self.call(json!([["x:Domain/query", {"filter": {"name": name}}, "q"]])).await?;
+        Ok(r.first().and_then(|m| m.pointer("/1/ids/0")).and_then(Value::as_str).map(str::to_string))
+    }
+
+    /// How many DKIM signing keys Stalwart holds for the domain (it makes the
+    /// Ed25519 key at once and the RSA key a moment later).
+    pub async fn dkim_key_count(&self, domain_id: &str) -> Result<usize, ApiError> {
+        Ok(self.dkim_ids(domain_id).await?.len())
+    }
+
+    async fn dkim_ids(&self, domain_id: &str) -> Result<Vec<String>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:DkimSignature/query", {}, "q"],
+                ["x:DkimSignature/get", {
+                    "#ids": {"resultOf": "q", "name": "x:DkimSignature/query", "path": "/ids"},
+                    "properties": ["domainId"]
+                }, "g"]
+            ]))
+            .await?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).cloned().unwrap_or_default();
+        Ok(list
+            .iter()
+            .filter(|k| k.get("domainId").and_then(Value::as_str) == Some(domain_id))
+            .filter_map(|k| k.get("id").and_then(Value::as_str).map(str::to_string))
+            .collect())
+    }
+
+    /// Remove a domain and its DKIM keys. Stalwart refuses while accounts still use it.
+    pub async fn delete_domain(&self, domain_id: &str) -> Result<(), ApiError> {
+        let keys = self.dkim_ids(domain_id).await?;
+        let mut calls = Vec::new();
+        if !keys.is_empty() {
+            calls.push(json!(["x:DkimSignature/set", {"destroy": keys}, "k"]));
+        }
+        calls.push(json!(["x:Domain/set", {"destroy": [domain_id]}, "d"]));
+        let r = self.call(Value::Array(calls)).await?;
+        let resp = r.last().map(|m| &m[1]).ok_or_else(|| ApiError::upstream("empty response"))?;
+        if resp.get("destroyed").and_then(Value::as_array).is_some_and(|a| a.iter().any(|v| v.as_str() == Some(domain_id))) {
+            return Ok(());
+        }
+        let kind = resp.pointer(&format!("/notDestroyed/{domain_id}/type")).and_then(Value::as_str).unwrap_or("unknown");
+        Err(ApiError::upstream(format!("Stalwart refused to remove the domain: {kind}")))
     }
 }
 
