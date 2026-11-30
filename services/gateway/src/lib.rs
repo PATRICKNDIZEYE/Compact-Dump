@@ -24,6 +24,7 @@ pub mod prefs;
 pub mod proxy;
 pub mod registrar;
 pub mod ratelimit;
+pub mod scim;
 pub mod security;
 pub mod session;
 pub mod shared;
@@ -196,6 +197,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/sso/test", post(sso::test))
         .route("/api/v1/admin/sso/identities", get(sso::identities))
         .route("/api/v1/admin/sso/identities/{id}", delete(sso::unlink))
+        .route("/api/v1/admin/sso/scim-token", post(scim::create_token).delete(scim::delete_token))
         .route("/api/v1/account/security", get(security::overview))
         .route("/api/v1/account/password", post(security::change_password))
         .route("/api/v1/account/2fa/setup", post(security::twofa_setup))
@@ -282,6 +284,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(upload)
         .merge(prefs)
         .merge(api)
+        .merge(scim::router())
         .fallback_service(static_files)
         .layer(from_fn(security::peer_layer))
         .layer(axum::middleware::from_fn_with_state(state.clone(), ops::capture_5xx))
