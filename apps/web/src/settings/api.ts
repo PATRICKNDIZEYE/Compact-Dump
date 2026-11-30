@@ -16,6 +16,9 @@ const MESSAGES: Record<string, string> = {
   secret_key_missing: "Two-step sign-in isn’t available on this server yet.",
   too_many_attempts: "Too many attempts. Wait a few minutes and try again.",
   account_suspended: "This account is suspended. Contact your workspace admin.",
+  sso_required: "Your workspace signs in with single sign-on.",
+  sso_session: "You signed in with single sign-on, so your workspace manages your password.",
+  reauth_required: "Confirm it’s you with your sign-in provider first.",
 }
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -39,6 +42,19 @@ export interface SecurityState {
   email: string
   twoFactor: { enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number; required: boolean; available: boolean; protectsMailApps: boolean }
   minPasswordLength: number
+  /** How this session signed in and what the workspace allows (single sign-on). */
+  signIn?: SignInFacts
+}
+export interface SignInFacts {
+  signedInWith: "google" | "microsoft" | "oidc" | null
+  signedInWithName: string | null
+  confirmedAt: string
+  /** Seconds left in which an SSO session may make sensitive changes without confirming again. */
+  reauthLeft: number
+  ssoOnly: boolean
+  breakGlass: boolean
+  providers: { id: "google" | "microsoft" | "oidc"; name: string }[]
+  identities: { provider: string; createdAt: string; lastUsed: string | null }[]
 }
 export interface MySession { id: string; ip: string; agent: string; createdAt: string; lastSeen: string; current: boolean }
 export interface MySignIn { at: string; ip: string; agent: string; result: string }
@@ -51,14 +67,16 @@ export const account = {
   /** Throw away a setup that was started but not confirmed (idempotent). */
   cancelSetup: () => req<void>("POST", "/api/v1/account/2fa/cancel", {}),
   enable: (code: string) => req<{ recoveryCodes: string[] }>("POST", "/api/v1/account/2fa/enable", { code }),
-  disable: (password: string, code: string) => req<void>("POST", "/api/v1/account/2fa/disable", { password, code }),
+  /** `password` is omitted in a recently confirmed single sign-on session. */
+  disable: (password: string | null, code: string) => req<void>("POST", "/api/v1/account/2fa/disable", password === null ? { code } : { password, code }),
   recoveryCodes: (code: string) => req<{ recoveryCodes: string[] }>("POST", "/api/v1/account/2fa/recovery-codes", { code }),
   sessions: () => req<MySession[]>("GET", "/api/v1/account/sessions"),
   revoke: (id: string) => req<void>("DELETE", `/api/v1/account/sessions/${encodeURIComponent(id)}`),
   revokeOthers: () => req<{ count: number }>("POST", "/api/v1/account/sessions/revoke-others", {}),
   signins: () => req<MySignIn[]>("GET", "/api/v1/account/signins"),
   appPasswords: () => req<AppPassword[]>("GET", "/api/v1/account/app-passwords"),
-  createAppPassword: (name: string, password: string) => req<{ id: string; name: string; secret: string }>("POST", "/api/v1/account/app-passwords", { name, password }),
+  /** `password` is omitted in a recently confirmed single sign-on session. */
+  createAppPassword: (name: string, password: string | null) => req<{ id: string; name: string; secret: string }>("POST", "/api/v1/account/app-passwords", password === null ? { name } : { name, password }),
   deleteAppPassword: (id: string) => req<void>("DELETE", `/api/v1/account/app-passwords/${encodeURIComponent(id)}`),
 }
 

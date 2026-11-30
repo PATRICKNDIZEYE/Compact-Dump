@@ -224,6 +224,9 @@ export function SigninResult({ r }: { r: string }) {
     ok: ["Signed in", "ok"], password_ok: ["Password OK, code pending", "pending"], invalid_credentials: ["Wrong password", "bad"],
     invalid_code: ["Wrong code", "bad"], code_used: ["Code reused", "bad"], suspended: ["Blocked: suspended", "bad"], secret_key_missing: ["Server error", "warn"],
   }
+  // Single sign-on refusals are recorded as sso_<reason>.
+  if (r === "sso_required") return <Status tone="bad">Blocked: SSO only</Status>
+  if (r.startsWith("sso_")) return <Status tone="bad">{`SSO refused: ${r.slice(4).replace(/_/g, " ")}`}</Status>
   const [label, tone] = map[r] ?? [r, "warn"]
   return <Status tone={tone}>{label}</Status>
 }

@@ -49,6 +49,8 @@ const Compose = lazy(() => import('./Compose').then((m) => ({ default: m.Compose
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
 const Calendar = lazy(() => import('./Calendar').then((m) => ({ default: m.Calendar })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
+import type { SettingsSection } from './Settings';
+import { SETTINGS_REOPEN_KEY } from './sso';
 const ContactsApp = lazy(() => import('./apps/contacts/ContactsApp').then((m) => ({ default: m.ContactsApp })));
 const FilesApp = lazy(() => import('./apps/files/FilesApp').then((m) => ({ default: m.FilesApp })));
 
@@ -86,7 +88,9 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
   const [vips, setVips] = useState<string[]>(() => vipStore.get() ?? []);
   const [compose, setCompose] = useState<ComposeInit | null>(null);
-  const [settings, setSettings] = useState(false);
+  // After confirming identity with a sign-in provider (SSO), the browser comes back here: reopen the settings page it left.
+  const [reopen] = useState<SettingsSection | null>(() => { const v = sessionStorage.getItem(SETTINGS_REOPEN_KEY) as SettingsSection | null; sessionStorage.removeItem(SETTINGS_REOPEN_KEY); return v; });
+  const [settings, setSettings] = useState(() => reopen !== null);
   const [help, setHelp] = useState(false);
   const [news, setNews] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -379,7 +383,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       {isPhone && !immersive && view !== 'admin' && <TabBar app={view} unread={unreadInbox} onApp={go} />}
 
       <Toaster id="frame" position="bottom-left" offset={isPhone ? { left: 12, bottom: immersive ? 72 : 'calc(68px + env(safe-area-inset-bottom))' } : { left: 72 + (view === 'mail' ? 220 : 0), bottom: 16 }} gap={8} mobileOffset={{ left: 12, bottom: immersive ? 72 : 'calc(68px + env(safe-area-inset-bottom))' }} toastOptions={{ unstyled: true }} />
-      {settings && <Suspense fallback={null}><Settings client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)}
+      {settings && <Suspense fallback={null}><Settings initial={reopen ?? undefined} client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)}
         isAdmin={Boolean(org?.isAdmin)} notify={(t, undo) => notify(t, undo)} onOpenAdmin={() => setView('admin')}
         onOpenRules={() => { setView('mail'); setRulesReq(Date.now()); }} onOpenSplits={() => { setView('mail'); setSplitReq(Date.now()); }} /></Suspense>}
       {compose && (

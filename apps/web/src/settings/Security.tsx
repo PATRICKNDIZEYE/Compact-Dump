@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Confirm, CopyButton, Empty, ErrorBox, SecretDialog, Status, ago, device, stamp } from "@/admin/ui"
 import { SigninResult } from "@/admin/UserDetail"
-import { account, type AppPassword, type MySession, type MySignIn, type SecurityState } from "./api"
+import { account, type AppPassword, type MySession, type MySignIn, type SecurityState, type SignInFacts } from "./api"
+import { confirmWithProvider } from "@/sso"
 import { CodeInput, QrCode, RecoveryCodes, groupSecret } from "./TwoStep"
 import { RailCard, SettingsPage, useDirty, type SettingsCtx } from "./ui"
 
@@ -67,6 +68,41 @@ function PasswordCard({ min, ctx }: { min: number; ctx: SettingsCtx }) {
       </footer>
     </form>
   )
+}
+
+const PROVIDER_NAMES: Record<string, string> = { google: "Google", microsoft: "Microsoft", oidc: "your company sign-in" }
+
+/** In an SSO session there is no password to change: say how this session signed in instead. */
+function SsoCard({ st }: { st: SecurityState }) {
+  const f = st.signIn!
+  return (
+    <section className="rounded-lg border bg-card" data-sso-card>
+      <header className="flex items-center gap-2 border-b px-4 py-2.5 text-[13px] font-semibold">Sign-in<span className="ms-auto"><Status tone="ok">Single sign-on</Status></span></header>
+      <div className="flex flex-col gap-3 px-4 py-4 text-[13px]">
+        <p>You signed in with <b className="font-medium">{f.signedInWithName ?? PROVIDER_NAMES[f.signedInWith ?? ""]}</b>. Your workspace manages your password there, so there’s nothing to change here.</p>
+        {f.identities.length > 0 && (
+          <ul className="flex flex-col gap-1 text-xs text-muted-foreground" data-my-identities>
+            {f.identities.map((i, n) => <li key={n}>Connected to {PROVIDER_NAMES[i.provider] ?? i.provider} {ago(i.createdAt).toLowerCase()}{i.lastUsed ? ` · last used ${ago(i.lastUsed).toLowerCase()}` : ""}</li>)}
+          </ul>
+        )}
+        <p className="text-xs text-muted-foreground">Mail apps such as Outlook, Apple Mail, Thunderbird and phone mail apps can’t use single sign-on. Create an app password for each one in <b className="font-medium text-foreground">App passwords</b>.</p>
+      </div>
+    </section>
+  )
+}
+
+/** For SSO sessions: sensitive changes need a recent confirmation from the provider. */
+function ReauthNote({ facts, email, section }: { facts: SignInFacts; email: string; section: string }) {
+  if (!facts.signedInWith) return null
+  const name = facts.signedInWithName ?? PROVIDER_NAMES[facts.signedInWith]
+  return facts.reauthLeft > 0
+    ? <p className="text-xs text-muted-foreground" data-reauth-ok>You confirmed it’s you with {name} recently, so no password is needed.</p>
+    : (
+      <div className="flex flex-col gap-2 rounded-md border px-3 py-2.5 text-[13px]" data-reauth-needed>
+        <p>For your security, confirm it’s you with {name} first. You’ll come straight back here.</p>
+        <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => confirmWithProvider(facts.signedInWith!, email, section)} data-reauth>Confirm with {name}</Button>
+      </div>
+    )
 }
 
 function TwoStepCard({ st, reload, ctx }: { st: SecurityState; reload: () => void; ctx: SettingsCtx }) {
@@ -136,13 +172,14 @@ function TwoStepCard({ st, reload, ctx }: { st: SecurityState; reload: () => voi
           {error && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error}</p>}
         </>
       )}
-      {dialog && <SecondFactorDialog mode={dialog} onClose={() => setDialog(null)} onDone={(c) => { setDialog(null); if (c) setCodes(c); ctx.notify(c ? "New recovery codes ready" : "Two-step sign-in is off"); reload() }} />}
+      {dialog && <SecondFactorDialog st={st} mode={dialog} onClose={() => setDialog(null)} onDone={(c) => { setDialog(null); if (c) setCodes(c); ctx.notify(c ? "New recovery codes ready" : "Two-step sign-in is off"); reload() }} />}
     </section>
   )
 }
 
 /** Re-authentication for turning two-step off (password + code) or minting recovery codes (code). */
-function SecondFactorDialog({ mode, onClose, onDone }: { mode: "disable" | "regen"; onClose: () => void; onDone: (codes?: string[]) => void }) {
+function SecondFactorDialog({ st, mode, onClose, onDone }: { st: SecurityState; mode: "disable" | "regen"; onClose: () => void; onDone: (codes?: string[]) => void }) {
+  const sso = st.signIn?.signedInWith ? st.signIn : null
   const [pw, setPw] = useState("")
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
@@ -150,7 +187,7 @@ function SecondFactorDialog({ mode, onClose, onDone }: { mode: "disable" | "rege
   const go = async () => {
     setBusy(true); setError(null)
     try {
-      if (mode === "disable") { await account.disable(pw, code); onDone() }
+      if (mode === "disable") { await account.disable(sso ? null : pw, code); onDone() }
       else onDone((await account.recoveryCodes(code)).recoveryCodes)
     } catch (e) { setError(errText(e)); setBusy(false) }
   }
@@ -162,12 +199,13 @@ function SecondFactorDialog({ mode, onClose, onDone }: { mode: "disable" | "rege
             <DialogTitle>{mode === "disable" ? "Turn off two-step sign-in?" : "Generate new recovery codes?"}</DialogTitle>
             <DialogDescription>{mode === "disable" ? "Your account will be protected by your password only. Confirm it’s you." : "Your old recovery codes stop working. Enter a code from your authenticator app."}</DialogDescription>
           </DialogHeader>
-          {mode === "disable" && <Field><FieldLabel htmlFor="re-pw">Password</FieldLabel><Input id="re-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus /></Field>}
+          {mode === "disable" && sso && <ReauthNote facts={sso} email={st.email} section="security" />}
+          {mode === "disable" && !sso && <Field><FieldLabel htmlFor="re-pw">Password</FieldLabel><Input id="re-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus /></Field>}
           <Field><FieldLabel htmlFor="re-code">{mode === "disable" ? "Code from your app, or a recovery code" : "Code from your app"}</FieldLabel><CodeInput id="re-code" value={code} onChange={setCode} allowRecovery={mode === "disable"} autoFocus={mode === "regen"} /></Field>
           {error && <FieldError role="alert">{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-            <Button type="submit" variant={mode === "disable" ? "destructive" : "default"} disabled={busy || !code || (mode === "disable" && !pw)} data-confirm-2fa>{busy ? "Checking…" : mode === "disable" ? "Turn off" : "Generate"}</Button>
+            <Button type="submit" variant={mode === "disable" ? "destructive" : "default"} disabled={busy || !code || (mode === "disable" && (sso ? sso.reauthLeft <= 0 : !pw))} data-confirm-2fa>{busy ? "Checking…" : mode === "disable" ? "Turn off" : "Generate"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -185,7 +223,7 @@ export function SecurityPage({ ctx }: { ctx: SettingsCtx }) {
       rail={<>
         <RailCard title="Your protection">
           {st ? <>
-            <span className="flex items-center gap-2"><ShieldCheck className="size-4" aria-hidden="true" />{st.twoFactor.enabled ? "Password + authenticator" : "Password only"}</span>
+            <span className="flex items-center gap-2"><ShieldCheck className="size-4" aria-hidden="true" />{st.signIn?.signedInWith ? `${st.signIn.signedInWithName ?? "Single sign-on"}${st.twoFactor.enabled ? " + authenticator" : ""}` : st.twoFactor.enabled ? "Password + authenticator" : "Password only"}</span>
             <span className="text-xs text-muted-foreground">{st.twoFactor.enabled ? `${st.twoFactor.recoveryCodesLeft} recovery codes left.` : "Turning on two-step sign-in stops someone who knows your password."}</span>
           </> : <Skeleton className="h-10" />}
         </RailCard>
@@ -193,7 +231,12 @@ export function SecurityPage({ ctx }: { ctx: SettingsCtx }) {
       </>}>
       {error && <ErrorBox message={error} onRetry={load} />}
       {!st ? <Skeleton className="h-72" /> : <>
-        <PasswordCard min={st.minPasswordLength} ctx={ctx} />
+        {st.signIn?.signedInWith ? <SsoCard st={st} /> : <PasswordCard min={st.minPasswordLength} ctx={ctx} />}
+        {!st.signIn?.signedInWith && st.signIn?.breakGlass && (
+          <p className="rounded-lg border bg-panel px-4 py-3 text-[13px] text-muted-foreground" data-break-glass-owner>
+            Your workspace requires single sign-on. You’re a break-glass owner, so you can still sign in with your password and a two-step code if single sign-on is down. Keep both safe.
+          </p>
+        )}
         <TwoStepCard st={st} reload={load} ctx={ctx} />
       </>}
     </SettingsPage>
@@ -277,7 +320,12 @@ export function AppPasswordsPage({ ctx }: { ctx: SettingsCtx }) {
   const [creating, setCreating] = useState(false)
   const [secret, setSecret] = useState<{ name: string; secret: string } | null>(null)
   const [deleting, setDeleting] = useState<AppPassword | null>(null)
-  const load = useCallback(() => { setError(null); account.appPasswords().then(setList).catch((e) => setError(errText(e))) }, [])
+  const [st, setSt] = useState<SecurityState | null>(null)
+  const load = useCallback(() => {
+    setError(null)
+    account.appPasswords().then(setList).catch((e) => setError(errText(e)))
+    account.security().then(setSt).catch(() => setSt(null))
+  }, [])
   useEffect(() => { load() }, [load])
   return (
     <SettingsPage title="App passwords" description="Use Fllare mail in another app, such as Apple Mail, Outlook or Thunderbird (IMAP and SMTP)." wide>
@@ -295,11 +343,17 @@ export function AppPasswordsPage({ ctx }: { ctx: SettingsCtx }) {
           </div>
         ))}
       </div>
+      {st?.signIn?.signedInWith && (
+        <div className="rounded-lg border px-4 py-3 text-[13px]" data-sso-mail-apps>
+          <p className="font-medium">You sign in with {st.signIn.signedInWithName ?? "single sign-on"}</p>
+          <p className="mt-1 text-muted-foreground">Mail apps can’t sign in with your company account. Create an app password here for each app or phone, and use it in place of a password. Your workspace can revoke it at any time.</p>
+        </div>
+      )}
       <div className="rounded-lg border bg-panel px-4 py-3 text-[13px]">
         <p className="font-medium">Settings for your mail app</p>
         <p className="mt-1 text-muted-foreground">Username: your full email address. Password: the app password. Your mail app’s account setup asks for the incoming (IMAP) and outgoing (SMTP) server; your admin can give you those addresses.</p>
       </div>
-      {creating && <CreateAppPassword onClose={() => setCreating(false)} onCreated={(n, s) => { setCreating(false); setSecret({ name: n, secret: s }); load() }} />}
+      {creating && <CreateAppPassword st={st} onClose={() => setCreating(false)} onCreated={(n, s) => { setCreating(false); setSecret({ name: n, secret: s }); load() }} />}
       {secret && <SecretDialog title={`App password for ${secret.name}`} secret={secret.secret} onDone={() => setSecret(null)}
         description="Enter this in the app instead of your password. Copy it now: it won’t be shown again. Revoke it here if you stop using the app." />}
       {deleting && <Confirm title={`Revoke “${deleting.name}”?`} action="Revoke" destructive onClose={() => setDeleting(null)}
@@ -309,14 +363,15 @@ export function AppPasswordsPage({ ctx }: { ctx: SettingsCtx }) {
   )
 }
 
-function CreateAppPassword({ onClose, onCreated }: { onClose: () => void; onCreated: (name: string, secret: string) => void }) {
+function CreateAppPassword({ st, onClose, onCreated }: { st: SecurityState | null; onClose: () => void; onCreated: (name: string, secret: string) => void }) {
+  const sso = st?.signIn?.signedInWith ? st.signIn : null
   const [name, setName] = useState("")
   const [pw, setPw] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const go = async () => {
     setBusy(true); setError(null)
-    try { const r = await account.createAppPassword(name.trim(), pw); onCreated(r.name, r.secret) } catch (e) { setError(errText(e)); setBusy(false) }
+    try { const r = await account.createAppPassword(name.trim(), sso ? null : pw); onCreated(r.name, r.secret) } catch (e) { setError(errText(e)); setBusy(false) }
   }
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
@@ -324,9 +379,11 @@ function CreateAppPassword({ onClose, onCreated }: { onClose: () => void; onCrea
         <form onSubmit={(e) => { e.preventDefault(); void go() }} className="grid gap-4">
           <DialogHeader><DialogTitle>Create an app password</DialogTitle><DialogDescription>Name it after the app or device so you know which to revoke later.</DialogDescription></DialogHeader>
           <Field><FieldLabel htmlFor="ap-name">Name</FieldLabel><Input id="ap-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Thunderbird on my laptop" maxLength={64} autoFocus /></Field>
-          <Field><FieldLabel htmlFor="ap-pw">Your password</FieldLabel><Input id="ap-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><FieldDescription>To confirm it’s you.</FieldDescription></Field>
+          {sso && st ? <ReauthNote facts={sso} email={st.email} section="app-passwords" /> : (
+            <Field><FieldLabel htmlFor="ap-pw">Your password</FieldLabel><Input id="ap-pw" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} /><FieldDescription>To confirm it’s you.</FieldDescription></Field>
+          )}
           {error && <FieldError role="alert">{error}</FieldError>}
-          <DialogFooter><Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy || !name.trim() || !pw}>{busy ? "Creating…" : "Create"}</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" disabled={busy || !name.trim() || (sso ? sso.reauthLeft <= 0 : !pw)}>{busy ? "Creating…" : "Create"}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

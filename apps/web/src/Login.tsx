@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react';
 import { CalendarDays, Moon, ShieldCheck, Sun, Zap } from 'lucide-react';
 import { LoginForm } from '@/components/login-form';
 import { Button } from '@/components/ui/button';
 import { JmapError, type Credentials, type Session } from './jmap';
 import { TwoStepSignIn, type PendingSignIn } from './settings/TwoStep';
 import { Wordmark } from './Wordmark';
+import { describeSsoError, takeHandoff, takeSsoFragment } from './sso';
 
 interface Props {
   onLogin: (c: Credentials) => Promise<void>;
@@ -14,10 +16,14 @@ interface Props {
   pending?: PendingSignIn | null;
   onVerified?: (s: Session) => void;
   onCancelPending?: () => void;
+  /** A provider sign-in came back needing the second step (two-step code). */
+  onSsoPending?: (p: PendingSignIn) => void;
 }
 
 /** Turn transport failures into sentences a person can act on. */
 function describeError(err: unknown): string {
+  if (err instanceof Error && 'code' in err && (err as { code?: string }).code === 'sso_required') return 'Your workspace signs in with single sign-on. Use the button above.';
+  if (err instanceof Error && 'code' in err && (err as { code?: string }).code === 'account_suspended') return 'This account is suspended. Contact your workspace admin.';
   if (err instanceof JmapError && (err.status === 401 || err.status === 403)) return "That email and password don't match.";
   if (err instanceof JmapError && err.status === 429) return 'Too many attempts. Wait 10 minutes, then try again.';
   if (err instanceof Error && 'code' in err && (err as { status?: number }).status === 401) return "That email and password don't match.";
@@ -34,8 +40,18 @@ const POINTS = [
 ];
 
 /** Split sign-in: identifier-first form on the left, brand panel on the right. */
-export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerified, onCancelPending }: Props) {
+export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerified, onCancelPending, onSsoPending }: Props) {
   const dark = theme === 't-dark';
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  // The gateway sends the browser back here after a provider sign-in that failed (#sso_error=…)
+  // or still needs the second step (#sso=…, collected once with this browser's cookie).
+  useEffect(() => {
+    const { error, handoff } = takeSsoFragment();
+    if (error) setSsoError(describeSsoError(error));
+    if (handoff && onSsoPending) {
+      takeHandoff(handoff).then(onSsoPending).catch(() => setSsoError(describeSsoError('expired')));
+    }
+  }, [onSsoPending]);
   return (
     <div className="grid min-h-svh bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <div className="flex flex-col p-6 md:p-10">
@@ -52,6 +68,7 @@ export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerifi
             <LoginForm
               className="w-full max-w-sm"
               notice={notice}
+              ssoError={ssoError}
               describeError={describeError}
               onSignIn={(email, password) => onLogin({ email, password })}
             />

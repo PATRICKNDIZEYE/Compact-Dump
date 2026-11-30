@@ -73,7 +73,7 @@ export function App() {
       ) : client ? (
         <ErrorBoundary><Suspense fallback={<div className="boot" aria-label="Loading" />}><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></Suspense></ErrorBoundary>
       ) : (
-        <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} pending={pending} onVerified={verified} onCancelPending={() => setPending(null)} />
+        <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} pending={pending} onVerified={verified} onCancelPending={() => setPending(null)} onSsoPending={setPending} />
       )}
       <Toaster theme={theme === 't-dark' ? 'dark' : 'light'} position="bottom-center" />
     </div>
