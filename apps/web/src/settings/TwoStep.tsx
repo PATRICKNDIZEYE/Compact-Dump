@@ -38,7 +38,7 @@ export function CodeInput({ id, value, onChange, autoFocus, allowRecovery }: { i
   return (
     <Input id={id} value={value} autoFocus={autoFocus} autoComplete="one-time-code" inputMode={allowRecovery ? "text" : "numeric"} spellCheck={false}
       onChange={(e) => onChange(allowRecovery ? e.target.value.slice(0, 12) : e.target.value.replace(/\D/g, "").slice(0, 6))}
-      placeholder={allowRecovery ? "123456 or abcd-efgh" : "123456"} className="h-10 w-48 font-mono text-lg tracking-[0.2em]" />
+      placeholder={allowRecovery ? "123456 or abcd-efgh" : "123456"} className="h-10 w-48 max-w-48 font-mono text-lg tracking-[0.2em]" />
   )
 }
 
