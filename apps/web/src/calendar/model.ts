@@ -79,7 +79,7 @@ export interface Occ {
 /* ---------------- calendar colours ---------------- */
 
 /** Calendar identity colours (spec §4): muted data colours, never the interface accent. */
-export const CAL_COLORS = ["#C9542B", "#B8860B", "#3F7F4F", "#2B7A8C", "#6B4FA3", "#A33D6B", "#5C6672", "#8A6A3F"] as const
+export const CAL_COLORS = ["#2B7A8C", "#3F7F4F", "#6B4FA3", "#5C6672", "#A33D6B", "#8A6A3F", "#B8860B", "#C9542B"] as const
 export const COLOR_NAMES: Record<string, string> = {
   "#C9542B": "Rust", "#B8860B": "Ochre", "#3F7F4F": "Moss", "#2B7A8C": "Teal", "#6B4FA3": "Iris", "#A33D6B": "Plum", "#5C6672": "Slate", "#8A6A3F": "Walnut",
 }
