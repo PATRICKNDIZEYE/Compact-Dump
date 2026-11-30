@@ -1,7 +1,13 @@
 // Signature per identity, templates (`;` picker + manager + prefs), a rich reply with folded quote, and the notification centre.
 import { chromium } from '@playwright/test';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
-const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
+// A failing run still puts the signature and templates back (it used to leave "Kwame Mensah <stamp>" behind).
+const fail = async (m) => {
+  console.error('FAIL:', m);
+  await restore().catch(() => undefined);
+  await page.evaluate(() => fetch('/api/v1/prefs/mail.templates', { method: 'PUT', credentials: 'include', headers: { 'content-type': 'application/json', 'x-fllare-request': '1' }, body: '[]' })).catch(() => undefined);
+  process.exit(1);
+};
 const auth = 'Basic ' + Buffer.from('kwame@fllare.test:fllare-dev-1').toString('base64');
 const U = ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:mail', 'urn:ietf:params:jmap:submission'];
 const jmap = async (calls) => (await (await fetch(BASE + '/jmap/', { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ using: U, methodCalls: calls }) })).json()).methodResponses;
@@ -75,6 +81,15 @@ try {
     await row.click(); await page.waitForSelector('.mail-subject');
     await page.keyboard.press('r'); await page.waitForSelector('.reply-box .reply-body');
     await page.waitForSelector(`.reply-body :text("Kwame Mensah ${stamp}")`, { timeout: 8000 }).catch(() => fail('signature missing in the reply'));
+    // Regression: a reply holding only the signature and quote is empty; closing it must not ask to discard.
+    await page.waitForTimeout(500);
+    let asked = 0; const onDialog = () => { asked++; }; page.on('dialog', onDialog);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.reply-box', { state: 'detached', timeout: 5000 }).catch(() => fail('an untouched reply did not close on Escape'));
+    await page.waitForTimeout(300); page.off('dialog', onDialog);
+    if (asked) fail('closing an untouched reply asked "Discard this reply?"');
+    await page.keyboard.press('r'); await page.waitForSelector('.reply-box .reply-body');
+    await page.waitForSelector(`.reply-body :text("Kwame Mensah ${stamp}")`, { timeout: 8000 }).catch(() => fail('signature missing in the reopened reply'));
     await page.locator('.reply-body p').first().click();
     await page.keyboard.type(`Reply text ${stamp}`);
     await page.click('.reply-box button[aria-label="Show quoted text"]');

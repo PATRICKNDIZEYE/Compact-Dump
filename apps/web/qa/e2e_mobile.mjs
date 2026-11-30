@@ -17,9 +17,11 @@ const browser = await launch();
     await p.keyboard.press('c');
     await p.fill('.sheet-row input >> nth=0', 'kwame@fllare.test'); await p.fill('.sheet-row input >> nth=1', subject);
     await p.locator('.sheet .ProseMirror, .sheet-body').first().click(); await p.keyboard.type('Sent for the phone test.');
+    // The previous message's "Message sent" toast must be gone, or it would satisfy the wait below while this
+    // message is still in its 10 second undo window (closing the page then dropped it, or delivered it mid-test).
+    await p.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { state: 'detached', timeout: 15000 }).catch(() => fail('previous toast did not clear'));
     await p.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
     await p.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 30000 }).catch(() => fail('Amara could not send'));
-    await p.waitForTimeout(500);
     console.log('0. Amara sent:', subject);
   }
   await ctx.close();
@@ -59,6 +61,15 @@ for (const device of ['iphone', 'pixel']) {
     const rb = await page.locator('.reply-box').boundingBox();
     const vp = page.viewportSize();
     if (rb.width < vp.width - 1 || rb.height < vp.height - 1) fail(`reply is not full screen: ${rb.width}x${rb.height} in ${vp.width}x${vp.height}`);
+    // Closing an untouched reply (only the signature and quote in it) must not ask "Discard this reply?".
+    await page.waitForTimeout(1200);
+    let asked = 0; const onDialog = () => { asked++; }; page.on('dialog', onDialog);
+    await page.locator('.reply-box button[aria-label=Close]').tap();
+    await page.waitForSelector('.reply-box', { state: 'detached', timeout: 5000 }).catch(() => fail(`${tag} an empty reply did not close`));
+    page.off('dialog', onDialog);
+    if (asked) fail(`${tag} closing an empty reply asked to discard it`);
+    await page.locator('[data-reply-bar] button').first().tap();
+    await page.waitForSelector('.reply-box');
     await page.locator('.reply-box .ProseMirror').tap(); await page.keyboard.type('Replying from a phone.');
     if (await page.locator('.reply-box .send-btn kbd').first().isVisible().catch(() => false)) fail('keyboard hints show on touch');
     await page.locator('.reply-box .send-btn').tap();
@@ -117,6 +128,9 @@ for (const device of ['iphone', 'pixel']) {
     const title = `Phone event ${Date.now()}`;
     await page.locator('nav[aria-label=Apps] button[aria-label="Calendar"]').tap();
     await page.waitForSelector('[data-cal=views] [data-view=day]');
+    // The all-day label in the hour gutter fits on one line at 390px.
+    const lab = await page.evaluate(() => { const s = document.querySelector('[data-cal=all-day] span'); const r = s.getBoundingClientRect(); return { h: r.height, fits: s.scrollWidth <= s.parentElement.clientWidth, lh: parseFloat(getComputedStyle(s).lineHeight) }; });
+    if (lab.h > lab.lh + 1 || !lab.fits) fail(`${tag} the all-day label wraps or overflows: ${JSON.stringify(lab)}`);
     // Remove leftovers of earlier runs (deletion commits after the undo window, so wait it out).
     for (let guard = 0; guard < 10; guard++) {
       const old = page.locator('[data-cal=event][aria-label^="Phone event"], [data-cal=event][aria-label^="dbg ev"]');

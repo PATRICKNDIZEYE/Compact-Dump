@@ -304,14 +304,14 @@ export function TimeGrid(p: GridProps) {
           </div>
           {/* All-day strip */}
           <div className="grid border-t" style={cols} data-cal="all-day">
-            <div className="flex min-h-7 items-start justify-end gap-1 pe-2 pt-1.5">
+            <div className={cn("flex min-h-7 items-start justify-end gap-1 pt-1.5", p.compact ? "pe-1" : "pe-2")}>
               {strip.rows > 3 && (
                 <button type="button" onClick={() => setAllOpen(!allOpen)} aria-label={allOpen ? "Collapse all-day events" : "Show all all-day events"} aria-expanded={allOpen}
                   className="inline-flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-panel hover:text-foreground">
                   {allOpen ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
                 </button>
               )}
-              <span className="font-mono text-[10px] leading-5 text-muted-foreground uppercase">All day</span>
+              <span className={cn("font-mono leading-5 whitespace-nowrap text-muted-foreground", p.compact ? "text-[9px]" : "text-[10px] uppercase")}>{p.compact ? "All-day" : "All day"}</span>
             </div>
             <div className="relative grid gap-y-1 py-1" style={{ gridColumn: `2 / span ${n}`, gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gridAutoRows: "20px", minHeight: 28 }}
               onDoubleClick={(e) => {

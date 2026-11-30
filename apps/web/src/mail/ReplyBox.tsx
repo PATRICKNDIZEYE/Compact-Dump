@@ -98,6 +98,7 @@ export function ReplyBox(p: Props) {
   const [imgUploading, setImgUploading] = useState(0)
   const sig = useSignature(p.me)
   const sigDone = useRef(false)
+  const baseline = useRef<string | null>(null)
   const [files, setFiles] = useState<Uploaded[]>(init.attachments)
   const [uploading, setUploading] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -117,7 +118,10 @@ export function ReplyBox(p: Props) {
     if (!sig.ready || sigDone.current) return
     sigDone.current = true
     if (sig.html) editor.current?.appendHtml(`<p></p><p>-- </p>${sig.html}`)
+    baseline.current = editor.current?.getHtml() ?? null
   }, [sig.ready, sig.html])
+  /** An edit counts only when the body differs from what the composer started with (signature and quote alone are empty). */
+  const hasEdits = () => dirty && (baseline.current === null || editor.current?.getHtml() !== baseline.current)
 
   const out = (o: SendOpts = {}): Outgoing => {
     const raw = editor.current?.getHtml() ?? ""
@@ -139,7 +143,7 @@ export function ReplyBox(p: Props) {
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
     if (!e.currentTarget.contains(e.target as Node)) return // keys from dialogs and menus portaled out of the form
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send() }
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!dirty || window.confirm("Discard this reply?")) p.onClose() }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!hasEdits() || window.confirm("Discard this reply?")) p.onClose() }
   }
   const mode = MODES.find((m) => m.id === p.mode)!
 
@@ -147,7 +151,7 @@ export function ReplyBox(p: Props) {
     <form className={cn("reply-box flex flex-col bg-card", p.phone ? "fixed inset-0 z-[55] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] [&_.ProseMirror]:text-base [&_input]:text-base" : "min-h-40 rounded-lg border border-line-strong")} aria-label={mode.label}
       onSubmit={(e) => { e.preventDefault(); void send() }} onKeyDown={onKey}>
       <div className={cn("flex min-h-10 items-center gap-2 border-b px-2 py-1", p.phone && "flex-wrap")}>
-        {p.phone && <IconBtn size={32} label="Close" onClick={() => { if (!dirty || window.confirm("Discard this reply?")) p.onClose() }}><X /></IconBtn>}
+        {p.phone && <IconBtn size={32} label="Close" onClick={() => { if (!hasEdits() || window.confirm("Discard this reply?")) p.onClose() }}><X /></IconBtn>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className="flex h-7 pointer-coarse:h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-foreground hover:bg-panel aria-expanded:bg-panel" aria-label={`Mode: ${mode.label}`}>
