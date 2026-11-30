@@ -7,7 +7,7 @@ Updated 28 Nov 2026, night 1.
 - **Web app v0:** `apps/web`, built with Vite, React and TypeScript.
   - Features: login, mailboxes, inbox, reader, compose and send in one JMAP batch, and dark and light themes.
   - Checks: `pnpm build` passes and 7 of 7 tests pass. It has not yet run against a live server.
-- **Stalwart v1.2.1:** runs in Docker as `fllare-stalwart` on http://127.0.0.1:8081, with data in `dev/stalwart`. It is in first-run (bootstrap) mode.
+- **Stalwart v1.2.1** (pinned by digest, mirrored to `ghcr.io/devspark-global/fllare-mail-engine`; see `deploy/ENGINE.md`; upgrade gate `scripts/engine_contract.sh`): runs in Docker as `fllare-stalwart` on http://127.0.0.1:8081, with data in `dev/stalwart`. It is in first-run (bootstrap) mode.
   - The temporary admin password is saved in `dev/.env`. That file is not committed.
 - **Gateway:** `services/gateway` (Rust, axum) is being built by an agent. Check `git log`.
 

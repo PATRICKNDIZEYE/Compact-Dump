@@ -24,7 +24,7 @@ Already in `docker-compose.yml`:
 - Read-only root filesystem, `/tmp` as tmpfs, writes only to named volumes. All capabilities dropped (Stalwart gets `NET_BIND_SERVICE` only), `no-new-privileges`, a process limit, rotated logs, `init: true`.
 - Healthchecks on both. The gateway waits for Stalwart to be healthy. `docker compose ps` should show `healthy`.
 - The gateway's port and Stalwart's HTTP port are published on loopback only.
-- Pin the image tags (`stalwartlabs/stalwart:v1.2.1`) and update on purpose.
+- The mail engine is pinned by digest (`deploy/ENGINE_VERSION`, `deploy/ENGINE.md`). Upgrade only with the procedure there: contract suite first.
 
 Not verified here: the compose file is validated with `docker compose config`; I have not built the production image or run the stack on a server, and read-only mode has not been exercised against Stalwart (if it needs another writable path, add a volume or tmpfs for it).
 

@@ -22,6 +22,8 @@ To build only the gateway image: `docker build -f deploy/Dockerfile -t fllare-ga
 The image runs as the non-root user `fllare` (uid 10001), serves the web app from `/app/web`, listens on `0.0.0.0:4000` (`FLLARE_GATEWAY_BIND`; local dev keeps the default `127.0.0.1:4000`) and writes the audit log to `/app/data/audit.log` (the `gateway-data` volume). It has a `HEALTHCHECK` on `/health`.
 
 ## First-run Stalwart setup
+The engine image is pinned by digest (see `ENGINE.md`; upgrades go through `scripts/engine_contract.sh`).
+
 On first start Stalwart is in bootstrap mode. It prints a temporary admin password to its log and serves a setup wizard on its HTTP port. That port is published only on the server's loopback.
 
 1. Find the temporary password: `docker compose -f deploy/docker-compose.yml logs stalwart | grep -i password`.
