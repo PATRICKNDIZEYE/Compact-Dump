@@ -166,6 +166,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/sessions/{id}", delete(console::revoke_session))
         .route("/api/v1/admin/audit", get(console::audit_log))
         .route("/api/v1/admin/reports", get(console::reports))
+        .route("/api/v1/admin/storage", get(console::storage_get).put(console::storage_put))
         .route("/api/v1/admin/me", get(admin::me))
         .route("/api/v1/admin/users", get(admin::list_users).post(admin::create_user))
         .route("/api/v1/admin/users/{id}", get(console::user_detail).patch(console::patch_user).delete(admin::delete_user))

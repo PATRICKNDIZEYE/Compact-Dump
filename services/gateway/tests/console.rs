@@ -831,6 +831,18 @@ async fn overview_reports_and_import_use_real_sources() {
     assert_eq!(r[2]["status"], "already_exists");
     let (s, v) = t.post("/api/v1/admin/users/import", &amara, json!({"users": []})).await;
     assert_eq!((s, code_of(&v)), (422, "invalid_batch"));
+    assert_eq!(t.acct("grace@fllare.test").quota, Some(15 * 1024 * 1024 * 1024), "new people get the default limit");
+
+    // Storage defaults: change it, then give it to everyone without a limit.
+    let (s, v) = t.get("/api/v1/admin/storage", &amara).await;
+    assert_eq!((s, v["withoutLimit"].as_array().unwrap().len()), (200, 2), "{v}");
+    let (s, v) = t.put("/api/v1/admin/storage", &amara, json!({"defaultQuotaBytes": 1})).await;
+    assert_eq!((s, code_of(&v)), (422, "invalid_quota"));
+    let (s, v) = t.put("/api/v1/admin/storage", &amara, json!({"defaultQuotaBytes": 5u64 << 30, "applyToUnlimited": true})).await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!((v["defaultQuotaBytes"].as_u64(), v["withoutLimit"].as_array().unwrap().len()), (Some(5 << 30), 0));
+    assert_eq!(t.acct("kwame@fllare.test").quota, Some(5 << 30));
+    assert_eq!(t.acct("grace@fllare.test").quota, Some(15 << 30), "existing limits are kept");
 }
 
 #[tokio::test]

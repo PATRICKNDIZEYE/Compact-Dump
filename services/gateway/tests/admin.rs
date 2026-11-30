@@ -132,7 +132,9 @@ fn jmap(world: &Shared, body: &Value) -> Value {
                     for (id, patch) in update {
                         match w.accounts.iter_mut().find(|a| &a.id == id) {
                             Some(a) => {
-                                a.password = patch["credentials/0/secret"].as_str().unwrap().to_string();
+                                if let Some(pw) = patch.get("credentials/0/secret").and_then(Value::as_str) {
+                                    a.password = pw.to_string();
+                                }
                                 r["updated"][id] = Value::Null;
                             }
                             None => r["notUpdated"][id] = json!({"type": "notFound"}),

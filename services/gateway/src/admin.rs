@@ -264,12 +264,18 @@ pub(crate) async fn create_inner(
             e
         }
     })?;
+    // Every mailbox gets the workspace's default storage limit, so quota
+    // reporting (JMAP Quota/get, the storage meters) has a real limit.
+    let quota = crate::console::default_quota(state, &admin.domain)?;
+    if let Err(e) = sw.patch_account(&created.id, json!({"quotas/maxDiskQuota": quota})).await {
+        tracing::warn!(error = %e.message, "could not set the default quota on a new account");
+    }
     let account = ManagedAccount {
         id: created.id,
         email,
         display_name: name.filter(|n| !n.is_empty()).map(str::to_string),
         used_bytes: None,
-        quota_bytes: None,
+        quota_bytes: Some(quota),
         privileged: false,
         aliases: Vec::new(),
         created_at: None,

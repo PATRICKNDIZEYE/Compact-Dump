@@ -728,6 +728,63 @@ pub async fn revoke_session(State(state): State<AppState>, method: Method, heade
     r.map(|_| StatusCode::NO_CONTENT)
 }
 
+/* ---------------- storage defaults ---------------- */
+
+pub const KEY_DEFAULT_QUOTA: &str = "storage.default_quota";
+/// 15 GiB per mailbox unless the organisation chooses otherwise.
+pub const DEFAULT_QUOTA: u64 = 15 * 1024 * 1024 * 1024;
+
+pub fn default_quota(state: &AppState, domain: &str) -> Result<u64, ApiError> {
+    Ok(state.db.org_setting(domain, KEY_DEFAULT_QUOTA)?.and_then(|v| v.parse().ok()).unwrap_or(DEFAULT_QUOTA))
+}
+
+/// `GET /api/v1/admin/storage` → `{defaultQuotaBytes, withoutLimit: [email]}`
+pub async fn storage_get(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let users = people(&state, &admin).await?;
+    let without: Vec<&str> = users.iter().filter(|u| u.quota_bytes.is_none()).map(|u| u.email.as_str()).collect();
+    Ok(Json(json!({"defaultQuotaBytes": default_quota(&state, &admin.domain)?, "withoutLimit": without})))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StorageBody {
+    #[serde(default)]
+    default_quota_bytes: Option<u64>,
+    /// Give everyone without a limit the default now.
+    #[serde(default)]
+    apply_to_unlimited: bool,
+}
+
+/// `PUT /api/v1/admin/storage {defaultQuotaBytes?, applyToUnlimited?}`.
+/// New people always get the default.
+pub async fn storage_put(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Json<Value>, ApiError> {
+    let admin = require_admin(&state, &method, &headers)?;
+    let b: StorageBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {\"defaultQuotaBytes\"?,\"applyToUnlimited\"?}"))?;
+    if let Some(q) = b.default_quota_bytes {
+        let r = if (100 * 1024 * 1024..=10 * 1024u64.pow(4)).contains(&q) {
+            state.db.set_org_setting(&admin.domain, KEY_DEFAULT_QUOTA, &q.to_string(), &admin.email, db::now())
+        } else {
+            Err(unprocessable("invalid_quota", "the default is between 100 MB and 10 TB"))
+        };
+        audit(&state, &admin, "storage.default_quota", &format!("{}: {q}", admin.domain), r.as_ref().copied());
+        r?;
+    }
+    if b.apply_to_unlimited {
+        let q = default_quota(&state, &admin.domain)?;
+        let sw = admin::stalwart(&state);
+        let mut updates = Map::new();
+        for u in people(&state, &admin).await?.iter().filter(|u| u.quota_bytes.is_none()) {
+            updates.insert(u.id.clone(), json!({"quotas/maxDiskQuota": q}));
+        }
+        let n = updates.len();
+        let r = sw.update_accounts(Value::Object(updates)).await;
+        audit(&state, &admin, "storage.apply_default", &format!("{}: {n} people", admin.domain), r.as_ref().copied());
+        r?;
+    }
+    storage_get(State(state), Method::GET, headers).await
+}
+
 /* ---------------- audit log ---------------- */
 
 /// `GET /api/v1/admin/audit?actor=&action=&target=&from=&to=&before=&limit=`
