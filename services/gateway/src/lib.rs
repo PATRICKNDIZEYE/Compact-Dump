@@ -24,6 +24,7 @@ use std::{sync::Arc, time::Duration};
 use axum::{extract::State, middleware::from_fn, routing::any, routing::delete, routing::get, routing::post, routing::put, Json, Router};
 use serde_json::{json, Value};
 use tower_http::{
+    compression::CompressionLayer,
     cors::CorsLayer,
     limit::RequestBodyLimitLayer,
     services::{ServeDir, ServeFile},
@@ -115,13 +116,26 @@ async fn health(State(state): State<AppState>) -> Json<Value> {
     Json(json!({"status": "ok", "stalwart": up}))
 }
 
+/// Vite emits content-hashed files under /assets/, so they never change; everything else must revalidate.
+async fn static_cache_headers(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    let immutable = req.uri().path().starts_with("/assets/");
+    let mut res = next.run(req).await;
+    let value = if immutable { "public, max-age=31536000, immutable" } else { "no-cache" };
+    res.headers_mut().insert(axum::http::header::CACHE_CONTROL, axum::http::HeaderValue::from_static(value));
+    res
+}
+
 async fn api_not_found() -> ApiError {
     ApiError::new(axum::http::StatusCode::NOT_FOUND, "not_found", "no such API route")
 }
 
 pub fn build_router(state: AppState) -> Router {
     let index = state.config.web_dist.join("index.html");
-    let static_files = ServeDir::new(&state.config.web_dist).fallback(ServeFile::new(index));
+    // Web app: compressed (gzip/br), hashed assets cached for a year, index.html always revalidated.
+    let static_files = Router::new()
+        .fallback_service(ServeDir::new(&state.config.web_dist).fallback(ServeFile::new(index)))
+        .layer(from_fn(static_cache_headers))
+        .layer(CompressionLayer::new());
 
     // Body limits are per sub-router so each applies only to its own routes.
     let jmap = Router::new()
