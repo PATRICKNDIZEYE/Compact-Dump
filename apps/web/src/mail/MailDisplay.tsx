@@ -20,6 +20,13 @@ import type { Contact } from "@/RecipientInput"
 import type { Uploaded } from "@/Compose"
 import { previewable } from "@/mail/viewer/kinds"
 import { useClient } from "@/mail/editor/client"
+const InviteCard = lazy(() => import("@/calendar/InviteCard").then((m) => ({ default: m.InviteCard })))
+
+/** Accept / Maybe / Decline for messages carrying a text/calendar invitation (Calendar phase 2). */
+function Invite({ email }: { email: Email }) {
+  const client = useClient()
+  return client ? <Suspense fallback={null}><InviteCard client={client} email={email} /></Suspense> : null
+}
 import { fetchBlob } from "@/mail/viewer/blob"
 import { thumbnail } from "@/mail/viewer/thumbs"
 
@@ -207,6 +214,7 @@ function Message({ email, me, expanded, onToggle, onDownload, onPreview, onReply
             {text?.quote && showQuote && <div className="mt-3 border-s-2 ps-3 text-ink-2">{text.quote}</div>}
           </div>
         )}
+        <Invite email={email} />
         {files.length > 0 && (
           <ul className="mail-files mt-5 grid grid-cols-2 gap-2 xl:grid-cols-3" aria-label={`${files.length} attachment${files.length > 1 ? "s" : ""}`}>
             {files.map((a) => <AttachmentChip key={a.blobId + (a.partId ?? "")} a={a} onDownload={onDownload} onOpen={() => onPreview(files.filter(previewable), files.filter(previewable).indexOf(a))} />)}
