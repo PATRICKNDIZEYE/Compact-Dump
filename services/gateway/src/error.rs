@@ -31,6 +31,9 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let body = json!({"error": {"code": self.code, "message": self.message}});
-        (self.status, Json(body)).into_response()
+        let mut resp = (self.status, Json(body)).into_response();
+        // Lets the 5xx recorder name the fault (see `ops::capture_5xx`).
+        resp.extensions_mut().insert(crate::ops::ErrorInfo { code: self.code, message: self.message });
+        resp
     }
 }

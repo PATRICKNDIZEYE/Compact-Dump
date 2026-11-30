@@ -27,6 +27,12 @@ pub struct Config {
     /// addresses, so the password alone no longer opens IMAP, SMTP or JMAP
     /// directly; mail apps use app passwords instead.
     pub gateway_egress: Vec<String>,
+    /// `FLLARE_ENV=production`: the gateway refuses to start with an unsafe
+    /// configuration (see `production_problems`).
+    pub production: bool,
+    /// File the backup script writes after each run (`FLLARE_BACKUP_MARKER`);
+    /// System health shows when the last backup happened.
+    pub backup_marker: Option<PathBuf>,
 }
 
 impl Config {
@@ -52,8 +58,42 @@ impl Config {
             gateway_egress: get("FLLARE_GATEWAY_EGRESS")
                 .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .unwrap_or_default(),
+            production: get("FLLARE_ENV").is_some_and(|v| v.eq_ignore_ascii_case("production")),
+            backup_marker: get("FLLARE_BACKUP_MARKER").map(PathBuf::from),
         }
     }
+}
+
+/// What is wrong with the environment for a production start. Pure so it can
+/// be tested; `main` refuses to start when the list is not empty and
+/// `FLLARE_ENV=production`.
+pub fn production_problems(get: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
+    let set = |k: &str| get(k).is_some_and(|v| !v.trim().is_empty());
+    let mut out = Vec::new();
+    match get("FLLARE_SECRET_KEY") {
+        None => out.push("FLLARE_SECRET_KEY is not set (it seals two-step sign-in secrets; use `openssl rand -hex 32`)".to_string()),
+        Some(k) if k.trim().len() < 16 => out.push("FLLARE_SECRET_KEY is shorter than 16 characters".to_string()),
+        Some(_) => {}
+    }
+    if !set("FLLARE_GATEWAY_EGRESS") {
+        out.push("FLLARE_GATEWAY_EGRESS is not set (the gateway's address as Stalwart sees it; without it two-step sign-in does not protect IMAP and SMTP)".to_string());
+    }
+    if !set("STALWART_ADMIN_PASSWORD") {
+        out.push("STALWART_ADMIN_PASSWORD is not set".to_string());
+    }
+    if !set("FLLARE_ORG_ADMINS") {
+        out.push("FLLARE_ORG_ADMINS is not set (nobody could use the Admin console)".to_string());
+    }
+    if !set("FLLARE_DB") {
+        out.push("FLLARE_DB is not set (the default path is inside the source tree; use /app/data/fllare.db on a volume)".to_string());
+    }
+    if !set("FLLARE_AUDIT_LOG") {
+        out.push("FLLARE_AUDIT_LOG is not set".to_string());
+    }
+    if get("FLLARE_COOKIE_SECURE").as_deref() != Some("1") && get("FLLARE_ALLOW_INSECURE_COOKIES").as_deref() != Some("1") {
+        out.push("FLLARE_COOKIE_SECURE=1 is required (the gateway runs behind TLS in production)".to_string());
+    }
+    out
 }
 
 /// Split a comma-separated admin list, trimming and lower-casing entries.
@@ -86,5 +126,59 @@ pub fn load_dotenv() {
         if p.is_file() {
             let _ = dotenvy::from_path(&p);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn good() -> HashMap<&'static str, &'static str> {
+        HashMap::from([
+            ("FLLARE_SECRET_KEY", "0123456789abcdef0123"),
+            ("FLLARE_GATEWAY_EGRESS", "172.18.0.0/16"),
+            ("STALWART_ADMIN_PASSWORD", "x"),
+            ("FLLARE_ORG_ADMINS", "a@b.c"),
+            ("FLLARE_DB", "/app/data/fllare.db"),
+            ("FLLARE_AUDIT_LOG", "/app/data/audit.log"),
+            ("FLLARE_COOKIE_SECURE", "1"),
+        ])
+    }
+    fn problems(m: &HashMap<&'static str, &'static str>) -> Vec<String> {
+        production_problems(&|k| m.get(k).map(|v| v.to_string()))
+    }
+
+    #[test]
+    fn a_complete_environment_has_no_problems() {
+        assert!(problems(&good()).is_empty());
+    }
+
+    #[test]
+    fn each_required_setting_is_reported_by_name() {
+        for key in ["FLLARE_SECRET_KEY", "FLLARE_GATEWAY_EGRESS", "STALWART_ADMIN_PASSWORD", "FLLARE_ORG_ADMINS", "FLLARE_DB", "FLLARE_AUDIT_LOG", "FLLARE_COOKIE_SECURE"] {
+            let mut m = good();
+            m.remove(key);
+            let p = problems(&m);
+            assert_eq!(p.len(), 1, "{key}: {p:?}");
+            assert!(p[0].contains(key), "{key}: {p:?}");
+        }
+    }
+
+    #[test]
+    fn short_keys_and_blank_values_do_not_count() {
+        let mut m = good();
+        m.insert("FLLARE_SECRET_KEY", "short");
+        m.insert("FLLARE_GATEWAY_EGRESS", "  ");
+        assert_eq!(problems(&m).len(), 2);
+    }
+
+    #[test]
+    fn insecure_cookies_need_an_explicit_opt_out() {
+        let mut m = good();
+        m.insert("FLLARE_COOKIE_SECURE", "0");
+        assert_eq!(problems(&m).len(), 1);
+        m.insert("FLLARE_ALLOW_INSECURE_COOKIES", "1");
+        assert!(problems(&m).is_empty());
     }
 }

@@ -344,9 +344,14 @@ struct T {
     gw: String,
     world: Shared,
     http: reqwest::Client,
+    state: AppState,
 }
 
 async fn setup() -> T {
+    setup_with(None).await
+}
+
+async fn setup_with(dns: Option<Arc<dyn fllare_gateway::deliverability::DnsSource>>) -> T {
     let (upstream, world) = mock_stalwart().await;
     let config = Config {
         stalwart_url: upstream,
@@ -361,9 +366,14 @@ async fn setup() -> T {
         db_path: ":memory:".into(),
         secret_key: Some("test-secret-key-0123456789".into()),
         gateway_egress: vec!["127.0.0.1".into()],
+        production: false,
+        backup_marker: None,
     };
-    let state = AppState::new(config).unwrap();
-    T { gw: serve(build_router(state)).await, world, http: reqwest::Client::new() }
+    let mut state = AppState::new(config).unwrap();
+    if let Some(d) = dns {
+        state.dns = d;
+    }
+    T { gw: serve(build_router(state.clone())).await, world, http: reqwest::Client::new(), state }
 }
 
 fn code_of(v: &Value) -> &str {
@@ -858,4 +868,300 @@ async fn new_routes_need_a_session_and_csrf() {
     let r = t.http.post(format!("{}/api/v1/admin/users/d/suspend", t.gw)).header("cookie", &amara).send().await.unwrap();
     assert_eq!(r.status(), 403);
     assert_eq!(t.acct("kwame@fllare.test").ips.len(), 0);
+}
+
+
+/* ---------------- launch readiness: error reports, health, 2FA cancel, deliverability ---------------- */
+
+async fn report(t: &T, cookie: Option<&str>, body: Value) -> (u16, Value) {
+    let mut b = t.http.post(format!("{}/api/v1/client-errors", t.gw)).header("x-fllare-request", "1").json(&body);
+    if let Some(c) = cookie {
+        b = b.header("cookie", c);
+    }
+    let r = b.send().await.unwrap();
+    (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn client_errors_are_stored_deduped_scrubbed_and_admin_only() {
+    let t = setup().await;
+    let kwame = t.cookie("kwame@fllare.test").await;
+    let amara = t.cookie("amara@fllare.test").await;
+
+    // The CSRF header is required, an empty report is refused.
+    let r = t.http.post(format!("{}/api/v1/client-errors", t.gw)).json(&json!({"message": "x"})).send().await.unwrap();
+    assert_eq!(r.status(), 403);
+    assert_eq!(report(&t, None, json!({"message": "  "})).await.0, 400);
+
+    let stack = "TypeError: boom for 3 items\n    at renderList (https://x/assets/index-AAA.js:10:5)\n    at run (https://x/assets/index-AAA.js:2:1)";
+    let (s, _) = report(&t, Some(&kwame), json!({"message": "boom for 3 items to kwame@fllare.test", "stack": stack, "route": "/#/mail/inbox?q=secret", "version": "0.0.1+abc", "kind": "error"})).await;
+    assert_eq!(s, 204);
+    // The same fault from another build and another count: one group.
+    let stack2 = "TypeError: boom for 40 items\n    at renderList (https://x/assets/index-BBB.js:99:7)\n    at run (https://x/assets/index-BBB.js:5:5)";
+    assert_eq!(report(&t, None, json!({"message": "boom for 40 items to amara@fllare.test", "stack": stack2, "route": "/", "kind": "error"})).await.0, 204);
+    // A different fault, and one the screen could not survive.
+    assert_eq!(report(&t, None, json!({"message": "other", "kind": "unhandledrejection"})).await.0, 204);
+    assert_eq!(report(&t, None, json!({"message": "tree fell", "kind": "boundary"})).await.0, 204);
+
+    assert_eq!(t.get("/api/v1/admin/system", &kwame).await.0, 403, "people cannot read reports");
+    assert_eq!(t.http.get(format!("{}/api/v1/admin/system", t.gw)).send().await.unwrap().status(), 401);
+    let (s, v) = t.get("/api/v1/admin/system", &amara).await;
+    assert_eq!(s, 200, "{v}");
+    let groups = v["errors"]["groups"].as_array().unwrap();
+    assert_eq!(groups.len(), 3, "{groups:?}");
+    let g = groups.iter().find(|g| g["message"].as_str().unwrap().starts_with("boom")).unwrap();
+    assert_eq!(g["count"], 2);
+    assert_eq!(g["source"], "client");
+    let text = g.to_string();
+    assert!(!text.contains("@fllare.test"), "email addresses are masked: {text}");
+    assert!(g["message"].as_str().unwrap().contains("<email>"));
+    assert!(!g["route"].as_str().unwrap().contains("secret"), "query strings are dropped: {}", g["route"]);
+    assert!(g["user"].as_str().unwrap().is_empty() || g["user"].as_str().unwrap().starts_with("u_"));
+    assert!(groups.iter().any(|g| g["message"].as_str().unwrap().starts_with("[screen crashed]")));
+    assert!(groups.iter().any(|g| g["message"].as_str().unwrap().starts_with("[unhandled promise]")));
+    assert_eq!(v["errors"]["last24h"], 3);
+
+    // Dismiss one group.
+    let fp = g["fingerprint"].as_str().unwrap().to_string();
+    let (s, _) = t.call(reqwest::Method::DELETE, &format!("/api/v1/admin/system/errors/{fp}"), &amara, None).await;
+    assert_eq!(s, 204);
+    let (_, v) = t.get("/api/v1/admin/system", &amara).await;
+    assert_eq!(v["errors"]["groups"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn client_errors_are_rate_limited_per_sender() {
+    let t = setup().await;
+    let mut last = 0;
+    for i in 0..(fllare_gateway::ops::PER_IP_PER_MINUTE + 3) {
+        last = report(&t, None, json!({"message": format!("flood {i}")})).await.0;
+        if i < fllare_gateway::ops::PER_IP_PER_MINUTE {
+            assert_eq!(last, 204, "report {i}");
+        }
+    }
+    assert_eq!(last, 429);
+}
+
+#[tokio::test]
+async fn system_health_reports_gateway_stalwart_queue_and_backup() {
+    let dir = std::env::temp_dir().join(format!("fllare-health-{}", fllare_gateway::session::new_id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let marker = dir.join("last_backup.json");
+    let t = setup().await;
+    let amara = t.cookie("amara@fllare.test").await;
+    let (s, v) = t.get("/api/v1/admin/system", &amara).await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!(v["gateway"]["version"], fllare_gateway::ops::VERSION);
+    assert!(v["gateway"]["uptimeSeconds"].as_i64().unwrap() >= 0);
+    assert_eq!(v["stalwart"]["reachable"], true);
+    assert_eq!(v["queue"]["available"], false, "the mock has no queue: reported as unavailable, not as zero");
+    assert_eq!(v["backup"]["configured"], false);
+
+    // The marker file: what the backup script writes.
+    let st = fllare_gateway::ops::backup_status(Some(&marker), fllare_gateway::db::now());
+    assert_eq!(st["found"], false);
+    std::fs::write(&marker, r#"{"at":"2026-11-30T02:00:00Z","file":"b.tar.gz","bytes":123,"encrypted":true,"verified":true,"ok":true}"#).unwrap();
+    let st = fllare_gateway::ops::backup_status(Some(&marker), fllare_gateway::mailjobs::parse_time("2026-11-30T03:30:00Z").unwrap());
+    assert_eq!((st["ok"].clone(), st["ageHours"].clone(), st["encrypted"].clone()), (json!(true), json!(1.5), json!(true)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn gateway_5xx_answers_are_recorded_like_client_errors() {
+    // A gateway whose Stalwart is not there: signing in answers 502.
+    let config = Config {
+        stalwart_url: "http://127.0.0.1:1".into(),
+        admin_user: "admin".into(),
+        admin_password: "pw".into(),
+        admin_token: None,
+        web_dist: std::env::temp_dir().join("fllare-no-such-dist"),
+        bind: "127.0.0.1:0".into(),
+        cookie_secure: false,
+        org_admins: Vec::new(),
+        audit_log: std::env::temp_dir().join(format!("fllare-5xx-audit-{}.log", fllare_gateway::session::new_id())),
+        db_path: ":memory:".into(),
+        secret_key: None,
+        gateway_egress: Vec::new(),
+        production: false,
+        backup_marker: None,
+    };
+    let state = AppState::new(config).unwrap();
+    let gw = serve(build_router(state.clone())).await;
+    let http = reqwest::Client::new();
+    for _ in 0..2 {
+        let r = http.post(format!("{gw}/api/v1/auth/login")).json(&json!({"email": "a@b.test", "password": "pw"})).send().await.unwrap();
+        assert!(r.status().is_server_error(), "{}", r.status());
+    }
+    let groups = state.db.error_groups(10).unwrap();
+    assert_eq!(groups.len(), 1, "{groups:?}");
+    assert_eq!((groups[0].sample.source.as_str(), groups[0].count), ("server", 2));
+    assert!(groups[0].sample.message.contains("/api/v1/auth/login"), "{}", groups[0].sample.message);
+}
+
+#[tokio::test]
+async fn pending_two_factor_setup_can_be_cancelled() {
+    let t = setup().await;
+    let kwame = t.cookie("kwame@fllare.test").await;
+    // Nothing pending: still fine.
+    assert_eq!(t.post("/api/v1/account/2fa/cancel", &kwame, json!({})).await.0, 204);
+    let (s, v) = t.post("/api/v1/account/2fa/setup", &kwame, json!({})).await;
+    assert_eq!(s, 200, "{v}");
+    let secret = v["secret"].as_str().unwrap().to_string();
+    assert!(t.state.db.mfa("kwame@fllare.test").unwrap().is_some_and(|m| !m.enabled));
+    assert_eq!(t.post("/api/v1/account/2fa/cancel", &kwame, json!({})).await.0, 204);
+    assert!(t.state.db.mfa("kwame@fllare.test").unwrap().is_none(), "the pending secret is gone");
+    // The old secret can no longer be confirmed.
+    let (s, v) = t.post("/api/v1/account/2fa/enable", &kwame, json!({"code": totp(&secret, 0)})).await;
+    assert_eq!((s, code_of(&v)), (422, "no_pending_setup"));
+    assert!(t.audit_actions(&t.cookie("amara@fllare.test").await).await.iter().any(|(a, r)| a == "account.2fa_setup_cancel" && r == "ok"));
+    // A setup that is already on is not cancelled this way.
+    enrol(&t, &kwame).await;
+    let (s, v) = t.post("/api/v1/account/2fa/cancel", &kwame, json!({})).await;
+    assert_eq!((s, code_of(&v)), (409, "already_enabled"));
+    assert!(t.state.db.mfa("kwame@fllare.test").unwrap().is_some_and(|m| m.enabled), "still on");
+    // CSRF and session are required.
+    let r = t.http.post(format!("{}/api/v1/account/2fa/cancel", t.gw)).header("cookie", &kwame).send().await.unwrap();
+    assert_eq!(r.status(), 403);
+    assert_eq!(t.http.post(format!("{}/api/v1/account/2fa/cancel", t.gw)).header("x-fllare-request", "1").send().await.unwrap().status(), 401);
+}
+
+/// DNS that says what the test tells it to.
+#[derive(Default)]
+struct ScriptedDns {
+    txt: Mutex<std::collections::HashMap<String, Vec<String>>>,
+    mx: Mutex<Vec<String>>,
+}
+
+impl ScriptedDns {
+    fn set_txt(&self, name: &str, v: &[&str]) {
+        self.txt.lock().unwrap().insert(name.to_string(), v.iter().map(|s| s.to_string()).collect());
+    }
+    fn drop_txt(&self, name: &str) {
+        self.txt.lock().unwrap().remove(name);
+    }
+}
+
+impl fllare_gateway::deliverability::DnsSource for ScriptedDns {
+    fn txt<'a>(&'a self, name: &'a str) -> fllare_gateway::deliverability::BoxFut<'a, fllare_gateway::deliverability::Answer<Vec<String>>> {
+        use fllare_gateway::deliverability::Answer;
+        Box::pin(async move { self.txt.lock().unwrap().get(name).cloned().map_or(Answer::Empty, Answer::Found) })
+    }
+    fn mx<'a>(&'a self, _: &'a str) -> fllare_gateway::deliverability::BoxFut<'a, fllare_gateway::deliverability::Answer<Vec<String>>> {
+        use fllare_gateway::deliverability::Answer;
+        Box::pin(async move {
+            let m = self.mx.lock().unwrap().clone();
+            if m.is_empty() { Answer::Empty } else { Answer::Found(m) }
+        })
+    }
+    fn ips<'a>(&'a self, _: &'a str) -> fllare_gateway::deliverability::BoxFut<'a, fllare_gateway::deliverability::Answer<Vec<std::net::IpAddr>>> {
+        Box::pin(async move { fllare_gateway::deliverability::Answer::Empty })
+    }
+    fn ptr<'a>(&'a self, _: std::net::IpAddr) -> fllare_gateway::deliverability::BoxFut<'a, fllare_gateway::deliverability::Answer<Vec<String>>> {
+        Box::pin(async move { fllare_gateway::deliverability::Answer::Empty })
+    }
+}
+
+#[tokio::test]
+async fn deliverability_keeps_history_and_flags_a_regression_on_the_overview() {
+    let dns = Arc::new(ScriptedDns::default());
+    dns.mx.lock().unwrap().push("mail.fllare.com".into());
+    dns.set_txt("_dmarc.fllare.test", &["v=DMARC1; p=reject"]);
+    let t = setup_with(Some(dns.clone())).await;
+    let amara = t.cookie("amara@fllare.test").await;
+    let kwame = t.cookie("kwame@fllare.test").await;
+    assert_eq!(t.post("/api/v1/admin/deliverability/check", &kwame, json!({})).await.0, 403);
+
+    let (s, v) = t.get("/api/v1/admin/deliverability", &amara).await;
+    assert_eq!(s, 200, "{v}");
+    assert!(v["checkedAt"].is_null(), "nothing has run yet");
+
+    let (s, v) = t.post("/api/v1/admin/deliverability/check", &amara, json!({})).await;
+    assert_eq!(s, 200, "{v}");
+    let status = |v: &Value, id: &str| v["checks"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap()["status"].as_str().unwrap().to_string();
+    assert_eq!(status(&v, "mx"), "ok");
+    assert_eq!(status(&v, "dmarc"), "ok");
+    assert_eq!(status(&v, "spf"), "fail", "not published in the scripted DNS");
+    assert!(v["checkedAt"].is_string() && v["nextCheckAt"].is_string());
+    let (_, o) = t.get("/api/v1/admin/overview", &amara).await;
+    assert_eq!(o["deliverability"]["regressions"].as_array().unwrap().len(), 0, "never passing is setup work, not a regression");
+
+    // DMARC disappears: it passed before and does not now.
+    dns.drop_txt("_dmarc.fllare.test");
+    let (_, v) = t.post("/api/v1/admin/deliverability/check", &amara, json!({})).await;
+    assert_eq!(status(&v, "dmarc"), "fail");
+    let d = v["checks"].as_array().unwrap().iter().find(|c| c["id"] == "dmarc").unwrap();
+    assert_eq!(d["regressed"], true);
+    assert_eq!(d["history"].as_array().unwrap().len(), 2);
+    assert_eq!(v["changes"][0]["id"], "dmarc");
+    assert_eq!((v["changes"][0]["from"].as_str(), v["changes"][0]["to"].as_str()), (Some("ok"), Some("fail")));
+    let (_, o) = t.get("/api/v1/admin/overview", &amara).await;
+    let reg = o["deliverability"]["regressions"].as_array().unwrap();
+    assert_eq!(reg.len(), 1, "{reg:?}");
+    assert_eq!(reg[0]["id"], "dmarc");
+
+    // Fixed again: the regression clears and the history keeps both events.
+    dns.set_txt("_dmarc.fllare.test", &["v=DMARC1; p=quarantine"]);
+    let (_, v) = t.post("/api/v1/admin/deliverability/check", &amara, json!({})).await;
+    assert_eq!(status(&v, "dmarc"), "ok");
+    assert_eq!(v["changes"].as_array().unwrap().len(), 2);
+    let (_, o) = t.get("/api/v1/admin/overview", &amara).await;
+    assert_eq!(o["deliverability"]["regressions"].as_array().unwrap().len(), 0);
+    assert!(t.audit_actions(&amara).await.iter().any(|(a, _)| a == "domain.dns_check"));
+}
+
+#[tokio::test]
+async fn dmarc_collection_creates_one_mailbox_and_can_be_turned_off() {
+    let t = setup().await;
+    let amara = t.cookie("amara@fllare.test").await;
+    let (_, v) = t.get("/api/v1/admin/deliverability", &amara).await;
+    assert_eq!((v["dmarc"]["enabled"].clone(), v["dmarc"]["suggestedAddress"].clone()), (json!(false), json!("dmarc@fllare.test")));
+    let (s, v) = t.put("/api/v1/admin/dmarc", &amara, json!({})).await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!((v["enabled"].clone(), v["address"].clone(), v["reports"].clone()), (json!(true), json!("dmarc@fllare.test"), json!(0)));
+    assert_eq!(v["rua"], "mailto:dmarc@fllare.test");
+    assert!(t.world.lock().unwrap().accounts.iter().any(|a| a.email == "dmarc@fllare.test"));
+    let (s, v) = t.put("/api/v1/admin/dmarc", &amara, json!({})).await;
+    assert_eq!((s, code_of(&v)), (409, "already_enabled"));
+    // Reports stored for the domain are listed per sending address.
+    let rep = fllare_gateway::db::DmarcReport {
+        domain: "fllare.test".into(), org: "google.com".into(), report_id: "r1".into(), begin: fllare_gateway::db::now() - 100, end: fllare_gateway::db::now(),
+        policy: "none".into(),
+        rows: vec![
+            fllare_gateway::db::DmarcRow { source_ip: "203.0.113.5".into(), count: 10, disposition: "none".into(), dkim: "pass".into(), spf: "pass".into(), header_from: "fllare.test".into() },
+            fllare_gateway::db::DmarcRow { source_ip: "198.51.100.9".into(), count: 4, disposition: "quarantine".into(), dkim: "fail".into(), spf: "fail".into(), header_from: "fllare.test".into() },
+        ],
+    };
+    assert!(t.state.db.add_dmarc_report(&rep, fllare_gateway::db::now()).unwrap());
+    assert!(!t.state.db.add_dmarc_report(&rep, fllare_gateway::db::now()).unwrap(), "the same report is stored once");
+    let (_, v) = t.get("/api/v1/admin/deliverability", &amara).await;
+    let src = v["dmarc"]["sources"].as_array().unwrap();
+    assert_eq!(src.len(), 2);
+    assert_eq!((src[0]["ip"].as_str(), src[0]["messages"].as_i64(), src[0]["failed"].as_i64()), (Some("203.0.113.5"), Some(10), Some(0)));
+    assert_eq!((src[1]["messages"].as_i64(), src[1]["failed"].as_i64(), src[1]["actioned"].as_i64()), (Some(4), Some(4), Some(4)));
+    assert_eq!(v["dmarc"]["reports"], 1);
+    // Off: the stored reports go with it.
+    let (s, _) = t.call(reqwest::Method::DELETE, "/api/v1/admin/dmarc", &amara, None).await;
+    assert_eq!(s, 204);
+    let (_, v) = t.get("/api/v1/admin/deliverability", &amara).await;
+    assert_eq!(v["dmarc"]["enabled"], false);
+    assert_eq!(t.state.db.dmarc_report_stats("fllare.test").unwrap().0, 0);
+}
+
+#[tokio::test]
+async fn people_added_by_an_admin_get_the_welcome_flow_once() {
+    let t = setup().await;
+    let amara = t.cookie("amara@fllare.test").await;
+    let (s, v) = t.post("/api/v1/admin/users", &amara, json!({"localPart": "newbie", "name": "New Person"})).await;
+    assert_eq!(s, 201, "{v}");
+    let (s, _) = t.post("/api/v1/admin/users/import", &amara, json!({"users": [{"localPart": "bulk1", "name": "B"}]})).await;
+    assert_eq!(s, 200);
+    for who in ["newbie", "bulk1"] {
+        let prefs = t.state.db.prefs(&format!("{who}@fllare.test")).unwrap();
+        assert_eq!(prefs, vec![("onboarding".to_string(), r#"{"state":"pending"}"#.to_string())], "{who}");
+    }
+    // Existing people, and the DMARC mailbox, are not welcomed.
+    assert!(t.state.db.prefs("kwame@fllare.test").unwrap().is_empty());
+    let (s, _) = t.put("/api/v1/admin/dmarc", &amara, json!({})).await;
+    assert_eq!(s, 200);
+    assert!(t.state.db.prefs("dmarc@fllare.test").unwrap().is_empty());
 }

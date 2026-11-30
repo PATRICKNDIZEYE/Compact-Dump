@@ -1,7 +1,7 @@
 // Admin console (Phase 5, spec research_v2/admin/SPEC.md): 232px left nav + full-width content.
 // Sub-routes live in the hash: #/admin/<section>[/<id>].
 import {
-  ArrowLeft, BarChart3, Building2, CreditCard, Globe, Inbox, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldCheck, Users, UsersRound, type LucideIcon,
+  Activity, ArrowLeft, BarChart3, Building2, CreditCard, Globe, Inbox, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldCheck, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -17,8 +17,9 @@ import { SecurityPage } from '@/admin/Security';
 import { AuditPage } from '@/admin/Audit';
 import { ReportsPage } from '@/admin/Reports';
 import { BillingPage } from '@/admin/Billing';
+import { SystemPage } from '@/admin/System';
 
-export type AdminSection = 'overview' | 'people' | 'groups' | 'shared' | 'domains' | 'security' | 'audit' | 'reports' | 'billing';
+export type AdminSection = 'overview' | 'people' | 'groups' | 'shared' | 'domains' | 'security' | 'audit' | 'reports' | 'billing' | 'system';
 
 const NAV: { group?: string; items: { id: AdminSection; label: string; icon: LucideIcon }[] }[] = [
   { items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }] },
@@ -35,6 +36,9 @@ const NAV: { group?: string; items: { id: AdminSection; label: string; icon: Luc
     { id: 'audit', label: 'Audit log', icon: ScrollText },
     { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'billing', label: 'Billing', icon: CreditCard },
+  ] },
+  { group: 'System', items: [
+    { id: 'system', label: 'System health', icon: Activity },
   ] },
 ];
 const IDS = NAV.flatMap((g) => g.items.map((i) => i.id));
@@ -80,6 +84,7 @@ export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
       case 'audit': return <AuditPage nav={nav} />;
       case 'reports': return <ReportsPage nav={nav} />;
       case 'billing': return <BillingPage nav={nav} />;
+      case 'system': return <SystemPage nav={nav} />;
       default: return <OverviewPage nav={nav} />;
     }
   })();

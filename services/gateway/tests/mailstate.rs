@@ -321,6 +321,8 @@ async fn setup() -> T {
         db_path: ":memory:".into(),
         secret_key: Some("test-secret-key-0123456789".into()),
         gateway_egress: Vec::new(),
+        production: false,
+        backup_marker: None,
     };
     let state = AppState::new(config).unwrap();
     T { gw: serve(build_router(state.clone())).await, world, state, http: reqwest::Client::new() }

@@ -48,6 +48,8 @@ export const account = {
   security: () => req<SecurityState>("GET", "/api/v1/account/security"),
   changePassword: (current: string, next: string) => req<void>("POST", "/api/v1/account/password", { current, next }),
   setup: () => req<{ secret: string; otpauth: string }>("POST", "/api/v1/account/2fa/setup", {}),
+  /** Throw away a setup that was started but not confirmed (idempotent). */
+  cancelSetup: () => req<void>("POST", "/api/v1/account/2fa/cancel", {}),
   enable: (code: string) => req<{ recoveryCodes: string[] }>("POST", "/api/v1/account/2fa/enable", { code }),
   disable: (password: string, code: string) => req<void>("POST", "/api/v1/account/2fa/disable", { password, code }),
   recoveryCodes: (code: string) => req<{ recoveryCodes: string[] }>("POST", "/api/v1/account/2fa/recovery-codes", { code }),

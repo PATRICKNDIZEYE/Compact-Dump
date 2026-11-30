@@ -34,6 +34,8 @@ fn cfg(upstream: &str, token: Option<&str>) -> Config {
         db_path: ":memory:".into(),
         secret_key: Some("test-secret-key-0123456789".into()),
         gateway_egress: Vec::new(),
+        production: false,
+        backup_marker: None,
     }
 }
 

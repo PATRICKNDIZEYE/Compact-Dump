@@ -22,6 +22,9 @@ COPY services ./services
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS gateway
+# Short build id shown in System health and in error reports (no .git in the build context).
+ARG FLLARE_BUILD=docker
+ENV FLLARE_BUILD=${FLLARE_BUILD}
 COPY --from=planner /build/recipe.json recipe.json
 RUN cargo chef cook --release --locked -p fllare-gateway --recipe-path recipe.json
 COPY Cargo.toml Cargo.lock ./
@@ -39,15 +42,22 @@ RUN apt-get update \
 COPY --from=gateway /build/target/release/fllare-gateway /usr/local/bin/fllare-gateway
 COPY --from=web /web/dist /app/web
 
-ENV FLLARE_WEB_DIST=/app/web \
+# FLLARE_ENV=production makes the gateway refuse to start without FLLARE_SECRET_KEY, FLLARE_GATEWAY_EGRESS,
+# FLLARE_ORG_ADMINS, STALWART_ADMIN_PASSWORD and FLLARE_COOKIE_SECURE=1 (see deploy/PRODUCTION.md).
+# Everything it writes lives in /app/data, so the rest of the filesystem can be read-only.
+ENV FLLARE_ENV=production \
+    FLLARE_WEB_DIST=/app/web \
     FLLARE_GATEWAY_BIND=0.0.0.0:4000 \
+    FLLARE_DB=/app/data/fllare.db \
     FLLARE_AUDIT_LOG=/app/data/audit.log \
     RUST_LOG=info
 WORKDIR /app
 USER fllare
 VOLUME ["/app/data"]
 EXPOSE 4000
+# Healthy means the gateway answers. Stalwart being down shows in /health ("stalwart":false) and in
+# Admin > System health, but does not restart or kill the gateway.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:4000/health || exit 1
+  CMD curl -fsS http://127.0.0.1:4000/health | grep -q '"status":"ok"' || exit 1
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/usr/local/bin/fllare-gateway"]

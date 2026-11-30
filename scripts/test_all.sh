@@ -23,6 +23,7 @@ step "gateway: cargo test"            cargo test -q -p fllare-gateway
 step "gateway: clippy"                cargo clippy -q --all-targets -- -D warnings
 step "web: unit tests"                bash -c 'cd apps/web && pnpm -s test'
 step "web: typecheck + build"         bash -c 'cd apps/web && pnpm -s build'
+step "backup + restore round trip"    bash scripts/test_restore.sh
 step "api: JMAP send/receive"         python3 scripts/e2e_send.py
 step "e2e: mail flow"                 node apps/web/qa/e2e.mjs
 step "e2e: rich text + viewer"        node apps/web/qa/e2e_rich.mjs
@@ -31,6 +32,9 @@ step "e2e: snooze, rules, shared inbox" node apps/web/qa/e2e_mailstate.mjs
 step "e2e: settings + auto-reply"     node apps/web/qa/e2e_settings.mjs
 step "e2e: workspace admin"           node apps/web/qa/e2e_admin.mjs
 step "e2e: two-step sign-in, password" node apps/web/qa/e2e_security.mjs
+step "e2e: error reports, system health" node apps/web/qa/e2e_ops.mjs
+step "e2e: first-run welcome + 2FA cancel" node apps/web/qa/e2e_onboarding.mjs
+step "e2e: deliverability + DMARC"    node apps/web/qa/e2e_deliverability.mjs
 step "e2e: calendar"                  node apps/web/qa/e2e_calendar.mjs
 step "e2e: contacts"                  node apps/web/qa/e2e_contacts.mjs
 step "e2e: files"                     node apps/web/qa/e2e_files.mjs

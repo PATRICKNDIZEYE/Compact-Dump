@@ -142,3 +142,12 @@ Same rules as the workspace admin API (cookie session, CSRF, org admin, own doma
 
 ## Done = usable v0
 Amara logs in on the web, sees the inbox, opens a message, writes to Kwame and sends it. Kwame logs in and receives it. Dark and light mode both work.
+
+## Launch readiness (Phase 8)
+- `POST /api/v1/client-errors {message, stack?, route?, version?, kind?}`: no session needed, CSRF header required, 30 reports per IP per minute (429), 204. Stored one row per fingerprint with a counter; emails and long ids are masked; kept 30 days (hourly job). Gateway 5xx answers go to the same table with `source: "server"`.
+- `GET /api/v1/admin/system`: gateway version/build/uptime, Stalwart reachability, outbound queue (`available:false` if Stalwart will not say), last backup (from the `FLLARE_BACKUP_MARKER` file) and error groups. `DELETE /api/v1/admin/system/errors/{fingerprint}` dismisses a group.
+- `GET /api/v1/admin/deliverability`, `POST .../check`: MX, SPF, DKIM, DMARC, MTA-STS, TLS-RPT and PTR checks with history; run every `FLLARE_DNS_CHECK_MINUTES` (default 360). The Overview lists checks that used to pass as `deliverability.regressions`.
+- `PUT/DELETE /api/v1/admin/dmarc`, `POST .../dmarc/fetch`: collect DMARC aggregate reports (XML, gzip, zip) in `dmarc@<domain>`; summary per sending address.
+- `POST /api/v1/account/2fa/cancel`: discard a setup that was not confirmed (204; 409 if already on).
+- New people created by an admin get preference `onboarding = {"state":"pending"}`; the web app shows the welcome flow once and stores `done` or `skipped`.
+- `FLLARE_ENV=production` makes startup fail when required settings are missing; `FLLARE_COOKIE_SECURE=1` also sends HSTS.

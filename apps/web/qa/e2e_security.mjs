@@ -2,6 +2,7 @@
 // proxy refuses the bare password → turn off; change password and back. Always leaves kwame without 2FA and on fllare-dev-1.
 import { chromium } from '@playwright/test';
 import { totp } from './totp.mjs';
+import { api, apiLogin } from './ops_lib.mjs';
 
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const USER = 'kwame@fllare.test';
@@ -37,6 +38,19 @@ try {
   await settings(k, 'Password and two-step');
   await k.waitForSelector('[data-two-step-card]');
   if (!(await k.locator('[data-enable-2fa]').count())) fail('kwame already has two-step sign-in on; clean up first');
+  // Start a setup and cancel it: the pending secret must be thrown away on the server, not just hidden.
+  await k.click('[data-enable-2fa]');
+  await k.waitForSelector('[data-setup] [data-qr]');
+  const abandoned = (await k.textContent('[data-setup] [data-secret]')).replace(/\s/g, '');
+  await k.click('[data-cancel-2fa]');
+  await k.waitForSelector('[data-setup]', { state: 'detached' });
+  await k.waitForSelector('[data-enable-2fa]');
+  const kc = await apiLogin(USER, PW);
+  const stale = await api(kc, 'POST', '/api/v1/account/2fa/enable', { code: totp(abandoned) });
+  if (stale.status !== 422 || stale.json?.error?.code !== 'no_pending_setup') fail('a cancelled setup can still be confirmed: ' + JSON.stringify(stale));
+  const still = await api(kc, 'GET', '/api/v1/account/security');
+  if (still.json?.twoFactor?.enabled) fail('cancelling turned two-step sign-in on');
+  console.log('0. Cancel setup discards the pending secret on the server (confirming it afterwards is refused)');
   await k.click('[data-enable-2fa]');
   await k.waitForSelector('[data-setup] [data-qr]');
   state.secret = (await k.textContent('[data-setup] [data-secret]')).replace(/\s/g, '');

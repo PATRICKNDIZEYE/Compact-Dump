@@ -43,6 +43,7 @@ interface Props {
 // The composer carries the rich-text editor (Tiptap), so it loads on first use.
 const HomeApp = lazy(() => import('@/apps/home/HomeApp').then((m) => ({ default: m.HomeApp })));
 const HelpSheet = lazy(() => import('@/frame/HelpSheet').then((m) => ({ default: m.HelpSheet })));
+const Welcome = lazy(() => import('@/frame/Welcome').then((m) => ({ default: m.Welcome })));
 const WhatsNew = lazy(() => import('@/frame/WhatsNew').then((m) => ({ default: m.WhatsNew })));
 const Compose = lazy(() => import('./Compose').then((m) => ({ default: m.Compose })));
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
@@ -391,6 +392,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         onOpenAdmin={() => setView('admin')} onWhatsNew={() => setNews(true)}
         onCreateRule={() => { setView('mail'); setRulesReq(Date.now()); }} />}
       {news && <WhatsNew open={news} onOpenChange={setNews} />}
+      <Welcome client={client} identity={identity} dark={dark} onToggleTheme={onToggleTheme} onIdentity={setIdentity} />
       </Suspense>
       {!online && (
         <div role="status" className="fixed inset-x-0 top-14 z-50 mx-auto w-fit max-w-[92vw] rounded-md border bg-card px-3 py-2 text-[13px]">

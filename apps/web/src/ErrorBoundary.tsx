@@ -1,12 +1,16 @@
 import { Component, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
+import { reportError } from "@/lib/errorReporting"
 
 /** Keeps a crash in one screen from blanking the whole app. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
   static getDerivedStateFromError(error: Error) { return { error } }
-  componentDidCatch(error: Error) { console.error("Fllare crashed:", error) }
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
+    console.error("Fllare crashed:", error)
+    reportError(error, "boundary", info.componentStack ? `Component stack:${info.componentStack}` : "")
+  }
   render() {
     if (!this.state.error) return this.props.children
     return (

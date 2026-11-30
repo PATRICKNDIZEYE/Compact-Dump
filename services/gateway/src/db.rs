@@ -71,6 +71,28 @@ const MIGRATIONS: &[&str] = &[
      CREATE TABLE org_settings (
         domain TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, updated_at INTEGER NOT NULL,
         updated_by TEXT NOT NULL, PRIMARY KEY (domain, key));",
+    // 4: launch readiness. Error reports (one row per fingerprint), DNS check
+    // history for deliverability monitoring, and DMARC aggregate reports.
+    "CREATE TABLE error_reports (
+        fingerprint TEXT PRIMARY KEY, source TEXT NOT NULL, message TEXT NOT NULL, stack TEXT NOT NULL DEFAULT '',
+        route TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '', agent TEXT NOT NULL DEFAULT '',
+        user_id TEXT NOT NULL DEFAULT '', first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL,
+        count INTEGER NOT NULL DEFAULT 1);
+     CREATE INDEX error_reports_last ON error_reports (last_seen);
+     CREATE TABLE dns_checks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, domain TEXT NOT NULL, check_id TEXT NOT NULL,
+        status TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+     CREATE INDEX dns_checks_lookup ON dns_checks (domain, check_id, ts);
+     CREATE TABLE dmarc_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, domain TEXT NOT NULL, org TEXT NOT NULL, report_id TEXT NOT NULL,
+        begin_ts INTEGER NOT NULL, end_ts INTEGER NOT NULL, policy TEXT NOT NULL DEFAULT '', received_at INTEGER NOT NULL,
+        UNIQUE (org, report_id));
+     CREATE INDEX dmarc_reports_domain ON dmarc_reports (domain, end_ts);
+     CREATE TABLE dmarc_rows (
+        report INTEGER NOT NULL REFERENCES dmarc_reports (id) ON DELETE CASCADE, source_ip TEXT NOT NULL,
+        count INTEGER NOT NULL, disposition TEXT NOT NULL, dkim TEXT NOT NULL, spf TEXT NOT NULL,
+        header_from TEXT NOT NULL DEFAULT '');
+     CREATE INDEX dmarc_rows_report ON dmarc_rows (report);",
 ];
 
 pub struct Db {
@@ -109,6 +131,66 @@ pub struct Note {
     pub author: String,
     pub body: String,
     pub created_at: i64,
+}
+
+/// One error occurrence (client or server).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorSample {
+    pub fingerprint: String,
+    pub source: String,
+    pub message: String,
+    pub stack: String,
+    pub route: String,
+    pub version: String,
+    pub agent: String,
+    pub user_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorGroup {
+    pub sample: ErrorSample,
+    pub first_seen: i64,
+    pub last_seen: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DnsCheckRow {
+    pub ts: i64,
+    pub status: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DmarcRow {
+    pub source_ip: String,
+    pub count: i64,
+    pub disposition: String,
+    pub dkim: String,
+    pub spf: String,
+    pub header_from: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DmarcReport {
+    pub domain: String,
+    pub org: String,
+    pub report_id: String,
+    pub begin: i64,
+    pub end: i64,
+    pub policy: String,
+    pub rows: Vec<DmarcRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DmarcSource {
+    pub source_ip: String,
+    pub total: i64,
+    pub dkim_pass: i64,
+    pub spf_pass: i64,
+    pub aligned: i64,
+    pub actioned: i64,
+    pub last: i64,
 }
 
 fn internal(e: rusqlite::Error) -> ApiError {
@@ -642,6 +724,13 @@ impl Db {
         tx.commit().map_err(internal)
     }
 
+    /// Drop a secret that was never confirmed. `Ok(false)` if there was none to drop;
+    /// a confirmed (enabled) setup is never touched.
+    pub fn mfa_cancel_pending(&self, email: &str) -> R<bool> {
+        let n = self.c().execute("DELETE FROM mfa WHERE email = ?1 AND enabled = 0", params![email]).map_err(internal)?;
+        Ok(n > 0)
+    }
+
     pub fn set_recovery_codes(&self, email: &str, hashes: &[String]) -> R<()> {
         let mut c = self.c();
         let tx = c.transaction().map_err(internal)?;
@@ -719,6 +808,13 @@ impl Db {
             .map_err(internal)
     }
 
+    pub fn delete_org_setting(&self, domain: &str, key: &str) -> R<()> {
+        self.c()
+            .execute("DELETE FROM org_settings WHERE domain = ?1 AND key = ?2", params![domain, key])
+            .map(|_| ())
+            .map_err(internal)
+    }
+
     pub fn set_org_setting(&self, domain: &str, key: &str, value: &str, by: &str, now: i64) -> R<()> {
         self.c()
             .execute(
@@ -729,6 +825,186 @@ impl Db {
             )
             .map(|_| ())
             .map_err(internal)
+    }
+
+    /* ---------------- error reports ---------------- */
+
+    /// Count one occurrence of an error. Same fingerprint, same row; the
+    /// newest message, stack and route replace the sample. New fingerprints
+    /// beyond `max_groups` are dropped (a flood cannot fill the disk).
+    pub fn record_error(&self, e: &ErrorSample, now: i64, max_groups: i64) -> R<bool> {
+        let c = self.c();
+        let known: bool = c
+            .query_row("SELECT 1 FROM error_reports WHERE fingerprint = ?1", params![e.fingerprint], |_| Ok(()))
+            .optional()
+            .map_err(internal)?
+            .is_some();
+        if !known {
+            let n: i64 = c.query_row("SELECT COUNT(*) FROM error_reports", [], |r| r.get(0)).map_err(internal)?;
+            if n >= max_groups {
+                return Ok(false);
+            }
+        }
+        c.execute(
+            "INSERT INTO error_reports (fingerprint, source, message, stack, route, version, agent, user_id, first_seen, last_seen)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+             ON CONFLICT (fingerprint) DO UPDATE SET count = count + 1, last_seen = excluded.last_seen,
+               message = excluded.message, stack = excluded.stack, route = excluded.route,
+               version = excluded.version, agent = excluded.agent, user_id = excluded.user_id",
+            params![e.fingerprint, e.source, e.message, e.stack, e.route, e.version, e.agent, e.user_id, now],
+        )
+        .map_err(internal)?;
+        Ok(true)
+    }
+
+    pub fn error_groups(&self, limit: i64) -> R<Vec<ErrorGroup>> {
+        let c = self.c();
+        let mut st = c
+            .prepare_cached(
+                "SELECT fingerprint, source, message, stack, route, version, agent, user_id, first_seen, last_seen, count
+                 FROM error_reports ORDER BY last_seen DESC, fingerprint LIMIT ?1",
+            )
+            .map_err(internal)?;
+        let rows = st
+            .query_map(params![limit], |r| {
+                Ok(ErrorGroup {
+                    sample: ErrorSample {
+                        fingerprint: r.get(0)?,
+                        source: r.get(1)?,
+                        message: r.get(2)?,
+                        stack: r.get(3)?,
+                        route: r.get(4)?,
+                        version: r.get(5)?,
+                        agent: r.get(6)?,
+                        user_id: r.get(7)?,
+                    },
+                    first_seen: r.get(8)?,
+                    last_seen: r.get(9)?,
+                    count: r.get(10)?,
+                })
+            })
+            .map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    pub fn dismiss_error(&self, fingerprint: &str) -> R<bool> {
+        let n = self.c().execute("DELETE FROM error_reports WHERE fingerprint = ?1", params![fingerprint]).map_err(internal)?;
+        Ok(n > 0)
+    }
+
+    /// Retention: drop what is older than the limits. Returns rows removed.
+    pub fn purge_old(&self, now: i64, errors_days: i64, dns_days: i64, dmarc_days: i64) -> R<usize> {
+        let c = self.c();
+        let day = 86_400;
+        let mut n = c.execute("DELETE FROM error_reports WHERE last_seen < ?1", params![now - errors_days * day]).map_err(internal)?;
+        n += c.execute("DELETE FROM dns_checks WHERE ts < ?1", params![now - dns_days * day]).map_err(internal)?;
+        n += c.execute("DELETE FROM dmarc_reports WHERE end_ts < ?1", params![now - dmarc_days * day]).map_err(internal)?;
+        Ok(n)
+    }
+
+    /* ---------------- deliverability history ---------------- */
+
+    pub fn add_dns_checks(&self, ts: i64, domain: &str, rows: &[(String, String, String)]) -> R<()> {
+        let mut c = self.c();
+        let tx = c.transaction().map_err(internal)?;
+        for (check, status, detail) in rows {
+            tx.execute(
+                "INSERT INTO dns_checks (ts, domain, check_id, status, detail) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![ts, domain, check, status, detail],
+            )
+            .map_err(internal)?;
+        }
+        tx.commit().map_err(internal)
+    }
+
+    /// Newest-first history of one check.
+    pub fn dns_history(&self, domain: &str, check: &str, limit: i64) -> R<Vec<DnsCheckRow>> {
+        let c = self.c();
+        let mut st = c
+            .prepare_cached("SELECT ts, status, detail FROM dns_checks WHERE domain = ?1 AND check_id = ?2 ORDER BY ts DESC, id DESC LIMIT ?3")
+            .map_err(internal)?;
+        let rows = st
+            .query_map(params![domain, check, limit], |r| Ok(DnsCheckRow { ts: r.get(0)?, status: r.get(1)?, detail: r.get(2)? }))
+            .map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    pub fn last_dns_check(&self, domain: &str) -> R<Option<i64>> {
+        self.c()
+            .query_row("SELECT MAX(ts) FROM dns_checks WHERE domain = ?1", params![domain], |r| r.get(0))
+            .map_err(internal)
+    }
+
+    /* ---------------- DMARC aggregate reports ---------------- */
+
+    /// Store a parsed report. `Ok(false)` if the same (org, report id) is already stored.
+    pub fn add_dmarc_report(&self, r: &DmarcReport, now: i64) -> R<bool> {
+        let mut c = self.c();
+        let tx = c.transaction().map_err(internal)?;
+        let n = tx
+            .execute(
+                "INSERT OR IGNORE INTO dmarc_reports (domain, org, report_id, begin_ts, end_ts, policy, received_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![r.domain, r.org, r.report_id, r.begin, r.end, r.policy, now],
+            )
+            .map_err(internal)?;
+        if n == 0 {
+            return Ok(false);
+        }
+        let id = tx.last_insert_rowid();
+        for row in &r.rows {
+            tx.execute(
+                "INSERT INTO dmarc_rows (report, source_ip, count, disposition, dkim, spf, header_from) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![id, row.source_ip, row.count, row.disposition, row.dkim, row.spf, row.header_from],
+            )
+            .map_err(internal)?;
+        }
+        tx.commit().map_err(internal)?;
+        Ok(true)
+    }
+
+    /// Per sending address since `since`: messages, passes and the newest report time.
+    pub fn dmarc_sources(&self, domain: &str, since: i64) -> R<Vec<DmarcSource>> {
+        let c = self.c();
+        let mut st = c
+            .prepare_cached(
+                "SELECT w.source_ip, SUM(w.count),
+                        SUM(CASE WHEN w.dkim = 'pass' THEN w.count ELSE 0 END),
+                        SUM(CASE WHEN w.spf = 'pass' THEN w.count ELSE 0 END),
+                        SUM(CASE WHEN w.dkim = 'pass' OR w.spf = 'pass' THEN w.count ELSE 0 END),
+                        SUM(CASE WHEN w.disposition IN ('quarantine', 'reject') THEN w.count ELSE 0 END),
+                        MAX(r.end_ts)
+                 FROM dmarc_rows w JOIN dmarc_reports r ON r.id = w.report
+                 WHERE r.domain = ?1 AND r.end_ts >= ?2
+                 GROUP BY w.source_ip ORDER BY SUM(w.count) DESC, w.source_ip LIMIT 100",
+            )
+            .map_err(internal)?;
+        let rows = st
+            .query_map(params![domain, since], |r| {
+                Ok(DmarcSource {
+                    source_ip: r.get(0)?,
+                    total: r.get(1)?,
+                    dkim_pass: r.get(2)?,
+                    spf_pass: r.get(3)?,
+                    aligned: r.get(4)?,
+                    actioned: r.get(5)?,
+                    last: r.get(6)?,
+                })
+            })
+            .map_err(internal)?;
+        rows.collect::<Result<_, _>>().map_err(internal)
+    }
+
+    pub fn dmarc_report_stats(&self, domain: &str) -> R<(i64, Option<i64>)> {
+        self.c()
+            .query_row("SELECT COUNT(*), MAX(received_at) FROM dmarc_reports WHERE domain = ?1", params![domain], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .map_err(internal)
+    }
+
+    pub fn clear_dmarc(&self, domain: &str) -> R<()> {
+        self.c().execute("DELETE FROM dmarc_reports WHERE domain = ?1", params![domain]).map(|_| ()).map_err(internal)
     }
 }
 

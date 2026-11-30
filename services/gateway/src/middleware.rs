@@ -45,6 +45,17 @@ pub async fn security_headers(req: Request, next: Next) -> Response<Body> {
     resp
 }
 
+/// `Strict-Transport-Security`, only when the operator says the gateway sits
+/// behind TLS (`FLLARE_COOKIE_SECURE=1`). Over plain HTTP browsers ignore it,
+/// and in local development the header would only confuse.
+pub async fn hsts(axum::extract::State(behind_tls): axum::extract::State<bool>, req: Request, next: Next) -> Response<Body> {
+    let mut resp = next.run(req).await;
+    if behind_tls {
+        resp.headers_mut().insert(header::STRICT_TRANSPORT_SECURITY, HeaderValue::from_static("max-age=31536000"));
+    }
+    resp
+}
+
 /// Time spent waiting for Stalwart's response headers, set by the proxy.
 #[derive(Clone, Copy, Debug)]
 pub struct UpstreamTime(pub Duration);

@@ -151,7 +151,7 @@ fn norm(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect::<String>().trim_end_matches(';').to_string()
 }
 
-fn resolver() -> Option<TokioResolver> {
+pub(crate) fn resolver() -> Option<TokioResolver> {
     let builder = TokioResolver::builder_tokio().unwrap_or_else(|_| {
         TokioResolver::builder_with_config(ResolverConfig::udp_and_tcp(&CLOUDFLARE), TokioRuntimeProvider::default())
     });

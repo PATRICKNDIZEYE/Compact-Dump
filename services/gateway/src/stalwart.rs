@@ -146,6 +146,30 @@ impl Stalwart<'_> {
             .ok_or_else(|| ApiError::upstream("session lacks a mail account"))
     }
 
+    /// A blob of `user`'s mailbox (an attachment), via the master login. At most `max` bytes.
+    pub async fn user_blob(&self, user: &str, account: &str, blob: &str, max: usize) -> Result<Vec<u8>, ApiError> {
+        let url = format!("{}/jmap/download/{account}/{blob}/report?accept=application/octet-stream", self.config.stalwart_url);
+        let resp = self
+            .http
+            .get(&url)
+            .header("authorization", self.master_auth(user))
+            .timeout(std::time::Duration::from_secs(30))
+            .send()
+            .await
+            .map_err(|e| ApiError::upstream(format!("cannot reach Stalwart: {}", e.without_url())))?;
+        if !resp.status().is_success() {
+            return Err(ApiError::upstream(format!("Stalwart returned HTTP {} for a blob", resp.status())));
+        }
+        if resp.content_length().is_some_and(|n| n as usize > max) {
+            return Err(ApiError::bad_request("attachment is too large"));
+        }
+        let bytes = resp.bytes().await.map_err(|e| ApiError::upstream(format!("cannot read a blob: {}", e.without_url())))?;
+        if bytes.len() > max {
+            return Err(ApiError::bad_request("attachment is too large"));
+        }
+        Ok(bytes.to_vec())
+    }
+
     /// Every principal (users and groups) with type and group membership.
     pub async fn principals(&self) -> Result<Vec<Principal>, ApiError> {
         let r = self
@@ -533,6 +557,18 @@ impl Stalwart<'_> {
         }
         self.user_call(user, &USING, json!([["x:AppPassword/set", {"update": update}, "u"]])).await?;
         Ok(())
+    }
+
+    /// How many messages wait in Stalwart's outbound queue (delivery in progress or retrying).
+    pub async fn queue_depth(&self) -> Result<u64, ApiError> {
+        let r = self
+            .call(json!([["x:QueuedMessage/query", {"limit": 1, "calculateTotal": true}, "q"]]))
+            .await?;
+        r.first()
+            .and_then(|m| m.pointer("/1/total"))
+            .and_then(Value::as_u64)
+            .or_else(|| r.first().and_then(|m| m.pointer("/1/ids")).and_then(Value::as_array).map(|a| a.len() as u64))
+            .ok_or_else(|| ApiError::upstream("Stalwart did not report its queue"))
     }
 
     /// The DNS zone Stalwart recommends for `domain` (the server-set

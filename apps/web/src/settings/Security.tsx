@@ -78,6 +78,12 @@ function TwoStepCard({ st, reload, ctx }: { st: SecurityState; reload: () => voi
   const [dialog, setDialog] = useState<null | "disable" | "regen">(null)
   const t = st.twoFactor
   const start = async () => { setError(null); setBusy(true); try { setSetup(await account.setup()) } catch (e) { setError(errText(e)) } setBusy(false) }
+  const cancel = async () => {
+    setBusy(true); setError(null)
+    try { await account.cancelSetup(); setSetup(null); setCode(""); ctx.notify("Setup cancelled. Nothing was turned on.") }
+    catch (e) { setError(errText(e)) }
+    setBusy(false)
+  }
   const confirm = async () => {
     setBusy(true); setError(null)
     try { const r = await account.enable(code); setCodes(r.recoveryCodes); setSetup(null); setCode(""); ctx.notify("Two-step sign-in is on"); reload() }
@@ -103,7 +109,7 @@ function TwoStepCard({ st, reload, ctx }: { st: SecurityState; reload: () => voi
               <div className="text-[13px]"><span className="text-muted-foreground">Key</span><div className="flex items-center gap-1"><code className="font-mono text-xs break-all" data-secret>{groupSecret(setup.secret)}</code><CopyButton text={setup.secret} label="Copy key" /></div></div>
               <Field><FieldLabel htmlFor="tfa-code">Code from the app</FieldLabel><CodeInput id="tfa-code" value={code} onChange={setCode} autoFocus /></Field>
               {error && <FieldError role="alert">{error}</FieldError>}
-              <div className="flex gap-2"><Button size="sm" disabled={busy || code.length !== 6} onClick={() => void confirm()}>{busy ? "Checking…" : "Turn on"}</Button><Button size="sm" variant="ghost" onClick={() => { setSetup(null); setError(null) }}>Cancel</Button></div>
+              <div className="flex gap-2"><Button size="sm" disabled={busy || code.length !== 6} onClick={() => void confirm()}>{busy ? "Checking…" : "Turn on"}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void cancel()} data-cancel-2fa>Cancel setup</Button></div>
             </div>
           </div>
         </div>

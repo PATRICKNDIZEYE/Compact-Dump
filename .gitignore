@@ -8,3 +8,5 @@ dev/.env
 dev/demo_accounts.json
 dev/fllare.db
 dev/fllare.db-*
+backups/
+.restore-test.*/

@@ -501,6 +501,19 @@ pub async fn twofa_disable(State(state): State<AppState>, method: Method, header
     result.map(|()| StatusCode::NO_CONTENT)
 }
 
+/// `POST /api/v1/account/2fa/cancel`: throw away a setup that was started but not confirmed.
+/// Idempotent (204 either way); 409 if two-step sign-in is already on (turn it off instead).
+pub async fn twofa_cancel(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<StatusCode, ApiError> {
+    let me = me(&state, &method, &headers)?;
+    if two_factor_on(&state, &me.email)? {
+        return Err(ApiError::new(StatusCode::CONFLICT, "already_enabled", "two-step sign-in is already on; turn it off instead"));
+    }
+    if state.db.mfa_cancel_pending(&me.email)? {
+        record(&state, &me.email, "account.2fa_setup_cancel", &me.email, "ok", &me.ip);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `POST /api/v1/account/2fa/recovery-codes {code}`: replace the recovery codes.
 pub async fn twofa_recovery(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Response, ApiError> {
     let me = me(&state, &method, &headers)?;

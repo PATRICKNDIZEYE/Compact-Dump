@@ -225,6 +225,7 @@ pub async fn create_user(
     let result = create_inner(&state, &admin, &local_part, name.as_deref().map(str::trim)).await;
     if result.is_ok() {
         state.directory.invalidate(&admin.domain);
+        mark_new_user(&state, &target);
     }
     audit(&state, &admin, "user.create", &target, result.as_ref().map(|_| ()));
     let (account, password) = result?;
@@ -233,6 +234,18 @@ pub async fn create_user(
         json!({"user": user_json(&state, &account, &PeopleCtx::default()), "tempPassword": password.as_str()}),
     ))
 }
+
+/// A person an admin just added gets the welcome flow once, at their first sign-in. The web app
+/// reads the `onboarding` preference and writes `{"state":"done"}` or `{"state":"skipped"}` when
+/// they finish; people who existed before it was introduced have no such preference.
+pub(crate) fn mark_new_user(state: &AppState, email: &str) {
+    let now = crate::db::now();
+    if let Err(e) = state.db.put_pref(email, ONBOARDING_PREF, r#"{"state":"pending"}"#, crate::prefs::MAX_KEYS, now) {
+        tracing::warn!(error = %e.message, "could not queue the welcome flow for a new person");
+    }
+}
+
+pub const ONBOARDING_PREF: &str = "onboarding";
 
 pub(crate) async fn create_inner(
     state: &AppState,

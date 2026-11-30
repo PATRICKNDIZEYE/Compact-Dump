@@ -6,11 +6,14 @@ pub mod config;
 pub mod console;
 pub mod crypto;
 pub mod db;
+pub mod deliverability;
 pub mod directory;
+pub mod dmarc;
 pub mod dns;
 pub mod error;
 pub mod mailjobs;
 pub mod middleware;
+pub mod ops;
 pub mod prefs;
 pub mod proxy;
 pub mod ratelimit;
@@ -53,6 +56,12 @@ pub struct AppState {
     pub keys: Option<Arc<crypto::Keys>>,
     /// Short-lived caches for the admin console's expensive reads.
     pub console_cache: Arc<console::Cache>,
+    /// Where DNS answers come from (tests script it).
+    pub dns: Arc<dyn deliverability::DnsSource>,
+    /// Budget for `POST /api/v1/client-errors`.
+    pub report_limiter: Arc<ops::ReportLimiter>,
+    /// Unix seconds when this process started.
+    pub started_at: i64,
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -99,6 +108,9 @@ impl AppState {
             challenges: Arc::new(ChallengeStore::new(Arc::new(SystemClock))),
             keys,
             console_cache: Arc::new(console::Cache::default()),
+            dns: deliverability::system_dns(),
+            report_limiter: Arc::new(ops::ReportLimiter::default()),
+            started_at: db::now(),
         })
     }
 }
@@ -157,6 +169,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/account/password", post(security::change_password))
         .route("/api/v1/account/2fa/setup", post(security::twofa_setup))
         .route("/api/v1/account/2fa/enable", post(security::twofa_enable))
+        .route("/api/v1/account/2fa/cancel", post(security::twofa_cancel))
         .route("/api/v1/account/2fa/disable", post(security::twofa_disable))
         .route("/api/v1/account/2fa/recovery-codes", post(security::twofa_recovery))
         .route("/api/v1/account/sessions", get(security::sessions))
@@ -181,6 +194,13 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/audit", get(console::audit_log))
         .route("/api/v1/admin/reports", get(console::reports))
         .route("/api/v1/admin/storage", get(console::storage_get).put(console::storage_put))
+        .route("/api/v1/admin/system", get(ops::system))
+        .route("/api/v1/admin/system/errors/{fingerprint}", delete(ops::dismiss))
+        .route("/api/v1/admin/deliverability", get(deliverability::get))
+        .route("/api/v1/admin/deliverability/check", post(deliverability::check_now))
+        .route("/api/v1/admin/dmarc", put(dmarc::enable).delete(dmarc::disable))
+        .route("/api/v1/admin/dmarc/fetch", post(dmarc::fetch))
+        .route("/api/v1/client-errors", post(ops::client_error))
         .route("/api/v1/admin/me", get(admin::me))
         .route("/api/v1/admin/users", get(admin::list_users).post(admin::create_user))
         .route("/api/v1/admin/users/{id}", get(console::user_detail).patch(console::patch_user).delete(admin::delete_user))
@@ -215,6 +235,8 @@ pub fn build_router(state: AppState) -> Router {
         .merge(api)
         .fallback_service(static_files)
         .layer(from_fn(security::peer_layer))
+        .layer(axum::middleware::from_fn_with_state(state.clone(), ops::capture_5xx))
+        .layer(axum::middleware::from_fn_with_state(state.config.cookie_secure, middleware::hsts))
         .layer(from_fn(middleware::security_headers))
         .layer(from_fn(middleware::access_log))
         .layer(CorsLayer::permissive())

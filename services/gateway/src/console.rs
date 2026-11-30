@@ -226,6 +226,8 @@ pub async fn overview(
         "twoFactorPolicy": policy.as_str(),
         "requiredWithoutTwoFactor": required_without,
         "nearQuota": near,
+        "deliverability": {"regressions": crate::deliverability::regressions(&state, &admin.domain)?},
+        "dmarcCollecting": crate::dmarc::mailbox_for(&state, &admin.domain)?.is_some(),
     })))
 }
 
@@ -472,6 +474,9 @@ pub async fn import(State(state): State<AppState>, method: Method, headers: Head
         let email = format!("{local}@{}", admin.domain);
         let r = admin::create_inner(&state, &admin, &local, row.name.as_deref().map(str::trim)).await;
         audit(&state, &admin, "user.create", &email, r.as_ref().map(|_| ()));
+        if r.is_ok() {
+            admin::mark_new_user(&state, &email);
+        }
         out.push(match r {
             Ok((a, pw)) => json!({"email": a.email, "id": a.id, "status": "created", "tempPassword": pw.as_str()}),
             Err(e) => json!({"email": email, "status": e.code, "message": e.message}),

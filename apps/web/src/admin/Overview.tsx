@@ -1,14 +1,54 @@
 // Admin › Overview (spec §3.1): org strip, stat tiles, people summary + mail traffic, needs attention. Real data only.
-import { ArrowRight, Globe, KeyRound, RotateCw, ShieldAlert, HardDrive, UserPlus, UsersRound, CircleCheck } from "lucide-react"
+import { ArrowRight, Check, Globe, Inbox, KeyRound, RotateCw, ShieldAlert, HardDrive, UserPlus, UsersRound, CircleCheck, TrendingDown, type LucideIcon } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { admin, type Overview } from "@/adminApi"
+import { prefsApi } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import type { AdminNav } from "@/Admin"
-import { BarChart, ErrorBox, PageHeader, Panel, Stat, Status, errText, size } from "./ui"
+import { BarChart, ErrorBox, PageHeader, Panel, Stat, Status, errText, size, stamp } from "./ui"
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { weekday: "short", timeZone: "UTC" })
+
+export const FIRST_RUN_PREF = "admin.firstrun.hidden"
+
+/** The set-up steps for a fresh workspace, each marked done from what the workspace really has. */
+export function firstRunSteps(d: Overview, go: AdminNav["go"]): { id: string; icon: LucideIcon; title: string; help: string; done: boolean; action: string; go: () => void }[] {
+  return [
+    { id: "dns", icon: Globe, title: "Verify your domain’s DNS", help: "Publish the MX, SPF, DKIM and DMARC records so mail is delivered and trusted.", done: d.dns.total > 0 && d.dns.ok === d.dns.total, action: "Open DNS setup", go: () => go("domains") },
+    { id: "people", icon: UserPlus, title: "Add your people", help: "Everyone gets a mailbox, calendar, contacts and files.", done: d.users.total > 1, action: "Add people", go: () => go("people") },
+    { id: "2fa", icon: ShieldAlert, title: "Set a two-step sign-in policy", help: "Ask admins, or everyone, for a second step when signing in.", done: d.twoFactorPolicy !== "off", action: "Choose a policy", go: () => go("security") },
+    { id: "shared", icon: Inbox, title: "Create a shared inbox", help: "One address like support@ that a team reads and answers together.", done: d.sharedInboxes > 0, action: "Create one", go: () => go("shared") },
+  ]
+}
+
+function FirstRun({ data, nav }: { data: Overview; nav: AdminNav }) {
+  const [hidden, setHidden] = useState<boolean | null>(null)
+  useEffect(() => { prefsApi.all().then((p) => setHidden(p[FIRST_RUN_PREF] === true)).catch(() => setHidden(false)) }, [])
+  const steps = firstRunSteps(data, nav.go)
+  const done = steps.filter((s) => s.done).length
+  if (hidden !== false || done === steps.length) return null
+  return (
+    <section className="rounded-lg border bg-card" aria-label="Set up your workspace" data-first-run>
+      <header className="flex min-h-12 items-center gap-3 border-b px-4 py-2">
+        <h2 className="flex-1 text-[13px] font-semibold">Set up your workspace</h2>
+        <span className="text-xs text-muted-foreground tabular-nums" data-first-run-progress>{done} of {steps.length} done</span>
+        <Button variant="ghost" size="sm" onClick={() => { setHidden(true); void prefsApi.put(FIRST_RUN_PREF, true) }}>Hide</Button>
+      </header>
+      <ol>
+        {steps.map((s) => (
+          <li key={s.id} className="flex min-h-14 items-center gap-3 border-b px-4 py-2.5 text-[13px] last:border-b-0" data-step={s.id} data-done={s.done}>
+            <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", s.done && "border-foreground bg-foreground text-background")} aria-hidden="true">{s.done ? <Check className="size-3" /> : <s.icon className="size-3 text-ink-2" />}</span>
+            <span className="min-w-0 flex-1"><span className={cn("block font-medium", s.done && "text-muted-foreground line-through")}>{s.title}<span className="sr-only">{s.done ? " (done)" : " (to do)"}</span></span><span className="block text-xs text-muted-foreground">{s.help}</span></span>
+            {!s.done && <Button variant="outline" size="sm" onClick={s.go}>{s.action}</Button>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
 
 export function OverviewPage({ nav }: { nav: AdminNav }) {
   const [data, setData] = useState<Overview | null>(null)
@@ -25,6 +65,9 @@ export function OverviewPage({ nav }: { nav: AdminNav }) {
   if (data) {
     for (const r of data.dns.records.filter((r) => r.status !== "ok")) {
       attention.push({ icon: Globe, text: `${r.purpose.split(/[.:(]/)[0]} (${r.type}) is ${r.status === "missing" ? "not published" : "not verified yet"} for ${data.domain}.`, action: "Open DNS setup", go: () => nav.go("domains") })
+    }
+    for (const r of data.deliverability?.regressions ?? []) {
+      attention.push({ icon: TrendingDown, text: `${r.label} stopped passing on ${stamp(r.since)}: ${r.detail}.`, action: "See the checks", go: () => nav.go("domains") })
     }
     if (data.requiredWithoutTwoFactor.length) {
       attention.push({ icon: ShieldAlert, text: `${data.requiredWithoutTwoFactor.length} ${data.requiredWithoutTwoFactor.length === 1 ? "person has" : "people have"} not set up two-step sign-in, which your policy requires. They’ll be asked at their next sign-in.`, action: "See who", go: () => nav.go("security") })
@@ -45,6 +88,7 @@ export function OverviewPage({ nav }: { nav: AdminNav }) {
         </>} />
       <div className="flex flex-col gap-5 px-6 pt-5">
         {error && <ErrorBox message={error} onRetry={() => load()} />}
+        {data && <FirstRun data={data} nav={nav} />}
         <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-card px-4 py-3" aria-label="Organisation">
           <span className="flex size-12 items-center justify-center rounded-lg border bg-panel text-lg font-semibold" aria-hidden="true">{workspace[0]}</span>
           <div className="min-w-0 flex-1">

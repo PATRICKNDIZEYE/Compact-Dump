@@ -48,6 +48,8 @@ mail.example.com {
 Then run `sudo systemctl reload caddy`. Do not proxy Stalwart's 8080. Only the gateway faces the web.
 
 ## Backups
+See `BACKUPS.md` for the scripted, encrypted, verified backup and restore. For production settings and what the gateway refuses to start without, see `PRODUCTION.md`. The older manual method:
+
 All state lives in named volumes. `stalwart-data` holds mail, accounts and DKIM keys. `stalwart-etc` holds config, `stalwart-log` holds logs and `gateway-data` holds the audit log. Stop Stalwart for a consistent RocksDB snapshot:
 
 ```

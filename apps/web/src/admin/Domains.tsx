@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { admin, type DnsRecord } from "@/adminApi"
 import type { AdminNav } from "@/Admin"
+import { DeliverabilitySection } from "./Deliverability"
 import { CopyButton, ErrorBox, Mono, PageHeader, Panel, SkeletonRows, Status, errText } from "./ui"
 
 /** MX → receive, SPF, DKIM (algo), DMARC. */
@@ -99,6 +100,7 @@ export function DomainsPage({ nav }: { nav: AdminNav }) {
             <span className="text-xs text-muted-foreground">Opens an email with every record, ready to forward.</span>
           </div>
         </Panel>
+        <DeliverabilitySection nav={nav} />
         <p className="text-xs text-muted-foreground">Adding a second domain to a workspace isn’t available yet: every person’s address is on {nav.domain}.</p>
       </div>
       {wizard !== null && records && <Wizard step={wizard} records={records} domain={nav.domain} checking={checking} onVerify={check} onStep={setWizard} onClose={() => setWizard(null)} />}

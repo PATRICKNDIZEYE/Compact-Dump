@@ -46,6 +46,8 @@ fn cfg(upstream: &str) -> Config {
         db_path: ":memory:".into(),
         secret_key: Some("test-secret-key-0123456789".into()),
         gateway_egress: Vec::new(),
+        production: false,
+        backup_marker: None,
     }
 }
 
@@ -53,6 +55,20 @@ async fn gateway_with_clock(upstream: &str) -> (String, Arc<ManualClock>) {
     let clock = Arc::new(ManualClock::new());
     let state = AppState::with_limiter(cfg(upstream), AuthLimiter::new(clock.clone())).unwrap();
     (serve(build_router(state)).await, clock)
+}
+
+#[tokio::test]
+async fn hsts_only_when_the_operator_says_tls_terminates_in_front() {
+    let plain = serve(build_router(AppState::new(cfg("http://127.0.0.1:1")).unwrap())).await;
+    let r = reqwest::get(format!("{plain}/health")).await.unwrap();
+    assert!(r.headers().get("strict-transport-security").is_none(), "no HSTS on a plain-HTTP deployment");
+    let mut c = cfg("http://127.0.0.1:1");
+    c.cookie_secure = true;
+    let tls = serve(build_router(AppState::new(c).unwrap())).await;
+    let r = reqwest::get(format!("{tls}/health")).await.unwrap();
+    assert_eq!(r.headers()["strict-transport-security"], "max-age=31536000");
+    let r = reqwest::get(format!("{tls}/api/nope")).await.unwrap();
+    assert_eq!(r.headers()["strict-transport-security"], "max-age=31536000");
 }
 
 /// Upstream that echoes the received body length on any /jmap path.

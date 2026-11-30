@@ -28,6 +28,33 @@ export interface Overview {
   dns: { records: DnsRecord[]; ok: number; total: number; checkedAt?: string; error?: string };
   twoFactorPolicy: TwoFactorPolicy; requiredWithoutTwoFactor: string[];
   nearQuota: { id: string; email: string; usedBytes: number; quotaBytes: number }[];
+  deliverability: { regressions: Regression[] }; dmarcCollecting: boolean;
+}
+export interface Regression { id: string; label: string; status: CheckStatus; detail: string; since: string }
+export type CheckStatus = 'ok' | 'warn' | 'fail' | 'unknown';
+export interface DeliverabilityCheck {
+  id: string; label: string; required: boolean; status: CheckStatus; detail: string; since?: string; checkedAt?: string;
+  regressed?: boolean; regressedSince?: string | null; history: { at: string; status: CheckStatus }[];
+}
+export interface DmarcSource { ip: string; messages: number; dkimPass: number; spfPass: number; aligned: number; failed: number; actioned: number; lastReport: string }
+export interface DmarcSummary {
+  enabled: boolean; suggestedAddress?: string; address?: string; rua?: string; reports?: number; lastReportReceived?: string | null;
+  lastChecked?: string | null; error?: string | null; days?: number; sources?: DmarcSource[];
+}
+export interface Deliverability {
+  domain: string; checkedAt: string | null; nextCheckAt: string | null; intervalMinutes: number; checks: DeliverabilityCheck[];
+  changes: { at: string; id: string; label: string; from: CheckStatus; to: CheckStatus; detail: string }[]; dmarc: DmarcSummary;
+}
+export interface ErrorGroup {
+  fingerprint: string; source: 'client' | 'server'; message: string; stack: string; route: string; version: string; agent: string;
+  user: string; count: number; firstSeen: string; lastSeen: string;
+}
+export interface SystemHealth {
+  gateway: { version: string; build: string; startedAt: string; uptimeSeconds: number; production: boolean };
+  stalwart: { reachable: boolean; latencyMs: number };
+  queue: { available: boolean; messages?: number; reason?: string };
+  backup: { configured: boolean; found?: boolean; readable?: boolean; ok?: boolean; at?: string | null; ageHours?: number | null; file?: string; bytes?: number; encrypted?: boolean; verified?: boolean; lastError?: { at: string; error: string } | null };
+  errors: { groups: ErrorGroup[]; last24h: number; retentionDays: number };
 }
 export type TwoFactorPolicy = 'off' | 'admins' | 'everyone';
 export interface SecurityPolicy {
@@ -112,6 +139,13 @@ export const admin = {
   revokeSession: (sid: string) => req<void>('DELETE', `/sessions/${id(sid)}`),
   audit: (o: { actor?: string; action?: string; target?: string; from?: number; to?: number; before?: number; limit?: number }) =>
     req<{ events: AuditEvent[]; actions: string[]; nextBefore: number | null }>('GET', `/audit${qs(o)}`),
+  system: () => req<SystemHealth>('GET', '/system'),
+  dismissError: (fingerprint: string) => req<void>('DELETE', `/system/errors/${id(fingerprint)}`),
+  deliverability: () => req<Deliverability>('GET', '/deliverability'),
+  checkDeliverability: () => req<Deliverability>('POST', '/deliverability/check', {}),
+  enableDmarc: () => req<DmarcSummary>('PUT', '/dmarc', {}),
+  disableDmarc: () => req<void>('DELETE', '/dmarc'),
+  fetchDmarc: () => req<{ messages: number; stored: number; duplicates: number; skipped: number; dmarc: DmarcSummary }>('POST', '/dmarc/fetch', {}),
   reports: (days: number, refresh = false) => req<Reports>('GET', `/reports${qs({ days, refresh: refresh ? 1 : undefined })}`),
 };
 

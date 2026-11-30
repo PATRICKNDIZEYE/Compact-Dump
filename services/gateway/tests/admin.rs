@@ -230,6 +230,8 @@ async fn setup() -> T {
         db_path: ":memory:".into(),
         secret_key: Some("test-secret-key-0123456789".into()),
         gateway_egress: Vec::new(),
+        production: false,
+        backup_marker: None,
     };
     let mut state = AppState::new(config).unwrap();
     let clock = Arc::new(ManualClock::new());
