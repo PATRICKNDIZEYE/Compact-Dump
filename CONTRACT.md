@@ -80,10 +80,12 @@ Cookie session; CSRF header on writes; 401 without a session.
 Cookie session; CSRF on writes. `until` is RFC 3339 (any offset; at most a year ahead, a past time fires on the next pass; 422 `invalid_until`). Ids are JMAP ids (422 `invalid_ids`).
 - `POST /api/v1/mail/snooze { "emailIds": [..≤500], "until" }` → 200 `{ "count", "until" }`. The client still archives and sets `$snoozed` itself; this records the return time.
 - `GET /api/v1/mail/snooze` → `{ "<emailId>": "<until>" }`; `DELETE /api/v1/mail/snooze/{emailId}` → 204.
+- Snoozes in a shared inbox: add `"accountId"` to the POST body and `?accountId=` to GET and DELETE. The account must be a shared account in the caller's JMAP session (404 otherwise); the worker wakes the emails in that account.
 - `POST /api/v1/mail/remind { "emailId", "threadId", "until" }` → 201; `GET /api/v1/mail/remind` → `[{ "emailId", "threadId", "until" }]`; `DELETE /api/v1/mail/remind/{emailId}` → 204.
 - **Worker:** every 30 s the gateway wakes due items whether or not the user is signed in.
   - Snooze: each listed email that still has `$snoozed` goes back to the Inbox (and leaves Archive; labels are kept), loses `$snoozed`, and the newest one loses `$seen`.
   - Reminder: if anyone other than the user (any of their identities) wrote in the thread after the sent message, the reminder is cancelled and `$remind` removed. Otherwise the sent message is also put in the Inbox, marked unread, `$remind` → `$reminder`. Pending reminders are also checked for replies every 5 minutes.
+  - Discovery: the composer marks a sent message `$remind` ("Remind me if no reply"). Every 2 minutes, for every user with a live session, `$remind` messages without a schedule get one at `receivedAt` + the `mail.remind.hours` preference (1–720, default 72). `DELETE /api/v1/mail/remind/{id}` also removes `$remind` so it is not rediscovered.
   - Failures are retried with a 1-minute linear backoff, then dropped after 30 attempts.
 - **How the worker reaches a mailbox without the user's password:** Stalwart's master-user login. HTTP Basic with username `<user>%<STALWART_ADMIN_USER>` and the Stalwart admin's secret opens `<user>`'s own JMAP session with `<user>`'s rights (verified on Stalwart 1.2.1: `username` and accounts are the user's; a wrong secret is 401; a non-admin master such as `elena%amara` is 403). The secret never leaves the gateway.
 

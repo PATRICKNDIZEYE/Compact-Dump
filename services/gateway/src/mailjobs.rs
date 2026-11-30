@@ -17,12 +17,17 @@
 //!   Inbox, marked unread and tagged `$reminder` (and `$remind` removed).
 //!   Pending reminders are also scanned for replies every `REPLY_SCAN_EVERY`
 //!   ticks so the Reminders view empties as soon as someone answers.
+//! - discovery: the composer marks a sent message `$remind` ("Remind me if no
+//!   reply"). Every `DISCOVER_EVERY` passes, for each user with a live session,
+//!   messages with `$remind` and no schedule yet get one at `receivedAt` plus the
+//!   user's `mail.remind.hours` preference (default 72 hours). So a reminder
+//!   is scheduled server-side within about two minutes of sending, from any app.
 
 use std::{collections::BTreeMap, time::Duration};
 
 use axum::{
     body::Bytes,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, Method, StatusCode},
     response::IntoResponse,
     Json,
@@ -35,6 +40,9 @@ use crate::{audit::format_utc, auth::require_session, db, error::ApiError, stalw
 pub const WORKER_EVERY: Duration = Duration::from_secs(30);
 /// Every this many ticks the worker checks pending reminders for replies.
 pub const REPLY_SCAN_EVERY: u64 = 10;
+/// Every this many ticks the worker looks for new `$remind` messages. Each
+/// scan uses the user's own Stalwart request quota, so not every tick.
+pub const DISCOVER_EVERY: u64 = 4;
 pub const MAX_IDS_PER_CALL: usize = 500;
 pub const MAX_SNOOZES: i64 = 5000;
 pub const MAX_REMINDERS: i64 = 1000;
@@ -43,6 +51,10 @@ pub const MAX_AHEAD: i64 = 366 * 24 * 60 * 60;
 /// Failed items are retried with a linear backoff, then dropped.
 pub const MAX_ATTEMPTS: i64 = 30;
 const BATCH: i64 = 200;
+/// Default delay of "Remind me if no reply", overridable per user with the
+/// `mail.remind.hours` preference (1 to 720).
+pub const DEFAULT_REMIND_HOURS: i64 = 72;
+pub const REMIND_HOURS_PREF: &str = "mail.remind.hours";
 
 const MAIL: [&str; 2] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
 const MAIL_SUBMIT: [&str; 3] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"];
@@ -90,6 +102,32 @@ fn stalwart(state: &AppState) -> Stalwart<'_> {
 struct SnoozeBody {
     email_ids: Vec<String>,
     until: String,
+    /// A shared account the emails live in; omitted for the user's own.
+    #[serde(default)]
+    account_id: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountQuery {
+    #[serde(default)]
+    account_id: Option<String>,
+}
+
+/// `''` for the user's own account, else a shared account that must be in
+/// the caller's JMAP session (404 otherwise).
+async fn account_of(state: &AppState, creds: &crate::session::Credentials, raw: Option<String>) -> Result<String, ApiError> {
+    let Some(a) = raw.filter(|a| !a.is_empty()) else { return Ok(String::new()) };
+    let missing = || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such account");
+    if !valid_id(&a) {
+        return Err(missing());
+    }
+    let session = crate::auth::jmap_session(state, creds).await?;
+    match session.pointer(&format!("/accounts/{a}/isPersonal")).and_then(Value::as_bool) {
+        Some(false) => Ok(a),
+        Some(true) => Ok(String::new()),
+        None => Err(missing()),
+    }
 }
 
 /// `POST /api/v1/mail/snooze {emailIds, until}`
@@ -99,8 +137,9 @@ pub async fn snooze(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<impl IntoResponse, ApiError> {
-    let user = user_of(&state, &method, &headers)?;
-    let SnoozeBody { email_ids, until } =
+    let creds = require_session(&state, &method, &headers)?;
+    let user = creds.email.trim().to_ascii_lowercase();
+    let SnoozeBody { email_ids, until, account_id } =
         serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {\"emailIds\":[…],\"until\"}"))?;
     let now = db::now();
     let until = until_of(&until, now)?;
@@ -113,29 +152,41 @@ pub async fn snooze(
     if state.db.snooze_count(&user)? + ids.len() as i64 > MAX_SNOOZES {
         return Err(invalid("too_many", "too many snoozed messages"));
     }
-    state.db.add_snoozes(&user, &ids, until, now)?;
+    let account = account_of(&state, &creds, account_id).await?;
+    state.db.add_snoozes(&user, &account, &ids, until, now)?;
     Ok((StatusCode::OK, Json(json!({"count": ids.len(), "until": rfc3339(until)}))))
 }
 
-/// `GET /api/v1/mail/snooze` → `{emailId: until}`
-pub async fn snoozes(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
-    let user = user_of(&state, &method, &headers)?;
-    let map: Map<String, Value> = state.db.snoozes(&user)?.into_iter().map(|(id, t)| (id, json!(rfc3339(t)))).collect();
+/// `GET /api/v1/mail/snooze[?accountId=]` → `{emailId: until}`
+pub async fn snoozes(
+    State(state): State<AppState>,
+    method: Method,
+    headers: HeaderMap,
+    Query(q): Query<AccountQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let creds = require_session(&state, &method, &headers)?;
+    let user = creds.email.trim().to_ascii_lowercase();
+    let account = account_of(&state, &creds, q.account_id).await?;
+    let map: Map<String, Value> =
+        state.db.snoozes(&user, &account)?.into_iter().map(|(id, t)| (id, json!(rfc3339(t)))).collect();
     Ok(Json(Value::Object(map)))
 }
 
-/// `DELETE /api/v1/mail/snooze/{emailId}`. Idempotent.
+/// `DELETE /api/v1/mail/snooze/{emailId}[?accountId=]`. Idempotent.
 pub async fn unsnooze(
     State(state): State<AppState>,
     method: Method,
     headers: HeaderMap,
     Path(id): Path<String>,
+    Query(q): Query<AccountQuery>,
 ) -> Result<StatusCode, ApiError> {
-    let user = user_of(&state, &method, &headers)?;
+    let creds = require_session(&state, &method, &headers)?;
+    let user = creds.email.trim().to_ascii_lowercase();
     if !valid_id(&id) {
         return Err(invalid("invalid_ids", "not a JMAP id"));
     }
-    state.db.remove_snooze(&user, &id)?;
+    let account = account_of(&state, &creds, q.account_id).await?;
+    state.db.remove_snooze(&user, &account, &id)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -190,11 +241,21 @@ pub async fn unremind(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<StatusCode, ApiError> {
-    let user = user_of(&state, &method, &headers)?;
+    let creds = require_session(&state, &method, &headers)?;
+    let user = creds.email.trim().to_ascii_lowercase();
     if !valid_id(&id) {
         return Err(invalid("invalid_ids", "not a JMAP id"));
     }
     state.db.remove_reminder(&user, &id)?;
+    // Drop the `$remind` keyword too, or discovery would schedule it again.
+    let sw = stalwart(&state);
+    if let Ok(v) = crate::auth::jmap_session(&state, &creds).await {
+        if let Some(acct) = v.pointer("/primaryAccounts/urn:ietf:params:jmap:mail").and_then(Value::as_str) {
+            let _ = sw
+                .call_as(creds.basic_auth(), &MAIL, json!([["Email/set", {"accountId": acct, "update": {&id: {"keywords/$remind": null}}}, "u"]]))
+                .await;
+        }
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -225,9 +286,10 @@ fn set_failures(r: &[Value]) -> Option<String> {
         .map(|o| Value::Object(o.clone()).to_string())
 }
 
-/// Bring snoozed emails back. Returns how many were changed.
-pub async fn wake_snoozed(sw: &Stalwart<'_>, user: &str, ids: &[String]) -> Result<usize, ApiError> {
-    let acct = sw.user_account(user).await?;
+/// Bring snoozed emails back. `account` is a shared account id, or empty
+/// for the user's own. Returns how many were changed.
+pub async fn wake_snoozed(sw: &Stalwart<'_>, user: &str, account: &str, ids: &[String]) -> Result<usize, ApiError> {
+    let acct = if account.is_empty() { sw.user_account(user).await? } else { account.to_string() };
     let r = sw
         .user_call(
             user,
@@ -347,8 +409,56 @@ pub async fn check_reminder(sw: &Stalwart<'_>, user: &str, email_id: &str, fire:
     Ok(if replied { RemindOutcome::Replied } else { RemindOutcome::Fired })
 }
 
+fn remind_hours(state: &AppState, user: &str) -> i64 {
+    state
+        .db
+        .prefs(user)
+        .ok()
+        .and_then(|p| p.into_iter().find(|(k, _)| k == REMIND_HOURS_PREF))
+        .and_then(|(_, v)| v.parse::<i64>().ok())
+        .filter(|h| (1..=720).contains(h))
+        .unwrap_or(DEFAULT_REMIND_HOURS)
+}
+
+/// Schedule every `$remind` message of `user` that has no schedule yet.
+/// Returns how many were added.
+pub async fn discover_reminders(state: &AppState, user: &str, now: i64) -> Result<usize, ApiError> {
+    let sw = stalwart(state);
+    let acct = sw.user_account(user).await?;
+    let r = sw
+        .user_call(
+            user,
+            &MAIL,
+            json!([
+                ["Email/query", {"accountId": acct, "filter": {"hasKeyword": "$remind"}, "limit": 100}, "q"],
+                ["Email/get", {"accountId": acct, "#ids": {"resultOf": "q", "name": "Email/query", "path": "/ids"},
+                    "properties": ["threadId", "receivedAt"]}, "g"]
+            ]),
+        )
+        .await?;
+    let known: Vec<String> = state.db.reminders(user)?.into_iter().map(|r| r.email_id).collect();
+    let delay = remind_hours(state, user) * 3600;
+    let mut added = 0;
+    for e in list_of(&r, "g") {
+        let (Some(id), Some(thread)) = (e.get("id").and_then(Value::as_str), e.get("threadId").and_then(Value::as_str)) else {
+            continue;
+        };
+        if known.iter().any(|k| k == id) || !valid_id(id) || !valid_id(thread) {
+            continue;
+        }
+        let sent = e.get("receivedAt").and_then(Value::as_str).and_then(parse_time).unwrap_or(now);
+        if known.len() as i64 + added as i64 >= MAX_REMINDERS {
+            break;
+        }
+        state.db.add_reminder(user, id, thread, sent + delay, now)?;
+        added += 1;
+    }
+    Ok(added)
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct TickReport {
+    pub discovered: usize,
     pub woken: usize,
     pub fired: usize,
     pub cancelled: usize,
@@ -362,20 +472,33 @@ fn backoff(now: i64, attempts: i64) -> i64 {
 /// One worker pass at time `now`. With `scan_replies`, pending reminders
 /// that are not yet due are checked for replies too.
 pub async fn tick(state: &AppState, now: i64, scan_replies: bool) -> Result<TickReport, ApiError> {
+    tick_with(state, now, scan_replies, true).await
+}
+
+/// `tick` with discovery of new `$remind` messages optional.
+pub async fn tick_with(state: &AppState, now: i64, scan_replies: bool, discover: bool) -> Result<TickReport, ApiError> {
     let sw = stalwart(state);
     let mut rep = TickReport::default();
 
-    let mut by_user: BTreeMap<String, Vec<db::Due>> = BTreeMap::new();
-    for d in state.db.due_snoozes(now, BATCH)? {
-        by_user.entry(d.user.clone()).or_default().push(d);
+    let users = if discover { state.sessions.active_emails() } else { Vec::new() };
+    for user in users {
+        match discover_reminders(state, &user, now).await {
+            Ok(n) => rep.discovered += n,
+            Err(e) => tracing::warn!(target: "worker", user = %user, error = %e.message, "reminder discovery failed"),
+        }
     }
-    for (user, items) in by_user {
+
+    let mut by_user: BTreeMap<(String, String), Vec<db::Due>> = BTreeMap::new();
+    for d in state.db.due_snoozes(now, BATCH)? {
+        by_user.entry((d.user.clone(), d.account.clone())).or_default().push(d);
+    }
+    for ((user, account), items) in by_user {
         let ids: Vec<String> = items.iter().map(|d| d.email_id.clone()).collect();
-        match wake_snoozed(&sw, &user, &ids).await {
+        match wake_snoozed(&sw, &user, &account, &ids).await {
             Ok(n) => {
                 rep.woken += n;
                 for id in &ids {
-                    state.db.remove_snooze(&user, id)?;
+                    state.db.remove_snooze(&user, &account, id)?;
                 }
                 tracing::info!(target: "worker", user = %user, emails = n, "snooze woke");
             }
@@ -385,9 +508,9 @@ pub async fn tick(state: &AppState, now: i64, scan_replies: bool) -> Result<Tick
                 for d in &items {
                     if d.attempts + 1 >= MAX_ATTEMPTS {
                         tracing::error!(target: "worker", user = %user, email = %d.email_id, "snooze dropped after retries");
-                        state.db.remove_snooze(&user, &d.email_id)?;
+                        state.db.remove_snooze(&user, &account, &d.email_id)?;
                     } else {
-                        state.db.retry_snooze(&user, &d.email_id, backoff(now, d.attempts))?;
+                        state.db.retry_snooze(&user, &account, &d.email_id, backoff(now, d.attempts))?;
                     }
                 }
             }
@@ -433,9 +556,9 @@ pub fn spawn_worker(state: AppState) {
         loop {
             every.tick().await;
             n += 1;
-            match tick(&state, db::now(), n.is_multiple_of(REPLY_SCAN_EVERY)).await {
+            match tick_with(&state, db::now(), n.is_multiple_of(REPLY_SCAN_EVERY), n % DISCOVER_EVERY == 1).await {
                 Ok(r) if r != TickReport::default() => {
-                    tracing::info!(target: "worker", woken = r.woken, fired = r.fired, cancelled = r.cancelled, failed = r.failed, "mail worker pass");
+                    tracing::info!(target: "worker", discovered = r.discovered, woken = r.woken, fired = r.fired, cancelled = r.cancelled, failed = r.failed, "mail worker pass");
                 }
                 Ok(_) => {}
                 Err(e) => tracing::error!(target: "worker", error = %e.message, "mail worker pass failed"),

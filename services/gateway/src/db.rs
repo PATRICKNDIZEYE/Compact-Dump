@@ -37,6 +37,16 @@ const MIGRATIONS: &[&str] = &[
         id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL, thread_id TEXT NOT NULL,
         author TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL);
      CREATE INDEX shared_notes_thread ON shared_notes (account_id, thread_id);",
+    // 2: snoozes may target a shared account ('' = the user's own account).
+    "CREATE TABLE snoozes2 (
+        user TEXT NOT NULL, account_id TEXT NOT NULL DEFAULT '', email_id TEXT NOT NULL, until INTEGER NOT NULL,
+        created_at INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (user, account_id, email_id));
+     INSERT INTO snoozes2 (user, account_id, email_id, until, created_at, attempts)
+        SELECT user, '', email_id, until, created_at, attempts FROM snoozes;
+     DROP TABLE snoozes;
+     ALTER TABLE snoozes2 RENAME TO snoozes;
+     CREATE INDEX snoozes_until ON snoozes (until);",
 ];
 
 pub struct Db {
@@ -47,6 +57,8 @@ pub struct Db {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Due {
     pub user: String,
+    /// Shared account the item lives in; empty for the user's own account.
+    pub account: String,
     pub email_id: String,
     pub thread_id: String,
     pub until: i64,
@@ -144,51 +156,65 @@ impl Db {
         self.c().query_row("SELECT COUNT(*) FROM snoozes WHERE user = ?1", params![user], |r| r.get(0)).map_err(internal)
     }
 
-    pub fn add_snoozes(&self, user: &str, ids: &[String], until: i64, now: i64) -> R<()> {
+    pub fn add_snoozes(&self, user: &str, account: &str, ids: &[String], until: i64, now: i64) -> R<()> {
         let mut c = self.c();
         let tx = c.transaction().map_err(internal)?;
         for id in ids {
             tx.execute(
-                "INSERT INTO snoozes (user, email_id, until, created_at) VALUES (?1, ?2, ?3, ?4)
-                 ON CONFLICT (user, email_id) DO UPDATE SET until = excluded.until, attempts = 0",
-                params![user, id, until, now],
+                "INSERT INTO snoozes (user, account_id, email_id, until, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (user, account_id, email_id) DO UPDATE SET until = excluded.until, attempts = 0",
+                params![user, account, id, until, now],
             )
             .map_err(internal)?;
         }
         tx.commit().map_err(internal)
     }
 
-    pub fn snoozes(&self, user: &str) -> R<Vec<(String, i64)>> {
+    pub fn snoozes(&self, user: &str, account: &str) -> R<Vec<(String, i64)>> {
         let c = self.c();
-        let mut st = c.prepare_cached("SELECT email_id, until FROM snoozes WHERE user = ?1 ORDER BY until").map_err(internal)?;
-        let rows = st.query_map(params![user], |r| Ok((r.get(0)?, r.get(1)?))).map_err(internal)?;
+        let mut st = c
+            .prepare_cached("SELECT email_id, until FROM snoozes WHERE user = ?1 AND account_id = ?2 ORDER BY until")
+            .map_err(internal)?;
+        let rows = st.query_map(params![user, account], |r| Ok((r.get(0)?, r.get(1)?))).map_err(internal)?;
         rows.collect::<Result<_, _>>().map_err(internal)
     }
 
-    pub fn remove_snooze(&self, user: &str, id: &str) -> R<bool> {
-        let n = self.c().execute("DELETE FROM snoozes WHERE user = ?1 AND email_id = ?2", params![user, id]).map_err(internal)?;
+    pub fn remove_snooze(&self, user: &str, account: &str, id: &str) -> R<bool> {
+        let n = self
+            .c()
+            .execute("DELETE FROM snoozes WHERE user = ?1 AND account_id = ?2 AND email_id = ?3", params![user, account, id])
+            .map_err(internal)?;
         Ok(n > 0)
     }
 
     pub fn due_snoozes(&self, now: i64, limit: i64) -> R<Vec<Due>> {
         let c = self.c();
         let mut st = c
-            .prepare_cached("SELECT user, email_id, attempts, until FROM snoozes WHERE until <= ?1 ORDER BY until LIMIT ?2")
+            .prepare_cached(
+                "SELECT user, account_id, email_id, attempts, until FROM snoozes WHERE until <= ?1 ORDER BY until LIMIT ?2",
+            )
             .map_err(internal)?;
         let rows = st
             .query_map(params![now, limit], |r| {
-                Ok(Due { user: r.get(0)?, email_id: r.get(1)?, thread_id: String::new(), attempts: r.get(2)?, until: r.get(3)? })
+                Ok(Due {
+                    user: r.get(0)?,
+                    account: r.get(1)?,
+                    email_id: r.get(2)?,
+                    thread_id: String::new(),
+                    attempts: r.get(3)?,
+                    until: r.get(4)?,
+                })
             })
             .map_err(internal)?;
         rows.collect::<Result<_, _>>().map_err(internal)
     }
 
     /// Push a failed snooze back with a linear backoff.
-    pub fn retry_snooze(&self, user: &str, id: &str, next: i64) -> R<()> {
+    pub fn retry_snooze(&self, user: &str, account: &str, id: &str, next: i64) -> R<()> {
         self.c()
             .execute(
-                "UPDATE snoozes SET attempts = attempts + 1, until = ?3 WHERE user = ?1 AND email_id = ?2",
-                params![user, id, next],
+                "UPDATE snoozes SET attempts = attempts + 1, until = ?4 WHERE user = ?1 AND account_id = ?2 AND email_id = ?3",
+                params![user, account, id, next],
             )
             .map(|_| ())
             .map_err(internal)
@@ -238,7 +264,14 @@ impl Db {
             .map_err(internal)?;
         let rows = st
             .query_map(params![now, limit], |r| {
-                Ok(Due { user: r.get(0)?, email_id: r.get(1)?, thread_id: r.get(2)?, attempts: r.get(3)?, until: r.get(4)? })
+                Ok(Due {
+                    user: r.get(0)?,
+                    account: String::new(),
+                    email_id: r.get(1)?,
+                    thread_id: r.get(2)?,
+                    attempts: r.get(3)?,
+                    until: r.get(4)?,
+                })
             })
             .map_err(internal)?;
         rows.collect::<Result<_, _>>().map_err(internal)
@@ -418,16 +451,18 @@ mod tests {
     #[test]
     fn snoozes_due_and_retry() {
         let d = db();
-        d.add_snoozes("a", &["e1".into(), "e2".into()], 100, 0).unwrap();
-        d.add_snoozes("b", &["e1".into()], 200, 0).unwrap();
+        d.add_snoozes("a", "", &["e1".into(), "e2".into()], 100, 0).unwrap();
+        d.add_snoozes("b", "", &["e1".into()], 200, 0).unwrap();
+        d.add_snoozes("a", "g1", &["e1".into()], 900, 0).unwrap();
         assert_eq!(d.due_snoozes(99, 10).unwrap().len(), 0);
         assert_eq!(d.due_snoozes(150, 10).unwrap().len(), 2);
-        d.retry_snooze("a", "e1", 300).unwrap();
+        d.retry_snooze("a", "", "e1", 300).unwrap();
         let due = d.due_snoozes(250, 10).unwrap();
         assert_eq!(due.iter().map(|x| (x.user.as_str(), x.email_id.as_str())).collect::<Vec<_>>(), vec![("a", "e2"), ("b", "e1")]);
-        assert_eq!(d.due_snoozes(300, 10).unwrap().iter().find(|x| x.email_id == "e1" && x.user == "a").unwrap().attempts, 1);
-        assert!(d.remove_snooze("a", "e1").unwrap());
-        assert_eq!(d.snoozes("a").unwrap(), vec![("e2".to_string(), 100)]);
+        assert_eq!(d.due_snoozes(300, 10).unwrap().iter().find(|x| x.email_id == "e1" && x.user == "a" && x.account.is_empty()).unwrap().attempts, 1);
+        assert!(d.remove_snooze("a", "", "e1").unwrap());
+        assert_eq!(d.snoozes("a", "").unwrap(), vec![("e2".to_string(), 100)]);
+        assert_eq!(d.snoozes("a", "g1").unwrap(), vec![("e1".to_string(), 900)], "shared-account rows are separate");
     }
 
     #[test]

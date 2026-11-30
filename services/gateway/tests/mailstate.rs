@@ -136,6 +136,13 @@ fn jmap(w: &mut World, user: &str, body: &Value) -> Value {
         let resp = match name {
             "Mailbox/get" => json!({"list": [
                 {"id": "inbox", "role": "inbox"}, {"id": "arch", "role": "archive"}, {"id": "sent", "role": "sent"}]}),
+            "Email/query" => {
+                let kw = args.pointer("/filter/hasKeyword").and_then(Value::as_str).unwrap_or("");
+                let box_ = w.mail.entry(acct.clone()).or_default();
+                let ids: Vec<Value> =
+                    box_.values().filter(|e| e["keywords"].get(kw).is_some()).map(|e| e["id"].clone()).collect();
+                json!({"ids": ids})
+            }
             "Identity/get" => json!({"list": [{"id": "i1", "email": user}]}),
             "Email/get" => {
                 let ids = resolve(args, &out);
@@ -512,7 +519,7 @@ async fn reminder_fires_when_nobody_replied() {
         .await;
     assert_eq!(s, 201, "{v}");
     let rep = mailjobs::tick(&t.state, now, false).await.unwrap();
-    assert_eq!(rep.fired, 1);
+    assert_eq!((rep.fired, rep.discovered), (1, 0), "already registered");
     let s1 = t.email("o", "s1");
     assert_eq!(s1["mailboxIds"], json!({"sent": true, "inbox": true}));
     assert_eq!(s1["keywords"], json!({"$reminder": true}));
@@ -662,4 +669,51 @@ async fn members_assign_set_status_and_keep_notes() {
     assert_eq!(t.call("GET", &base, Some(&tom), None).await.1["notes"].as_array().unwrap().len(), 1);
     assert_eq!(t.call("DELETE", &format!("{base}/notes/{note}"), Some(&elena), None).await.0, 204);
     assert_eq!(t.call("DELETE", &format!("{base}/notes/{note}"), Some(&elena), None).await.0, 404);
+}
+
+#[tokio::test]
+async fn sent_remind_messages_are_discovered_for_signed_in_users() {
+    let t = setup().await;
+    let elena = t.cookie("elena@fllare.test").await;
+    t.put_email("o", mail("s1", "t1", "elena@fllare.test", "2026-11-01T10:00:00Z", &["sent"], &["$seen", "$remind"]));
+    t.put_email("o", mail("s2", "t2", "elena@fllare.test", "2026-11-01T10:00:00Z", &["sent"], &["$seen"]));
+    // Tom has `$remind` mail but no session: not scanned.
+    t.put_email("s", mail("x1", "t9", "tom@fllare.test", "2026-11-01T10:00:00Z", &["sent"], &["$remind"]));
+    t.call("PUT", "/api/v1/prefs/mail.remind.hours", Some(&elena), Some(json!(24))).await;
+    let far = 1_700_000_000; // before the message: nothing is due yet
+    let rep = mailjobs::tick(&t.state, far, false).await.unwrap();
+    assert_eq!((rep.discovered, rep.fired), (1, 0));
+    let (_, v) = t.call("GET", "/api/v1/mail/remind", Some(&elena), None).await;
+    assert_eq!(v, json!([{"emailId": "s1", "threadId": "t1", "until": "2026-11-02T10:00:00Z"}]));
+    assert_eq!(mailjobs::tick(&t.state, far, false).await.unwrap().discovered, 0, "registered once");
+    // Cancelling removes `$remind`, so it is not found again.
+    assert_eq!(t.call("DELETE", "/api/v1/mail/remind/s1", Some(&elena), None).await.0, 204);
+    assert_eq!(t.email("o", "s1")["keywords"], json!({"$seen": true}));
+    assert_eq!(mailjobs::tick(&t.state, far, false).await.unwrap().discovered, 0);
+    assert_eq!(t.call("GET", "/api/v1/mail/remind", Some(&elena), None).await.1, json!([]));
+}
+
+#[tokio::test]
+async fn snoozes_in_a_shared_inbox_wake_in_that_account() {
+    let t = setup().await;
+    let admin = t.cookie("amara@fllare.test").await;
+    let (_, v) = t
+        .call("POST", "/api/v1/admin/shared-inboxes", Some(&admin), Some(json!({"localPart": "support", "members": ["elena@fllare.test"]})))
+        .await;
+    let g = v["id"].as_str().unwrap().to_string();
+    t.put_email(&g, mail("m1", "t1", "cust@ex.org", "2026-11-01T10:00:00Z", &["arch"], &["$snoozed", "$seen"]));
+    let elena = t.cookie("elena@fllare.test").await;
+    let tom = t.cookie("tom@fllare.test").await;
+    let now = fllare_gateway::db::now();
+    let past = fllare_gateway::audit::format_utc((now - 1) as u64);
+    let body = json!({"emailIds": ["m1"], "until": past, "accountId": g});
+    assert_eq!(t.call("POST", "/api/v1/mail/snooze", Some(&tom), Some(body.clone())).await.0, 404, "not a member");
+    assert_eq!(t.call("POST", "/api/v1/mail/snooze", Some(&elena), Some(body)).await.0, 200);
+    assert_eq!(t.call("GET", &format!("/api/v1/mail/snooze?accountId={g}"), Some(&elena), None).await.1, json!({"m1": past}));
+    assert_eq!(t.call("GET", "/api/v1/mail/snooze", Some(&elena), None).await.1, json!({}), "own account list is separate");
+    let rep = mailjobs::tick(&t.state, now, false).await.unwrap();
+    assert_eq!(rep.woken, 1);
+    let m1 = t.email(&g, "m1");
+    assert_eq!((m1["mailboxIds"].clone(), m1["keywords"].clone()), (json!({"inbox": true}), json!({})));
+    assert_eq!(t.call("GET", &format!("/api/v1/mail/snooze?accountId={g}"), Some(&elena), None).await.1, json!({}));
 }

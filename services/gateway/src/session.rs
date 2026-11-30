@@ -140,6 +140,21 @@ impl SessionStore {
         before - map.len()
     }
 
+    /// Distinct lower-cased emails with a live session.
+    pub fn active_emails(&self) -> Vec<String> {
+        let now = self.clock.now();
+        let (idle, absolute) = (self.idle, self.absolute);
+        let mut out: Vec<String> = self
+            .map()
+            .values()
+            .filter(|s| !s.expired(now, idle, absolute))
+            .map(|s| s.creds.email.trim().to_ascii_lowercase())
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
     /// Number of stored sessions (for tests and diagnostics).
     pub fn len(&self) -> usize {
         self.map().len()
