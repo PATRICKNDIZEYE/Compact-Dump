@@ -14,6 +14,7 @@ import { admin, LOCAL_PART, type UserDetail } from "@/adminApi"
 import type { AdminNav } from "@/Admin"
 import { QUOTAS } from "./People"
 import { Chip, Confirm, ConfirmTyped, CopyButton, Empty, ErrorBox, Meter, Mono, Panel, Row, SecretDialog, Status, ago, device, errText, size, stamp } from "./ui"
+import { workspace } from "@/signup/api"
 
 type Tab = "profile" | "aliases" | "groups" | "security" | "storage"
 const TABS: [Tab, string][] = [["profile", "Profile"], ["aliases", "Aliases"], ["groups", "Groups"], ["security", "Security"], ["storage", "Storage"]]
@@ -121,7 +122,13 @@ function Profile({ u, nav, onSaved, onDelete, onSuspend }: { u: UserDetail; nav:
     <Panel title="Profile" footer={<SaveBar dirty={name.trim() !== u.name && Boolean(name.trim())} busy={busy} onSave={() => void save()} onCancel={() => setName(u.name)} />}>
       <Row label="Display name" help="Shown to people they email and in the directory." htmlFor="u-name"><Input id="u-name" className="w-72" value={name} onChange={(e) => setName(e.target.value)} maxLength={128} /></Row>
       <Row label="Email address"><Mono className="text-[13px]">{u.email}</Mono></Row>
-      <Row label="Role" help="Workspace admins are set in the server configuration (FLLARE_ORG_ADMINS)."><span className="text-[13px] capitalize">{u.role}</span></Row>
+      <Row label="Role" help={u.role === "owner" ? "The owner created the workspace and can change everything." : "Admins manage people, domains and security for the whole workspace."}>
+        <span className="flex items-center gap-3 text-[13px]"><span className="capitalize" data-role={u.role}>{u.role}</span>
+          {!u.isYou && u.role !== "owner" && <Button variant="outline" size="sm" disabled={busy} data-role-toggle
+            onClick={async () => { setBusy(true); try { await workspace.setRole(u.id, u.role === "admin" ? "member" : "admin"); nav.notify(u.role === "admin" ? "No longer an admin" : "Now an admin"); onSaved() } catch (e) { nav.notify(errText(e)) } setBusy(false) }}>
+            {u.role === "admin" ? "Remove admin role" : "Make admin"}</Button>}
+        </span>
+      </Row>
       <Row label="Created"><span className="text-[13px] text-muted-foreground">{u.createdAt ? new Date(u.createdAt).toLocaleDateString([], { dateStyle: "medium" }) : "—"}</span></Row>
     </Panel>
     {!u.isYou && (

@@ -19,8 +19,9 @@ import { AuditPage } from '@/admin/Audit';
 import { ReportsPage } from '@/admin/Reports';
 import { BillingPage } from '@/admin/Billing';
 import { SystemPage } from '@/admin/System';
+import { WorkspacePage } from '@/admin/Workspace';
 
-export type AdminSection = 'overview' | 'people' | 'groups' | 'shared' | 'domains' | 'import' | 'security' | 'audit' | 'reports' | 'billing' | 'system';
+export type AdminSection = 'overview' | 'workspace' | 'people' | 'groups' | 'shared' | 'domains' | 'import' | 'security' | 'audit' | 'reports' | 'billing' | 'system';
 
 const NAV: { group?: string; items: { id: AdminSection; label: string; icon: LucideIcon }[] }[] = [
   { items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }] },
@@ -30,6 +31,7 @@ const NAV: { group?: string; items: { id: AdminSection; label: string; icon: Luc
     { id: 'shared', label: 'Shared inboxes', icon: Inbox },
   ] },
   { group: 'Setup', items: [
+    { id: 'workspace', label: 'Workspace', icon: Building2 },
     { id: 'domains', label: 'Domains', icon: Globe },
     { id: 'import', label: 'Import', icon: Download },
     { id: 'security', label: 'Security', icon: ShieldCheck },
@@ -43,12 +45,12 @@ const NAV: { group?: string; items: { id: AdminSection; label: string; icon: Luc
     { id: 'system', label: 'System health', icon: Activity },
   ] },
 ];
-const IDS = NAV.flatMap((g) => g.items.map((i) => i.id));
+const ALL_IDS = NAV.flatMap((g) => g.items.map((i) => i.id));
 
 function readRoute(): { section: AdminSection; id: string | null } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('?')[0]!.split('/');
   const s = parts[1] as AdminSection;
-  return { section: IDS.includes(s) ? s : 'overview', id: parts[2] ? decodeURIComponent(parts[2]) : null };
+  return { section: ALL_IDS.includes(s) ? s : 'overview', id: parts[2] ? decodeURIComponent(parts[2]) : null };
 }
 
 export interface AdminNav {
@@ -58,9 +60,11 @@ export interface AdminNav {
   notify: (text: string) => void;
 }
 
-interface Props { me: string; domain: string; onBack: () => void; onOpenNav: () => void; notify?: (text: string) => void }
+/** System health is about the whole server: shown only to its operators and the server's own workspace. */
+interface Props { me: string; domain: string; serverAdmin?: boolean; onBack: () => void; onOpenNav: () => void; notify?: (text: string) => void }
 
-export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
+export function Admin({ me, domain, serverAdmin = true, onBack, onOpenNav, notify }: Props) {
+  const nav_ = NAV.map((g) => ({ ...g, items: g.items.filter((i) => serverAdmin || i.id !== 'system') })).filter((g) => g.items.length);
   const [route, setRoute] = useState(readRoute);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('fllare.admin.nav') === 'collapsed');
   useEffect(() => {
@@ -87,7 +91,8 @@ export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
       case 'audit': return <AuditPage nav={nav} />;
       case 'reports': return <ReportsPage nav={nav} />;
       case 'billing': return <BillingPage nav={nav} />;
-      case 'system': return <SystemPage nav={nav} />;
+      case 'workspace': return <WorkspacePage nav={nav} />;
+      case 'system': return serverAdmin ? <SystemPage nav={nav} /> : <OverviewPage nav={nav} />;
       default: return <OverviewPage nav={nav} />;
     }
   })();
@@ -101,7 +106,7 @@ export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
           {!collapsed && <span className="min-w-0"><span className="block text-[13px] leading-4 font-semibold">Admin console</span><span className="block truncate font-mono text-[11px] leading-4 text-muted-foreground">{domain}</span></span>}
         </div>
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto py-3">
-          {NAV.map((g, gi) => (
+          {nav_.map((g, gi) => (
             <div key={gi} className="flex flex-col">
               {g.group && !collapsed && <span className="px-4 pb-1 text-[11px] leading-4 font-semibold tracking-[0.06em] text-muted-foreground uppercase">{g.group}</span>}
               {g.items.map((it) => {
@@ -137,7 +142,7 @@ export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
         <div className="flex h-11 shrink-0 items-center gap-2 border-b px-2 md:hidden">
           <button type="button" onClick={onOpenNav} aria-label="Open navigation" className="inline-flex size-8 items-center justify-center rounded-md hover:bg-panel-2"><Menu className="size-4" /></button>
           <select aria-label="Admin section" value={route.section} onChange={(e) => go(e.target.value as AdminSection)} className="h-8 flex-1 rounded-md border bg-background px-2 text-[13px]">
-            {NAV.flatMap((g) => g.items).map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
+            {nav_.flatMap((g) => g.items).map((i) => <option key={i.id} value={i.id}>{i.label}</option>)}
           </select>
         </div>
         <main data-admin-main className="min-h-0 flex-1 overflow-y-auto">

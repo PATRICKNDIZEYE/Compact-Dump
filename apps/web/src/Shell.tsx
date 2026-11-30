@@ -44,6 +44,7 @@ interface Props {
 const HomeApp = lazy(() => import('@/apps/home/HomeApp').then((m) => ({ default: m.HomeApp })));
 const HelpSheet = lazy(() => import('@/frame/HelpSheet').then((m) => ({ default: m.HelpSheet })));
 const Welcome = lazy(() => import('@/frame/Welcome').then((m) => ({ default: m.Welcome })));
+const SetupHost = lazy(() => import('@/onboarding/SetupHost').then((m) => ({ default: m.SetupHost })));
 const WhatsNew = lazy(() => import('@/frame/WhatsNew').then((m) => ({ default: m.WhatsNew })));
 const Compose = lazy(() => import('./Compose').then((m) => ({ default: m.Compose })));
 const Admin = lazy(() => import('./Admin').then((m) => ({ default: m.Admin })));
@@ -84,7 +85,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [tick, setTick] = useState(0);
   const [live, setLive] = useState(false);
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [org, setOrg] = useState<{ isAdmin: boolean; domain: string } | null>(null);
+  const [org, setOrg] = useState<{ isAdmin: boolean; domain: string; serverAdmin?: boolean; workspace?: { name: string } | null } | null>(null);
   const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
   const [vips, setVips] = useState<string[]>(() => vipStore.get() ?? []);
   const [compose, setCompose] = useState<ComposeInit | null>(null);
@@ -126,7 +127,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const me = identity?.email ?? client.session.username;
   const myName = identity?.name || me;
   const domain = org?.domain || me.split('@')[1] || '';
-  const workspace = domain ? domain.split('.')[0]!.replace(/^./, (c) => c.toUpperCase()) : 'Workspace';
+  const workspace = org?.workspace?.name || (domain ? domain.split('.')[0]!.replace(/^./, (c) => c.toUpperCase()) : 'Workspace');
   // Signatures are inserted by the editor itself (per identity, HTML + text), so the starting body is empty.
   const sig = '';
 
@@ -334,7 +335,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     ) : view === 'calendar' ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
     : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={false} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onOpenEmail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
     : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={false} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onComposeWith={(init) => setCompose({ ...init, body: sig })} /></Suspense>
-    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} notify={(t) => notify(t)} /></div></Suspense>
+    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} serverAdmin={org.serverAdmin !== false} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} notify={(t) => notify(t)} /></div></Suspense>
     : null;
 
   const immersive = isPhone && view === 'mail' && phoneThread;
@@ -359,6 +360,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         />
       )}
       {immersive && <div className="hidden">{search}</div>}
+      {!immersive && <Suspense fallback={null}><SetupHost me={me} onOpen={(h) => { window.location.hash = h; setViewState(readHash()); }} /></Suspense>}
       <div className="flex min-h-0 flex-1">
         {isPhone ? (
           <Sheet open={drawer} onOpenChange={setDrawer}>

@@ -3,7 +3,7 @@ import { authHeaders } from './jmap';
 
 export interface AdminUser {
   id: string; email: string; name: string; usedBytes?: number; quotaBytes?: number;
-  status: 'active' | 'suspended'; role: 'admin' | 'member'; twoFactor: boolean; lastSignIn: string | null;
+  status: 'active' | 'suspended'; role: 'owner' | 'admin' | 'member'; twoFactor: boolean; lastSignIn: string | null;
   aliases: string[]; createdAt?: string;
 }
 export interface DnsRecord { type: string; name: string; value: string; purpose: string; status: 'ok' | 'missing' | 'unknown' }
@@ -107,7 +107,7 @@ const qs = (o: Record<string, string | number | undefined>) => {
 };
 
 export const admin = {
-  me: () => req<{ isAdmin: boolean; domain: string; domains?: string[] }>('GET', '/me'),
+  me: () => req<{ isAdmin: boolean; domain: string; domains?: string[]; role?: string; serverAdmin?: boolean; operator?: boolean; workspace?: { id: string; name: string; primaryDomain: string } | null }>('GET', '/me'),
   overview: (refresh = false) => req<Overview>('GET', `/overview${refresh ? '?refresh=1' : ''}`),
   users: () => req<AdminUser[]>('GET', '/users'),
   user: (uid: string) => req<UserDetail>('GET', `/users/${id(uid)}`),

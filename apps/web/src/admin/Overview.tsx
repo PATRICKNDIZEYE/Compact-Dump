@@ -9,6 +9,8 @@ import { prefsApi } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { AdminNav } from "@/Admin"
 import { BarChart, ErrorBox, PageHeader, Panel, Stat, Status, errText, size, stamp } from "./ui"
+import { SetupCard } from "./Workspace"
+import { useSetupState } from "@/onboarding/SetupHost"
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { weekday: "short", timeZone: "UTC" })
 
@@ -60,6 +62,9 @@ export function OverviewPage({ nav }: { nav: AdminNav }) {
     admin.overview(refresh).then(setData).catch((e) => setError(errText(e))).finally(() => setBusy(false))
   }, [])
   useEffect(() => { load() }, [load])
+  // A workspace from signup follows its own setup sequence (the card above); the older checklist would repeat it.
+  const setup = useSetupState().state
+  const fromSignup = setup?.workspace?.source === "signup"
 
   const workspace = nav.domain.split(".")[0]!.replace(/^./, (c) => c.toUpperCase())
   const attention: { icon: typeof Globe; text: string; action: string; go: () => void }[] = []
@@ -89,7 +94,8 @@ export function OverviewPage({ nav }: { nav: AdminNav }) {
         </>} />
       <div className="flex flex-col gap-5 px-6 pt-5">
         {error && <ErrorBox message={error} onRetry={() => load()} />}
-        {data && <FirstRun data={data} nav={nav} />}
+        <SetupCard />
+        {data && setup && !fromSignup && <FirstRun data={data} nav={nav} />}
         <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-card px-4 py-3" aria-label="Organisation">
           <span className="flex size-12 items-center justify-center rounded-lg border bg-panel text-lg font-semibold" aria-hidden="true">{workspace[0]}</span>
           <div className="min-w-0 flex-1">
