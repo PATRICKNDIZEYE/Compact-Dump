@@ -6,7 +6,13 @@ Nothing here deploys anything. It is what to have in place before real people us
 - [ ] `FLLARE_SECRET_KEY` * at least 16 characters, from `openssl rand -hex 32`. Seals two-step sign-in secrets. Keep a copy in your secret store, **separate from the backups**: without it every enrolled person is locked out.
 - [ ] `FLLARE_GATEWAY_EGRESS` * the address Stalwart sees the gateway connect from. The compose file pins the network to `172.30.0.0/24`, so that is the value. Without it, two-step sign-in does not protect IMAP and SMTP clients.
 - [ ] `STALWART_ADMIN_PASSWORD` * strong and unique. `STALWART_ADMIN_USER` is the permanent admin from the first-run wizard.
-- [ ] `FLLARE_ORG_ADMINS` * the real workspace admins. Empty means nobody can open Admin.
+- [ ] `FLLARE_ORG_ADMINS` the admins of the server's own workspace (created at start-up). Required (*) only when signup is closed.
+- [ ] `FLLARE_SIGNUP_MODE` `invite` unless set (`open` lets any company with its own domain sign up; `closed` stops signup). Invite codes: `/operator` or `fllare-gateway invite-code`.
+- [ ] `FLLARE_SYSTEM_FROM` * (unless signup is closed) the `noreply@` address signup codes and invitations come from, on a domain this Stalwart sends for with SPF/DKIM in place. The gateway creates the mailbox if missing.
+- [ ] `FLLARE_PUBLIC_URL` * (unless signup is closed) the public `https://` address, used in invitation links.
+- [ ] `FLLARE_OPERATORS` the people who may open `/operator` (all workspaces, suspend, invite codes).
+- [ ] `FLLARE_UNVERIFIED_DAILY_SENDS` (default 50) messages a day a workspace may send before its domain is proven.
+- [ ] Replace the draft `/legal/terms` and `/legal/privacy` texts (`apps/web/src/signup/LegalPage.tsx`) and bump `signup::TERMS_VERSION` before real signups.
 - [ ] `FLLARE_DB`, `FLLARE_AUDIT_LOG` * set by the compose file to `/app/data/...` on the `gateway-data` volume.
 - [ ] `FLLARE_COOKIE_SECURE=1` * set by the compose file. It also turns on `Strict-Transport-Security` (one year). Only set it when TLS is really terminated in front, because browsers then refuse plain HTTP to that host.
 - [ ] `FLLARE_BACKUP_MARKER` is set by the compose file; see Backups.
