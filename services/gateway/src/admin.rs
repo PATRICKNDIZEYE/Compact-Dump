@@ -79,6 +79,7 @@ pub(crate) fn domain_of(email: &str) -> &str {
 pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String, ApiError> {
     let id = session::cookie_from_headers(headers).ok_or_else(|| ApiError::unauthorized("not signed in"))?;
     let creds = state.sessions.get(id).ok_or_else(session_expired)?;
+    crate::auth::federated_alive(state, id, &creds)?;
     Ok(creds.email.trim().to_ascii_lowercase())
 }
 

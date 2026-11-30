@@ -18,6 +18,7 @@ use crate::{
     proxy::{client_ip, locked_out},
     security,
     session::{self, ChallengeKind, Credentials},
+    sso,
     AppState,
 };
 
@@ -53,7 +54,18 @@ pub(crate) fn require_session(
     if !session::csrf_ok(method, headers) {
         return Err(csrf_rejected());
     }
+    federated_alive(state, id, &creds)?;
     Ok(creds)
+}
+
+/// An SSO session reaches Stalwart with the master login, which ignores the
+/// mailbox's own lockdown, so suspension is checked here on every use.
+pub(crate) fn federated_alive(state: &AppState, id: &str, creds: &Credentials) -> Result<(), ApiError> {
+    if creds.is_federated() && state.db.suspended(&creds.email.trim().to_ascii_lowercase())? {
+        state.sessions.remove(id);
+        return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
+    }
+    Ok(())
 }
 
 /// Result of asking Stalwart for the JMAP session with some credentials.
@@ -149,6 +161,15 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
         log("suspended");
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended; contact your workspace admin"));
     }
+    // "SSO only" workspaces: no password sign-in, except the break-glass
+    // owners, who always need a second step. Refused before Stalwart sees
+    // the password, so this is not a password oracle.
+    let rule = sso::password_rule(&state, &lower)?;
+    if rule == sso::PasswordRule::Blocked {
+        log("sso_required");
+        return Err(sso::sso_required());
+    }
+    let break_glass = rule == sso::PasswordRule::BreakGlass;
     let creds = Credentials::new(email, password);
 
     match fetch_jmap_session(&state, &creds).await? {
@@ -159,7 +180,7 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
                 log("password_ok");
                 return Ok(json_response(Bytes::from(serde_json::to_vec(&json!({"twoFactor": "verify", "challenge": challenge})).unwrap_or_default())));
             }
-            if security::two_factor_required(&state, &lower)? {
+            if break_glass || security::two_factor_required(&state, &lower)? {
                 if let Some(k) = state.keys.as_deref() {
                     let secret = crypto::new_secret();
                     let sealed = k.seal(&lower, &secret);
@@ -197,6 +218,7 @@ pub async fn current(State(state): State<AppState>, req: Request) -> Result<Resp
         return Err(ApiError::unauthorized("not signed in"));
     };
     let creds = state.sessions.get(id).ok_or_else(session_expired)?;
+    federated_alive(&state, id, &creds)?;
     match fetch_jmap_session(&state, &creds).await? {
         Upstream::Ok(json) => Ok(json_response(json)),
         Upstream::Unauthorized => {

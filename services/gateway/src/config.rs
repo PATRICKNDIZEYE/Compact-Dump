@@ -93,6 +93,11 @@ pub fn production_problems(get: &dyn Fn(&str) -> Option<String>) -> Vec<String> 
     if get("FLLARE_COOKIE_SECURE").as_deref() != Some("1") && get("FLLARE_ALLOW_INSECURE_COOKIES").as_deref() != Some("1") {
         out.push("FLLARE_COOKIE_SECURE=1 is required (the gateway runs behind TLS in production)".to_string());
     }
+    // Single sign-on: identity providers must send people back to an https address.
+    let sso = ["FLLARE_OIDC_GOOGLE_CLIENT_ID", "FLLARE_OIDC_MICROSOFT_CLIENT_ID"].iter().any(|k| set(k));
+    if sso && !get("FLLARE_OIDC_REDIRECT_BASE").is_some_and(|v| v.trim().starts_with("https://")) {
+        out.push("FLLARE_OIDC_REDIRECT_BASE must be the public https:// address when Google or Microsoft sign-in is configured".to_string());
+    }
     out
 }
 
@@ -171,6 +176,17 @@ mod tests {
         m.insert("FLLARE_SECRET_KEY", "short");
         m.insert("FLLARE_GATEWAY_EGRESS", "  ");
         assert_eq!(problems(&m).len(), 2);
+    }
+
+    #[test]
+    fn sso_needs_an_https_redirect_base() {
+        let mut m = good();
+        m.insert("FLLARE_OIDC_GOOGLE_CLIENT_ID", "x");
+        assert_eq!(problems(&m).len(), 1);
+        m.insert("FLLARE_OIDC_REDIRECT_BASE", "http://fllare.com");
+        assert_eq!(problems(&m).len(), 1);
+        m.insert("FLLARE_OIDC_REDIRECT_BASE", "https://fllare.com");
+        assert!(problems(&m).is_empty());
     }
 
     #[test]

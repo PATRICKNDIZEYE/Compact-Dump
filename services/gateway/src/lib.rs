@@ -18,6 +18,7 @@ pub mod imapc;
 pub mod import;
 pub mod mailjobs;
 pub mod middleware;
+pub mod oidc;
 pub mod ops;
 pub mod prefs;
 pub mod proxy;
@@ -27,6 +28,8 @@ pub mod security;
 pub mod session;
 pub mod shared;
 pub mod spf;
+pub mod sso;
+pub mod sso_store;
 pub mod stalwart;
 
 use std::{sync::Arc, time::Duration};
@@ -73,6 +76,8 @@ pub struct AppState {
     pub report_limiter: Arc<ops::ReportLimiter>,
     /// Unix seconds when this process started.
     pub started_at: i64,
+    /// Single sign-on settings, provider metadata and pending sign-ins (tests replace it).
+    pub sso: Arc<sso::SsoRuntime>,
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -112,6 +117,7 @@ impl AppState {
         if config.secret_key.is_some() && keys.is_none() {
             tracing::warn!("FLLARE_SECRET_KEY is shorter than 16 characters; two-step sign-in is disabled");
         }
+        let sso = Arc::new(sso::SsoRuntime::new(oidc::SsoSettings::from_env(config.production, &config.bind)));
         Ok(Self {
             config: Arc::new(config),
             http,
@@ -127,6 +133,7 @@ impl AppState {
             domain_cache: Arc::new(domains_setup::DomainCache::default()),
             report_limiter: Arc::new(ops::ReportLimiter::default()),
             started_at: db::now(),
+            sso,
         })
     }
 }
@@ -181,6 +188,14 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/session", get(auth::current))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/login/verify", post(security::login_verify))
+        .route("/api/v1/auth/discover", get(sso::discover))
+        .route("/api/v1/auth/sso/start", get(sso::start))
+        .route("/api/v1/auth/sso/callback", get(sso::callback))
+        .route("/api/v1/auth/sso/handoff", post(sso::handoff))
+        .route("/api/v1/admin/sso", get(sso::admin_get).put(sso::admin_put))
+        .route("/api/v1/admin/sso/test", post(sso::test))
+        .route("/api/v1/admin/sso/identities", get(sso::identities))
+        .route("/api/v1/admin/sso/identities/{id}", delete(sso::unlink))
         .route("/api/v1/account/security", get(security::overview))
         .route("/api/v1/account/password", post(security::change_password))
         .route("/api/v1/account/2fa/setup", post(security::twofa_setup))

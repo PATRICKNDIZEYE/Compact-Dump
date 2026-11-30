@@ -115,6 +115,10 @@ pub async fn handler(
             if state.db.suspended(&user)? {
                 return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
             }
+            // "SSO only": the mailbox password is not a way in; mail apps use app passwords.
+            if !is_app_password && crate::sso::password_rule(&state, &user)? == crate::sso::PasswordRule::Blocked {
+                return Err(crate::sso::sso_required());
+            }
             if !is_app_password && crate::security::two_factor_on(&state, &user)? {
                 return Err(ApiError::new(
                     StatusCode::UNAUTHORIZED,
@@ -130,6 +134,7 @@ pub async fn handler(
                 return Err(auth::csrf_rejected());
             }
             let creds = state.sessions.get(id).ok_or_else(auth::session_expired)?;
+            auth::federated_alive(&state, id, &creds)?;
             headers.insert(header::AUTHORIZATION, creds.basic_auth());
         }
     }

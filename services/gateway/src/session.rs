@@ -32,22 +32,68 @@ pub const COOKIE_MAX_AGE: u64 = DEFAULT_ABSOLUTE.as_secs();
 /// Session ids carry this many bytes of CSPRNG output (256 bits).
 pub const ID_BYTES: usize = 32;
 
-/// Email and password for one signed-in user. The password is zeroized on
-/// drop and is never printed by `Debug`.
+/// How Stalwart is reached for one signed-in user. Secrets are zeroized on
+/// drop and never printed by `Debug`.
+#[derive(Clone)]
+enum Secret {
+    /// The person's own mailbox password (password sign-in).
+    Password(SecretString),
+    /// Signed in through an outside identity provider: the gateway opens the
+    /// mailbox with Stalwart's master-user login (`user%admin`), so the person
+    /// never needs (or learns) a mailbox password.
+    Federated { master_user: String, master_secret: SecretString, provider: String },
+}
+
+/// One signed-in user's credentials for Stalwart.
 #[derive(Clone)]
 pub struct Credentials {
     pub email: String,
-    password: SecretString,
+    secret: Secret,
+    /// Wall-clock seconds when the person last proved who they are (password
+    /// or identity provider). Sensitive changes in an SSO session require this
+    /// to be recent, because there is no password to re-enter.
+    pub authenticated_at: i64,
 }
 
 impl Credentials {
     pub fn new(email: String, password: SecretString) -> Self {
-        Self { email, password }
+        Self { email, secret: Secret::Password(password), authenticated_at: wall_now() }
+    }
+
+    /// Credentials for a person who signed in with an identity provider
+    /// (`provider` is `google`, `microsoft` or `oidc`).
+    pub fn federated(email: String, master_user: &str, master_secret: &str, provider: &str) -> Self {
+        Self {
+            email,
+            secret: Secret::Federated {
+                master_user: master_user.to_string(),
+                master_secret: SecretString::from(master_secret.to_string()),
+                provider: provider.to_string(),
+            },
+            authenticated_at: wall_now(),
+        }
+    }
+
+    /// The identity provider this session came from (`None` for password sign-in).
+    pub fn provider(&self) -> Option<&str> {
+        match &self.secret {
+            Secret::Password(_) => None,
+            Secret::Federated { provider, .. } => Some(provider),
+        }
+    }
+
+    pub fn is_federated(&self) -> bool {
+        self.provider().is_some()
     }
 
     /// `Authorization: Basic …` for Stalwart, marked sensitive.
     pub fn basic_auth(&self) -> HeaderValue {
-        let raw = Zeroizing::new(format!("{}:{}", self.email, self.password.expose_secret()));
+        let raw = Zeroizing::new(match &self.secret {
+            Secret::Password(p) => format!("{}:{}", self.email, p.expose_secret()),
+            Secret::Federated { master_user, master_secret, .. } => {
+                format!("{}%{}:{}", self.email, master_user, master_secret.expose_secret())
+            }
+        });
         let encoded = Zeroizing::new(format!("Basic {}", STANDARD.encode(raw.as_bytes())));
         let mut v = HeaderValue::from_str(&encoded).unwrap_or_else(|_| HeaderValue::from_static("Basic"));
         v.set_sensitive(true);
@@ -57,7 +103,11 @@ impl Credentials {
 
 impl std::fmt::Debug for Credentials {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Credentials").field("email", &self.email).field("password", &"[redacted]").finish()
+        f.debug_struct("Credentials")
+            .field("email", &self.email)
+            .field("password", &"[redacted]")
+            .field("provider", &self.provider())
+            .finish()
     }
 }
 
@@ -187,6 +237,15 @@ impl SessionStore {
         let mut map = self.map();
         let before = map.len();
         map.retain(|id, s| id == keep || !s.creds.email.eq_ignore_ascii_case(email));
+        before - map.len()
+    }
+
+    /// Drop every session of `email` that came from an identity provider
+    /// (after an admin unlinks that person's outside identity).
+    pub fn remove_federated(&self, email: &str) -> usize {
+        let mut map = self.map();
+        let before = map.len();
+        map.retain(|_, s| !(s.creds.is_federated() && s.creds.email.eq_ignore_ascii_case(email)));
         before - map.len()
     }
 
@@ -501,5 +560,22 @@ mod tests {
         assert!(!format!("{c:?}").contains("hunter2"));
         assert_eq!(c.basic_auth(), "Basic YUBiOmh1bnRlcjI=");
         assert!(c.basic_auth().is_sensitive());
+        assert!(!c.is_federated());
+    }
+
+    #[test]
+    fn federated_sessions_use_the_master_login_and_never_print_it() {
+        let c = Credentials::federated("a@b".into(), "admin", "s3cret", "google");
+        assert_eq!(c.provider(), Some("google"));
+        let expect = format!("Basic {}", STANDARD.encode("a@b%admin:s3cret"));
+        assert_eq!(c.basic_auth(), expect.as_str());
+        assert!(c.basic_auth().is_sensitive());
+        assert!(!format!("{c:?}").contains("s3cret"));
+        let (_, s) = store();
+        let fed = s.create(c);
+        let pw = s.create(creds());
+        let other = s.create(Credentials::federated("amara@fllare.test".into(), "admin", "x", "oidc"));
+        assert_eq!(s.remove_federated("AMARA@fllare.test"), 1);
+        assert!(s.get(&other).is_none() && s.get(&pw).is_some() && s.get(&fed).is_some());
     }
 }

@@ -193,7 +193,7 @@ pub struct DmarcSource {
     pub last: i64,
 }
 
-fn internal(e: rusqlite::Error) -> ApiError {
+pub(crate) fn internal(e: rusqlite::Error) -> ApiError {
     tracing::error!(error = %e, "database error");
     ApiError::new(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "internal", "storage error")
 }
@@ -216,6 +216,7 @@ impl Db {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         migrate(&conn)?;
+        crate::sso_store::ensure_schema(&conn)?;
         Ok(Self { conn: Mutex::new(conn) })
     }
 
@@ -796,6 +797,8 @@ impl Db {
     pub fn forget_account(&self, email: &str) -> R<()> {
         self.mfa_clear(email)?;
         self.c().execute("DELETE FROM account_status WHERE email = ?1", params![email]).map_err(internal)?;
+        // A reused address must not inherit the old owner's outside sign-in.
+        self.forget_identities(email)?;
         Ok(())
     }
 

@@ -213,7 +213,8 @@ pub fn issue_recovery_codes(state: &AppState, email: &str) -> Result<Vec<String>
 }
 
 /// Bring the account's Stalwart credentials in line with its state:
-/// suspended → password and app passwords work nowhere; two-step sign-in on
+/// suspended → password and app passwords work nowhere; SSO only (not a
+/// break-glass owner) or two-step sign-in on
 /// (with `FLLARE_GATEWAY_EGRESS`) → password works only from the gateway;
 /// otherwise unrestricted.
 pub async fn sync_credentials(state: &AppState, email: &str) -> Result<(), ApiError> {
@@ -222,9 +223,14 @@ pub async fn sync_credentials(state: &AppState, email: &str) -> Result<(), ApiEr
         return Ok(());
     };
     let suspended = state.db.suspended(email)?;
+    let sso_only = crate::sso::password_rule(state, email)? == crate::sso::PasswordRule::Blocked;
     let ips: Vec<String> = if suspended {
         vec![BLACKHOLE_IP.to_string()]
-    } else if two_factor_on(state, email)? && !state.config.gateway_egress.is_empty() {
+    } else if (sso_only || two_factor_on(state, email)?) && !state.config.gateway_egress.is_empty() {
+        // Two-step sign-in, or SSO only: the password works only from the
+        // gateway. (Not nowhere: Stalwart 1.2.1 applies these addresses to the
+        // master-user login too, which SSO sessions depend on. The gateway
+        // itself refuses password sign-in for SSO-only people.)
         state.config.gateway_egress.clone()
     } else {
         Vec::new()
@@ -298,6 +304,11 @@ pub async fn login_verify(State(state): State<AppState>, headers: HeaderMap, bod
             if factor == Factor::Recovery {
                 record(&state, &email, "account.recovery_code_used", &email, "ok", &o.ip);
             }
+            if ch.creds.is_federated() {
+                record(&state, &email, "auth.sso_login", &format!("{email} via {}", ch.creds.provider().unwrap_or("sso")), "ok", &o.ip);
+            } else if crate::sso::password_rule(&state, &email)? == crate::sso::PasswordRule::BreakGlass {
+                record(&state, &email, "auth.break_glass_login", &email, "ok", &o.ip);
+            }
             let jmap = auth::jmap_session(&state, &ch.creds).await?;
             let id = state.sessions.create_from(ch.creds.clone(), o.clone());
             state.db.add_signin(db::now(), &email, &o.ip, &o.agent, "ok")?;
@@ -367,6 +378,7 @@ pub async fn overview(State(state): State<AppState>, method: Method, headers: He
             "protectsMailApps": !state.config.gateway_egress.is_empty(),
         },
         "minPasswordLength": min_password(&state, domain)?,
+        "signIn": crate::sso::session_facts(&state, &me.creds)?,
     })))
 }
 
@@ -384,6 +396,13 @@ pub async fn change_password(State(state): State<AppState>, method: Method, head
     let PasswordBody { current, next } =
         serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {\"current\",\"next\"}"))?;
     let result = async {
+        if me.creds.is_federated() {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                "sso_session",
+                "you signed in with single sign-on; your password is managed by your workspace (mail apps use app passwords)",
+            ));
+        }
         check_password(&state, &me.email, &current, &me.ip).await?;
         let min = min_password(&state, domain_of(&me.email))?;
         let n = next.expose_secret();
@@ -471,8 +490,20 @@ fn count_failure(state: &AppState, ip: &str) {
 
 #[derive(Deserialize)]
 struct DisableBody {
-    password: SecretString,
+    /// Not needed in an SSO session that was confirmed in the last 10 minutes.
+    #[serde(default)]
+    password: Option<SecretString>,
     code: String,
+}
+
+/// Prove it is still the person before a sensitive change: the password in a
+/// password session; a recent identity-provider confirmation in an SSO session.
+async fn confirm_identity(state: &AppState, me: &Me, password: Option<&SecretString>) -> Result<(), ApiError> {
+    if me.creds.is_federated() {
+        return crate::sso::recently_confirmed(&me.creds);
+    }
+    let pw = password.ok_or_else(|| ApiError::new(StatusCode::FORBIDDEN, "wrong_password", "enter your current password"))?;
+    check_password(state, &me.email, pw, &me.ip).await
 }
 
 /// `POST /api/v1/account/2fa/disable {password, code}`.
@@ -484,7 +515,7 @@ pub async fn twofa_disable(State(state): State<AppState>, method: Method, header
         if two_factor_required(&state, &me.email)? {
             return Err(ApiError::new(StatusCode::FORBIDDEN, "required_by_policy", "your organisation requires two-step sign-in"));
         }
-        check_password(&state, &me.email, &password, &me.ip).await?;
+        confirm_identity(&state, &me, password.as_ref()).await?;
         check_second_factor(&state, &me.email, &code, true).inspect_err(|e| {
             if e.code == "invalid_code" {
                 count_failure(&state, &me.ip);
@@ -597,7 +628,9 @@ pub async fn app_passwords(State(state): State<AppState>, method: Method, header
 #[derive(Deserialize)]
 struct NewAppPassword {
     name: String,
-    password: SecretString,
+    /// Not needed in an SSO session that was confirmed in the last 10 minutes.
+    #[serde(default)]
+    password: Option<SecretString>,
 }
 
 /// `POST /api/v1/account/app-passwords {name, password}` → 201 `{id, name, secret}`.
@@ -610,7 +643,7 @@ pub async fn create_app_password(State(state): State<AppState>, method: Method, 
         if name.is_empty() || name.chars().count() > 64 {
             return Err(unprocessable("invalid_name", "name it in 1-64 characters, such as the app it is for"));
         }
-        check_password(&state, &me.email, &password, &me.ip).await?;
+        confirm_identity(&state, &me, password.as_ref()).await?;
         let sw = admin::stalwart(&state);
         if sw.app_passwords(&me.email).await?.len() >= MAX_APP_PASSWORDS {
             return Err(unprocessable("too_many", "delete an app password you no longer use first"));
