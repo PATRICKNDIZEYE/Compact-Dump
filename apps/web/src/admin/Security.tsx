@@ -11,10 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { admin, type SecurityPolicy, type SessionRow, type SignInRow, type TwoFactorPolicy } from "@/adminApi"
 import type { AdminNav } from "@/Admin"
 import { SigninResult } from "./UserDetail"
+import { SingleSignOn } from "./sso/SingleSignOn"
 import { Chip, Empty, ErrorBox, PageHeader, Panel, Row, SkeletonRows, Status, ago, device, errText, stamp } from "./ui"
 
-type Tab = "auth" | "password" | "sessions" | "activity"
-const TABS: [Tab, string][] = [["auth", "Two-step sign-in"], ["password", "Password policy"], ["sessions", "Sessions"], ["activity", "Sign-in activity"]]
+type Tab = "auth" | "password" | "sso" | "sessions" | "activity"
+const TABS: [Tab, string][] = [["auth", "Two-step sign-in"], ["password", "Password policy"], ["sso", "Single sign-on"], ["sessions", "Sessions"], ["activity", "Sign-in activity"]]
 
 export function SecurityPage({ nav }: { nav: AdminNav }) {
   const [tab, setTab] = useState<Tab>("auth")
@@ -41,6 +42,7 @@ export function SecurityPage({ nav }: { nav: AdminNav }) {
           {error && <ErrorBox message={error} onRetry={load} />}
           {tab === "auth" && <Auth policy={policy} nav={nav} onSave={save} />}
           {tab === "password" && <PasswordPolicy policy={policy} onSave={save} />}
+          {tab === "sso" && <SingleSignOn nav={nav} />}
           {tab === "sessions" && <Sessions nav={nav} />}
           {tab === "activity" && <Activity />}
         </div>

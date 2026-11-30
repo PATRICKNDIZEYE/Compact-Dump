@@ -83,7 +83,7 @@ const MESSAGES: Record<string, string> = {
   secret_key_missing: 'Two-step sign-in isn’t available on this server yet (FLLARE_SECRET_KEY is not set).',
 };
 
-async function req<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
+export async function req<T>(method: string, path: string, body?: unknown, extra: Record<string, string> = {}): Promise<T> {
   const res = await fetch(`/api/v1/admin${path}`, {
     method,
     headers: { ...authHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...extra },
