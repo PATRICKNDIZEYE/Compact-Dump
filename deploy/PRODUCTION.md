@@ -49,6 +49,38 @@ Not verified here: the compose file is validated with `docker compose config`; I
 - [ ] Deliverability: Needs attention on the Overview lists any DNS check that used to pass. Add `rua=mailto:dmarc@<domain>` after turning on DMARC collection.
 - [ ] Disk space on the volumes (Stalwart data grows with mail).
 
+## Sign in with Microsoft and Google (founder tasks)
+Buttons appear only after the settings below are in place and a workspace admin turns the provider on in Admin › Security › Single sign-on. Until then there are no dead buttons.
+
+**Settings (`deploy/.env`):**
+- [ ] `FLLARE_OIDC_REDIRECT_BASE=https://fllare.com` * (the public origin people open Fllare at; required in production once either provider is configured). The redirect URI to register everywhere is `https://fllare.com/api/v1/auth/sso/callback`.
+- [ ] `FLLARE_OIDC_MICROSOFT_CLIENT_ID`, `FLLARE_OIDC_MICROSOFT_CLIENT_SECRET`.
+- [ ] `FLLARE_OIDC_GOOGLE_CLIENT_ID`, `FLLARE_OIDC_GOOGLE_CLIENT_SECRET`.
+- Leave `FLLARE_OIDC_GOOGLE_ISSUER` and `FLLARE_OIDC_MICROSOFT_AUTHORITY` unset (they exist for tests).
+- `FLLARE_SECRET_KEY` and `FLLARE_GATEWAY_EGRESS` (already required) also seal company-connector secrets and make "SSO only" stop mailbox passwords in mail apps.
+
+**Microsoft (Entra multi-tenant app):**
+1. Sign in to https://entra.microsoft.com with an account in Fllare's own Entra tenant (create a free tenant if you have none).
+2. Identity › Applications › App registrations › New registration. Name "Fllare". Supported account types: **Accounts in any organizational directory (Any Microsoft Entra ID tenant – Multitenant)** — not personal accounts. Redirect URI: platform **Web**, `https://fllare.com/api/v1/auth/sso/callback`.
+3. Copy the Application (client) ID → `FLLARE_OIDC_MICROSOFT_CLIENT_ID`.
+4. Certificates & secrets › New client secret → copy the value once → `FLLARE_OIDC_MICROSOFT_CLIENT_SECRET`. Note its expiry date and rotate before it (the maximum is 24 months).
+5. API permissions: Microsoft Graph delegated `openid`, `email`, `profile` (default `User.Read` can stay). No admin-only permissions are needed.
+6. Token configuration › Add optional claim › ID token › `email` (Fllare falls back to `preferred_username`).
+7. Branding & properties: set the publisher domain to `fllare.com` (verify it with the DNS TXT record Entra shows), add the logo, home page, terms and privacy URLs.
+8. **Publisher verification** (removes "unverified" in consent prompts): join the Microsoft AI Cloud Partner Program (free) with Fllare's company details, get the Partner One ID, then App registration › Branding & properties › Publisher verification › add the Partner ID. The partner account email domain must match the publisher domain.
+9. Each customer's admin enters their **tenant ID** in Admin › Security › Single sign-on. Tenants that block user consent need their admin to grant consent once (they open the sign-in and choose "Consent on behalf of your organization").
+
+**Google (OAuth client):**
+1. https://console.cloud.google.com › create project "Fllare".
+2. Google Auth Platform (OAuth consent screen): user type **External**; app name "Fllare", support email, logo; authorised domain `fllare.com`; links to the public home page, privacy policy and terms on fllare.com (must exist first). Scopes: `openid`, `email`, `profile` only (non-sensitive: no security assessment).
+3. Clients › Create client › **Web application**; authorised redirect URI `https://fllare.com/api/v1/auth/sso/callback`. Copy the client ID and secret into the env.
+4. Verify `fllare.com` in Google Search Console with the same Google account, then **Publish app** and submit **brand verification** (a few days) so the Fllare name and logo show on the consent screen.
+5. Fllare accepts only Google Workspace accounts whose `hd` matches the workspace's Google Workspace domain; consumer Gmail never signs in.
+
+**Company SSO and SCIM** need no founder setup: each workspace admin creates an app in Okta / Entra / Google Workspace / JumpCloud / Ping with the redirect URI above, pastes issuer, client ID and secret (Test connection does a real discovery fetch), and generates a SCIM token for provisioning (tenant URL `https://fllare.com/scim/v2`).
+
+**Known limits:** no SAML (use WorkOS when a deal needs it); no OAuth for IMAP/SMTP (mail apps use app passwords); a domain stays verified once proven; pending SSO sign-ins live in memory (a restart asks people to start again).
+
 ## Domains and mail import
 - [ ] Outbound IMAP (993, or 143 with STARTTLS) is allowed from the gateway so Admin > Import can reach Gmail, Outlook and others. The gateway refuses private and loopback addresses, and certificate-skipping options, when `FLLARE_ENV=production`.
 - [ ] Outbound DNS (UDP/TCP 53) is allowed from the gateway: domain checks ask each domain's own nameservers directly.

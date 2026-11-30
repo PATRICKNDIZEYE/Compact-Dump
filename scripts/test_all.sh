@@ -32,6 +32,7 @@ step "e2e: snooze, rules, shared inbox" node apps/web/qa/e2e_mailstate.mjs
 step "e2e: settings + auto-reply"     node apps/web/qa/e2e_settings.mjs
 step "e2e: workspace admin"           node apps/web/qa/e2e_admin.mjs
 step "e2e: two-step sign-in, password" node apps/web/qa/e2e_security.mjs
+step "e2e: SSO, SSO only, SCIM"      node apps/web/qa/e2e_sso.mjs
 step "e2e: error reports, system health" node apps/web/qa/e2e_ops.mjs
 step "e2e: first-run welcome + 2FA cancel" node apps/web/qa/e2e_onboarding.mjs
 step "e2e: deliverability + DMARC"    node apps/web/qa/e2e_deliverability.mjs
