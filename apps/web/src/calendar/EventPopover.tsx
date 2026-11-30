@@ -22,11 +22,13 @@ interface Props {
   onDelete: () => void
   onRsvp: (s: PartStat) => Promise<void>
   onEmail: () => void
+  /** Rendered inside the phone bottom sheet. */
+  sheet?: boolean
 }
 
 const URL_RE = /(https?:\/\/[^\s<>"')\]]+)/g
 
-export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, onClose, onEdit, onDelete, onRsvp, onEmail }: Props) {
+export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, onClose, onEdit, onDelete, onRsvp, onEmail, sheet }: Props) {
   const [more, setMore] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const [busy, setBusy] = useState<PartStat | null>(null)
@@ -51,14 +53,14 @@ export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, on
   }
 
   return (
-    <div className="flex max-h-[min(640px,calc(100vh-96px))] flex-col" data-cal="popover">
-      <div className="flex h-7 items-center gap-0.5">
+    <div className={cn("flex flex-col", sheet ? "max-h-[75svh]" : "max-h-[min(640px,calc(100vh-96px))]")} data-cal="popover">
+      <div className="flex h-7 items-center gap-0.5 pointer-coarse:h-11">
         <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
         <span className="ms-1.5 min-w-0 flex-1 truncate text-xs text-ink-2">{calName}</span>
-        {canEdit && <IconBtn label="Edit" keys="E" onClick={onEdit} data-cal="edit"><Pencil /></IconBtn>}
-        {guests.length > 1 && <IconBtn label="Email guests" onClick={onEmail} data-cal="email-guests"><Mail /></IconBtn>}
-        {canDelete && <IconBtn label="Delete" keys="⌫" onClick={onDelete} data-cal="delete"><Trash2 /></IconBtn>}
-        <IconBtn label="Close" keys="Esc" onClick={onClose}><X /></IconBtn>
+        {canEdit && <IconBtn label="Edit" keys="E" onClick={onEdit} data-cal="edit" className="pointer-coarse:size-11"><Pencil /></IconBtn>}
+        {guests.length > 1 && <IconBtn label="Email guests" onClick={onEmail} data-cal="email-guests" className="pointer-coarse:size-11"><Mail /></IconBtn>}
+        {canDelete && <IconBtn label="Delete" keys="⌫" onClick={onDelete} data-cal="delete" className="pointer-coarse:size-11"><Trash2 /></IconBtn>}
+        <IconBtn label="Close" keys="Esc" onClick={onClose} className="pointer-coarse:size-11"><X /></IconBtn>
       </div>
 
       <div className="mt-2 min-h-0 overflow-y-auto">
@@ -78,7 +80,7 @@ export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, on
 
         {link && (
           <div className="mt-3 flex items-center gap-2">
-            <Button asChild size="sm" className="h-7 rounded-md bg-brand px-3 text-[13px] text-brand-foreground hover:bg-brand-hover">
+            <Button asChild size="sm" className="h-7 rounded-md bg-brand px-3 pointer-coarse:h-11 pointer-coarse:px-4 text-[13px] text-brand-foreground hover:bg-brand-hover">
               <a href={link} target="_blank" rel="noreferrer noopener" data-cal="join"><Video aria-hidden="true" /> {joinLabel(link)}</a>
             </Button>
             <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{link.replace(/^https?:\/\//, "")}</span>
@@ -100,7 +102,7 @@ export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, on
               <p><span className="font-medium">{guests.length} {guests.length === 1 ? "guest" : "guests"}</span> <span className="text-xs text-muted-foreground">{summary}</span></p>
               <ul className="mt-1">
                 {list.map((g) => (
-                  <li key={g.key} className="flex h-8 items-center gap-2" data-cal="guest" data-status={g.status}>
+                  <li key={g.key} className="flex h-8 items-center gap-2 pointer-coarse:h-10" data-cal="guest" data-status={g.status}>
                     <span className="relative">
                       <PersonAvatar name={g.name || g.email} email={g.email} size={24} />
                       <RsvpIcon status={g.status} className="absolute -right-1 -bottom-1 size-3.5 outline-2 outline-popover [&_svg]:size-2" />
@@ -114,7 +116,7 @@ export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, on
                 ))}
               </ul>
               {guests.length > 6 && (
-                <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs font-medium text-brand underline-offset-2 hover:underline">
+                <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs font-medium text-brand underline-offset-2 hover:underline pointer-coarse:h-11">
                   {showAll ? "Show fewer" : `Show all ${guests.length}`}
                 </button>
               )}
@@ -135,7 +137,7 @@ export function EventPopover({ o, calName, color, me, tz, canEdit, canDelete, on
       {invited && ev.status !== "cancelled" && (
         <div className="mt-3 flex items-center gap-3 border-t pt-3" data-cal="rsvp">
           <span className="text-[13px] font-medium">Going?</span>
-          <div className="ms-auto flex h-7 overflow-hidden rounded-md border" role="radiogroup" aria-label="Your reply">
+          <div className="ms-auto flex h-7 overflow-hidden rounded-md border pointer-coarse:h-11" role="radiogroup" aria-label="Your reply">
             {([["accepted", "Yes"], ["tentative", "Maybe"], ["declined", "No"]] as const).map(([s, label], i) => (
               <button key={s} type="button" role="radio" aria-checked={mine === s} disabled={busy !== null} onClick={() => void rsvp(s)} data-rsvp={s}
                 className={cn("flex items-center gap-1 px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-60", i > 0 && "border-s",

@@ -44,13 +44,13 @@ export function GuestInput({ people, exclude, onAdd, placeholder = "Add guests b
       <input id={id} value={q} autoFocus={autoFocus} onChange={(e) => { setQ(e.target.value); setActive(0) }} onKeyDown={onKey} placeholder={placeholder}
         role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-label={placeholder} data-cal="guest-input"
         aria-activedescendant={open ? `${listId}-${active}` : undefined} autoComplete="off"
-        className="h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30" />
+        className="h-8 w-full rounded-md border border-input bg-transparent px-2.5 text-[13px] pointer-coarse:h-11 pointer-coarse:text-base outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30" />
       {open && (
-        <ul id={listId} role="listbox" aria-label="Suggestions" className="absolute inset-x-0 top-9 z-50 max-h-64 overflow-y-auto rounded-lg border bg-popover p-1">
+        <ul id={listId} role="listbox" aria-label="Suggestions" className="absolute inset-x-0 top-9 pointer-coarse:top-12 z-50 max-h-64 overflow-y-auto rounded-lg border bg-popover p-1">
           {options.map((o, i) => (
             <li key={o.email} id={`${listId}-${i}`} role="option" aria-selected={i === active} data-cal="guest-option"
               onMouseDown={(e) => { e.preventDefault(); pick(i) }} onMouseEnter={() => setActive(i)}
-              className={cn("flex h-10 cursor-pointer items-center gap-2.5 rounded-md px-2", i === active && "bg-panel")}>
+              className={cn("flex h-10 pointer-coarse:h-12 cursor-pointer items-center gap-2.5 rounded-md px-2", i === active && "bg-panel")}>
               <PersonAvatar name={o.name || o.email} email={o.email} size={24} />
               {o.source === "invite" ? (
                 <span className="min-w-0 flex-1 truncate text-[13px]">Invite <span className="font-medium">{o.email}</span></span>

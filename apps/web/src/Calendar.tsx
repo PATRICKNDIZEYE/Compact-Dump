@@ -2,7 +2,7 @@
 // Layout: sidebar (mini-month + calendars) | toolbar + Day/3 days/Week/Month/Agenda | right panel.
 // Everything is live JMAP against Stalwart; invitations, updates, cancellations and replies are sent by
 // Stalwart's own iTIP implementation (see src/calendar/api.ts).
-import { ChevronDown, ChevronLeft, ChevronRight, Menu, PanelLeft, PanelRight, Plus, RotateCw, SlidersHorizontal } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, PanelLeft, PanelRight, Plus, RotateCw, SlidersHorizontal } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
@@ -14,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { IconBtn, Key } from "@/frame/bits"
 import { addDays, addMonths, isoWeek, monthMatrix, startOfDay, startOfWeek, userTimeZone } from "./calendarTime"
@@ -40,6 +41,8 @@ const VIEWS: { id: View; label: string; key: string }[] = [
   { id: "month", label: "Month", key: "M" }, { id: "agenda", label: "Agenda", key: "A" },
 ]
 const DENSITY: Record<string, number> = { compact: 36, default: 48, roomy: 64 }
+const PHONE_VIEWS: { id: View; label: string }[] = [{ id: "day", label: "Day" }, { id: "3day", label: "3 days" }, { id: "agenda", label: "Agenda" }]
+const PHONE_HOUR = 64
 const ZONES = ["UTC", "America/Los_Angeles", "America/New_York", "America/Sao_Paulo", "Europe/London", "Europe/Paris", "Europe/Berlin", "Africa/Lagos", "Africa/Kigali", "Africa/Nairobi", "Africa/Johannesburg", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"]
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
 
@@ -81,18 +84,23 @@ interface Props { client: JmapClient; onOpenNav: () => void }
 
 interface Ask { title: string; body: string; yes: string; no?: string; destructive?: boolean; onYes: () => void; onNo?: () => void }
 
-export function Calendar({ client, onOpenNav }: Props) {
+/** `onOpenNav` is kept for the shell's contract; phones navigate with the bottom tab bar instead. */
+export function Calendar({ client }: Props) {
   const api = useMemo(() => new CalendarApi(client), [client])
   const tz = userTimeZone()
   const phone = useMedia("(max-width: 767px)")
   const wide = useMedia("(min-width: 1280px)")
   const narrow = useMedia("(max-width: 1279px)")
+  const tablet = useMedia("(max-width: 1023px)") // below this the sidebar becomes a slide-over
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [sideSheet, setSideSheet] = useState(false)
 
   const [me, setMe] = useState<{ addresses: string[]; name: string; email: string }>({ addresses: [client.session.username.toLowerCase()], name: "", email: client.session.username })
   const [cals, setCals] = useState<Cal[] | null>(null)
   const [calErr, setCalErr] = useState<string | null>(null)
   const [viewPref, setViewPref] = useState<View>(() => prefs.get<View>("cal.view", "week"))
-  const view: View = phone && viewPref !== "agenda" ? "day" : viewPref
+  const [phoneView, setPhoneView] = useState<View>(() => { const v = prefs.get<View>("cal.view.phone", "day"); return v === "3day" || v === "agenda" ? v : "day" })
+  const view: View = phone ? phoneView : viewPref
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
   const [agendaDays, setAgendaDays] = useState(30)
   const [events, setEvents] = useState<JEvent[] | null>(null)
@@ -113,11 +121,12 @@ export function Calendar({ client, onOpenNav }: Props) {
   const [upcoming, setUpcoming] = useState<Occ[] | null>(null)
   const [compose, setCompose] = useState<ComposeInit | null>(null)
   const undoRef = useRef<(() => void) | null>(null)
+  const swipe = useRef<{ x: number; y: number } | null>(null)
   const pending = useRef(new Map<ReturnType<typeof setTimeout>, () => Promise<void>>())
   const reqId = useRef(0)
-  const hour = DENSITY[density] ?? 48
+  const hour = phone ? PHONE_HOUR : DENSITY[density] ?? 48
   const showPanel = wide && panelPref && !phone
-  const showSidebar = sidebar && !phone
+  const showSidebar = sidebar && !phone && !tablet
 
   const { from, to, days } = rangeOf(view, anchor, agendaDays)
   const fromT = from.getTime(), toT = to.getTime()
@@ -191,7 +200,10 @@ export function Calendar({ client, onOpenNav }: Props) {
 
   /* ---------------- navigation ---------------- */
 
-  const setView = (v: View) => { setViewPref(v); prefs.set("cal.view", v) }
+  const setView = (v: View) => {
+    if (phone) { const pv: View = v === "3day" || v === "agenda" ? v : "day"; setPhoneView(pv); prefs.set("cal.view.phone", pv); return }
+    setViewPref(v); prefs.set("cal.view", v)
+  }
   const step = (dir: 1 | -1) => {
     setPop(null)
     if (view === "day") setAnchor((a) => addDays(a, dir))
@@ -289,6 +301,7 @@ export function Calendar({ client, onOpenNav }: Props) {
   const openCreate = (start: Date, end: Date, rect: DOMRect, allDay = false) => {
     if (!cals?.length) { notify("Create a calendar first"); return }
     setPop(null); setSelected(null)
+    if (phone) { setEditor({ draft: blankDraft(start, end, defaultCal, allDay) }); return } // phones skip the popover: full-screen editor
     setQuick({ draft: blankDraft(start, end, defaultCal, allDay), start, end, rect })
   }
   const newEvent = (guest?: { name: string; email: string }, at?: { start: Date; end: Date }) => {
@@ -374,7 +387,7 @@ export function Calendar({ client, onOpenNav }: Props) {
       else if (k === "j" || k === "J" || k === "ArrowRight" || k === "n") act(() => step(1))
       else if (k === "k" || k === "K" || k === "ArrowLeft" || k === "p") act(() => step(-1))
       else if (k === "c" || k === "C") act(() => newEvent())
-      else if (k === "[") act(() => { setSidebar(!sidebar); prefs.set("cal.sidebar", !sidebar) })
+      else if (k === "[") act(() => { if (phone) return; if (tablet) setSideSheet((v) => !v); else { setSidebar(!sidebar); prefs.set("cal.sidebar", !sidebar) } })
       else if (k === "z" || k === "Z") { if (undoRef.current) act(() => { const u = undoRef.current; undoRef.current = null; u?.() }) }
       else if (k === "f" || k === "F") { if (showPanel) act(() => document.getElementById("cal-meet-with")?.focus()) }
       else if ((k === "e" || k === "E") && selectedOcc && canMove(selectedOcc)) act(() => edit(selectedOcc))
@@ -387,6 +400,12 @@ export function Calendar({ client, onOpenNav }: Props) {
   const open = (o: Occ, rect: DOMRect) => { setQuick(null); setSelected(o.key); setPop({ o, rect }) }
   const wk = isoWeek(view === "month" ? addDays(from, 7) : from)
   const title = (() => {
+    if (phone) {
+      if (view === "day") return anchor.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })
+      const last = addDays(to, -1)
+      if (view === "3day") return `${from.toLocaleDateString([], { day: "numeric", month: "short" })} – ${last.toLocaleDateString([], { day: "numeric", month: "short" })}`
+      return from.toLocaleDateString([], { month: "long", year: "numeric" })
+    }
     if (view === "month") return anchor.toLocaleDateString([], { month: "long", year: "numeric" })
     if (view === "day") return anchor.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })
     if (view === "agenda") return `${from.toLocaleDateString([], { day: "numeric", month: "short" })} – ${addDays(to, -1).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}`
@@ -394,16 +413,10 @@ export function Calendar({ client, onOpenNav }: Props) {
     if (from.getMonth() === last.getMonth()) return from.toLocaleDateString([], { month: "long", year: "numeric" })
     return `${from.toLocaleDateString([], { day: "numeric", month: "short" })} – ${last.toLocaleDateString([], { day: "numeric", month: "short", year: from.getFullYear() === last.getFullYear() ? undefined : "numeric" })}${from.getFullYear() === last.getFullYear() ? `, ${last.getFullYear()}` : ""}`
   })()
-  const popCal = pop ? cals?.find((c) => c.id === pop.o.calId) : undefined
-  const anchorBox = (r: DOMRect) => <div style={{ position: "fixed", left: r.left, top: r.top, width: Math.max(1, r.width), height: Math.max(1, r.height), pointerEvents: "none" }} />
-
-  return (
-    <section className="flex h-full min-h-0 min-w-0 bg-background" aria-label="Calendar" data-cal="root">
-      {showSidebar && (
-        <aside className="flex w-[240px] shrink-0 flex-col border-e bg-panel" aria-label="Calendar sidebar" data-cal="sidebar">
-          <div className="min-h-0 flex-1 overflow-y-auto">
+  const sidebarBody = (
+    <div className="min-h-0 flex-1 overflow-y-auto">
             <MiniMonth anchor={anchor} from={view === "agenda" ? from : view === "month" ? new Date(anchor.getFullYear(), anchor.getMonth(), 1) : from}
-              to={view === "agenda" ? addDays(from, 1) : view === "month" ? new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1) : to} now={now} onPick={(d) => { setPop(null); setAnchor(startOfDay(d)) }} />
+              to={view === "agenda" ? addDays(from, 1) : view === "month" ? new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1) : to} now={now} onPick={(d) => { setPop(null); setAnchor(startOfDay(d)); setSideSheet(false) }} />
             <CalendarList cals={cals} error={calErr} account={me.email} colorOf={colorOfCal} onRetry={() => void loadCals()}
               onToggle={(c) => void patchCal(c, { isVisible: c.isVisible === false })}
               onOnly={(c) => void only(c)}
@@ -413,16 +426,60 @@ export function Calendar({ client, onOpenNav }: Props) {
                 try { await api.createCalendar(name, color); await loadCals(); notify(`Created “${name}”`) } catch (e) { notify(`Couldn’t create the calendar: ${msg(e)}`) }
               }} />
           </div>
+  )
+  const popCal = pop ? cals?.find((c) => c.id === pop.o.calId) : undefined
+  const anchorBox = (r: DOMRect) => <div style={{ position: "fixed", left: r.left, top: r.top, width: Math.max(1, r.width), height: Math.max(1, r.height), pointerEvents: "none" }} />
+
+  return (
+    <section className="flex h-full min-h-0 min-w-0 bg-background" aria-label="Calendar" data-cal="root">
+      {showSidebar && (
+        <aside className="flex w-[240px] shrink-0 flex-col border-e bg-panel" aria-label="Calendar sidebar" data-cal="sidebar">
+          {sidebarBody}
           <SidebarFooter onCollapse={() => { setSidebar(false); prefs.set("cal.sidebar", false) }} />
         </aside>
       )}
+      {tablet && !phone && (
+        <Sheet open={sideSheet} onOpenChange={setSideSheet}>
+          <SheetContent side="left" showCloseButton={false} className="w-[280px] gap-0 border-e bg-panel p-0" data-cal="sidebar-sheet" aria-describedby={undefined}>
+            <SheetTitle className="sr-only">Calendars</SheetTitle>
+            {sidebarBody}
+          </SheetContent>
+        </Sheet>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {phone ? (
+        <header className="shrink-0 border-b" data-cal="toolbar">
+          <div className="flex h-12 items-center gap-1 ps-3 pe-1">
+            <h1 className="min-w-0 flex-1 text-xl font-semibold tracking-[-0.02em]" aria-live="polite" data-cal="title">
+              <button type="button" onClick={() => setPickerOpen(true)} data-cal="date-picker" aria-haspopup="dialog" aria-label={`${title}. Choose a date`}
+                className="-ms-2 flex h-11 max-w-full items-center gap-1 rounded-md px-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="truncate">{title}</span><ChevronDown className="size-4 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
+              </button>
+            </h1>
+            {view !== "agenda" && <>
+              <IconBtn label={`Previous ${view === "3day" ? "3 days" : "day"}`} onClick={() => step(-1)} data-cal="prev" className="size-11 [&_svg]:size-5"><ChevronLeft /></IconBtn>
+              <IconBtn label={`Next ${view === "3day" ? "3 days" : "day"}`} onClick={() => step(1)} data-cal="next" className="size-11 [&_svg]:size-5"><ChevronRight /></IconBtn>
+            </>}
+          </div>
+          <div className="flex h-12 items-center gap-2 px-3 pb-1">
+            <div className="flex h-11 min-w-0 flex-1 items-center rounded-md bg-panel" role="radiogroup" aria-label="View" data-cal="views">
+              {PHONE_VIEWS.map((v) => (
+                <button key={v.id} type="button" role="radio" aria-checked={view === v.id} onClick={() => setView(v.id)} data-view={v.id}
+                  className={cn("h-full flex-1 rounded-md border px-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", view === v.id ? "border-border bg-background font-semibold text-foreground" : "border-transparent text-ink-2")}>
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <Button variant="outline" onClick={today} className="h-11 rounded-md px-3 text-sm" data-cal="today">Today</Button>
+            <Button onClick={() => newEvent()} data-cal="new" aria-label="New event" className="size-11 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"><Plus className="size-5" aria-hidden="true" /></Button>
+          </div>
+        </header>
+        ) : (
         <header className="flex h-12 shrink-0 items-center gap-1.5 border-b px-3" data-cal="toolbar">
-          {phone && <IconBtn size={32} label="Open navigation" onClick={onOpenNav}><Menu /></IconBtn>}
-          {!phone && !showSidebar && <IconBtn label="Show sidebar" keys="[" onClick={() => { setSidebar(true); prefs.set("cal.sidebar", true) }}><PanelLeft /></IconBtn>}
+          {!phone && !showSidebar && <IconBtn label={tablet ? "Show calendars" : "Show sidebar"} keys="[" onClick={() => { if (tablet) setSideSheet(true); else { setSidebar(true); prefs.set("cal.sidebar", true) } }}><PanelLeft /></IconBtn>}
           <h1 className="ms-1 min-w-0 truncate text-xl font-semibold tracking-[-0.02em]" aria-live="polite" data-cal="title">{title}</h1>
-          {(view === "week" || view === "3day") && <span className="shrink-0 font-mono text-[11px] text-muted-foreground" title="ISO week number">W{wk}</span>}
+          {(view === "week" || view === "3day") && !tablet && <span className="shrink-0 font-mono text-[11px] text-muted-foreground" title="ISO week number">W{wk}</span>}
           <div className="flex-1" />
           <Button variant="outline" onClick={today} className="h-7 rounded-md px-2.5 text-[13px]" data-cal="today">Today</Button>
           <IconBtn label={`Previous ${view === "agenda" ? "period" : view === "3day" ? "3 days" : view}`} keys="K" onClick={() => step(-1)} data-cal="prev"><ChevronLeft /></IconBtn>
@@ -493,6 +550,7 @@ export function Calendar({ client, onOpenNav }: Props) {
             <Plus aria-hidden="true" /><span className="hidden sm:inline">New event</span><Key tone="onBrand" className="hidden sm:inline-flex">C</Key>
           </Button>
         </header>
+        )}
 
         {error && (
           <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-panel px-4 text-[13px]" role="alert" data-cal="error">
@@ -509,18 +567,50 @@ export function Calendar({ client, onOpenNav }: Props) {
                 onCreate={(d, rect) => openCreate(d, addDays(d, 1), rect, true)} />
             ) : view === "agenda" ? (
               <AgendaView from={from} days={agendaDays} occs={occs} now={now} me={me.addresses} loading={loading} selectedKey={selected} colorOf={colorOf}
-                onOpen={open} onMore={() => setAgendaDays((n) => n + 30)} onCreate={() => newEvent()} />
+                onOpen={open} onMore={() => setAgendaDays((n) => n + 30)} onCreate={() => newEvent()} phone={phone} />
             ) : (
-              <TimeGrid days={days} occs={occs} hour={hour} now={now} tz={tz} tz2={tz2} me={me.addresses} loading={loading} selectedKey={selected}
+              <div className="flex min-h-0 flex-1 flex-col pointer-coarse:touch-pan-y" data-cal="swipe"
+                onPointerDown={phone ? (e) => { if (e.pointerType === "touch") swipe.current = { x: e.clientX, y: e.clientY } } : undefined}
+                onPointerUp={phone ? (e) => {
+                  const s0 = swipe.current; swipe.current = null
+                  if (!s0 || e.pointerType !== "touch") return
+                  const dx = e.clientX - s0.x, dy = e.clientY - s0.y
+                  if (Math.abs(dx) > 56 && Math.abs(dx) > 1.6 * Math.abs(dy)) step(dx < 0 ? 1 : -1)
+                } : undefined}
+                onPointerCancel={() => { swipe.current = null }}>
+              <TimeGrid compact={phone} days={days} occs={occs} hour={hour} now={now} tz={tz} tz2={tz2} me={me.addresses} loading={loading} selectedKey={selected}
                 pending={quick ? { start: quick.start, end: quick.end, allDay: quick.draft.allDay } : null} scrollKey={`${view}:${fromT}`}
                 colorOf={colorOf} canMove={canMove} onCreate={openCreate} onOpen={open} onChange={move} onDay={goDay} />
+              </div>
             )}
           </div>
           {showPanel && <RightPanel upcoming={upNext} now={now} people={people} me={me.addresses} colorOf={colorOf} onOpen={open} onMeet={(p) => void meet(p)} />}
         </div>
       </div>
 
-      <Popover open={Boolean(pop)} onOpenChange={(o) => { if (!o) setPop(null) }}>
+      {phone && (
+        <Sheet open={Boolean(pop)} onOpenChange={(o) => { if (!o) setPop(null) }}>
+          <SheetContent side="bottom" showCloseButton={false} data-cal-popover="" aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}
+            className="gap-0 rounded-t-xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <SheetTitle className="sr-only">{pop?.o.title ?? "Event"}</SheetTitle>
+            {pop && (
+              <EventPopover sheet o={pop.o} calName={popCal ? calLabel(popCal) : "Calendar"} color={colorOf(pop.o.calId)} me={me.addresses} tz={tz}
+                canEdit={canMove(pop.o)} canDelete={writable(pop.o.calId)} onClose={() => setPop(null)} onEdit={() => edit(pop.o)} onDelete={() => remove(pop.o)}
+                onRsvp={(s) => rsvp(pop.o, s)} onEmail={() => emailGuests(pop.o)} />
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
+      <Sheet open={phone && pickerOpen} onOpenChange={setPickerOpen}>
+        <SheetContent side="bottom" data-cal="picker" aria-describedby={undefined} className="gap-0 rounded-t-xl p-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <SheetTitle className="sr-only">Choose a date</SheetTitle>
+          <div className="pt-8">
+            <MiniMonth touch anchor={anchor} from={view === "agenda" ? from : from} to={view === "agenda" ? addDays(from, 1) : to} now={now}
+              onPick={(d) => { setPop(null); setAnchor(startOfDay(d)); setPickerOpen(false) }} />
+          </div>
+        </SheetContent>
+      </Sheet>
+      <Popover open={!phone && Boolean(pop)} onOpenChange={(o) => { if (!o) setPop(null) }}>
         {pop && <PopoverAnchor asChild>{anchorBox(pop.rect)}</PopoverAnchor>}
         <PopoverContent side="right" align="start" sideOffset={8} collisionPadding={12} data-cal-popover="" aria-label={pop?.o.title ?? "Event"}
           className="w-[360px] gap-0 rounded-lg bg-background p-4" onOpenAutoFocus={(e) => e.preventDefault()} onCloseAutoFocus={(e) => e.preventDefault()}>
@@ -532,7 +622,7 @@ export function Calendar({ client, onOpenNav }: Props) {
         </PopoverContent>
       </Popover>
 
-      <Popover open={Boolean(quick)} onOpenChange={(o) => { if (!o) setQuick(null) }}>
+      <Popover open={!phone && Boolean(quick)} onOpenChange={(o) => { if (!o) setQuick(null) }}>
         {quick && <PopoverAnchor asChild>{anchorBox(quick.rect)}</PopoverAnchor>}
         <PopoverContent side="right" align="start" sideOffset={8} collisionPadding={12} className="w-[360px] gap-0 rounded-lg bg-background p-4" aria-label="New event" onCloseAutoFocus={(e) => e.preventDefault()}>
           {quick && cals && (
@@ -544,7 +634,7 @@ export function Calendar({ client, onOpenNav }: Props) {
 
       {editor && cals && (
         <EventEditor draft={editor.draft} cals={cals} colorOf={colorOfCal} people={people} me={me} tz={tz} api={api} series={Boolean(editor.ev?.recurrenceRules?.length)}
-          conflicts={conflicts(editor.ev?.id)} onSave={save} onClose={() => setEditor(null)}
+          conflicts={conflicts(editor.ev?.id)} phone={phone} onSave={save} onClose={() => setEditor(null)}
           onDelete={editor.ev ? () => { const ev = editor.ev!; remove(occurrences([ev], new Date(0), new Date(8.64e15), tz)[0] ?? { key: ev.id, ev, title: ev.title || "(no title)", start: new Date(), end: new Date(), allDay: false, calId: Object.keys(ev.calendarIds)[0] ?? "" }) } : undefined} />
       )}
 

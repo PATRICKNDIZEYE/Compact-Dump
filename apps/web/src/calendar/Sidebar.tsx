@@ -14,24 +14,25 @@ import { Swatch } from "./ui"
 import { weekdayNames } from "@/lib/timeFormat"
 
 
-export function MiniMonth({ anchor, from, to, now, onPick }: { anchor: Date; from: Date; to: Date; now: Date; onPick: (d: Date) => void }) {
+/** `touch` makes every control 44px (the phone month picker). */
+export function MiniMonth({ anchor, from, to, now, onPick, touch }: { anchor: Date; from: Date; to: Date; now: Date; onPick: (d: Date) => void; touch?: boolean }) {
   const [month, setMonth] = useState(() => new Date(anchor.getFullYear(), anchor.getMonth(), 1))
   useEffect(() => { setMonth(new Date(anchor.getFullYear(), anchor.getMonth(), 1)) }, [anchor])
   const days = monthMatrix(month, true)
   const inRange = (d: Date) => d.getTime() >= startOfDay(from).getTime() && d.getTime() < to.getTime()
   const title = month.toLocaleDateString([], { month: "long", year: "numeric" })
   return (
-    <div className="px-4 pt-3 pb-2" data-cal="mini-month">
-      <div className="flex h-7 items-center">
-        <span className="flex-1 text-[13px] font-semibold" aria-live="polite">{title}</span>
+    <div className={cn("px-4 pt-3 pb-2", touch && "px-3 pb-4")} data-cal="mini-month">
+      <div className={cn("flex h-7 items-center", touch && "h-11")}>
+        <span className={cn("flex-1 text-[13px] font-semibold", touch && "text-base")} aria-live="polite">{title}</span>
         <button type="button" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}
-          className="inline-flex size-6 items-center justify-center rounded-md text-ink-2 outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft className="size-4 stroke-[1.5]" aria-hidden="true" /></button>
+          className={cn("inline-flex size-6 items-center justify-center rounded-md text-ink-2 outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-ring", touch && "size-11")}><ChevronLeft className="size-4 stroke-[1.5]" aria-hidden="true" /></button>
         <button type="button" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}
-          className="inline-flex size-6 items-center justify-center rounded-md text-ink-2 outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-ring"><ChevronRight className="size-4 stroke-[1.5]" aria-hidden="true" /></button>
+          className={cn("inline-flex size-6 items-center justify-center rounded-md text-ink-2 outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-ring", touch && "size-11")}><ChevronRight className="size-4 stroke-[1.5]" aria-hidden="true" /></button>
       </div>
       <div className="mt-1 grid grid-cols-7" role="grid" aria-label={title}>
         <div role="row" className="contents">
-          {weekdayNames("narrow2").map((w) => <span key={w} role="columnheader" className="flex h-6 items-center justify-center font-mono text-[11px] uppercase text-muted-foreground">{w}</span>)}
+          {weekdayNames("narrow2").map((w) => <span key={w} role="columnheader" className={cn("flex h-6 items-center justify-center font-mono text-[11px] uppercase text-muted-foreground", touch && "h-8")}>{w}</span>)}
         </div>
         {Array.from({ length: days.length / 7 }, (_, r) => (
           <div key={r} role="row" className="contents">
@@ -42,10 +43,10 @@ export function MiniMonth({ anchor, from, to, now, onPick }: { anchor: Date; fro
               const today = sameDay(d, now)
               const out = d.getMonth() !== month.getMonth()
               return (
-                <div key={i} role="gridcell" aria-selected={sel} className={cn("flex h-7 items-center justify-center", sel && "bg-panel-2", sel && !prevSel && "rounded-s-full", sel && !nextSel && "rounded-e-full")}>
+                <div key={i} role="gridcell" aria-selected={sel} className={cn("flex h-7 items-center justify-center", touch && "h-11", sel && "bg-panel-2", sel && !prevSel && "rounded-s-full", sel && !nextSel && "rounded-e-full")}>
                   <button type="button" onClick={() => onPick(d)} aria-label={d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
                     aria-current={today ? "date" : undefined}
-                    className={cn("flex size-7 items-center justify-center rounded-full text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    className={cn("flex size-7 items-center justify-center rounded-full text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring", touch && "size-11 text-sm",
                       today ? "bg-brand font-semibold text-brand-foreground" : out ? "text-muted-foreground hover:bg-panel-2" : "text-foreground hover:bg-panel-2")}>
                     {d.getDate()}
                   </button>

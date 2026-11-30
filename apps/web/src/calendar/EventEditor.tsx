@@ -32,6 +32,8 @@ interface Props {
   onSave: (d: Draft, send: boolean) => Promise<void>
   onDelete?: () => void
   onClose: () => void
+  /** Phone: a full-screen sheet with 44px controls. */
+  phone?: boolean
 }
 
 const WEEK: DayCode[] = ["mo", "tu", "we", "th", "fr", "sa", "su"]
@@ -48,7 +50,7 @@ function Row({ icon, label, children, className }: { icon: ReactNode; label: str
 
 const domainOf = (e: string) => e.split("@")[1]?.toLowerCase() ?? ""
 
-export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series, conflicts, onSave, onDelete, onClose }: Props) {
+export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series, conflicts, onSave, onDelete, onClose, phone }: Props) {
   const [d, setD] = useState(draft)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -119,23 +121,24 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
     return <span className="text-muted-foreground">Free/busy unavailable</span>
   }
 
-  const field = "h-8 rounded-md text-[13px]"
+  const field = "h-8 rounded-md text-[13px] pointer-coarse:h-11 pointer-coarse:text-base"
+  const trig = "data-[size=default]:pointer-coarse:h-11 pointer-coarse:text-base"
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose() }}>
-      <DialogContent data-cal="editor" showCloseButton={false} onFocusOutside={(e) => e.preventDefault()} className="max-h-[calc(100vh-48px)] gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[720px]"
+      <DialogContent data-cal="editor" showCloseButton={false} onFocusOutside={(e) => e.preventDefault()} className={cn("gap-0 overflow-hidden rounded-lg p-0 sm:max-w-[720px] max-h-[calc(100vh-48px)]", phone && "inset-0 top-0 start-0 h-svh max-h-svh w-screen max-w-none translate-x-0 translate-y-0 rounded-none ring-0 sm:max-w-none")}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void submit(e as unknown as FormEvent) } }}>
-        <form onSubmit={submit} className="flex max-h-[calc(100vh-48px)] min-h-0 flex-col">
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b px-5">
+        <form onSubmit={submit} className={cn("flex min-h-0 flex-col", phone ? "h-svh" : "max-h-[calc(100vh-48px)]")}>
+          <div className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-5", phone && "h-14 px-3")}>
             <DialogTitle className="flex-1 text-[15px] font-semibold">{d.id ? "Edit event" : "New event"}</DialogTitle>
             <DialogDescription className="sr-only">Title, time, guests, place and notes for this event.</DialogDescription>
-            <Button type="button" variant="ghost" size="icon" className="size-7" aria-label="Close" onClick={onClose} disabled={busy}><X aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="size-7 pointer-coarse:size-11" aria-label="Close" onClick={onClose} disabled={busy}><X aria-hidden="true" /></Button>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+          <div className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4", phone && "px-3")}>
             <div className="grid grid-cols-[20px_1fr] gap-x-3">
               <span />
               <input id="ev-title" autoFocus value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="Add a title" aria-label="Title"
-                className="h-10 w-full rounded-md border border-transparent bg-transparent px-2 -mx-2 text-xl font-medium tracking-[-0.02em] outline-none placeholder:text-muted-foreground hover:border-border focus:border-ring focus:ring-2 focus:ring-ring/30" />
+                className="h-11 w-full rounded-md border border-transparent bg-transparent px-2 -mx-2 text-xl font-medium tracking-[-0.02em] outline-none placeholder:text-muted-foreground hover:border-border focus:border-ring focus:ring-2 focus:ring-ring/30" />
             </div>
             {series && <p className="-mt-2 ps-8 text-xs text-muted-foreground">Changes apply to every event in this series.</p>}
 
@@ -148,7 +151,7 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
                 <Input id="ev-end-date" type="date" aria-label="End date" value={d.endDate} onChange={(e) => set({ endDate: e.target.value })} className={cn(field, "w-[150px]")} />
               </div>
               <div className="mt-2 flex items-center gap-4 text-[13px]">
-                <label className="flex items-center gap-2"><Switch checked={d.allDay} onCheckedChange={(v) => set({ allDay: v })} aria-label="All day" data-cal="all-day-switch" /> All day</label>
+                <label className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11"><Switch checked={d.allDay} onCheckedChange={(v) => set({ allDay: v })} aria-label="All day" data-cal="all-day-switch" /> All day</label>
                 {!d.allDay && <span className="text-xs text-muted-foreground">{tz.replace(/_/g, " ")}</span>}
               </div>
             </Row>
@@ -156,7 +159,7 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
             <Row icon={<Repeat />} label="Repeat">
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={d.freq} onValueChange={(v) => set({ freq: v as Draft["freq"] })}>
-                  <SelectTrigger aria-label="Repeat" className="h-8 w-[170px] text-[13px]" data-cal="repeat"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Repeat" className={cn("h-8 w-[170px] text-[13px]", trig)} data-cal="repeat"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Does not repeat</SelectItem>
                     <SelectItem value="daily">Daily</SelectItem>
@@ -172,7 +175,7 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
                       {{ daily: "days", weekly: "weeks", monthly: "months", yearly: "years" }[d.freq]}
                     </label>
                     <Select value={d.ends} onValueChange={(v) => set({ ends: v as Draft["ends"] })}>
-                      <SelectTrigger aria-label="Ends" className="h-8 w-[130px] text-[13px]"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="Ends" className={cn("h-8 w-[130px] text-[13px]", trig)}><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="never">Never ends</SelectItem>
                         <SelectItem value="until">Ends on</SelectItem>
@@ -185,13 +188,13 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
                 )}
               </div>
               {d.freq === "weekly" && (
-                <div className="mt-2 flex gap-1" role="group" aria-label="Repeat on">
+                <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Repeat on">
                   {WEEK.map((day) => {
                     const on = d.days.includes(day)
                     return (
                       <button key={day} type="button" aria-pressed={on} aria-label={{ mo: "Monday", tu: "Tuesday", we: "Wednesday", th: "Thursday", fr: "Friday", sa: "Saturday", su: "Sunday" }[day]}
                         onClick={() => set({ days: on ? (d.days.length > 1 ? d.days.filter((x) => x !== day) : d.days) : [...d.days, day].sort((a, b) => WEEK.indexOf(a) - WEEK.indexOf(b)) })}
-                        className={cn("flex size-8 items-center justify-center rounded-full border text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        className={cn("flex size-8 items-center justify-center rounded-full border text-xs font-medium outline-none pointer-coarse:size-11 focus-visible:ring-2 focus-visible:ring-ring",
                           on ? "border-brand bg-brand text-brand-foreground" : "text-ink-2 hover:bg-panel")}>
                         {day.slice(0, 2).replace(/^./, (c) => c.toUpperCase())}
                       </button>
@@ -212,13 +215,13 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
                     <span className="shrink-0 text-xs">{mine.length ? <span className="font-medium">Busy: {mine[0]!.title}{mine.length > 1 ? ` +${mine.length - 1}` : ""}</span> : <span className="text-ink-2">Free</span>}</span>
                   </li>
                   {d.guests.map((g) => (
-                    <li key={g.email} className="group/g flex h-9 items-center gap-2.5 text-[13px]" data-cal="editor-guest">
+                    <li key={g.email} className="group/g flex h-9 items-center gap-2.5 text-[13px] pointer-coarse:h-11" data-cal="editor-guest">
                       <PersonAvatar name={g.name || g.email} email={g.email} size={24} />
                       <span className="min-w-0 flex-1 truncate">{g.name || g.email}{g.name && <span className="ms-1.5 text-xs text-muted-foreground">{g.email}</span>}</span>
                       {g.status && g.status !== "needs-action" && <span className="shrink-0 text-xs text-ink-2">{STATUS_LABEL[g.status]}</span>}
                       <span className="shrink-0 text-xs" data-cal="freebusy">{fbText(g.email)}</span>
                       <button type="button" aria-label={`Remove ${g.name || g.email}`} onClick={() => set({ guests: d.guests.filter((x) => x.email !== g.email) })}
-                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3.5" aria-hidden="true" /></button>
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md pointer-coarse:size-11 text-muted-foreground hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"><X className="size-3.5" aria-hidden="true" /></button>
                     </li>
                   ))}
                 </ul>
@@ -234,7 +237,7 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
             <Row icon={<CalendarDays />} label="Calendar">
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={d.calId} onValueChange={(v) => set({ calId: v })}>
-                  <SelectTrigger aria-label="Calendar" className="h-8 min-w-[200px] text-[13px]" data-cal="calendar-select"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Calendar" className={cn("h-8 min-w-[200px] text-[13px]", trig)} data-cal="calendar-select"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {writable.map((c) => (
                       <SelectItem key={c.id} value={c.id}><span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: colorOf(c) }} />{calLabel(c)}</SelectItem>
@@ -242,28 +245,28 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
                   </SelectContent>
                 </Select>
                 <Select value={d.busy ? "busy" : "free"} onValueChange={(v) => set({ busy: v === "busy" })}>
-                  <SelectTrigger aria-label="Show me as" className="h-8 w-[110px] text-[13px]"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Show me as" className={cn("h-8 w-[110px] text-[13px]", trig)}><SelectValue /></SelectTrigger>
                   <SelectContent><SelectItem value="busy">Busy</SelectItem><SelectItem value="free">Free</SelectItem></SelectContent>
                 </Select>
               </div>
             </Row>
             <Row icon={<Bell />} label="Reminder">
               <Select value={String(d.reminder)} onValueChange={(v) => set({ reminder: Number(v) })}>
-                <SelectTrigger aria-label="Reminder" className="h-8 w-[200px] text-[13px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Reminder" className={cn("h-8 w-[200px] text-[13px]", trig)}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {[...REMINDERS, ...(REMINDERS.some(([m]) => m === d.reminder) ? [] : [[d.reminder, `${d.reminder} minutes before`] as [number, string]])].map(([m, label]) => <SelectItem key={m} value={String(m)}>{label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Row>
             <Row icon={<AlignLeft />} label="Description">
-              <Textarea id="ev-desc" rows={4} value={d.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description or agenda" aria-label="Description" className="min-h-[88px] text-[13px]" />
+              <Textarea id="ev-desc" rows={4} value={d.description} onChange={(e) => set({ description: e.target.value })} placeholder="Add a description or agenda" aria-label="Description" className="min-h-[88px] text-[13px] pointer-coarse:text-base" />
             </Row>
             {error && <p role="alert" className="ms-8 rounded-md border border-destructive/40 px-3 py-2 text-[13px] text-destructive">{error}</p>}
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3">
+          <div className={cn("flex shrink-0 flex-wrap items-center gap-2 border-t px-5 py-3", phone && "px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
             {onDelete && (
-              <Button type="button" variant="ghost" data-cal="editor-delete" className="text-destructive hover:text-destructive" onClick={onDelete} disabled={busy}>
+              <Button type="button" variant="ghost" data-cal="editor-delete" className="text-destructive hover:text-destructive pointer-coarse:h-11" onClick={onDelete} disabled={busy}>
                 <Trash2 aria-hidden="true" /> Delete
               </Button>
             )}
@@ -273,9 +276,9 @@ export function EventEditor({ draft, cals, colorOf, people, me, tz, api, series,
                 {d.id ? "Email guests about changes" : "Email invitations to guests"}
               </label>
             )}
-            <div className={cn("flex gap-2", !(d.guests.length > 0 || hadGuests) && "ms-auto")}>
-              <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-              <Button type="submit" data-cal="save" disabled={busy}>{busy ? "Saving…" : d.guests.length && send ? (d.id ? "Save and send" : "Send invitations") : "Save"}</Button>
+            <div className={cn("flex gap-2", !(d.guests.length > 0 || hadGuests) && "ms-auto", phone && "w-full [&>button]:flex-1")}>
+              <Button type="button" variant="outline" onClick={onClose} disabled={busy} className="pointer-coarse:h-11 pointer-coarse:px-4">Cancel</Button>
+              <Button type="submit" data-cal="save" disabled={busy} className="pointer-coarse:h-11 pointer-coarse:px-4">{busy ? "Saving…" : d.guests.length && send ? (d.id ? "Save and send" : "Send invitations") : "Save"}</Button>
             </div>
           </div>
         </form>

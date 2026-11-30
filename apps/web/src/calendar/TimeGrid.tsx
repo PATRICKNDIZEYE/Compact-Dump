@@ -15,6 +15,7 @@ import { fmtHM, fmtHour } from "@/lib/timeFormat"
 export const GUTTER = 56
 export const GUTTER2 = 48
 const MIN_COL = 96
+export const GUTTER_COMPACT = 44
 
 export interface GridProps {
   days: Date[]
@@ -34,6 +35,8 @@ export interface GridProps {
   onOpen: (o: Occ, rect: DOMRect) => void
   onChange: (o: Occ, start: Date, end: Date) => void
   onDay: (d: Date) => void
+  /** Phone layout: narrow hour gutter, 44px minimum event height, tap to create, no drag gestures. */
+  compact?: boolean
 }
 
 type Drag =
@@ -122,7 +125,10 @@ export function TimeGrid(p: GridProps) {
   const suppress = useRef(false)
   const [ghost, setGhost] = useState<Drag | null>(null)
   const [allOpen, setAllOpen] = useState(false)
-  const gutter = GUTTER + (p.tz2 ? GUTTER2 : 0)
+  const minH = p.compact ? 44 : 20
+  const tap = useRef<{ x: number; y: number } | null>(null)
+  const tapOk = useRef(false)
+  const gutter = (p.compact ? GUTTER_COMPACT : GUTTER) + (p.tz2 && !p.compact ? GUTTER2 : 0)
   const dayStart = (i: number) => startOfDay(days[i]!).getTime()
 
   // Start the day at 07:00, or an hour before now when today is visible.
@@ -158,7 +164,7 @@ export function TimeGrid(p: GridProps) {
     const items = p.occs.filter((o) => !isStrip(o) && o.end.getTime() > s && o.start.getTime() < s + 86400000).map((o) => {
       const a = Math.max(0, (o.start.getTime() - s) / 60000)
       const b = Math.min(1440, (o.end.getTime() - s) / 60000)
-      return { o, start: a, end: Math.max(b, a + (20 / hour) * 60), realEnd: b }
+      return { o, start: a, end: Math.max(b, a + (minH / hour) * 60), realEnd: b }
     })
     return layoutLanes(items)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,12 +186,13 @@ export function TimeGrid(p: GridProps) {
     if (e.button !== 0 || (e.target as HTMLElement).closest("[data-cal=event],[data-cal=more]")) return
     const x = e.clientX - geo().left
     if (x < 0) return
+    if (e.pointerType === "touch") { tap.current = { x: e.clientX, y: e.clientY }; return } // touch scrolls; a still tap creates
     e.currentTarget.setPointerCapture(e.pointerId)
     const m = Math.floor(minuteAt(e.clientY) / 15) * 15
     drag.current = { kind: "create", day: dayAt(e.clientX), anchor: m, cur: m, x: e.clientX, y: e.clientY, moved: false }
   }
   const onEventDown = (o: Occ, day: number) => (e: RPointerEvent<HTMLElement>, kind: "move" | "resize") => {
-    if (e.button !== 0 || !p.canMove(o)) return
+    if (e.button !== 0 || !p.canMove(o) || e.pointerType === "touch") return
     e.stopPropagation()
     if (kind === "resize") body.current!.setPointerCapture(e.pointerId)
     drag.current = { kind, o, day0: day, min0: minuteAt(e.clientY), x: e.clientX, y: e.clientY, moved: false, delta: 0 }
@@ -202,6 +209,9 @@ export function TimeGrid(p: GridProps) {
     setGhost({ ...d })
   }
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
+    const t = tap.current
+    tap.current = null
+    if (t && e.pointerType === "touch") { tapOk.current = Math.hypot(e.clientX - t.x, e.clientY - t.y) <= 10; return }
     const d = drag.current
     drag.current = null
     setGhost(null)
@@ -222,6 +232,17 @@ export function TimeGrid(p: GridProps) {
     if (d.kind === "move") p.onChange(o, new Date(o.start.getTime() + d.delta * 60000), new Date(o.end.getTime() + d.delta * 60000))
     else p.onChange(o, o.start, new Date(Math.max(o.start.getTime() + 15 * 60000, o.end.getTime() + d.delta * 60000)))
     void e
+  }
+
+  // A still touch tap creates on `click` (not on pointerup), so the browser's follow-up click can't land on the editor that opens.
+  const onBodyClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!tapOk.current) return
+    tapOk.current = false
+    if ((e.target as HTMLElement).closest("[data-cal=event],[data-cal=more]")) return
+    const day = dayAt(e.clientX)
+    const a = Math.floor(minuteAt(e.clientY) / 30) * 30
+    const s0 = dayStart(day)
+    p.onCreate(new Date(s0 + a * 60000), new Date(s0 + Math.min(1440, a + 60) * 60000), rectFor(day, a, Math.min(1440, a + 60)))
   }
 
   const ghostTimes = (d: Drag | null) => {
@@ -249,7 +270,7 @@ export function TimeGrid(p: GridProps) {
     if (i < 0) return null
     const a = minutesOfDay(start), b = Math.min(1440, a + (end.getTime() - start.getTime()) / 60000)
     return (
-      <div className="pointer-events-none absolute z-30" style={{ top: (a / 60) * hour, height: Math.max(20, ((b - a) / 60) * hour - 1), left: `calc(${gutter}px + (100% - ${gutter}px) * ${i / n} + 2px)`, width: `calc((100% - ${gutter}px) / ${n} - 4px)` }}>
+      <div className="pointer-events-none absolute z-30" style={{ top: (a / 60) * hour, height: Math.max(minH, ((b - a) / 60) * hour - 1), left: `calc(${gutter}px + (100% - ${gutter}px) * ${i / n} + 2px)`, width: `calc((100% - ${gutter}px) / ${n} - 4px)` }}>
         {children}
       </div>
     )
@@ -263,8 +284,8 @@ export function TimeGrid(p: GridProps) {
         <div className="sticky top-0 z-40 border-b bg-background">
           <div className="grid" style={cols}>
             <div className="flex items-end justify-end gap-0 pb-1.5 font-mono text-[10px] text-muted-foreground uppercase">
-              {p.tz2 && <span className="w-12 pe-2 text-end" title={p.tz2}>{zoneAbbr(p.tz2, first)}</span>}
-              <span className="w-14 pe-2 text-end" title={p.tz}>{zoneAbbr(p.tz, first)}</span>
+              {p.tz2 && !p.compact && <span className="w-12 pe-2 text-end" title={p.tz2}>{zoneAbbr(p.tz2, first)}</span>}
+              <span className={cn("pe-2 text-end", p.compact ? "w-11" : "w-14")} title={p.tz}>{zoneAbbr(p.tz, first)}</span>
             </div>
             {days.map((d, i) => {
               const today = sameDay(d, p.now)
@@ -273,7 +294,7 @@ export function TimeGrid(p: GridProps) {
                 <div key={i} data-cal="day-head" className={cn("flex h-14 items-center border-s ps-2.5", wkend && "bg-[color-mix(in_srgb,var(--sidebar)_45%,var(--background))]")}>
                   <button type="button" onClick={() => p.onDay(d)} aria-label={`Show ${d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}`}
                     aria-current={today ? "date" : undefined}
-                    className="flex items-center gap-2 rounded-md px-1 py-0.5 outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring">
+                    className="flex items-center gap-2 rounded-md px-1 py-0.5 outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
                     <span className={cn("font-mono text-[11px] tracking-[0.04em] uppercase", today ? "text-brand" : "text-muted-foreground")}>{d.toLocaleDateString([], { weekday: "short" })}</span>
                     <span className={cn("flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-xl leading-none font-medium tabular-nums tracking-[-0.02em]", today && "bg-brand text-brand-foreground")}>{d.getDate()}</span>
                   </button>
@@ -329,19 +350,19 @@ export function TimeGrid(p: GridProps) {
         </div>
 
         {/* Body */}
-        <div ref={body} className="relative grid touch-none select-none" style={{ ...cols, height: 24 * hour }} data-cal="grid-body"
-          onPointerDown={onBodyDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; setGhost(null) }}
-          onClickCapture={(e) => { if (suppress.current) { e.stopPropagation(); e.preventDefault() } }}>
+        <div ref={body} className="relative grid select-none pointer-fine:touch-none pointer-coarse:touch-pan-y" style={{ ...cols, height: 24 * hour }} data-cal="grid-body"
+          onPointerDown={onBodyDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; tap.current = null; setGhost(null) }}
+          onClick={onBodyClick} onClickCapture={(e) => { if (suppress.current) { e.stopPropagation(); e.preventDefault() } }}>
           {/* gutter */}
           <div className="relative flex" aria-hidden="true">
-            {p.tz2 && (
+            {p.tz2 && !p.compact && (
               <div className="relative w-12 border-e border-dashed">
                 {Array.from({ length: 24 }, (_, h) => h > 0 && (
                   <span key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[11px] text-muted-foreground/80 tabular-nums" style={{ top: h * hour }}>{hourLabel(h, p.tz2!)}</span>
                 ))}
               </div>
             )}
-            <div className="relative w-14">
+            <div className={cn("relative", p.compact ? "w-11" : "w-14")}>
               {Array.from({ length: 24 }, (_, h) => {
                 const nearNow = todayIdx >= 0 && Math.abs(nowMin - h * 60) < 15
                 return h > 0 && !nearNow && <span key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[11px] text-muted-foreground tabular-nums" style={{ top: h * hour }}>{hourLabel(h)}</span>
@@ -366,7 +387,7 @@ export function TimeGrid(p: GridProps) {
                   // Wide columns cascade (40 % overlap, spec §4); narrow week columns sit side by side.
                   const w = n > 1 || x.lane === k - 1 ? 100 / k : Math.min((100 / k) * 1.6, 100 - (x.lane / k) * 100)
                   const top = (x.start / 60) * hour
-                  const h = Math.max(20, ((x.realEnd - x.start) / 60) * hour - 1)
+                  const h = Math.max(minH, ((x.realEnd - x.start) / 60) * hour - 1)
                   const draggingThis = g && g.o.key === x.o.key
                   return (
                     <Block key={x.o.key} o={x.o} color={p.colorOf(x.o.calId)} top={top} height={h} lane={x.lane} me={p.me} now={p.now}
@@ -379,7 +400,7 @@ export function TimeGrid(p: GridProps) {
                   const cnt = hidden.filter((x) => Math.floor(x.start / 60) === hr).length
                   return (
                     <button key={hr} type="button" data-cal="more" onClick={() => p.onDay(d)} aria-label={`${cnt} more events, open the day`}
-                      className="absolute right-0.5 z-10 h-5 rounded-[4px] border bg-background px-1 font-mono text-[11px] text-ink-2 hover:bg-panel"
+                      className="absolute right-0.5 z-10 h-5 min-w-6 pointer-coarse:h-11 pointer-coarse:min-w-11 rounded-[4px] border bg-background px-1 font-mono text-[11px] text-ink-2 hover:bg-panel"
                       style={{ top: hr * hour + 2 }}>+{cnt}</button>
                   )
                 })}
@@ -414,7 +435,7 @@ export function TimeGrid(p: GridProps) {
           })()}
           {g && timedGhost(g.start, g.end, (
             <div className="relative size-full">
-              <Block o={{ ...g.o, start: g.start, end: g.end }} color={p.colorOf(g.o.calId)} top={0} height={Math.max(20, ((g.end.getTime() - g.start.getTime()) / 3600000) * hour - 1)} left="0" width="100%" lane={0}
+              <Block o={{ ...g.o, start: g.start, end: g.end }} color={p.colorOf(g.o.calId)} top={0} height={Math.max(minH, ((g.end.getTime() - g.start.getTime()) / 3600000) * hour - 1)} left="0" width="100%" lane={0}
                 me={p.me} now={p.now} ghost draggable={false} />
               <span className="absolute -top-6 left-0 z-40 rounded-[4px] bg-foreground px-1.5 py-0.5 font-mono text-[11px] text-background tabular-nums" data-cal="drag-time">{span(g.start, g.end)}</span>
             </div>
