@@ -1,6 +1,7 @@
 // Right context panel (spec §9): Person tab (header, details, recent conversations, shared files,
-// upcoming meetings, private notes, company) and Thread tab (participants, labels, files, activity).
-import { ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Mail, Star, UserPlus, X } from "lucide-react"
+// upcoming meetings, private notes, company) and Thread tab (shared-inbox assignment, status and
+// internal notes; participants, labels, files, rules for this conversation, activity).
+import { BellOff, Ban, ChevronDown, ChevronRight, Copy, ExternalLink, FileText, Filter, Mail, Star, Trash2, UserPlus, X } from "lucide-react"
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -8,7 +9,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { IconBtn, LabelDot, PersonAvatar } from "@/frame/bits"
 import type { Attachment, Email, EmailAddress, JmapClient, Mailbox } from "@/jmap"
 import { listContacts, createContact, type Contact } from "@/apps/contacts/api"
-import { activityStore, clock, domainOf, fileSize, labelsOf, notesStore, prefs, rowTime } from "@/mail/model"
+import type { SharedThread } from "@/lib/api"
+import { clock, domainOf, fileSize, labelsOf, MAX_NOTE, notesStore, prefs, rowTime, useSyncedPrefs } from "@/mail/model"
 import { displayName } from "@/util"
 
 interface Props {
@@ -29,6 +31,21 @@ interface Props {
   onVip: (email: string, on: boolean) => void
   onDownload: (a: Attachment) => Promise<void>
   notify: (t: string) => void
+  /** Set when the open conversation is in a shared inbox. */
+  shared?: SharedCtx | null
+  rules?: { muted: boolean; blocked: boolean; onCreateFilter: () => void; onMute: () => void; onBlock: () => void } | null
+}
+
+export interface SharedCtx {
+  me: string
+  members: { email: string; name: string }[]
+  state: SharedThread | null
+  error: string | null
+  onRetry: () => void
+  onAssign: (email: string | null) => void
+  onStatus: (s: "open" | "done") => void
+  onAddNote: (body: string) => Promise<boolean>
+  onDeleteNote: (id: number) => void
 }
 
 function Section({ id, title, count, children, action }: { id: string; title: string; count?: number; children: ReactNode; action?: ReactNode }) {
@@ -73,18 +90,22 @@ interface PersonData {
 }
 
 export function ContextPanel(p: Props) {
-  const [tab, setTab] = useState<"person" | "thread">("person")
+  const prefsVersion = useSyncedPrefs()
+  const [tab, setTab] = useState<"person" | "thread">(p.shared ? "thread" : "person")
   const [data, setData] = useState<PersonData | null>(null)
   const [note, setNote] = useState("")
   const [saved, setSaved] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const email = p.person?.email ?? ""
+  // Show the stored note (it may arrive after the panel opens) until the user starts typing.
+  useEffect(() => { setDirty(false); setSaved(false) }, [email])
+  useEffect(() => { if (!dirty && email) setNote(notesStore.get(email)) }, [email, dirty, prefsVersion])
 
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     setData(null); setLoadError(false)
     if (!email) return
-    setNote(notesStore.get(email))
     let live = true
     const c = p.client
     const now = new Date()
@@ -115,9 +136,10 @@ export function ContextPanel(p: Props) {
 
   useEffect(() => {
     if (!email) return
+    if (!dirty) return
     const t = setTimeout(() => { if (note !== notesStore.get(email)) { notesStore.set(email, note); setSaved(true) } }, 500)
     return () => clearTimeout(t)
-  }, [note, email])
+  }, [note, email, dirty])
 
   const localTime = useMemo(() => {
     if (!data?.offset) return null
@@ -145,8 +167,11 @@ export function ContextPanel(p: Props) {
   const threadFiles = (p.thread ?? []).flatMap((e) => (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid).map((a) => ({ a, e })))
   const threadLabelIds = new Set((p.thread ?? []).flatMap((e) => labelsOf(e, p.labels).map((l) => l.id)))
   const threadId = p.thread?.[0]?.threadId ?? ""
+  const sh = p.shared?.state
+  const nameOf = (email: string | null | undefined) => (email ? (p.shared?.members.find((m) => m.email === email)?.name ?? email) : "")
   const activity = [
-    ...activityStore.get(threadId).map((x) => ({ at: x.at, text: x.text })),
+    ...(sh?.updatedAt ? [{ at: sh.updatedAt, text: `${nameOf(sh.updatedBy)} ${sh.assignee ? `assigned it to ${nameOf(sh.assignee)}` : "unassigned it"}` }] : []),
+    ...(sh?.notes ?? []).map((n) => ({ at: n.createdAt, text: `${nameOf(n.author)} added a note` })),
     ...(p.thread ?? []).map((e) => ({ at: e.receivedAt, text: `${displayName(e.from)} ${e.from?.[0]?.email?.toLowerCase() === p.me.toLowerCase() ? "sent a reply" : "wrote"}` })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
 
@@ -261,9 +286,9 @@ export function ContextPanel(p: Props) {
             </Section>
 
             <Section id="notes" title="Notes">
-              <textarea value={note} onChange={(e) => { setNote(e.target.value); setSaved(false) }} aria-label={`Private note about ${p.person.name}`} placeholder="Add a private note…"
+              <textarea value={note} maxLength={MAX_NOTE} onChange={(e) => { setNote(e.target.value); setDirty(true); setSaved(false) }} aria-label={`Private note about ${p.person.name}`} placeholder="Add a private note…"
                 className="min-h-20 w-full resize-y rounded-md border border-line-strong bg-card px-2.5 py-2 font-sans text-[13px] outline-none placeholder:text-muted-foreground focus:border-ring" />
-              <p className="mt-1 text-xs text-muted-foreground">Only you can see this{saved ? " · Saved on this device" : ""}.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Only you can see this{saved ? " · Saved" : ""}.</p>
             </Section>
 
             {company && (
@@ -283,6 +308,7 @@ export function ContextPanel(p: Props) {
         {tab === "thread" && !p.thread && <p className="p-6 text-center text-[13px] text-muted-foreground">Open a conversation to see its details.</p>}
         {tab === "thread" && p.thread && (
           <>
+            {p.shared && <SharedSection ctx={p.shared} threadId={threadId} />}
             <Section id="participants" title="Participants" count={participants.length}>
               <ul>
                 {participants.map(({ a, role }) => (
@@ -321,6 +347,21 @@ export function ContextPanel(p: Props) {
                 ))}
               </ul>
             </Section>
+            {p.rules && (
+              <Section id="trules" title="Rules">
+                <div className="flex flex-col gap-1">
+                  <button type="button" onClick={p.rules.onCreateFilter} className="flex h-8 items-center gap-2.5 rounded-md px-1 text-start text-[13px] hover:bg-panel-2">
+                    <Filter className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />Create filter…
+                  </button>
+                  <button type="button" onClick={p.rules.onMute} className="flex h-8 items-center gap-2.5 rounded-md px-1 text-start text-[13px] hover:bg-panel-2">
+                    <BellOff className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{p.rules.muted ? "Unmute conversation" : "Mute conversation"}
+                  </button>
+                  <button type="button" onClick={p.rules.onBlock} className="flex h-8 items-center gap-2.5 rounded-md px-1 text-start text-[13px] hover:bg-panel-2">
+                    <Ban className="size-4 stroke-[1.5] text-muted-foreground" aria-hidden="true" />{p.rules.blocked ? "Unblock sender" : "Block sender"}
+                  </button>
+                </div>
+              </Section>
+            )}
             <Section id="activity" title="Activity">
               <ol className="relative ms-1 border-s ps-4">
                 {activity.map((x, i) => (
@@ -336,5 +377,68 @@ export function ContextPanel(p: Props) {
         )}
       </div>
     </aside>
+  )
+}
+
+/** Shared inbox: who owns the conversation, Open/Done, and internal notes (never sent). */
+function SharedSection({ ctx, threadId }: { ctx: SharedCtx; threadId: string }) {
+  const [draft, setDraft] = useState("")
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setDraft("") }, [threadId])
+  const st = ctx.state
+  const name = (e: string) => ctx.members.find((m) => m.email === e)?.name ?? e
+  return (
+    <Section id="shared" title="Shared inbox">
+      {ctx.error && (
+        <p className="flex items-center gap-2 text-[13px] text-muted-foreground">{ctx.error}
+          <button type="button" onClick={ctx.onRetry} className="font-medium text-brand hover:underline">Try again</button></p>
+      )}
+      {!st && !ctx.error && <div className="h-20 animate-[pulse_1.2s_ease-in-out_infinite] rounded-md bg-panel-2" />}
+      {st && (
+        <div className="flex flex-col gap-2">
+          <label className="flex min-h-8 items-center text-[13px]">
+            <span className="w-[40%] shrink-0 text-muted-foreground">Assignee</span>
+            <select value={st.assignee ?? ""} onChange={(e) => ctx.onAssign(e.target.value || null)} aria-label="Assignee"
+              className="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-card px-2 text-[13px]">
+              <option value="">Unassigned</option>
+              {ctx.members.map((m) => <option key={m.email} value={m.email}>{m.email === ctx.me ? `${m.name} (you)` : m.name}</option>)}
+            </select>
+          </label>
+          <div className="flex min-h-8 items-center text-[13px]">
+            <span className="w-[40%] shrink-0 text-muted-foreground">Status</span>
+            <div className="flex flex-1 rounded-md border border-line-strong p-0.5" role="radiogroup" aria-label="Status">
+              {(["open", "done"] as const).map((s) => (
+                <button key={s} type="button" role="radio" aria-checked={st.status === s} onClick={() => ctx.onStatus(s)}
+                  className={cn("h-7 flex-1 rounded-[5px] text-[13px] capitalize", st.status === s ? "bg-panel-2 font-semibold text-foreground" : "text-ink-2 hover:text-foreground")}>{s}</button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-1">
+            <p className="mb-1 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Internal notes</p>
+            {st.notes.length === 0 && <p className="text-[13px] text-muted-foreground">No notes yet. Notes are only visible to members.</p>}
+            <ul className="flex flex-col gap-1.5">
+              {st.notes.map((n) => (
+                <li key={n.id} className="group/note rounded-md border bg-background px-2.5 py-2">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink-2">{name(n.author)}</span>
+                    <span className="font-mono">{rowTime(n.createdAt)}</span>
+                    {n.author === ctx.me && (
+                      <button type="button" aria-label="Delete note" onClick={() => ctx.onDeleteNote(n.id)}
+                        className="inline-flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 group-hover/note:opacity-100 hover:text-foreground focus-visible:opacity-100"><Trash2 className="size-3.5" aria-hidden="true" /></button>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[13px] whitespace-pre-wrap text-foreground">{n.body}</p>
+                </li>
+              ))}
+            </ul>
+            <form className="mt-2 flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); if (!draft.trim() || busy) return; setBusy(true); void ctx.onAddNote(draft).then((ok) => { if (ok) setDraft("") }).finally(() => setBusy(false)) }}>
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} aria-label="Internal note" placeholder="Add an internal note…"
+                className="min-h-16 w-full resize-y rounded-md border border-line-strong bg-card px-2.5 py-2 font-sans text-[13px] outline-none placeholder:text-muted-foreground focus:border-ring" />
+              <button type="submit" disabled={!draft.trim() || busy} className="h-8 self-end rounded-md bg-brand px-3 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover disabled:opacity-40">Add note</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </Section>
   )
 }

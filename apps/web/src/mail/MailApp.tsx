@@ -3,17 +3,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
-import type { Attachment, Email, JmapClient, Json, Mailbox } from "@/jmap"
-import { ContextPanel } from "@/mail/ContextPanel"
+import { JmapClient, parseAddresses, type Attachment, type Email, type Identity, type Json, type Mailbox } from "@/jmap"
+import { mailApi, sharedApi, type SharedThread } from "@/lib/api"
+import { sendRich } from "@/mail/editor/send"
+import { RulesDialog } from "@/mail/RulesDialog"
+import {
+  blockRule, compileSieve, draftRuleFrom, ensureSieveActive, installSieve, muteRule, RULES_PREF, sieveSupported, threadRoot, type Rule,
+} from "@/mail/rules"
+import { ContextPanel, type SharedCtx } from "@/mail/ContextPanel"
 import { MailDisplay } from "@/mail/MailDisplay"
 import { MailList, type BulkAction, type QuickFilter, type Scope } from "@/mail/MailList"
-import { MailNav } from "@/mail/MailNav"
+import { MailNav, type SharedNavItem } from "@/mail/MailNav"
 import type { RowAction } from "@/mail/MailRow"
 import type { Outgoing, ReplyMode } from "@/mail/ReplyBox"
 import type { FoundFile } from "@/frame/GlobalSearch"
 import {
-  activeSplits, activityStore, counterpart, NOTHING, OTHER_SPLIT, parseQuery, prefs, savedViews as savedStore, searchFilter,
-  snoozeStore, splitFilters, splitPrefs, tokenText, viewFilter, VIEW_LABEL, type Loc, type SavedView, type SplitPrefs, type Token, type ViewId,
+  activeSplits, counterpart, DEFAULT_SPLITS, labelColors, NOTHING, OTHER_SPLIT, parseQuery, prefs, searchFilter, snoozeStore, SPLITS,
+  splitFilters, syncedPrefs, tokenText, usePref, viewFilter, VIEW_LABEL, VIEWS, VIPS, vipStore, type Loc, type SavedView, type SplitPrefs, type Token, type ViewId,
 } from "@/mail/model"
 import { SplitSettings } from "@/mail/SplitSettings"
 import { folderLabel } from "@/util"
@@ -22,6 +28,39 @@ const PAGE = 50
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)
 const AND = (c: Json[]): Json => (c.length === 1 ? c[0]! : { operator: "AND", conditions: c })
+const KW_DONE = "$fllare_done"
+// Stable fallbacks: a fresh [] per render would change hook dependencies and loop the counts.
+const NO_VIEWS: SavedView[] = []
+const NO_RULES: Rule[] = []
+/** The last rulesReq handled, so remounting Mail doesn't reopen the dialog. */
+let rulesReqSeen = 0
+
+type SharedTab = "open" | "mine" | "done"
+interface SharedAcct { id: string; email: string; name: string; identity: Identity | null }
+
+/**
+ * The same client pointed at an account in the session (the user's own, or a shared inbox), whose
+ * calls retry when Stalwart answers 429 (it allows only a few concurrent requests per account).
+ */
+function clientFor(c: JmapClient, accountId: string): JmapClient {
+  const copy = Object.assign(Object.create(Object.getPrototypeOf(c) as object) as JmapClient, c)
+  Object.defineProperty(copy, "accountId", { value: accountId })
+  const call = JmapClient.prototype.call
+  Object.defineProperty(copy, "call", {
+    value: async (...args: Parameters<JmapClient["call"]>) => {
+      for (let i = 0; ; i++) {
+        try { return await call.apply(copy, args) }
+        catch (e) { if (i >= 3 || (e as { status?: number }).status !== 429) throw e; await new Promise((r) => setTimeout(r, 300 * (i + 1))) }
+      }
+    },
+  })
+  return copy
+}
+
+function sharedFilter(tab: SharedTab, inbox: string): Json {
+  const done: Json = { allInThreadHaveKeyword: KW_DONE }
+  return tab === "done" ? AND([{ inMailbox: inbox }, done]) : AND([{ inMailbox: inbox }, { operator: "NOT", conditions: [done] }])
+}
 
 export interface MailAppProps {
   client: JmapClient
@@ -39,6 +78,8 @@ export interface MailAppProps {
   openReq: { email: Email; n: number } | null
   locReq: { loc: Loc; n: number } | null
   navReq: number
+  /** Open the Rules dialog (from the Help sheet's "Create a rule"); a new value each time. */
+  rulesReq?: number
   onVip: (email: string, on: boolean) => void
   onBoxes: () => Promise<void>
   onCompose: (init: { to?: string; cc?: string; subject?: string; body?: string; inReplyTo?: string[]; references?: string[]; attachments?: Outgoing["attachments"]; window?: boolean; schedule?: boolean }) => void
@@ -57,17 +98,54 @@ function useWidth() {
 }
 
 export function MailApp(p: MailAppProps) {
-  const { client, boxes } = p
+  const { client } = p
+  const primaryBoxes = p.boxes
+  const me = p.me.toLowerCase()
+
+  /* ---------------- synced preferences ---------------- */
+  useEffect(() => {
+    syncedPrefs.onError((m) => p.notify(m))
+    syncedPrefs.load().catch(() => p.notify("Couldn’t load your mail settings. Changes may not save."))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [splitP, setSplitPref] = usePref<SplitPrefs>(SPLITS, DEFAULT_SPLITS)
+  const [views, setViews] = usePref<SavedView[]>(VIEWS, NO_VIEWS)
+  const [rules] = usePref<Rule[]>(RULES_PREF, NO_RULES)
+  const [vipPref] = usePref<string[] | null>(VIPS, null)
+  // Until the user picks VIPs, the shell's default (people they write to most) applies.
+  const ctxVips = vipPref ?? p.vips
+  const setVip = (email: string, on: boolean) => {
+    const next = on ? [...ctxVips.filter((v) => v.toLowerCase() !== email.toLowerCase()), email] : ctxVips.filter((v) => v.toLowerCase() !== email.toLowerCase())
+    vipStore.set(next)
+    p.onVip(email, on)
+  }
+
+  /* ---------------- shared inboxes (Stalwart groups: extra accounts in the session) ---------------- */
+  const sharedList = useMemo(() => Object.entries(client.session.accounts as Record<string, { name?: string; isPersonal?: boolean; accountCapabilities?: Record<string, unknown> }>)
+    .filter(([, a]) => a.isPersonal === false && a.accountCapabilities?.["urn:ietf:params:jmap:mail"])
+    .map(([id, a]) => ({ id, email: a.name ?? id })), [client])
+  const sharedClients = useMemo(() => Object.fromEntries(sharedList.map((a) => [a.id, clientFor(client, a.id)])), [client, sharedList])
+  const [shared, setShared] = useState<Record<string, SharedAcct>>({})
+  const [sharedBoxes, setSharedBoxes] = useState<Record<string, Mailbox[]>>({})
+  const [sharedCounts, setSharedCounts] = useState<Record<string, { open: number; mine: number; done: number }>>({})
+  const [members, setMembers] = useState<Record<string, { email: string; name: string }[]>>({})
+  const [sharedTab, setSharedTab] = useState<SharedTab>("open")
+  const [sharedState, setSharedState] = useState<SharedThread | null>(null)
+  const [sharedErr, setSharedErr] = useState<string | null>(null)
   const width = useWidth()
   const wide = width >= 1600
   const narrow = width < 1280
+  const [loc, setLoc] = useState<Loc | null>(null)
+  const sharedId = loc?.kind === "shared" ? loc.id : null
+  /** The account the list and reading pane act on: the user's own, or the open shared inbox. */
+  const ownClient = useMemo(() => clientFor(client, client.accountId), [client])
+  const ac = sharedId ? sharedClients[sharedId] ?? ownClient : ownClient
+  const boxes = useMemo(() => (sharedId ? sharedBoxes[sharedId] ?? [] : primaryBoxes), [sharedId, sharedBoxes, primaryBoxes])
+  const primaryInbox = primaryBoxes.find((b) => b.role === "inbox")?.id ?? ""
   const inboxId = boxes.find((b) => b.role === "inbox")?.id ?? ""
   const roleOf = (r: string) => boxes.find((b) => b.role === r)?.id
   const labels = useMemo(() => boxes.filter((b) => !b.role).sort((a, b) => a.name.localeCompare(b.name)), [boxes])
   const folders = useMemo(() => boxes.filter((b) => b.role && b.role !== "drafts"), [boxes])
-
-  const [loc, setLoc] = useState<Loc | null>(null)
-  const [splitP, setSplitP] = useState<SplitPrefs>(() => splitPrefs.get())
+  const setSplitP = (np: SplitPrefs) => setSplitPref(np)
   const [split, setSplit] = useState<string>(() => prefs.get("split", "important"))
   const [sort, setSort] = useState<"newest" | "oldest">("newest")
   const [filters, setFilters] = useState<Set<QuickFilter>>(new Set())
@@ -85,8 +163,9 @@ export function MailApp(p: MailAppProps) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [thread, setThread] = useState<Email[] | null>(null)
   const [readState, setReadState] = useState<"idle" | "loading" | "error">("idle")
-  const [snoozes, setSnoozes] = useState<Record<string, string>>(() => snoozeStore.all())
-  const [views, setViews] = useState<SavedView[]>(() => savedStore.get())
+  const snoozes = snoozeStore.pending()
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [ruleDraft, setRuleDraft] = useState<Rule | null>(null)
   const [scope, setScope] = useState<Scope>("mail")
   const [files, setFiles] = useState<FoundFile[] | null>(null)
   const [navOpen, setNavOpen] = useState(() => window.innerWidth >= 1280)
@@ -100,7 +179,7 @@ export function MailApp(p: MailAppProps) {
   const undoRef = useRef<{ label: string; run: () => Promise<void> } | null>(null)
   const reqId = useRef(0)
   const gPending = useRef(0)
-  const canSchedule = client.maxDelayedSend > 0
+  const canSchedule = !sharedId && client.maxDelayedSend > 0
 
   // Responsive defaults (spec §3): ≥1600 all five panes; <1280 nav collapses, context is an overlay.
   const prevBand = useRef(wide ? "wide" : narrow ? "narrow" : "mid")
@@ -114,10 +193,20 @@ export function MailApp(p: MailAppProps) {
   }, [wide, narrow])
 
   // Initial location: the Inbox.
-  useEffect(() => { if (!loc && inboxId) setLoc({ kind: "box", id: inboxId }) }, [inboxId, loc])
+  // Turning auto-reply on or off switches the rules script off (Stalwart allows one active script).
+  const hasRules = rules.some((r) => r.enabled)
+  useEffect(() => {
+    if (hasRules && sieveSupported(client)) void ensureSieveActive(client).catch(() => undefined)
+  }, [hasRules, client])
 
-  const ctxVips = p.vips
-  const sFilters = useMemo(() => (inboxId ? splitFilters(activeSplits(splitP), { inboxId, domain: p.domain, vips: ctxVips }, labels) : {}), [inboxId, splitP, p.domain, ctxVips, labels])
+  // Wait for synced preferences (splits) so the first list is the right one.
+  const prefsReady = syncedPrefs.state === "ready" || syncedPrefs.state === "error"
+  useEffect(() => { if (!loc && inboxId && prefsReady) setLoc({ kind: "box", id: inboxId }) }, [inboxId, loc, prefsReady])
+
+  const primaryRole = (r: string) => primaryBoxes.find((b) => b.role === r)?.id
+  const primaryLabels = useMemo(() => primaryBoxes.filter((b) => !b.role), [primaryBoxes])
+  // Splits, views and their counts always describe the user's own account.
+  const sFilters = useMemo(() => (primaryInbox ? splitFilters(activeSplits(splitP), { inboxId: primaryInbox, domain: p.domain, vips: ctxVips }, primaryLabels) : {}), [primaryInbox, splitP, p.domain, ctxVips, primaryLabels])
   const splitsOn = Boolean(loc && loc.kind === "box" && loc.id === inboxId && splitP.enabled && inboxId)
   const activeSplit = splitsOn ? (sFilters[split] ? split : activeSplits(splitP)[0]?.id ?? "other") : null
   const search = loc?.kind === "search" ? parseQuery(loc.q) : null
@@ -125,12 +214,13 @@ export function MailApp(p: MailAppProps) {
   /** The JMAP filter behind the current list. */
   const baseFilter = useCallback((): Json | "scheduled" => {
     if (!loc) return NOTHING
+    if (loc.kind === "shared") return inboxId ? sharedFilter(sharedTab, inboxId) : NOTHING
     const vctx = { inboxId, sentId: roleOf("sent"), trashId: roleOf("trash"), junkId: roleOf("junk"), vips: ctxVips, me: p.me }
     if (loc.kind === "box") return activeSplit ? sFilters[activeSplit] ?? { inMailbox: loc.id } : { inMailbox: loc.id }
     if (loc.kind === "view") return loc.id === "scheduled" ? "scheduled" : viewFilter(loc.id, vctx) ?? NOTHING
     const q = parseQuery(loc.q)
     return searchFilter(q.text, q.tokens, boxes)
-  }, [loc, activeSplit, sFilters, boxes, inboxId, ctxVips, p.me]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc, activeSplit, sFilters, boxes, inboxId, ctxVips, p.me, sharedTab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const listFilter = useCallback((): Json | "scheduled" => {
     const b = baseFilter()
@@ -154,7 +244,13 @@ export function MailApp(p: MailAppProps) {
         setScheduledSubs(subs)
         const list = await client.getEmails(subs.map((s) => s.emailId))
         res = { emails: list.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)), total: list.length }
-      } else res = await client.query(f, { limit: Math.max(PAGE, keep), ascending: sort === "oldest" })
+      } else if (sharedId && sharedTab === "mine") {
+        // "Assigned to me": assignments live in the gateway, so filter the open conversations here.
+        const mine = await sharedApi.assignments(sharedId)
+        const r = await ac.query(f, { limit: 500, ascending: sort === "oldest" })
+        const list = r.emails.filter((e) => e.threadId && mine[e.threadId] === me)
+        res = { emails: list, total: list.length }
+      } else res = await ac.query(f, { limit: Math.max(PAGE, keep), ascending: sort === "oldest" })
       if (id !== reqId.current) return
       setEmails(res.emails); setTotal(res.total); setError(null); setRetryIn(null)
     } catch (e) {
@@ -162,37 +258,31 @@ export function MailApp(p: MailAppProps) {
       setError(msg(e))
       if (!navigator.onLine || /fetch|network|server returned 5/i.test(msg(e))) setRetryIn(8)
     }
-  }, [client, listFilter, sort])
+  }, [client, ac, listFilter, sort, sharedId, sharedTab, me])
 
   // Counts for splits, views and saved views, in one or two batched requests.
   const loadCounts = useCallback(async () => {
-    if (!inboxId) return
-    const vctx = { inboxId, sentId: roleOf("sent"), trashId: roleOf("trash"), junkId: roleOf("junk"), vips: ctxVips, me: p.me }
+    if (!primaryInbox) return
+    const vctx = { inboxId: primaryInbox, sentId: primaryRole("sent"), trashId: primaryRole("trash"), junkId: primaryRole("junk"), vips: ctxVips, me: p.me }
     const f: Record<string, Json> = {}
     if (splitP.enabled) for (const [k, v] of Object.entries(sFilters)) f[k] = v
     for (const v of ["snoozed", "reminders", "needs-reply", "vip", "attach-week"] as ViewId[]) f[v] = viewFilter(v, vctx) ?? NOTHING
-    for (const sv of views) { const q = parseQuery(sv.q); f[`saved:${sv.id}`] = searchFilter(q.text, q.tokens, boxes) }
+    for (const sv of views) { const q = parseQuery(sv.q); f[`saved:${sv.id}`] = searchFilter(q.text, q.tokens, primaryBoxes) }
+    // Reminders are checked and fired by the gateway (it cancels them when someone replies).
+    void loadSharedCounts()
     try {
-      // "Remind me if no reply": once someone else writes back, the reminder is done.
-      const rem = await client.query({ hasKeyword: "$remind" }, { limit: 50, collapse: false, props: ["threadId", "receivedAt", "keywords"] }).catch(() => null)
-      if (rem?.emails.length) {
-        const all = await client.threadEmails([...new Set(rem.emails.map((e) => e.threadId!).filter(Boolean))])
-        const full = await client.getEmails(all.map((e) => e.id), ["from", "receivedAt", "threadId"])
-        const done = rem.emails.filter((r) => full.some((e) => e.threadId === r.threadId && e.receivedAt > r.receivedAt && e.from?.[0]?.email?.toLowerCase() !== p.me.toLowerCase()))
-        if (done.length) await client.patchMany(Object.fromEntries(done.map((d) => [d.id, { "keywords/$remind": null }]))).catch(() => undefined)
-      }
       const c = await client.counts(f)
       if (canSchedule) c.scheduled = (await client.scheduled().catch(() => [])).length
       setCounts(c)
     } catch { /* counts are decoration; the list shows real errors */ }
-  }, [client, inboxId, splitP.enabled, sFilters, views, boxes, ctxVips, p.me, canSchedule]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [client, primaryInbox, splitP.enabled, sFilters, views, primaryBoxes, ctxVips, p.me, canSchedule]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reload when the location, split, filters or sort change.
   useEffect(() => {
     if (!loc) return
     setEmails(null); setSelected(new Set()); setCursorId(null)
     void load()
-  }, [loc, activeSplit, filters, sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc, activeSplit, filters, sort, sharedTab, sharedId ? inboxId : ""]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live updates: push ticks refresh the list (keeping what's loaded) and the counts.
   useEffect(() => {
@@ -220,97 +310,183 @@ export function MailApp(p: MailAppProps) {
     setLoadingMore(true)
     const id = reqId.current
     try {
-      const r = await client.query(f, { limit: PAGE, position: have, ascending: sort === "oldest" })
+      if (sharedId && sharedTab === "mine") return
+      const r = await ac.query(f, { limit: PAGE, position: have, ascending: sort === "oldest" })
       if (id !== reqId.current) return
       setEmails((cur) => { const seen = new Set((cur ?? []).map((m) => m.id)); return [...(cur ?? []), ...r.emails.filter((m) => !seen.has(m.id))] })
       setTotal(r.total)
     } catch (e) { p.notify(msg(e)) } finally { setLoadingMore(false) }
-  }, [client, listFilter, loadingMore, total, sort, p])
+  }, [ac, listFilter, loadingMore, total, sort, p, sharedId, sharedTab])
 
-  // Snoozed conversations come back when their time is due (checked while Fllare is open).
-  const unsnooze = useCallback(async (ids: string[], quiet = false) => {
-    const archiveId = roleOf("archive")
-    const base = await client.getEmails(ids, ["threadId"])
-    const all = await client.threadEmails([...new Set(base.map((e) => e.threadId!).filter(Boolean))])
-    const patches: Record<string, Record<string, Json>> = {}
-    const latest = [...all].sort((a, b) => (a.id < b.id ? 1 : -1))
-    for (const e of all) {
-      if (!e.keywords?.$snoozed) continue
-      patches[e.id] = { "keywords/$snoozed": null, [`mailboxIds/${inboxId}`]: true, ...(archiveId && e.mailboxIds?.[archiveId] ? { [`mailboxIds/${archiveId}`]: null } : {}) }
-    }
-    if (latest[0] && patches[latest[0].id]) patches[latest[0].id]!["keywords/$seen"] = null
-    await client.patchMany(patches)
-    snoozeStore.clear([...ids, ...all.map((e) => e.id)])
-    setSnoozes(snoozeStore.all())
-    if (!quiet) p.notify(ids.length > 1 ? `${ids.length} conversations are back from snooze` : "A conversation is back from snooze")
-  }, [client, inboxId, boxes]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Snoozed conversations are woken by the gateway; mirror its schedule here (for "Back 16:00").
   useEffect(() => {
-    if (!inboxId) return
-    const check = () => {
-      const now = Date.now()
-      const due = Object.entries(snoozeStore.all()).filter(([, at]) => new Date(at).getTime() <= now).map(([id]) => id)
-      if (due.length) void unsnooze(due).then(() => { void p.onBoxes(); void load(emailsRef.current?.length); void loadCounts() }).catch(() => undefined)
-    }
-    check()
-    const t = setInterval(check, 30000)
-    return () => clearInterval(t)
-  }, [inboxId, unsnooze]) // eslint-disable-line react-hooks/exhaustive-deps
+    let live = true
+    const refresh = () => snoozeStore.refresh().then((back) => {
+      if (!live || !back.length) return
+      p.notify(back.length > 1 ? `${back.length} conversations are back from snooze` : "A conversation is back from snooze")
+      void p.onBoxes(); void load(emailsRef.current?.length); void loadCounts()
+    }).catch(() => undefined)
+    void refresh()
+    const t = setInterval(refresh, 30000)
+    return () => { live = false; clearInterval(t) }
+  }, [p.tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------------- opening ---------------- */
 
-  const closeReader = useCallback(() => { setOpenId(null); setThread(null); setReadState("idle") }, [])
+  const closeReader = useCallback(() => { setOpenId(null); setThread(null); setReadState("idle"); setSharedState(null); setSharedErr(null) }, [])
+
+  /* ---------------- shared inboxes: accounts, counts, thread state ---------------- */
+
+  const loadSharedAccounts = useCallback(async () => {
+    await Promise.all(sharedList.map(async (a) => {
+      const c = sharedClients[a.id]!
+      const [bs, ids, mem] = await Promise.all([c.mailboxes(), c.identities().catch(() => [] as Identity[]), sharedApi.members(a.id).catch(() => [])])
+      const identity = ids.find((i) => i.email.toLowerCase() === a.email.toLowerCase()) ?? ids[0] ?? null
+      setSharedBoxes((m) => ({ ...m, [a.id]: bs }))
+      setShared((m) => ({ ...m, [a.id]: { ...a, name: identity?.name || a.email.split("@")[0]!.replace(/^./, (x) => x.toUpperCase()), identity } }))
+      setMembers((m) => ({ ...m, [a.id]: mem }))
+    }))
+  }, [sharedList, sharedClients])
+  useEffect(() => { void loadSharedAccounts().catch(() => undefined) }, [loadSharedAccounts, p.tick])
+
+  const loadSharedCounts = useCallback(async () => {
+    for (const a of sharedList) {
+      const c = sharedClients[a.id]!
+      const inbox = (sharedBoxes[a.id] ?? []).find((b) => b.role === "inbox")?.id
+      if (!inbox) continue
+      try {
+        const [n, mine, open] = await Promise.all([
+          c.counts({ open: sharedFilter("open", inbox), done: sharedFilter("done", inbox) }),
+          sharedApi.assignments(a.id),
+          c.query(sharedFilter("open", inbox), { limit: 500, props: ["threadId"] }),
+        ])
+        const mineOpen = open.emails.filter((e) => e.threadId && mine[e.threadId] === me).length
+        setSharedCounts((m) => ({ ...m, [a.id]: { open: n.open ?? 0, done: n.done ?? 0, mine: mineOpen } }))
+      } catch { /* counts are decoration */ }
+    }
+  }, [sharedList, sharedClients, sharedBoxes, me])
+  useEffect(() => { void loadSharedCounts() }, [loadSharedCounts])
+
+  const loadSharedThread = async (acct: string, threadId: string) => {
+    setSharedErr(null)
+    try { const st = await sharedApi.thread(acct, threadId); setSharedState((cur) => (cur && cur.threadId !== threadId && cur.accountId === acct ? cur : st)) }
+    catch (e) { setSharedErr(msg(e)) }
+  }
+
+  const updateShared = async (patch: { assignee?: string | null; status?: "open" | "done" }) => {
+    const st = sharedState
+    if (!sharedId || !st) return
+    try {
+      const next = await sharedApi.update(sharedId, st.threadId, patch)
+      setSharedState(next)
+      const who = next.assignee ? (next.assignee === me ? "you" : members[sharedId]?.find((x) => x.email === next.assignee)?.name ?? next.assignee) : null
+      if (patch.status) {
+        p.notify(patch.status === "done" ? "Marked as done" : "Reopened")
+        const leaves = (sharedTab === "done") !== (patch.status === "done")
+        if (leaves && openId) drop([openId])
+      } else p.notify(who ? `Assigned to ${who}` : "Unassigned")
+      if (sharedTab === "mine" && patch.assignee !== undefined && next.assignee !== me && openId) drop([openId])
+      void loadSharedCounts()
+    } catch (e) { p.notify(msg(e)) }
+  }
+
+  /* ---------------- rules (Sieve on the server) ---------------- */
+
+  const saveRules = async (next: Rule[]) => {
+    if (!sieveSupported(client)) throw new Error("This server doesn’t support mail rules.")
+    const archiveId = primaryRole("archive") ?? (next.some((r) => r.enabled && r.actions.some((a) => a.type === "archive"))
+      ? await client.ensureMailbox("archive", "Archive").then(async (id) => { await p.onBoxes(); return id }) : undefined)
+    const box = (id?: string) => { const b = primaryBoxes.find((x) => x.id === id); return id ? { id, name: b?.name ?? "Archive" } : undefined }
+    const script = compileSieve(next, { archive: box(archiveId), trash: box(primaryRole("trash")), junk: box(primaryRole("junk")) })
+    await installSieve(client, script)
+    await syncedPrefs.save(RULES_PREF, next)
+  }
+  const rootOf = (msgs: Email[]) => threadRoot(msgs as unknown as { messageId?: string[]; references?: string[] }[])
+  const muteRuleFor = (msgs: Email[] | null) => { const root = msgs && rootOf(msgs); return root ? rules.find((r) => r.kind === "mute" && r.conditions[0]?.value === root) : undefined }
+  const senderOf = (msgs: Email[] | null) => (msgs ? counterpart(msgs, p.me)?.email.toLowerCase() : undefined)
+  const blockRuleFor = (msgs: Email[] | null) => { const s = senderOf(msgs); return s ? rules.find((r) => r.kind === "block" && r.conditions[0]?.value === s) : undefined }
+  const toggleMute = async () => {
+    if (!thread) return
+    const existing = muteRuleFor(thread)
+    try {
+      if (existing) { await saveRules(rules.filter((r) => r.id !== existing.id)); p.notify("Conversation unmuted"); return }
+      const root = rootOf(thread)
+      if (!root) { p.notify("This conversation can’t be muted"); return }
+      await saveRules([...rules, muteRule(root, thread[0]?.subject ?? "")])
+      if (openId) await act("archive", [openId])
+      p.notify("Muted. New replies skip your Inbox.")
+    } catch (e) { p.notify(msg(e)) }
+  }
+  const toggleBlock = async () => {
+    const existing = blockRuleFor(thread)
+    const sender = senderOf(thread)
+    if (!sender) return
+    try {
+      if (existing) { await saveRules(rules.filter((r) => r.id !== existing.id)); p.notify(`Unblocked ${sender}`); return }
+      await saveRules([...rules, blockRule(sender)])
+      p.notify(`Blocked ${sender}. Their mail now goes to Spam.`)
+    } catch (e) { p.notify(msg(e)) }
+  }
 
   const openEmail = useCallback(async (e: Email | string) => {
     const id = typeof e === "string" ? e : e.id
     setOpenId(id); setCursorId(id); setReadState("loading")
     try {
       const row = typeof e === "string" ? emailsRef.current?.find((m) => m.id === id) : e
-      const threadId = row?.threadId ?? (await client.read(id)).threadId
-      const msgs = threadId ? await client.thread(threadId) : [await client.read(id)]
+      const threadId = row?.threadId ?? (await ac.read(id)).threadId
+      const msgs = threadId ? await ac.thread(threadId) : [await ac.read(id)]
       setOpenId((cur) => { if (cur === id) { setThread(msgs); setReadState("idle") } return cur })
+      if (sharedId && threadId) void loadSharedThread(sharedId, threadId)
+      // A fired "Remind me if no reply" has done its job once the conversation is opened.
+      const nudged = sharedId ? [] : msgs.filter((m) => m.keywords?.$reminder).map((m) => m.id)
+      if (nudged.length) void ac.patchMany(Object.fromEntries(nudged.map((m) => [m, { "keywords/$reminder": null }]))).catch(() => undefined)
       const unseen = msgs.filter((m) => !m.keywords?.$seen).map((m) => m.id)
       if (unseen.length) {
-        await client.markSeenMany(unseen)
+        await ac.markSeenMany(unseen)
         setEmails((l) => l?.map((m) => (m.threadId === threadId ? { ...m, keywords: { ...m.keywords, $seen: true } } : m)) ?? l)
         void p.onBoxes()
       }
     } catch {
       setOpenId((cur) => { if (cur === id) setReadState("error"); return cur })
     }
-  }, [client, p])
+  }, [ac, p, sharedId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (p.openReq) void openEmail(p.openReq.email) }, [p.openReq?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.locReq) pick(p.locReq.loc) }, [p.locReq?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.searchReq) { setScope("mail"); pick({ kind: "search", q: p.searchReq.q }) } }, [p.searchReq?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (p.navReq) setNavOpen(true) }, [p.navReq]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (p.rulesReq && p.rulesReq !== rulesReqSeen) { rulesReqSeen = p.rulesReq; setRuleDraft(null); setRulesOpen(true) }
+  }, [p.rulesReq])
 
   // Files scope of the results page.
   useEffect(() => {
     if (!search || scope !== "files") return
     setFiles(null)
     const f = searchFilter(search.text, search.tokens, boxes)
-    client.query(AND([...(f ? [f] : []), { hasAttachment: true }]), { limit: 40, collapse: false, props: ["from", "receivedAt", "attachments", "threadId"] })
+    ac.query(AND([...(f ? [f] : []), { hasAttachment: true }]), { limit: 40, collapse: false, props: ["from", "receivedAt", "attachments", "threadId"] })
       .then((r) => setFiles(r.emails.flatMap((e) => (e.attachments ?? []).filter((a) => a.disposition !== "inline" || !a.cid)
         .map((a) => ({ key: `${e.id}-${a.blobId}`, name: a.name || "Attachment", type: a.type || "", size: a.size, when: e.receivedAt, from: e.from?.[0]?.name || e.from?.[0]?.email, emailId: e.id })))))
       .catch(() => setFiles([]))
   }, [loc, scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(l: Loc) {
+    if (l.kind === "shared") setSharedTab("open")
     setLoc(l); closeReader(); setPhoneNav(false); setFilters(new Set())
     if (l.kind !== "search") setScope("mail")
   }
 
   /* ---------------- actions ---------------- */
 
-  const ensureArchive = async () => roleOf("archive") ?? (await client.ensureMailbox("archive", "Archive").then(async (id) => { await p.onBoxes(); return id }))
+  const ensureArchive = async () => roleOf("archive") ?? (await ac.ensureMailbox("archive", "Archive").then(async (id) => { await (sharedId ? loadSharedAccounts() : p.onBoxes()); return id }))
 
   /** Every email in the conversations behind these row ids. */
   const expand = async (rowIds: string[]) => {
     const rows = (emailsRef.current ?? []).filter((e) => rowIds.includes(e.id))
     const tids = [...new Set(rows.map((r) => r.threadId).filter(Boolean) as string[])]
     const extra = rowIds.filter((id) => !rows.some((r) => r.id === id))
-    if (extra.length) { const got = await client.getEmails(extra, ["threadId"]); tids.push(...got.map((g) => g.threadId!).filter(Boolean)) }
-    return { tids, all: await client.threadEmails([...new Set(tids)]) }
+    if (extra.length) { const got = await ac.getEmails(extra, ["threadId"]); tids.push(...got.map((g) => g.threadId!).filter(Boolean)) }
+    return { tids, all: await ac.threadEmails([...new Set(tids)]) }
   }
 
   const drop = (rowIds: string[]) => {
@@ -326,8 +502,7 @@ export function MailApp(p: MailAppProps) {
     }
   }
 
-  const finish = (label: string, tids: string[], undo: (() => Promise<void>) | null) => {
-    activityStore.add(tids, label)
+  const finish = (label: string, _tids: string[], undo: (() => Promise<void>) | null) => {
     if (undo) undoRef.current = { label, run: undo }
     p.notify(label, undo ? () => { undoRef.current = null; void undo().then(() => { p.notify("Undone"); void refreshAll() }) } : undefined)
     void refreshAll()
@@ -351,8 +526,8 @@ export function MailApp(p: MailAppProps) {
       }
       before[e.id] = inv
     }
-    await client.patchMany(patches)
-    return { tids, undo: () => client.patchMany(before) }
+    await ac.patchMany(patches)
+    return { tids, undo: () => ac.patchMany(before) }
   }
 
   const leavesView = (kind: "archive" | "trash" | "spam" | "move" | "snooze") => {
@@ -397,8 +572,8 @@ export function MailApp(p: MailAppProps) {
         const on = !rows.every((e) => e.keywords?.$flagged)
         setEmails((l) => l?.map((e) => (rowIds.includes(e.id) ? { ...e, keywords: { ...e.keywords, $flagged: on } } : e)) ?? l)
         setThread((t) => t?.map((e) => (rowIds.includes(e.id) ? { ...e, keywords: { ...e.keywords, $flagged: on } } : e)) ?? t)
-        await client.patchMany(Object.fromEntries(rowIds.map((id) => [id, { "keywords/$flagged": on ? true : null }])))
-        if (n > 1) finish(on ? `Starred ${what}` : `Unstarred ${what}`, [], () => client.patchMany(Object.fromEntries(rowIds.map((id) => [id, { "keywords/$flagged": on ? null : true }]))))
+        await ac.patchMany(Object.fromEntries(rowIds.map((id) => [id, { "keywords/$flagged": on ? true : null }])))
+        if (n > 1) finish(on ? `Starred ${what}` : `Unstarred ${what}`, [], () => ac.patchMany(Object.fromEntries(rowIds.map((id) => [id, { "keywords/$flagged": on ? null : true }]))))
         else void loadCounts()
       } else if (a === "move" && typeof arg === "string") {
         const from = curBox ?? inboxId
@@ -417,11 +592,19 @@ export function MailApp(p: MailAppProps) {
         const arch = await ensureArchive()
         const r = await apply(rowIds, (e) => ({ "keywords/$snoozed": true, ...(e.mailboxIds?.[inboxId] ? { [`mailboxIds/${inboxId}`]: null, [`mailboxIds/${arch}`]: true } : {}) }))
         const { all } = await expand(rowIds).catch(() => ({ all: [] as Email[] }))
-        snoozeStore.set([...rowIds, ...all.map((e) => e.id)], arg)
-        setSnoozes(snoozeStore.all())
+        const ids = [...new Set([...rowIds, ...all.map((e) => e.id)])]
+        const acct = sharedId ?? undefined
+        // The gateway wakes them at `arg`, even if no Fllare tab is open then.
+        try { for (let i = 0; i < ids.length; i += 500) await mailApi.snooze(ids.slice(i, i + 500), arg, acct) }
+        catch (e) { await r.undo().catch(() => undefined); throw e }
+        if (!sharedId) snoozeStore.put(ids, arg)
         if (leavesView("snooze")) drop(rowIds)
         const when = arg.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })
-        finish(`Snoozed ${what} until ${when}`, r.tids, async () => { await r.undo(); snoozeStore.clear([...rowIds, ...all.map((e) => e.id)]); setSnoozes(snoozeStore.all()) })
+        finish(`Snoozed ${what} until ${when}`, r.tids, async () => {
+          await r.undo()
+          await Promise.all(ids.map((id) => mailApi.unsnooze(id, acct).catch(() => undefined)))
+          if (!sharedId) snoozeStore.drop(ids)
+        })
       }
     } catch (e) { p.notify(msg(e)); void refreshAll() }
   }
@@ -452,7 +635,7 @@ export function MailApp(p: MailAppProps) {
   const selectEverything = async () => {
     const f = listFilter()
     if (f === "scheduled") return
-    try { setSelected(new Set(await client.queryIds(f))) } catch (e) { p.notify(msg(e)) }
+    try { setSelected(new Set(await ac.queryIds(f))) } catch (e) { p.notify(msg(e)) }
   }
 
   /* ---------------- keyboard (spec §12.4) ---------------- */
@@ -535,7 +718,7 @@ export function MailApp(p: MailAppProps) {
   /* ---------------- derived view ---------------- */
 
   const curBox = loc?.kind === "box" ? boxes.find((b) => b.id === loc.id) : undefined
-  const title = !loc ? "Mail" : loc.kind === "box" ? (curBox ? folderLabel(curBox) : "Mail") : loc.kind === "view" ? VIEW_LABEL[loc.id] : loc.kind === "saved" ? loc.name : "Search"
+  const title = !loc ? "Mail" : loc.kind === "box" ? (curBox ? folderLabel(curBox) : "Mail") : loc.kind === "view" ? VIEW_LABEL[loc.id] : loc.kind === "saved" || loc.kind === "shared" ? loc.name : "Search"
   const boxT = curBox as (Mailbox & { totalThreads?: number; unreadThreads?: number }) | undefined
   // The header shows what needs attention ("27 unread"); the total is in the tooltip, so nothing truncates.
   const unreadN = boxT ? boxT.unreadThreads ?? boxT.unreadEmails : 0
@@ -544,10 +727,19 @@ export function MailApp(p: MailAppProps) {
   const metaHint = `${totalN.toLocaleString()} conversation${totalN === 1 ? "" : "s"}${boxT ? ` · ${unreadN.toLocaleString()} unread` : ""}`
   const sentLike = curBox?.role === "sent" || curBox?.role === "drafts" || (loc?.kind === "view" && loc.id === "scheduled")
   const canArchive = !(curBox?.role === "archive")
-  const splitTabs = splitsOn ? [...activeSplits(splitP), OTHER_SPLIT].map((s) => ({ id: s.id, name: s.name, count: counts[s.id] ?? 0 })).filter((s) => s.count > 0 || s.id === activeSplit || s.id === "other") : null
+  const sc = sharedId ? sharedCounts[sharedId] : undefined
+  const sharedTabs = sharedId ? [
+    { id: "open", name: "Open", count: sc?.open ?? 0 },
+    { id: "mine", name: "Assigned to me", count: sc?.mine ?? 0 },
+    { id: "done", name: "Done", count: sc?.done ?? 0 },
+  ] : null
+  const splitTabs = sharedTabs ?? (splitsOn ? [...activeSplits(splitP), OTHER_SPLIT].map((s) => ({ id: s.id, name: s.name, count: counts[s.id] ?? 0 })).filter((s) => s.count > 0 || s.id === activeSplit || s.id === "other") : null)
   const splitName = splitTabs?.find((s) => s.id === activeSplit)?.name
   const snoozedToday = Object.values(snoozes).filter((at) => new Date(at).toDateString() === new Date().toDateString())
   const emptyState = (() => {
+    if (sharedId) return sharedTab === "open" ? { zero: true, title: "No open conversations", body: `New mail to ${shared[sharedId]?.email ?? "this inbox"} will appear here.` }
+      : sharedTab === "mine" ? { title: "Nothing assigned to you", body: "Assign a conversation from the bar above it or the details panel (I)." }
+      : { title: "Nothing done yet", body: "Mark a conversation Done when it’s handled. A new reply reopens it." }
     if (splitsOn && activeSplit && activeSplit !== activeSplits(splitP)[0]?.id) return { title: `Nothing in ${splitName}`, link: { label: "Edit split", run: () => setSplitDialog(true) } }
     if (curBox?.role === "inbox" || splitsOn) {
       const next = snoozedToday.sort()[0]
@@ -571,7 +763,7 @@ export function MailApp(p: MailAppProps) {
 
   const download = async (a: Attachment) => {
     try {
-      const url = await client.blobUrl(a)
+      const url = await ac.blobUrl(a)
       const link = document.createElement("a")
       link.href = url; link.download = a.name || "attachment"
       document.body.appendChild(link); link.click(); link.remove()
@@ -580,34 +772,54 @@ export function MailApp(p: MailAppProps) {
   }
   const showOriginal = async (e: Email) => {
     try {
-      const full = await client.getEmails([e.id], ["blobId"])
+      const full = await ac.getEmails([e.id], ["blobId"])
       const blobId = (full[0] as Email & { blobId?: string } | undefined)?.blobId
       if (!blobId) throw new Error("Original not available")
-      const url = await client.blobUrl({ blobId, name: "original.eml", type: "text/plain" })
+      const url = await ac.blobUrl({ blobId, name: "original.eml", type: "text/plain" })
       window.open(url, "_blank", "noopener")
     } catch (err) { p.notify(msg(err)) }
   }
 
+  /** Replies in a shared inbox go out from its address, from its Sent folder. */
+  const sendShared = async (o: Outgoing) => {
+    const acct = sharedId ? shared[sharedId] : undefined
+    const draftsId = roleOf("drafts"), sentId = roleOf("sent")
+    if (!acct?.identity || !draftsId || !sentId) throw new Error("This shared inbox has no sending address or folders.")
+    const holdFor = o.at ? Math.max(1, Math.round((o.at.getTime() - Date.now()) / 1000)) : 0
+    const common = {
+      identityId: acct.identity.id, from: { name: acct.identity.name || null, email: acct.identity.email },
+      to: parseAddresses(o.to), cc: parseAddresses(o.cc), bcc: parseAddresses(o.bcc ?? ""), subject: o.subject,
+      draftsId, sentId, inReplyTo: o.inReplyTo, references: o.references, attachments: o.attachments, holdFor,
+    }
+    if (o.html) await sendRich(ac, { ...common, text: o.body, html: o.html, inline: o.inline })
+    else await ac.sendEx({ ...common, body: o.body })
+    p.notify(`Sent from ${acct.identity.email}`)
+    void refreshAll()
+  }
+
   const sendFromThread = async (o: Outgoing) => {
-    await p.onSend(o)
+    if (sharedId) await sendShared(o); else await p.onSend(o)
     if (o.archive && openId) void act("archive", [openId])
   }
 
+  const sharedNav: SharedNavItem[] = sharedList.map((a) => ({ id: a.id, email: a.email, name: shared[a.id]?.name ?? a.email, open: sharedCounts[a.id]?.open, mine: sharedCounts[a.id]?.mine }))
+
   const nav = (
-    <MailNav boxes={boxes} loc={loc ?? { kind: "box", id: inboxId }} counts={counts} savedViews={views} canSchedule={canSchedule}
+    <MailNav boxes={primaryBoxes} loc={loc ?? { kind: "box", id: primaryInbox }} counts={counts} savedViews={views} canSchedule={client.maxDelayedSend > 0}
+      shared={sharedNav} onRules={() => { setRuleDraft(null); setRulesOpen(true) }} onLabelColor={(name, c) => labelColors.set(name, c)}
       onCompose={(o) => p.onCompose({ body: p.sig, window: o?.window, schedule: o?.schedule })}
       onPick={pick}
       onNewLabel={async (name) => { try { await client.createMailbox(name); await p.onBoxes(); p.notify(`Label “${name}” created`) } catch (e) { p.notify(msg(e)) } }}
-      onNewView={(name, q) => { const v = [...views, { id: Date.now().toString(36), name, q }]; setViews(v); savedStore.set(v) }}
+      onNewView={(name, q) => setViews([...views, { id: Date.now().toString(36), name, q }])}
       onHelp={p.onHelp}
-      onDropTo={(mid, ids) => { const b = boxes.find((x) => x.id === mid); void act(b?.role ? "move" : "label", ids, mid) }}
+      onDropTo={(mid, ids) => { if (sharedId) { p.notify("Drag mail from your own inbox onto your folders"); return } const b = boxes.find((x) => x.id === mid); void act(b?.role ? "move" : "label", ids, mid) }}
     />
   )
 
   const listEl = (
     <MailList
       title={title} meta={meta} metaHint={metaHint} emails={emails} total={total} error={error} retryIn={retryIn} loadingMore={loadingMore} refreshing={refreshing}
-      labels={labels} folders={folders} mode={mode} splits={splitTabs} split={activeSplit ?? ""}
+      labels={labels} folders={folders} mode={mode} splits={splitTabs} split={sharedId ? sharedTab : activeSplit ?? ""}
       openId={openId} cursorId={mode === "full" || selected.size ? cursorId : null} selected={selected} sort={sort} filters={filters}
       sentLike={sentLike} quiet={activeSplit === "newsletters"} snoozes={loc?.kind === "view" && loc.id === "snoozed" ? snoozes : {}}
       canArchive={canArchive} scopeName={title} empty={emptyState} showMenu={p.isPhone || (narrow && !navOpen)} onMenu={() => (p.isPhone ? setPhoneNav(true) : setNavOpen(true))}
@@ -619,7 +831,7 @@ export function MailApp(p: MailAppProps) {
         onFile: (f) => { if (f.emailId) void openEmail(f.emailId); else p.onOpenFiles() },
       } : null}
       onMode={(m) => { setMode(m); prefs.set("layout", m); if (m === "full") setCursorId(openId) }}
-      onSplit={(id) => { setSplit(id); prefs.set("split", id); closeReader() }}
+      onSplit={(id) => { if (sharedId) { setSharedTab(id as SharedTab); closeReader(); return } setSplit(id); prefs.set("split", id); closeReader() }}
       onSplitSettings={() => setSplitDialog(true)}
       onSort={setSort} onFilters={setFilters}
       onOpen={(e) => void openEmail(e)} onCheck={onCheck}
@@ -637,7 +849,31 @@ export function MailApp(p: MailAppProps) {
   )
 
   const display = (
-    <div data-reading className="h-full min-w-0">
+    <div data-reading className="flex h-full min-w-0 flex-col">
+      {sharedId && showing && (
+        <div className="flex h-11 shrink-0 items-center gap-3 border-b px-4 text-[13px]" aria-label="Shared inbox">
+          <span className="truncate font-mono text-xs text-muted-foreground">{shared[sharedId]?.email}</span>
+          {sharedState ? (
+            <>
+              <label className="ms-auto flex items-center gap-1.5">
+                <span className="text-muted-foreground">Assignee</span>
+                <select value={sharedState.assignee ?? ""} onChange={(e) => void updateShared({ assignee: e.target.value || null })} aria-label="Assign conversation"
+                  className="h-7 max-w-44 rounded-md border border-line-strong bg-card px-1.5 text-[13px]">
+                  <option value="">Unassigned</option>
+                  {(members[sharedId] ?? []).map((m) => <option key={m.email} value={m.email}>{m.email === me ? `${m.name} (you)` : m.name}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={() => void updateShared({ status: sharedState.status === "done" ? "open" : "done" })}
+                className="h-7 rounded-md border border-line-strong px-2.5 font-medium hover:bg-panel">{sharedState.status === "done" ? "Reopen" : "Mark done"}</button>
+              <button type="button" onClick={() => { if (!ctxOpen) toggleCtx() }} className="h-7 rounded-md px-2 text-ink-2 hover:bg-panel">
+                {sharedState.notes.length ? `${sharedState.notes.length} note${sharedState.notes.length > 1 ? "s" : ""}` : "Add note"}</button>
+            </>
+          ) : sharedErr ? (
+            <span className="ms-auto text-muted-foreground">{sharedErr} <button type="button" className="font-medium text-brand hover:underline" onClick={() => thread?.[0]?.threadId && void loadSharedThread(sharedId, thread[0].threadId)}>Try again</button></span>
+          ) : <span className="ms-auto text-muted-foreground">Loading…</span>}
+        </div>
+      )}
+      <div className="min-h-0 flex-1">
       <MailDisplay
         messages={showing} loading={readState === "loading"} error={readState === "error"} me={p.me} sig={p.sig}
         labels={labels} folders={folders} position={openIdx >= 0 ? { index: openIdx + 1, total } : null}
@@ -656,25 +892,56 @@ export function MailApp(p: MailAppProps) {
         onSpam={() => openId && void act("spam", [openId])}
         onPrev={() => step(-1)} onNext={() => step(1)} onToggleContext={toggleCtx}
         onSend={sendFromThread} onUpload={p.onUpload}
-        onPopOut={(o) => p.onCompose({ to: o.to, cc: o.cc, subject: o.subject, body: o.body, inReplyTo: o.inReplyTo, references: o.references, attachments: o.attachments })}
-        onDownload={download} thumb={(a) => client.blobUrl(a)} onOriginal={(e) => void showOriginal(e)}
+        // Spread so a popped-out reply keeps its rich body (html) and folded quote (see ReplyBox).
+        onPopOut={(o) => p.onCompose({ ...o })}
+        onDownload={download} thumb={(a) => ac.blobUrl(a)} onOriginal={(e) => void showOriginal(e)}
         onCopyLink={() => { void navigator.clipboard?.writeText(`${location.origin}/#/mail`); p.notify("Link copied") }}
         snoozeOpen={snoozeOpen} onSnoozeOpen={setSnoozeOpen}
       />
+      </div>
     </div>
   )
 
+  const sharedCtx: SharedCtx | null = sharedId ? {
+    me, members: members[sharedId] ?? [], state: sharedState, error: sharedErr,
+    onRetry: () => { const t = thread?.[0]?.threadId; if (t) void loadSharedThread(sharedId, t) },
+    onAssign: (email) => void updateShared({ assignee: email }),
+    onStatus: (st) => void updateShared({ status: st }),
+    onAddNote: async (body) => {
+      const st = sharedState
+      if (!st) return false
+      try { const n = await sharedApi.addNote(sharedId, st.threadId, body); setSharedState((cur) => (cur && cur.threadId === st.threadId ? { ...cur, notes: [...cur.notes, n] } : cur)); return true }
+      catch (e) { p.notify(msg(e)); return false }
+    },
+    onDeleteNote: (id) => {
+      const st = sharedState
+      if (!st) return
+      sharedApi.deleteNote(sharedId, st.threadId, id)
+        .then(() => setSharedState((cur) => (cur && cur.threadId === st.threadId ? { ...cur, notes: cur.notes.filter((x) => x.id !== id) } : cur)))
+        .catch((e: unknown) => p.notify(msg(e)))
+    },
+  } : null
+
   const ctx = (
-    <ContextPanel client={client} thread={showing} person={person} me={p.me} inboxId={inboxId} labels={labels} people={p.contacts} vips={p.vips} overlay={narrow}
+    <ContextPanel client={client} thread={showing} person={person} me={p.me} inboxId={primaryInbox} labels={labels} people={p.contacts} vips={ctxVips} overlay={narrow}
+      shared={sharedCtx}
+      rules={!sharedId && showing && sieveSupported(client) ? {
+        muted: Boolean(muteRuleFor(showing)), blocked: Boolean(blockRuleFor(showing)),
+        onCreateFilter: () => { setRuleDraft(draftRuleFrom(showing[showing.length - 1] ?? {})); setRulesOpen(true) },
+        onMute: () => void toggleMute(), onBlock: () => void toggleBlock(),
+      } : null}
       onClose={() => setCtxOpen(false)} onCompose={(to) => p.onCompose({ to, body: p.sig })} onOpenEmail={(e) => void openEmail(e)}
       onSearchPerson={(email) => { const q = `from:${email}`; pick({ kind: "search", q }); p.onSearchUi(q) }}
       onLabel={(id, on) => openId && void act(on ? "label" : "unlabel", [openId], id)}
-      onVip={p.onVip} onDownload={download} notify={(t) => p.notify(t)} />
+      onVip={setVip} onDownload={download} notify={(t) => p.notify(t)} />
   )
 
   const splitDlg = (
-    <SplitSettings open={splitDialog} onOpenChange={setSplitDialog} prefs={splitP} labels={labels}
-      onChange={(np) => { setSplitP(np); splitPrefs.set(np) }} />
+    <>
+      <SplitSettings open={splitDialog} onOpenChange={setSplitDialog} prefs={splitP} labels={primaryLabels}
+        onChange={(np) => setSplitP(np)} />
+      <RulesDialog open={rulesOpen} onOpenChange={setRulesOpen} rules={rules} boxes={primaryBoxes} draft={ruleDraft} onSave={saveRules} />
+    </>
   )
 
   if (p.isPhone) {

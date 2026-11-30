@@ -38,6 +38,8 @@ struct World {
     principals: Vec<P>,
     /// account id → email id → email object
     mail: BTreeMap<String, BTreeMap<String, Value>>,
+    /// account id → Sieve scripts (id, name, active)
+    sieve: BTreeMap<String, Vec<(String, String, bool)>>,
     /// Every Authorization user seen on `/jmap/` (decoded `user` part).
     jmap_users: Vec<String>,
     next: u32,
@@ -184,6 +186,18 @@ fn jmap(w: &mut World, user: &str, body: &Value) -> Value {
                     updated.insert(id.clone(), Value::Null);
                 }
                 json!({"updated": updated, "notUpdated": not})
+            }
+            "SieveScript/get" => {
+                let list: Vec<Value> = w.sieve.get(&acct).cloned().unwrap_or_default().into_iter()
+                    .map(|(id, name, on)| json!({"id": id, "name": name, "isActive": on})).collect();
+                json!({"list": list})
+            }
+            "SieveScript/set" => {
+                let on = args["onSuccessActivateScript"].as_str().unwrap_or("").to_string();
+                for s in w.sieve.entry(acct.clone()).or_default() {
+                    s.2 = s.0 == on;
+                }
+                json!({})
             }
             "x:Account/query" => json!({"ids": w.principals.iter().map(|p| p.id.clone()).collect::<Vec<_>>()}),
             "x:Account/get" => {
@@ -716,4 +730,21 @@ async fn snoozes_in_a_shared_inbox_wake_in_that_account() {
     let m1 = t.email(&g, "m1");
     assert_eq!((m1["mailboxIds"].clone(), m1["keywords"].clone()), (json!({"inbox": true}), json!({})));
     assert_eq!(t.call("GET", &format!("/api/v1/mail/snooze?accountId={g}"), Some(&elena), None).await.1, json!({}));
+}
+
+#[tokio::test]
+async fn worker_reactivates_rules_switched_off_by_auto_reply() {
+    let t = setup().await;
+    let elena = t.cookie("elena@fllare.test").await;
+    // Auto-reply was turned on: Stalwart's "managed" script is active, ours is not.
+    t.world.lock().unwrap().sieve.insert("o".into(), vec![("m".into(), "managed".into(), true), ("f".into(), "fllare".into(), false)]);
+    let far = 1_700_000_000;
+    // No enabled rules: nothing to repair.
+    t.call("PUT", "/api/v1/prefs/mail.rules", Some(&elena), Some(json!([{"id": "r1", "enabled": false}]))).await;
+    assert_eq!(mailjobs::tick(&t.state, far, false).await.unwrap().repaired, 0);
+    t.call("PUT", "/api/v1/prefs/mail.rules", Some(&elena), Some(json!([{"id": "r1", "enabled": true}]))).await;
+    assert_eq!(mailjobs::tick(&t.state, far, false).await.unwrap().repaired, 1);
+    let s = t.world.lock().unwrap().sieve["o"].clone();
+    assert_eq!(s, vec![("m".to_string(), "managed".to_string(), false), ("f".to_string(), "fllare".to_string(), true)]);
+    assert_eq!(mailjobs::tick(&t.state, far, false).await.unwrap().repaired, 0, "already active");
 }

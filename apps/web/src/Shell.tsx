@@ -92,6 +92,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [openReq, setOpenReq] = useState<{ email: Email; n: number } | null>(null);
   const [locReq, setLocReq] = useState<{ loc: Loc; n: number } | null>(null);
   const [navReq, setNavReq] = useState(0);
+  const [rulesReq, setRulesReq] = useState(0);
   const [threadOpen, setThreadOpen] = useState(false);
   const pendingRef = useRef<{ timer: ReturnType<typeof setTimeout>; draft: ComposeInit } | null>(null);
   const searchRef = useRef<SearchHandle>(null);
@@ -301,7 +302,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       <MailApp
         client={client} boxes={boxes} tick={tick} me={me} domain={domain} sig={sig} contacts={contacts} vips={vips} isPhone={isPhone}
         blocked={Boolean(compose) || settings || help || news} live={live}
-        searchReq={searchReq} openReq={openReq} locReq={locReq} navReq={navReq}
+        searchReq={searchReq} openReq={openReq} locReq={locReq} navReq={navReq} rulesReq={rulesReq}
         onVip={(email, on) => { const next = on ? [...vips, email] : vips.filter((v) => v.toLowerCase() !== email.toLowerCase()); setVips(next); vipStore.set(next); }}
         onBoxes={async () => { await refreshBoxes().catch(() => undefined); }}
         onCompose={(init) => setCompose({ ...init, body: init.body ?? sig })}
@@ -361,7 +362,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       )}
       <HelpSheet open={help} onOpenChange={setHelp} client={client} boxes={boxes} isAdmin={Boolean(org?.isAdmin)} email={me}
         onCreateLabel={async (name) => { await client.createMailbox(name); await refreshBoxes(); notify(`Label “${name}” created`); }}
-        onOpenAdmin={() => setView('admin')} onWhatsNew={() => setNews(true)} />
+        onOpenAdmin={() => setView('admin')} onWhatsNew={() => setNews(true)}
+        onCreateRule={() => { setView('mail'); setRulesReq(Date.now()); }} />
       <WhatsNew open={news} onOpenChange={setNews} />
       {!online && (
         <div role="status" className="fixed inset-x-0 top-14 z-50 mx-auto w-fit max-w-[92vw] rounded-md border bg-card px-3 py-2 text-[13px]">

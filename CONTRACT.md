@@ -93,6 +93,8 @@ Cookie session; CSRF on writes. `until` is RFC 3339 (any offset; at most a year 
 - Stalwart 1.2.1 advertises JMAP for Sieve (`urn:ietf:params:jmap:sieve`, RFC 9661) with `fileinto`, `mailboxid`, `imap4flags`, `special-use`, `copy`, `redirect` (max 1 redirect) and more. The web app manages the user's script directly through `/jmap/`: upload the script blob, `SieveScript/validate`, `SieveScript/set` with `onSuccessActivateScript`. No gateway endpoint is needed.
 - The web app stores the structured rules in `mail.rules` and compiles them to one script named `fllare` (`apps/web/src/mail/rules.ts`). Mute and Block sender are rules too.
 - `addflag` must come before `fileinto`: imap4flags only affects actions that follow it.
+- Out-of-office interplay: Stalwart stores the JMAP VacationResponse as its own Sieve script named `managed` (its body is `if false { … }` while auto-reply is off), and only one script can be active, so turning auto-reply on or off can deactivate `fllare`. The compiled `fllare` script therefore always starts with `include :personal :optional "managed";` so auto-replies keep working while rules run, and an inactive `fllare` is re-activated by the gateway worker (every 2 minutes, for signed-in users whose `mail.rules` has an enabled rule) and by the mail app when it loads. Verified live: a rule and an auto-reply both applied to the same message.
+- The rules UI is reachable from the mail nav footer (Rules), the Help sheet ("Create a rule"), and the details panel's Thread tab (Create filter…, Mute conversation, Block sender). Mute = a rule on `In-Reply-To`/`References` containing the conversation's root Message-ID → mark read + archive; Block = `address :is "from"` → Spam.
 
 ## Shared inboxes (v1.5)
 - A shared inbox is a Stalwart **Group** principal (`x:Account` `@type: "Group"`) with its own address. Mail to it is stored in the group's mailbox. Members are users with the group in `memberGroupIds`; Stalwart then lists the group as an extra non-personal account (`isPersonal: false`) in each member's JMAP session with full mail and submission rights and the group's identity, so members read and send from it through `/jmap/`. Removing a member removes the account from their session at once.
@@ -107,6 +109,9 @@ Cookie session; CSRF on writes. `until` is RFC 3339 (any offset; at most a year 
   - `GET /api/v1/shared/{accountId}/threads/{threadId}` → `{ "status": "open"|"done", "assignee", "updatedBy", "updatedAt", "notes": [{ "id", "author", "body", "createdAt" }] }`.
   - `PUT` the same path with `{ "assignee"?: email|null, "status"?: "open"|"done" }`. The assignee must be a member (422 `invalid_assignee`). Status is stored as JMAP keywords on every email of the thread (`$fllare_done` or `$fllare_open`), written with the member's own credentials. A thread is Done when its newest email has `$fllare_done`, so a new customer message reopens it.
   - `POST .../threads/{threadId}/notes { "body" }` (1–4000 characters) → 201; `DELETE .../notes/{id}` → 204, author only (403 `not_author`). Notes are internal and never sent.
+
+## Dev Stalwart settings changed for the test suites
+- `x:MtaInboundThrottle` "Sender address to recipient throttle" was raised from 25 to 2000 messages per hour (then `x:Action` `ReloadSettings`). Every e2e suite mails kwame@ from fllare.test, and repeated runs hit the default within an hour, deferring delivery and failing unrelated suites. Production keeps Stalwart's default.
 
 ## Web app → backend
 - Vite's dev server proxies `/jmap`, `/.well-known`, `/api` and `/health` to `http://127.0.0.1:4000`.

@@ -22,6 +22,11 @@
 //!   messages with `$remind` and no schedule yet get one at `receivedAt` plus the
 //!   user's `mail.remind.hours` preference (default 72 hours). So a reminder
 //!   is scheduled server-side within about two minutes of sending, from any app.
+//! - rules repair: Stalwart keeps out-of-office in its own Sieve script
+//!   ("managed") and allows one active script, so turning auto-reply on or
+//!   off deactivates the user's rules script ("fllare", which includes
+//!   "managed"). On the same cadence as discovery, for signed-in users with
+//!   enabled rules, an inactive "fllare" script is activated again.
 
 use std::{collections::BTreeMap, time::Duration};
 
@@ -55,6 +60,9 @@ const BATCH: i64 = 200;
 /// `mail.remind.hours` preference (1 to 720).
 pub const DEFAULT_REMIND_HOURS: i64 = 72;
 pub const REMIND_HOURS_PREF: &str = "mail.remind.hours";
+pub const RULES_PREF: &str = "mail.rules";
+pub const RULES_SCRIPT: &str = "fllare";
+const SIEVE: [&str; 2] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:sieve"];
 
 const MAIL: [&str; 2] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
 const MAIL_SUBMIT: [&str; 3] = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", "urn:ietf:params:jmap:submission"];
@@ -456,8 +464,42 @@ pub async fn discover_reminders(state: &AppState, user: &str, now: i64) -> Resul
     Ok(added)
 }
 
+fn has_enabled_rules(state: &AppState, user: &str) -> bool {
+    state
+        .db
+        .prefs(user)
+        .ok()
+        .and_then(|p| p.into_iter().find(|(k, _)| k == RULES_PREF))
+        .and_then(|(_, v)| serde_json::from_str::<Vec<Value>>(&v).ok())
+        .is_some_and(|rules| rules.iter().any(|r| r.get("enabled").and_then(Value::as_bool) == Some(true)))
+}
+
+/// Activate the user's rules script again if it exists but is inactive.
+/// Returns whether it had to.
+pub async fn repair_rules(state: &AppState, user: &str) -> Result<bool, ApiError> {
+    if !has_enabled_rules(state, user) {
+        return Ok(false);
+    }
+    let sw = stalwart(state);
+    let acct = sw.user_account(user).await?;
+    let r = sw
+        .user_call(user, &SIEVE, json!([["SieveScript/get", {"accountId": acct, "properties": ["name", "isActive"]}, "g"]]))
+        .await?;
+    let Some(script) = list_of(&r, "g").iter().find(|s| s.get("name").and_then(Value::as_str) == Some(RULES_SCRIPT)) else {
+        return Ok(false);
+    };
+    if script.get("isActive").and_then(Value::as_bool) == Some(true) {
+        return Ok(false);
+    }
+    let id = script.get("id").and_then(Value::as_str).unwrap_or_default();
+    sw.user_call(user, &SIEVE, json!([["SieveScript/set", {"accountId": acct, "onSuccessActivateScript": id}, "s"]]))
+        .await?;
+    Ok(true)
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct TickReport {
+    pub repaired: usize,
     pub discovered: usize,
     pub woken: usize,
     pub fired: usize,
@@ -485,6 +527,11 @@ pub async fn tick_with(state: &AppState, now: i64, scan_replies: bool, discover:
         match discover_reminders(state, &user, now).await {
             Ok(n) => rep.discovered += n,
             Err(e) => tracing::warn!(target: "worker", user = %user, error = %e.message, "reminder discovery failed"),
+        }
+        match repair_rules(state, &user).await {
+            Ok(true) => rep.repaired += 1,
+            Ok(false) => {}
+            Err(e) => tracing::warn!(target: "worker", user = %user, error = %e.message, "rules repair failed"),
         }
     }
 
@@ -558,7 +605,7 @@ pub fn spawn_worker(state: AppState) {
             n += 1;
             match tick_with(&state, db::now(), n.is_multiple_of(REPLY_SCAN_EVERY), n % DISCOVER_EVERY == 1).await {
                 Ok(r) if r != TickReport::default() => {
-                    tracing::info!(target: "worker", discovered = r.discovered, woken = r.woken, fired = r.fired, cancelled = r.cancelled, failed = r.failed, "mail worker pass");
+                    tracing::info!(target: "worker", repaired = r.repaired, discovered = r.discovered, woken = r.woken, fired = r.fired, cancelled = r.cancelled, failed = r.failed, "mail worker pass");
                 }
                 Ok(_) => {}
                 Err(e) => tracing::error!(target: "worker", error = %e.message, "mail worker pass failed"),

@@ -1,6 +1,11 @@
 // Pure mail model for the v2 frame: label colours, time formats, date groups, split inbox and view
-// filters, search operators, and the small per-device stores (snooze return times, notes, VIPs).
+// filters, search operators, and the per-user preferences that sync through the gateway
+// (VIPs, notes, splits, saved views, label colours, rules). Snooze and reminder times live on the
+// server (see lib/api.ts mailApi); only device layout choices stay in localStorage.
+import { useSyncExternalStore } from "react"
+
 import type { Email, Json, Mailbox } from "@/jmap"
+import { mailApi, prefsApi } from "@/lib/api"
 
 /* ---------------- labels ---------------- */
 
@@ -12,7 +17,12 @@ export function hashIndex(s: string, n: number): number {
   for (const c of s.toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
   return h % n
 }
-export const labelColor = (name: string) => LABEL_PALETTE[hashIndex(name, LABEL_PALETTE.length)]!
+/** A label's colour: the user's choice (synced preference `mail.labelcolors`), else a stable hash. */
+export const labelColor = (name: string): string => {
+  const chosen = synced.data[LABEL_COLORS] as Record<string, string> | undefined
+  const c = chosen?.[name.toLowerCase()]
+  return c && (LABEL_PALETTE as readonly string[]).includes(c) ? c : LABEL_PALETTE[hashIndex(name, LABEL_PALETTE.length)]!
+}
 
 /** Labels are mailboxes without a role (an email can be in several). */
 export const isLabel = (b: Mailbox) => !b.role
@@ -134,7 +144,7 @@ export function viewFilter(id: ViewId, ctx: { inboxId?: string; sentId?: string;
   switch (id) {
     case "starred": return AND([{ hasKeyword: "$flagged" }, ...notBin])
     case "snoozed": return AND([{ hasKeyword: "$snoozed" }, ...notBin])
-    case "reminders": return AND([{ hasKeyword: "$remind" }, ...notBin])
+    case "reminders": return AND([OR([{ hasKeyword: "$remind" }, { hasKeyword: "$reminder" }]), ...notBin])
     case "needs-reply": {
       const after = new Date(Date.now() - 14 * 86400000).toISOString().replace(/\.\d+Z$/, "Z")
       return ctx.inboxId ? AND([{ inMailbox: ctx.inboxId }, { notKeyword: "$answered" }, { after }, NOT([{ from: ctx.me }, { header: ["List-Id"] }, { header: ["List-Unsubscribe"] }, { from: "noreply" }, { from: "no-reply" }, { from: "notifications@" }])]) : null
@@ -210,23 +220,150 @@ export function highlight(text: string, query: string): { t: string; hit: boolea
   return text.split(re).map((t, i) => ({ t, hit: i % 2 === 1 })).filter((p) => p.t)
 }
 
-/* ---------------- per-device stores ---------------- */
+/* ---------------- device-only view state (layout, widths, collapsed sections) ---------------- */
 
 function readJson<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback } catch { return fallback }
 }
 function writeJson(key: string, v: unknown) { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* storage full or blocked */ } }
 
+/** Layout choices that belong to this screen, not the account (list width, collapsed sections). */
+export const prefs = {
+  get: <T,>(k: string, d: T) => readJson<T>(`fllare.${k}`, d),
+  set: (k: string, v: unknown) => writeJson(`fllare.${k}`, v),
+}
+
+export const recentSearches = {
+  get: () => readJson<string[]>("fllare.recentSearches", []),
+  add: (q: string) => { const l = [q, ...recentSearches.get().filter((x) => x !== q)].slice(0, 5); writeJson("fllare.recentSearches", l) },
+}
+
+/* ---------------- synced preferences (gateway /api/v1/prefs) ---------------- */
+
+export const VIPS = "mail.vips"
+export const NOTES = "mail.notes"
+export const SPLITS = "mail.splits"
+export const VIEWS = "mail.views"
+export const LABEL_COLORS = "mail.labelcolors"
+
+/** localStorage keys from before preferences synced, and where they moved. */
+const LEGACY: Record<string, string> = { "fllare.vips": VIPS, "fllare.notes": NOTES, "fllare.splits": SPLITS, "fllare.views": VIEWS }
+
+type SyncState = "idle" | "loading" | "ready" | "error"
+const synced = {
+  data: {} as Record<string, unknown>,
+  state: "idle" as SyncState,
+  version: 0,
+  listeners: new Set<() => void>(),
+  timers: new Map<string, ReturnType<typeof setTimeout>>(),
+  loading: null as Promise<void> | null,
+  onError: (_msg: string) => undefined as void,
+}
+const emit = () => { synced.version++; for (const l of synced.listeners) l() }
+
+export const syncedPrefs = {
+  get: <T,>(key: string, fallback: T): T => (key in synced.data ? (synced.data[key] as T) : fallback),
+  has: (key: string) => key in synced.data,
+  get state() { return synced.state },
+  /** Where save failures are reported (the mail app shows a toast). */
+  onError(fn: (msg: string) => void) { synced.onError = fn },
+  /** Update now, save to the server shortly after (writes to one key coalesce). */
+  set(key: string, value: unknown) {
+    synced.data = { ...synced.data, [key]: value }
+    emit()
+    clearTimeout(synced.timers.get(key))
+    synced.timers.set(key, setTimeout(() => {
+      synced.timers.delete(key)
+      prefsApi.put(key, synced.data[key]).catch((e: Error) => synced.onError(`Couldn’t save: ${e.message}`))
+    }, 300))
+  },
+  /** Update and save now; rejects if the server refuses (used where the caller must know). */
+  async save(key: string, value: unknown): Promise<void> {
+    clearTimeout(synced.timers.get(key)); synced.timers.delete(key)
+    await prefsApi.put(key, value)
+    synced.data = { ...synced.data, [key]: value }
+    emit()
+  },
+  /** Load from the server once per page, moving any pre-sync localStorage values up first. */
+  load(): Promise<void> {
+    if (synced.loading) return synced.loading
+    synced.state = "loading"
+    synced.loading = (async () => {
+      const server = await prefsApi.all()
+      for (const [old, key] of Object.entries(LEGACY)) {
+        let raw: string | null = null
+        try { raw = localStorage.getItem(old) } catch { /* blocked */ }
+        if (raw === null) continue
+        try {
+          if (!(key in server)) { const v = JSON.parse(raw) as unknown; await prefsApi.put(key, v); server[key] = v }
+          localStorage.removeItem(old)
+        } catch { /* keep the local copy and try again next load */ }
+      }
+      await migrateSnoozes()
+      try { localStorage.removeItem("fllare.activity") } catch { /* device-only history, superseded */ }
+      synced.data = { ...server, ...synced.data }
+      synced.state = "ready"
+      emit()
+    })().catch((e: Error) => { synced.state = "error"; synced.loading = null; emit(); throw e })
+    return synced.loading
+  },
+  subscribe(fn: () => void) { synced.listeners.add(fn); return () => { synced.listeners.delete(fn) } },
+  /** Tests only. */
+  reset() { synced.data = {}; synced.state = "idle"; synced.loading = null; synced.version = 0; for (const t of synced.timers.values()) clearTimeout(t); synced.timers.clear() },
+}
+
+/** Snooze return times kept by older builds on this device: hand them to the server once. */
+async function migrateSnoozes() {
+  let old: Record<string, string> = {}
+  try { old = JSON.parse(localStorage.getItem("fllare.snooze") ?? "{}") as Record<string, string> } catch { return }
+  const byTime = new Map<string, string[]>()
+  for (const [id, at] of Object.entries(old)) byTime.set(at, [...(byTime.get(at) ?? []), id])
+  for (const [at, ids] of byTime) {
+    const d = new Date(at)
+    if (Number.isNaN(d.getTime())) continue
+    for (let i = 0; i < ids.length; i += 500) await mailApi.snooze(ids.slice(i, i + 500), d)
+  }
+  localStorage.removeItem("fllare.snooze")
+}
+
 /**
- * Snooze. Stalwart has no JMAP snooze extension, so the server only stores the `$snoozed` keyword
- * (and the conversation is moved out of the Inbox). The return time lives on this device, and the
- * conversation comes back when a Fllare tab is open at or after that time.
+ * Snooze return times, mirrored from the server (`GET /api/v1/mail/snooze`; the gateway wakes them).
+ * `all()` also keeps items that came back during this page's life, at their return time, so the
+ * notification centre can say "Back from snooze".
  */
+const snoozed = { pending: {} as Record<string, string>, returned: {} as Record<string, string> }
 export const snoozeStore = {
-  all: () => readJson<Record<string, string>>("fllare.snooze", {}),
-  get: (id: string) => snoozeStore.all()[id],
-  set: (ids: string[], until: Date) => { const s = snoozeStore.all(); for (const id of ids) s[id] = until.toISOString(); writeJson("fllare.snooze", s) },
-  clear: (ids: string[]) => { const s = snoozeStore.all(); for (const id of ids) delete s[id]; writeJson("fllare.snooze", s) },
+  all: (): Record<string, string> => ({ ...snoozed.returned, ...snoozed.pending }),
+  pending: (): Record<string, string> => snoozed.pending,
+  get: (id: string): string | undefined => snoozed.pending[id],
+  /** Fetch the server list; returns the ids that came back since the last refresh. */
+  async refresh(): Promise<string[]> {
+    const next = await mailApi.snoozes()
+    const back = Object.keys(snoozed.pending).filter((id) => !(id in next) && new Date(snoozed.pending[id]!).getTime() <= Date.now() + 60000)
+    for (const id of back) snoozed.returned[id] = snoozed.pending[id]!
+    snoozed.pending = next
+    emit()
+    return back
+  },
+  /** Local update after a successful API call (the next refresh confirms it). */
+  put(ids: string[], until: Date) { const p = { ...snoozed.pending }; for (const id of ids) p[id] = until.toISOString(); snoozed.pending = p; emit() },
+  drop(ids: string[]) { const p = { ...snoozed.pending }; for (const id of ids) delete p[id]; snoozed.pending = p; emit() },
+}
+
+/** Re-render on any synced preference change; returns the store version. */
+export function useSyncedPrefs(): number {
+  return useSyncExternalStore(syncedPrefs.subscribe, () => synced.version)
+}
+
+/** One synced preference with a setter. */
+export function usePref<T>(key: string, fallback: T): [T, (v: T) => void] {
+  useSyncedPrefs()
+  return [syncedPrefs.get(key, fallback), (v: T) => syncedPrefs.set(key, v)]
+}
+
+export function presetHint(d: Date, now = new Date()): string {
+  const sameDay = startOfDay(d).getTime() === startOfDay(now).getTime()
+  return sameDay ? clock(d) : `${DAYS[d.getDay()]} ${clock(d)}`
 }
 
 export function snoozePresets(now = new Date()): { id: string; label: string; at: Date }[] {
@@ -242,50 +379,42 @@ export function snoozePresets(now = new Date()): { id: string; label: string; at
   ]
 }
 
-export function presetHint(d: Date, now = new Date()): string {
-  const sameDay = startOfDay(d).getTime() === startOfDay(now).getTime()
-  return sameDay ? clock(d) : `${DAYS[d.getDay()]} ${clock(d)}`
-}
-
+/** Private notes about people, keyed by lower-cased address (synced). */
+export const MAX_NOTE = 2000
 export const notesStore = {
-  get: (email: string) => readJson<Record<string, string>>("fllare.notes", {})[email.toLowerCase()] ?? "",
-  set: (email: string, note: string) => { const all = readJson<Record<string, string>>("fllare.notes", {}); all[email.toLowerCase()] = note; writeJson("fllare.notes", all) },
+  get: (email: string) => syncedPrefs.get<Record<string, string>>(NOTES, {})[email.toLowerCase()] ?? "",
+  set: (email: string, note: string) => {
+    const all = { ...syncedPrefs.get<Record<string, string>>(NOTES, {}) }
+    const v = note.slice(0, MAX_NOTE)
+    if (v.trim()) all[email.toLowerCase()] = v; else delete all[email.toLowerCase()]
+    syncedPrefs.set(NOTES, all)
+  },
 }
 
+/** VIPs (synced). `null` until the user has chosen any. */
 export const vipStore = {
-  get: (): string[] | null => readJson<string[] | null>("fllare.vips", null),
-  set: (v: string[]) => writeJson("fllare.vips", v),
-}
-
-export const recentSearches = {
-  get: () => readJson<string[]>("fllare.recentSearches", []),
-  add: (q: string) => { const l = [q, ...recentSearches.get().filter((x) => x !== q)].slice(0, 5); writeJson("fllare.recentSearches", l) },
+  get: (): string[] | null => syncedPrefs.get<string[] | null>(VIPS, null),
+  set: (v: string[]) => syncedPrefs.set(VIPS, v),
 }
 
 export interface SplitPrefs { enabled: boolean; inactive: string[]; custom: SplitDef[] }
+export const DEFAULT_SPLITS: SplitPrefs = { enabled: true, inactive: [], custom: [] }
 export const splitPrefs = {
-  get: (): SplitPrefs => readJson<SplitPrefs>("fllare.splits", { enabled: true, inactive: [], custom: [] }),
-  set: (p: SplitPrefs) => writeJson("fllare.splits", p),
+  get: (): SplitPrefs => syncedPrefs.get<SplitPrefs>(SPLITS, DEFAULT_SPLITS),
+  set: (p: SplitPrefs) => syncedPrefs.set(SPLITS, p),
 }
 
 export function activeSplits(p: SplitPrefs): SplitDef[] {
   return [...BUILTIN_SPLITS, ...p.custom].filter((s) => !p.inactive.includes(s.id))
 }
 
-export interface Activity { at: string; text: string }
-export const activityStore = {
-  get: (threadId: string) => readJson<Record<string, Activity[]>>("fllare.activity", {})[threadId] ?? [],
-  add: (threadIds: string[], text: string) => {
-    const all = readJson<Record<string, Activity[]>>("fllare.activity", {})
-    const at = new Date().toISOString()
-    for (const t of threadIds) all[t] = [{ at, text }, ...(all[t] ?? [])].slice(0, 20)
-    writeJson("fllare.activity", all)
+export const labelColors = {
+  get: () => syncedPrefs.get<Record<string, string>>(LABEL_COLORS, {}),
+  set: (name: string, color: string | null) => {
+    const all = { ...labelColors.get() }
+    if (color) all[name.toLowerCase()] = color; else delete all[name.toLowerCase()]
+    syncedPrefs.set(LABEL_COLORS, all)
   },
-}
-
-export const prefs = {
-  get: <T,>(k: string, d: T) => readJson<T>(`fllare.${k}`, d),
-  set: (k: string, v: unknown) => writeJson(`fllare.${k}`, v),
 }
 
 /** The person a conversation is "with": the latest sender who isn't me, else the first recipient. */
@@ -308,12 +437,13 @@ export type Loc =
   | { kind: "view"; id: ViewId }
   | { kind: "saved"; id: string; name: string; q: string }
   | { kind: "search"; q: string }
+  | { kind: "shared"; id: string; name: string }
 
 export const sameLoc = (a: Loc, b: Loc) =>
   a.kind === b.kind && (a.kind === "search" ? a.q === (b as { q: string }).q : (a as { id: string }).id === (b as { id: string }).id)
 
 export interface SavedView { id: string; name: string; q: string }
 export const savedViews = {
-  get: () => readJson<SavedView[]>("fllare.views", []),
-  set: (v: SavedView[]) => writeJson("fllare.views", v),
+  get: () => syncedPrefs.get<SavedView[]>(VIEWS, []),
+  set: (v: SavedView[]) => syncedPrefs.set(VIEWS, v),
 }
