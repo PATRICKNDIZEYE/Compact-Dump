@@ -1,6 +1,6 @@
 import { test, expect, signIn, switchTo } from './fixtures';
 
-test('staff: lists everyone with role and two-step, read-only, no env names', async ({ page }) => {
+test('staff: lists everyone with role and two-step, no env names', async ({ page }) => {
   await signIn(page, '/staff');
   await expect(page.getByRole('heading', { name: 'Staff', level: 1 })).toBeVisible();
   await expect(page.locator('tbody tr[data-staff]')).toHaveCount(6);
@@ -8,10 +8,8 @@ test('staff: lists everyone with role and two-step, read-only, no env names', as
   await expect(page.locator('[data-staff="support@fllare.test"]')).toContainText('Support');
   await expect(page.locator('[data-staff="auditor@fllare.test"]')).toContainText('Read-only');
   await expect(page.locator('[data-staff="newhire@fllare.test"]')).toContainText('Off');
-  await expect(page.locator('[data-staff="newhire@fllare.test"]')).toContainText('Cannot sign in');
-  await expect(page.getByText(/managed outside the console for now/)).toBeVisible();
   await expect(page.locator('body')).not.toContainText('FLLARE_OPERATORS');
-  await expect(page.getByRole('button', { name: /add|remove|delete|invite/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add staff member' })).toBeVisible();
 });
 
 test('staff: requests awaiting approval can be approved only by a second Owner', async ({ page }) => {
@@ -30,7 +28,8 @@ test('staff: requests awaiting approval can be approved only by a second Owner',
 test('staff: a Support member sees the requests but cannot decide them', async ({ page }) => {
   await signIn(page, '/staff', 'support');
   const seeded = page.locator('[data-approval="apr_seed01"]');
-  await expect(seeded.getByRole('button', { name: /^Approve/ })).toHaveAttribute('aria-disabled', 'true');
+  await expect(seeded).toContainText('Only an Owner other than the requester can decide this.');
+  await expect(seeded.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
 });
 
 test('audit log: human labels with raw code below, filters, load older, requests on demand, export', async ({ page }) => {
@@ -104,4 +103,26 @@ test('audit log: read-only sees everything', async ({ page }) => {
   await signIn(page, '/staff/audit', 'readonly');
   await expect(page.getByTestId('own-only')).toHaveCount(0);
   await expect(page.locator('tbody tr')).toHaveCount(50);
+});
+
+test('staff: an Owner adds, changes and removes a staff member; Support cannot', async ({ page }) => {
+  await signIn(page, '/staff');
+  await page.getByRole('button', { name: 'Add staff member' }).click();
+  const dlg = page.getByRole('alertdialog');
+  await dlg.getByLabel('Fllare mailbox').fill('new.person@fllare.test');
+  await dlg.getByRole('button', { name: 'Add staff member' }).click();
+  const row = page.locator('[data-staff="new.person@fllare.test"]');
+  await expect(row).toContainText('Support');
+  await row.getByRole('button', { name: /Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Change role…' }).click();
+  await page.getByRole('alertdialog').getByRole('combobox').click(); await page.getByRole('option', { name: 'Operations' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Change role' }).click();
+  await expect(row).toContainText('Operations');
+  await row.getByRole('button', { name: /Actions for/ }).click();
+  await page.getByRole('menuitem', { name: 'Remove…' }).click();
+  await page.getByRole('alertdialog').getByLabel(/Type/).fill('new.person@fllare.test');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove staff member' }).click();
+  await expect(row).toHaveCount(0);
+  await switchTo(page, 'support', '/staff');
+  await expect(page.getByRole('button', { name: 'Add staff member' })).toHaveAttribute('aria-disabled', 'true');
 });

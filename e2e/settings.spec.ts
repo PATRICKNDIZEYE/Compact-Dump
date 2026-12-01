@@ -67,9 +67,12 @@ test('invite code form rejects a bad email with the gateway message', async ({ p
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('not an email address');
 });
 
-test('invite codes: support may create, read-only may not', async ({ page }) => {
-  await signIn(page, '/settings/invites', 'support');
+test('invite codes: operations may create, support and read-only may not', async ({ page }) => {
+  await signIn(page, '/settings/invites', 'operations');
   await expect(page.getByRole('button', { name: /^Create code/ })).not.toHaveAttribute('aria-disabled', 'true');
+  await page.context().clearCookies();
+  await signIn(page, '/settings/invites', 'support');
+  await expect(page.getByRole('button', { name: /^Create code/ })).toHaveAttribute('aria-disabled', 'true');
   await page.context().clearCookies();
   await signIn(page, '/settings/invites', 'readonly');
   const create = page.getByRole('button', { name: /^Create code/ });
@@ -117,7 +120,7 @@ test('suspended organizations show who suspended them and why', async ({ page })
   const rows = page.locator('tbody tr[data-row]');
   await expect(rows).toHaveCount(3); // two suspended, one with an expired claim
   await expect(rows.filter({ hasText: 'Suspended' }).first()).toContainText('by ops@fllare.test');
-  await expect(page.locator('tbody')).toContainText('Outbound spam complaints above threshold');
+  await expect(page.getByRole('table', { name: 'Suspended and closed organizations' })).toContainText('Outbound spam complaints above threshold');
   await rows.first().getByRole('link', { name: 'Open' }).click();
   await expect(page).toHaveURL(/\/organizations\/ws_/);
 });

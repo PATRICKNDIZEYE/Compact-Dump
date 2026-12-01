@@ -53,7 +53,6 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
   const text = await r.text(); return { status: r.status, json: text && r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text };
 }
 // Operator API v2 adds `role` to the sign-in and /auth/me answers. v1's OpenAPI file does not list it, so it is set aside before validating.
-const V2_EXTENSIONS = new Set<string>();
 function check(templ: string, method: string, res: { status: number; json: unknown }) {
   const schema = responseSchema(templ, method, String(res.status));
   expect(schema, `${method.toUpperCase()} ${templ} documents a ${res.status} JSON response`).not.toBeNull();

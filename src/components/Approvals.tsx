@@ -14,7 +14,7 @@ const TONE: Record<Approval['status'], Tone> = { pending: 'warn', approved: 'ok'
 export function useDecideApproval() {
   const inv = [['v2', 'approvals'], ['workspaces'], ['workspace'], qk.overview, ['audit']] as const;
   return useAction(({ id, decision, note }: { id: string; decision: 'approve' | 'reject' | 'cancel'; note?: string }) => v2.decideApproval(id, decision, note), {
-    success: (_r, v) => (v.decision === 'approve' ? 'Approved. The change has been made, or the result is shown on the request.' : v.decision === 'reject' ? 'Request rejected.' : 'Request cancelled.'),
+    success: (r, v) => (v.decision === 'approve' ? (r.approval.status === 'failed' ? 'Approved, but it could not be carried out. See the request for why.' : 'Approved. The change has been made.') : v.decision === 'reject' ? 'Request rejected.' : 'Request cancelled.'),
     invalidate: inv.map((k) => [...k]), toastError: false,
   });
 }

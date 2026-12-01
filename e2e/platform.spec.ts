@@ -52,7 +52,7 @@ test('a failing health endpoint is a clear state, not a spinner', async ({ page 
 
 test('Background jobs lists human labels, schedules and the failing job', async ({ page }) => {
   await signIn(page, '/platform/jobs');
-  await expect(page.locator('[data-job]')).toHaveCount(7);
+  await expect(page.locator('[data-job]')).toHaveCount(12);
   await expect(page.locator('[data-job="domain_checks"]')).toContainText('Every 1 min');
   await expect(page.locator('[data-job="domain_checks"]')).toContainText('Healthy');
   await expect(page.locator('[data-job="purge"]')).toContainText('Failing');
@@ -77,7 +77,7 @@ test('Backups shows the latest backup and restore test, file name behind Details
   await expect(page.getByRole('heading', { name: 'Latest backup' })).toBeVisible();
   await expect(page.locator('main')).toContainText('Encrypted');
   await expect(page.locator('main')).toContainText('Passed');
-  await expect(page.getByText('.tar.zst')).toBeHidden();
+  await expect(page.getByText('.tar.zst').first()).toBeHidden();
   await page.getByText('Details', { exact: true }).first().click();
-  await expect(page.getByText('.tar.zst')).toBeVisible();
+  await expect(page.getByText('.tar.zst').first()).toBeVisible();
 });

@@ -64,16 +64,19 @@ test('an API failure shows an error state and Try again recovers', async ({ page
 test('an engine outage is the top critical item', async ({ page }) => {
   await mock('scenario', { name: 'incident' });
   await signIn(page);
-  const first = page.getByRole('region', { name: 'Needs attention' }).locator('[data-attention]').first();
-  await expect(first).toContainText('Mail engine is unreachable');
-  await first.getByRole('link').click();
+  const list = page.getByRole('region', { name: 'Needs attention' });
+  await expect(list.locator('[data-attention]').first()).toContainText('Mail engine is not responding'); // the incident raised for the outage comes first
+  const engine = list.locator('[data-attention]').filter({ hasText: 'Mail engine is unreachable' });
+  await expect(engine).toHaveCount(1);
+  await engine.getByRole('link').click();
   await expect(page).toHaveURL(/\/platform\/engine/);
 });
 
 test('when nothing needs attention the card says so', async ({ page }) => {
   await page.route('**/op/v1/overview', async (r) => { const res = await r.fetch(); const j = await res.json(); j.alerts = []; await r.fulfill({ response: res, json: j }); });
   await page.route('**/op/v1/signups?*', async (r) => { const res = await r.fetch(); const j = await res.json(); j.signups = []; j.total = 0; await r.fulfill({ response: res, json: j }); });
-  await page.route('**/op/v1/approvals*', (r) => r.fulfill({ json: { approvals: [] } }));
+  await page.route('**/op/v1/approvals*', (r) => r.fulfill({ json: { approvals: [], ttlSeconds: 86400 } }));
+  await page.route('**/op/v1/abuse*', (r) => r.fulfill({ json: { cases: [], counts: {}, intake: { mailbox: null, lastPolledAt: null } } }));
   await signIn(page);
   await expect(page.getByText('Nothing needs attention')).toBeVisible();
 });

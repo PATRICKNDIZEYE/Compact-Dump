@@ -225,15 +225,15 @@ test.describe('four-eyes: delete and transfer need a second Owner', () => {
 });
 
 test.describe('role gating', () => {
-  test('Support sees restricted actions disabled with a reason, but can add notes and extend claims', async ({ page }) => {
+  test('Support sees restricted actions disabled with a reason, but can add notes', async ({ page }) => {
     await open(page, 'Rivermill', 'support');
     const suspend = page.getByRole('button', { name: /^Suspend/ });
     await expect(suspend).toHaveAttribute('aria-disabled', 'true');
     await suspend.hover();
-    await expect(page.getByRole('tooltip')).toContainText("Your role (Support) can't suspend an organization");
+    await expect(page.getByRole('tooltip')).toContainText("Your role (Support) can't suspend and restore organizations. Ask an Owner or Operations.");
     await suspend.click({ force: true });
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Extend claim' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: 'Extend claim' })).toHaveAttribute('aria-disabled', 'true'); // Support cannot extend claims in the real role table
     await page.getByRole('tab', { name: 'Danger zone' }).click();
     await expect(page.getByRole('button', { name: /Request deletion/ })).toHaveAttribute('aria-disabled', 'true');
     await expect(page.getByRole('button', { name: /Request transfer/ })).toHaveAttribute('aria-disabled', 'true');

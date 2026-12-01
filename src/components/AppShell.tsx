@@ -104,7 +104,7 @@ export function AppShell() {
               <Search className="size-3.5" aria-hidden /><span className="flex-1 truncate text-start">Search organizations, signups or pages</span><Kbd>{isMac ? '⌘' : 'Ctrl'} K</Kbd>
             </button>
           </header>
-          <main id="main" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto outline-none"><div className="mx-auto max-w-[1280px] px-6 py-6"><ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary></div></main>
+          <main id="main" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"><div className="mx-auto max-w-[1280px] px-6 py-6"><ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary></div></main>
         </div>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />
