@@ -1219,7 +1219,7 @@ async fn operator_api_needs_an_operator_with_two_step_sign_in() {
     assert_eq!(e["operator"], "amara@fllare.test");
     let r = t.http.get(format!("{}/op/v1/audit.csv", t.op)).header("cookie", &op).send().await.unwrap();
     assert!(r.headers()["content-type"].to_str().unwrap().starts_with("text/csv"));
-    assert!(r.text().await.unwrap().starts_with("id,at,operator,ip,action,target,result,detail"));
+    assert!(r.text().await.unwrap().starts_with("id,at,operator,role,ip,action,target_type,target,result,reason,detail,before,after,request_id"));
     let (_, w) = t.get("/api/v1/admin/audit?limit=200", &customer).await;
     assert!(!w["events"].to_string().contains("auth.login\",\"result\":\"two_factor"), "workspace audit stays separate");
 }
@@ -1380,17 +1380,31 @@ async fn operator_api_workspace_detail_and_actions() {
     assert_eq!(s, 200, "{v}");
     assert_eq!(t.login("grace@acmecorp.co", "Fresh-copper-kettle-88").await.0, 200);
     // Transfer ownership to Ada.
-    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/transfer-ownership"), &op, Some(json!({"email": "nobody@acmecorp.co"}))).await;
+    // Transfer and delete need a second Owner's approval (four eyes): kwame joins the staff as an Owner.
+    let (s, v) = t.op(M::POST, "/op/v1/staff", &op, Some(json!({"email": "kwame@fllare.test", "role": "owner"}))).await;
+    assert_eq!(s, 201, "{v}");
+    let code = enrol_operator(&t.state, "kwame@fllare.test");
+    let op2 = t.op_login("kwame@fllare.test", PW, &code).await.2.unwrap().split(';').next().unwrap().to_string();
+    let approve = |v: &Value| {
+        let a = v["approval"]["id"].as_str().unwrap().to_string();
+        let (t, op2) = (&t, op2.clone());
+        async move { t.op(M::POST, &format!("/op/v1/approvals/{a}/approve"), &op2, Some(json!({}))).await }
+    };
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/transfer-ownership"), &op, Some(json!({"email": "nobody@acmecorp.co", "reason": "owner left"}))).await;
     assert_eq!((s, code_of(&v)), (422, "not_a_member"));
-    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/transfer-ownership"), &op, Some(json!({"email": "ada@acmecorp.co"}))).await;
-    assert_eq!((s, v["owner"].as_str(), v["previousOwner"].as_str()), (200, Some("ada@acmecorp.co"), Some("grace@acmecorp.co")), "{v}");
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/transfer-ownership"), &op, Some(json!({"email": "ada@acmecorp.co", "reason": "owner left"}))).await;
+    assert_eq!((s, v["approval"]["status"].as_str()), (202, Some("pending")), "{v}");
+    let (s, v) = approve(&v).await;
+    assert_eq!((s, v["approval"]["result"]["owner"].as_str(), v["approval"]["result"]["previousOwner"].as_str()), (200, Some("ada@acmecorp.co"), Some("grace@acmecorp.co")), "{v}");
     let ws = fllare_gateway::workspaces::get(&t.state.db, &id).unwrap().unwrap();
     assert_eq!(fllare_gateway::workspaces::role_in(&t.state, &ws, "grace@acmecorp.co").as_str(), "admin");
     // Soft-delete needs the exact name; sign-in is refused; undelete; delete again and purge after 30 days.
     let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "acme corp").send().await.unwrap();
     assert_eq!(r.status(), 400);
-    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Acme Corp").send().await.unwrap();
-    assert_eq!(r.status(), 200);
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Acme Corp").json(&json!({"reason": "closing"})).send().await.unwrap();
+    assert_eq!(r.status(), 202);
+    let (s, v) = approve(&r.json::<Value>().await.unwrap()).await;
+    assert_eq!((s, v["approval"]["status"].as_str()), (200, Some("approved")), "{v}");
     let (s, v, _) = t.login("grace@acmecorp.co", "Fresh-copper-kettle-88").await;
     assert_eq!((s, code_of(&v)), (403, "workspace_deleted"));
     let (_, l) = t.op(M::GET, "/op/v1/workspaces?status=deleted", &op, None).await;
@@ -1399,8 +1413,9 @@ async fn operator_api_workspace_detail_and_actions() {
     assert!(csv.starts_with("id,name,domain,proof,") && csv.lines().count() == 2 && csv.contains("acmecorp.co"), "{csv}");
     assert_eq!(t.op(M::POST, &format!("/op/v1/workspaces/{id}/undelete"), &op, None).await.0, 200);
     assert_eq!(t.login("grace@acmecorp.co", "Fresh-copper-kettle-88").await.0, 200);
-    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Acme Corp").send().await.unwrap();
-    assert_eq!(r.status(), 200);
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Acme Corp").json(&json!({"reason": "closing again"})).send().await.unwrap();
+    assert_eq!(r.status(), 202);
+    assert_eq!(approve(&r.json::<Value>().await.unwrap()).await.0, 200);
     let now = fllare_gateway::db::now();
     assert_eq!(fllare_gateway::operator_api::tenants::purge_deleted(&t.state, now + 29 * 86_400).await.unwrap(), 0, "kept for 30 days");
     assert_eq!(fllare_gateway::operator_api::tenants::purge_deleted(&t.state, now + 31 * 86_400).await.unwrap(), 1);
