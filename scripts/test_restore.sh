@@ -7,15 +7,15 @@
 #    a draft message, a calendar event, a file (with known bytes) and a preference.
 # 2. Runs scripts/backup.sh against the live Stalwart (pause mode) and the live gateway database.
 # 3. Restores the archive into temp dirs, starts a throwaway Stalwart container (fllare-restore-test, host port 18081)
-#    on the restored data, and a SECOND gateway process on :4100 (a copy of target/debug/fllare-gateway) on the
+#    on the restored data, and a SECOND gateway process on :4190 (a copy of target/debug/fllare-gateway) on the
 #    restored SQLite file. The gateway on :4000 is never touched.
 # 4. Reads all four items back through the restored stack and checks them.
-# 5. Always: removes the container, stops the :4100 gateway, deletes temp dirs and deletes the four items from the live stack.
+# 5. Always: removes the container, stops the :4190 gateway, deletes temp dirs and deletes the four items from the live stack.
 # Secrets are read from dev/.env by the child gateway only; nothing is echoed.
 set -uo pipefail
 set +x
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LIVE="http://127.0.0.1:4000"; RESTORED="http://127.0.0.1:4100"
+LIVE="http://127.0.0.1:4000"; RESTORED="http://127.0.0.1:4190"
 CONTAINER="fllare-restore-test"; SW_PORT=18081
 USER_EMAIL="kwame@fllare.test"; USER_PW="fllare-dev-1"
 MARK="restore-test-$(date +%s)"
@@ -147,7 +147,7 @@ bash "$ROOT/scripts/restore.sh" "$ARCHIVE" --stalwart-data "$R/data" --stalwart-
 [ "${PIPESTATUS[0]}" = 0 ] || { log "restore failed"; exit 1; }
 mkdir -p "$R/log"
 
-log "4. starting a throwaway Stalwart on restored data (:$SW_PORT) and a second gateway (:4100)"
+log "4. starting a throwaway Stalwart on restored data (:$SW_PORT) and a second gateway (:4190)"
 IMAGE="$(docker inspect -f '{{.Config.Image}}' fllare-stalwart)"
 docker rm -f "$CONTAINER" >/dev/null 2>&1
 docker run -d --name "$CONTAINER" -p "127.0.0.1:$SW_PORT:8080" -v "$R/data:/var/lib/stalwart" -v "$R/etc:/etc/stalwart" -v "$R/log:/var/log/stalwart" \
@@ -157,7 +157,7 @@ curl -s -o /dev/null "http://127.0.0.1:$SW_PORT/.well-known/jmap" || { log "rest
 cp "$ROOT/target/debug/fllare-gateway" "$WORK/gw"
 (
   set -a; . "$ROOT/dev/.env"; set +a
-  export STALWART_URL="http://127.0.0.1:$SW_PORT" FLLARE_DB="$R/fllare.db" FLLARE_AUDIT_LOG="$R/audit.log" FLLARE_GATEWAY_BIND="127.0.0.1:4100"
+  export STALWART_URL="http://127.0.0.1:$SW_PORT" FLLARE_DB="$R/fllare.db" FLLARE_AUDIT_LOG="$R/audit.log" FLLARE_GATEWAY_BIND="127.0.0.1:4190"
   exec "$WORK/gw" >"$WORK/gw.log" 2>&1
 ) &
 GW_PID=$!

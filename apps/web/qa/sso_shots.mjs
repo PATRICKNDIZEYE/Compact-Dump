@@ -1,6 +1,6 @@
 // Single sign-on screenshots (1440x900 @2x, light + dark) into Fllare_Design/onboarding_sso.
 // Google and Microsoft buttons only exist when the server has those apps configured, so this runs a
-// second gateway on :4100 whose Google and Microsoft apps point at the local mock identity provider
+// second gateway on :4190 whose Google and Microsoft apps point at the local mock identity provider
 // (qa/mock_idp.mjs), with a scrubbed copy of the dev database. Nothing changes in the dev database;
 // kwame's Stalwart password restriction (SSO only) is put back at the end.
 import { chromium } from '@playwright/test';
@@ -11,7 +11,7 @@ import { MOCK_TENANT, startMockIdp } from './mock_idp.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const OUT = fileURLToPath(new URL('../../../../Fllare_Design/onboarding_sso/', import.meta.url));
-const BASE = 'http://127.0.0.1:4100';
+const BASE = 'http://127.0.0.1:4190';
 const PW = 'fllare-dev-1';
 const DB = '/tmp/fllare_qa/sso_shots.db';
 mkdirSync(OUT, { recursive: true });
@@ -28,7 +28,7 @@ const gw = spawn(`${ROOT}target/debug/fllare-gateway`, [], {
   cwd: ROOT,
   env: {
     ...process.env,
-    FLLARE_GATEWAY_BIND: '127.0.0.1:4100', FLLARE_DB: DB, FLLARE_AUDIT_LOG: '/tmp/fllare_qa/sso_shots_audit.log', FLLARE_AUTH_MAX_FAILURES: '200',
+    FLLARE_GATEWAY_BIND: '127.0.0.1:4190', FLLARE_DB: DB, FLLARE_AUDIT_LOG: '/tmp/fllare_qa/sso_shots_audit.log', FLLARE_AUTH_MAX_FAILURES: '200',
     FLLARE_OIDC_REDIRECT_BASE: BASE,
     FLLARE_OIDC_GOOGLE_CLIENT_ID: 'shots-google', FLLARE_OIDC_GOOGLE_CLIENT_SECRET: 'shots-google-secret', FLLARE_OIDC_GOOGLE_ISSUER: `${idp.base}/google`,
     FLLARE_OIDC_MICROSOFT_CLIENT_ID: 'shots-ms', FLLARE_OIDC_MICROSOFT_CLIENT_SECRET: 'shots-ms-secret', FLLARE_OIDC_MICROSOFT_AUTHORITY: `${idp.base}/ms/organizations/v2.0`,
