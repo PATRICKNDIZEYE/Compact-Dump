@@ -7,10 +7,32 @@ import { randomBytes } from 'node:crypto';
 import type * as T from '../src/lib/api/types';
 import { seed, iso, OPERATORS, type Seed, type WsInternal } from './data';
 import { totp, verifyTotp } from './totp';
+import { can, type Permission, type Role } from '../src/lib/permissions';
+import { handleV2, resetV2, type V2Ctx } from './v2';
 
 const DAY = 86_400_000;
 const COOKIE = '__Host-fllare_op';
 const FREE_MAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'proton.me'];
+
+/** Which permission a write needs (study 5.3). Reads are open to every role. */
+function requiredPermission(method: string, path: string): Permission | null {
+  if (method === 'GET' || method === 'HEAD' || path === '/op/v1/auth/logout') return null;
+  const m = (re: RegExp) => re.test(path);
+  if (m(/\/signups\/[^/]+\/resend$/)) return 'signup.resend';
+  if (m(/\/signups\/[^/]+\/approve$/)) return 'signup.approve';
+  if (m(/\/signups\/[^/]+\/block$/) || m(/\/blocklist(\/|$)/)) return 'block.manage';
+  if (m(/\/invites(\/|$)/)) return 'invite.manage';
+  if (m(/\/notes$/)) return 'note.add';
+  if (m(/\/suspend$/)) return 'org.suspend';
+  if (m(/\/(restore|undelete)$/)) return 'org.restore';
+  if (m(/\/extend-claim$/)) return 'org.extend_claim';
+  if (m(/\/reset-owner-access$/)) return 'org.reset_access';
+  if (m(/\/transfer-ownership$/)) return 'org.transfer_request';
+  if (method === 'DELETE' && m(/\/workspaces\/[^/]+$/)) return 'org.delete_request';
+  if (m(/\/settings\/signup-mode$/)) return 'settings.signup_policy';
+  if (m(/\/system\/errors\//)) return 'system.dismiss_error';
+  return null;
+}
 
 export type MockOptions = { port?: number; latency?: number; idleSeconds?: number; origins?: string[] };
 
@@ -169,11 +191,11 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       if (!op || op.password !== b.password) { fails.set(ip, (fails.get(ip) ?? 0) + 1); audit('-', 'auth.login', email, op ? 'invalid_credentials' : 'not_operator'); return err(res, 401, 'invalid_credentials', 'The email, password or code is not right.'); }
       if (!op.twoFactor) { audit(email, 'auth.login', email, 'two_factor_enrolment_required'); return err(res, 403, 'two_factor_enrolment_required', 'Turn on two-step sign-in in the Fllare app first.'); }
       if (!code) { audit(email, 'auth.login', email, 'two_factor_required'); return err(res, 401, 'two_factor_required', 'Enter the code from your authenticator app.'); }
-      if (!/^\d{6}$/.test(code) || !verifyTotp(code) || usedCodes.has(code)) { fails.set(ip, (fails.get(ip) ?? 0) + 1); audit(email, 'auth.login', email, 'invalid_code'); return err(res, 401, 'invalid_credentials', 'The email, password or code is not right.'); }
-      usedCodes.add(code); fails.delete(ip);
+      if (!/^\d{6}$/.test(code) || !verifyTotp(code) || usedCodes.has(`${email}:${code}`)) { fails.set(ip, (fails.get(ip) ?? 0) + 1); audit(email, 'auth.login', email, 'invalid_code'); return err(res, 401, 'invalid_credentials', 'The email, password or code is not right.'); }
+      usedCodes.add(`${email}:${code}`); fails.delete(ip);
       const sid = randomBytes(24).toString('hex'); sessions.set(sid, { email, created: Date.now(), seen: Date.now() });
       audit(email, 'auth.login', email);
-      return send(res, 200, { email, idleTimeout: 1800, expiresIn: 43200 }, { 'Set-Cookie': setCookie(sid, 43200) });
+      return send(res, 200, { email, idleTimeout: 1800, expiresIn: 43200, role: op.role }, { 'Set-Cookie': setCookie(sid, 43200) });
     }
 
     const sid = cookieOf(req); const sess = sid ? sessions.get(sid) : undefined;
@@ -181,11 +203,13 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
     const nowMs = Date.now();
     if (nowMs - sess.seen > IDLE || nowMs - sess.created > MAX) { sessions.delete(sid!); return err(res, 401, 'session_expired', 'Your session has ended. Sign in again.'); }
     sess.seen = nowMs;
-    const op = sess.email;
+    const op = sess.email; const role: Role = OPERATORS.find((o) => o.email === op)?.role ?? 'readonly';
     requests.push({ id: ++nextAuditId, at: iso(nowMs), operator: op, ip: '10.8.0.14', action: 'request', target: `${method} ${path}`, result: '200', detail: '' });
     if (requests.length > 1500) requests.splice(0, 500);
 
-    if (path === '/op/v1/auth/me') return send(res, 200, { email: op, idleTimeout: 1800 });
+    const need = requiredPermission(method, path);
+    if (need && !can(role, need)) { audit(op, 'access.denied', `${method} ${path}`, 'denied', need); return err(res, 403, 'forbidden', 'Your role does not allow this action.'); }
+    if (path === '/op/v1/auth/me') return send(res, 200, { email: op, idleTimeout: 1800, role });
     if (path === '/op/v1/auth/logout') { sessions.delete(sid!); audit(op, 'auth.logout', op); return send(res, 204, undefined, { 'Set-Cookie': setCookie('', 0) }); }
     if (path === '/op/v1/overview') return send(res, 200, overview());
     if (path === '/op/v1/system') return send(res, 200, system());
@@ -334,7 +358,8 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       if (i < 0) return err(res, 404, 'not_found', 'No such entry.'); db.blocks.splice(i, 1); audit(op, 'blocklist.remove', value, 'ok', kind); return send(res, 204);
     }
 
-    // ---- audit
+    // ---- audit (Support sees only its own entries)
+    if (role === 'support' && (path === '/op/v1/audit' || path === '/op/v1/audit.csv')) q.set('operator', op);
     if (path === '/op/v1/audit' && method === 'GET') {
       const all = filterAudit(q); const before = q.get('before'); const limit = Math.min(1000, Math.max(1, Number(q.get('limit') || 100)));
       const pool = before ? all.filter((a) => a.id < Number(before)) : all; const events = pool.slice(0, limit);
@@ -344,10 +369,16 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       const rows = filterAudit(q).slice(0, 50_000); audit(op, 'audit.export', '', 'ok', `${rows.length} rows`);
       return send(res, 200, toCsv(['id', 'at', 'operator', 'ip', 'action', 'target', 'result', 'detail'], rows as unknown as Record<string, unknown>[]), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="audit.csv"' });
     }
+    // ---- Operator API v2 (mock only; the real gateway answers 404 until it ships these)
+    const v2Ctx: V2Ctx = { path, method, q, op, role, db: () => db, send: (s, b) => send(res, s, b), err: (s, c, m) => err(res, s, c, m), body: () => readBody(req), audit, wsById, now: () => Date.now(), scenario: () => scenario,
+      require: (p) => { if (can(role, p)) return true; audit(op, 'access.denied', `${method} ${path}`, 'denied', p); err(res, 403, 'forbidden', 'Your role does not allow this action.'); return false; },
+      actions: { deleteWorkspace: (w, by) => { w.ws.status = 'deleted'; w.ws.deletedAt = iso(Date.now()); w.ws.purgeAfter = iso(Date.now() + 30 * DAY); wsEvent(w, by, 'workspace.delete', 'Purge in 30 days'); audit(by, 'workspace.delete', w.ws.name); },
+        transferOwnership: (w, by, email) => { const next = w.people.find((p) => p.email === email); if (!next) return false; w.people.forEach((p) => { if (p.role === 'owner') p.role = 'admin'; }); next.role = 'owner'; w.ws.owner = next.email; wsEvent(w, by, 'workspace.transfer_ownership', `to ${next.email}`); audit(by, 'workspace.transfer_ownership', w.ws.name, 'ok', next.email); return true; } } };
+    if (await handleV2(v2Ctx)) return;
     return err(res, 404, 'not_found', `No route for ${method} ${path}`);
   }
 
-  function reset() { db = seed(); sessions.clear(); usedCodes.clear(); fails.clear(); requests.length = 0; failRule = null; scenario = 'normal'; signupMode = { override: 'invite' }; nextAuditId = 1000; created = 0; }
+  function reset() { db = seed(); sessions.clear(); usedCodes.clear(); fails.clear(); requests.length = 0; failRule = null; scenario = 'normal'; signupMode = { override: 'invite' }; nextAuditId = 1000; created = 0; resetV2(); }
   const server = createServer((req, res) => { handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) err(res, 500, 'internal', 'Internal error'); }); });
   return { server, reset, listen: () => new Promise((resolve) => server.listen(opts.port ?? 0, '127.0.0.1', () => resolve((server.address() as { port: number }).port))) };
 }

@@ -2,17 +2,26 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { totp } from '../mock/totp';
 
 export const OPERATOR = { email: 'ops@fllare.test', password: 'fllare-ops-1' };
-const MOCK = 'http://127.0.0.1:4180';
+/** Mock staff, one per role. `owner2` is the second Owner who approves requests made by `owner`. */
+export const STAFF = {
+  owner: OPERATOR,
+  support: { email: 'support@fllare.test', password: 'fllare-ops-2' },
+  operations: { email: 'operations@fllare.test', password: 'fllare-ops-4' },
+  readonly: { email: 'auditor@fllare.test', password: 'fllare-ops-5' },
+  owner2: { email: 'cofounder@fllare.test', password: 'fllare-ops-6' },
+} as const;
+export type Who = keyof typeof STAFF;
+const MOCK = `http://127.0.0.1:${4180 + Number(process.env.E2E_SLOT ?? 0) * 10}`;
 
 export async function mock(path: string, body: unknown = {}) {
   const r = await fetch(`${MOCK}/__mock/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`mock ${path} failed`);
 }
 
-export async function signIn(page: Page, to = '/') {
+export async function signIn(page: Page, to = '/', who: Who = 'owner') {
   await page.goto(to);
-  await page.getByLabel('Email').fill(OPERATOR.email);
-  await page.getByLabel('Password').fill(OPERATOR.password);
+  await page.getByLabel('Email').fill(STAFF[who].email);
+  await page.getByLabel('Password').fill(STAFF[who].password);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Authentication code').fill(totp());
   await page.getByRole('button', { name: 'Verify and sign in' }).click();
@@ -31,3 +40,9 @@ export const test = base.extend<{ errors: string[] }>({
   }, { auto: true }],
 });
 export { expect };
+
+/** Signs the current browser out and in as someone else (the mock accepts one code per person per 30 s). */
+export async function switchTo(page: Page, who: Who, to = '/') {
+  await page.context().clearCookies();
+  await signIn(page, to, who);
+}

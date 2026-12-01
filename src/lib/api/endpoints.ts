@@ -50,7 +50,7 @@ export const api = {
     removeBlock: (kind: T.BlockKind, value: string) => request<void>(p(`/blocklist/${id(kind)}/${id(value)}`), { method: 'DELETE' }),
   },
   audit: {
-    list: (q: T.AuditQuery & { before?: number }, signal?: AbortSignal) => request<T.AuditPage>(p('/audit'), { query: { ...q, limit: 50 }, signal }),
+    list: (q: T.AuditQuery & { before?: number; limit?: number }, signal?: AbortSignal) => request<T.AuditPage>(p('/audit'), { query: { ...q, limit: q.limit ?? 50 }, signal }),
     exportCsv: (q: T.AuditQuery) => download(p('/audit.csv'), { ...q }, 'fllare-audit-log.csv'),
   },
 };

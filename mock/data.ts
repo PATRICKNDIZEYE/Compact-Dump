@@ -1,6 +1,7 @@
 // Deterministic seed data for the mock Operator API, shaped exactly like docs/operator-api.yaml.
 // Times are relative to "now" so the console always looks live. Everything is fictional and on reserved .example domains.
 import type * as T from '../src/lib/api/types';
+import type { Role } from '../src/lib/permissions';
 
 export function rng(seed: number) {
   let s = seed >>> 0;
@@ -32,11 +33,14 @@ const SIZES = ['1-9', '10-49', '50-249', '250-999', '1000+'] as const;
 const INDUSTRIES = ['Logistics', 'Healthcare', 'Legal', 'Energy', 'Education', 'Finance', 'Media', 'Retail', 'Consulting'];
 const PROVIDERS = ['google', 'microsoft', 'zoho', 'other', 'none'] as const;
 
-export type Operator = { email: string; password: string; twoFactor: boolean };
+export type Operator = { email: string; password: string; twoFactor: boolean; role: Role };
 export const OPERATORS: Operator[] = [
-  { email: 'ops@fllare.test', password: 'fllare-ops-1', twoFactor: true },
-  { email: 'support@fllare.test', password: 'fllare-ops-2', twoFactor: true },
-  { email: 'newhire@fllare.test', password: 'fllare-ops-3', twoFactor: false }, // right password, two-step still off: cannot sign in
+  { email: 'ops@fllare.test', password: 'fllare-ops-1', twoFactor: true, role: 'owner' },
+  { email: 'support@fllare.test', password: 'fllare-ops-2', twoFactor: true, role: 'support' },
+  { email: 'newhire@fllare.test', password: 'fllare-ops-3', twoFactor: false, role: 'support' }, // right password, two-step still off: cannot sign in
+  { email: 'operations@fllare.test', password: 'fllare-ops-4', twoFactor: true, role: 'operations' },
+  { email: 'auditor@fllare.test', password: 'fllare-ops-5', twoFactor: true, role: 'readonly' },
+  { email: 'cofounder@fllare.test', password: 'fllare-ops-6', twoFactor: true, role: 'owner' }, // the second Owner who approves requests from ops@
 ];
 
 export type Seed = ReturnType<typeof seed>;
@@ -177,7 +181,7 @@ export function seed(now = Date.now()) {
   const ops = ['ops@fllare.test', 'support@fllare.test'];
   for (let i = 0; i < 90; i++) {
     const [action, detail] = pick(actions); const w = pick(workspaces);
-    audit.push({ id: i + 1, at: iso(now - Math.floor((89 - i) * 0.45 * DAY + r() * 0.2 * DAY)), operator: pick(ops), ip: `10.8.${Math.floor(r() * 4)}.${10 + Math.floor(r() * 80)}`, action, target: action.startsWith('workspace.') ? w.ws.name : action.startsWith('signup.') ? pick(signups).contact : '', result: 'ok', detail });
+    audit.push({ id: i + 1, at: iso(now - Math.floor((89 - i) * 0.45 * DAY + r() * 0.2 * DAY)), operator: action.startsWith('settings') || action.startsWith('workspace.suspend') ? OP : pick(ops), ip: `10.8.${Math.floor(r() * 4)}.${10 + Math.floor(r() * 80)}`, action, target: action.startsWith('workspace.') ? w.ws.name : action.startsWith('signup.') ? pick(signups).contact : '', result: 'ok', detail });
   }
   audit.sort((a, b) => a.id - b.id);
 
