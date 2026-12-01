@@ -51,7 +51,7 @@ export default function Abuse() {
               {STATUSES.map((s) => <Button key={s} size="sm" variant={status === s ? 'default' : 'outline'} aria-pressed={status === s} onClick={() => set({ status: status === s ? null : s })}>{ABUSE_STATUS_LABEL[s]}<span className="tnum opacity-70">{formatNumber(d.counts[s])}</span></Button>)}
             </div>
             <div className="flex flex-wrap items-center gap-2 border-b p-3" role="search" aria-label="Filter abuse reports">
-              <div className="relative w-72"><Search className="pointer-events-none absolute start-2.5 top-2 size-3.5 text-muted-foreground" aria-hidden /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search report, summary or organization" aria-label="Search abuse reports" className="h-8 ps-8" /></div>
+              <div className="relative w-80"><Search className="pointer-events-none absolute start-2.5 top-2 size-3.5 text-muted-foreground" aria-hidden /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search report, summary or organization" aria-label="Search abuse reports" className="h-8 ps-8" /></div>
               {active && <Button variant="ghost" size="sm" onClick={() => { setSearch(''); set({ q: null, status: null }); }}><X />Clear</Button>}
             </div>
             {d.reports.length === 0 ? <EmptyState title={active ? 'No reports match these filters' : 'No abuse reports'} body={active ? undefined : 'Reports from feedback loops, the abuse mailbox and automatic detection appear here.'} /> : (
