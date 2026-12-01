@@ -63,6 +63,11 @@ def clean(domain):
             db.execute("DELETE FROM workspace_members WHERE workspace_id = ?", (w,))
             db.execute("DELETE FROM team_invites WHERE workspace_id = ?", (w,))
             db.execute("DELETE FROM workspace_sends WHERE workspace_id = ?", (w,))
+            for t in ("operator_notes", "mail_volume", "account_contacts"):
+                try:
+                    db.execute(f"DELETE FROM {t} WHERE workspace_id = ?", (w,))
+                except sqlite3.OperationalError:
+                    pass  # an older database without the table
             db.execute("DELETE FROM workspaces WHERE id = ?", (w,))
         db.execute("DELETE FROM workspace_domains WHERE domain = ? OR workspace = ?", (domain, domain))
         db.execute("DELETE FROM org_settings WHERE domain = ?", (domain,))

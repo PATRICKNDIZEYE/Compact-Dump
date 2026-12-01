@@ -16,8 +16,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 let admin; let savedAppearance = null;
 const cleanup = async () => {
   if (!admin) return;
-  const h = await api(admin, 'GET', '/api/v1/admin/system');
-  for (const g of h.json?.errors?.groups ?? []) if (/qa-shot/.test(g.message)) await api(admin, 'DELETE', `/api/v1/admin/system/errors/${g.fingerprint}`);
+  // (System health moved to the Operator API; its error groups age out after 30 days.)
   await api(admin, 'DELETE', '/api/v1/admin/dmarc').catch(() => 0);
   await deleteUser(admin, 'dmarc@fllare.test').catch(() => 0);
   if (savedAppearance) await api(admin, 'PUT', '/api/v1/prefs/appearance', savedAppearance).catch(() => 0);
@@ -47,7 +46,7 @@ try {
     if (scheme === 'dark') { /* theme toggles with the account setting; force it */ }
     const setTheme = async (pg) => { if (pg !== p) return;  const dark = await pg.evaluate(() => document.documentElement.classList.contains('dark')); if (dark !== (scheme === 'dark')) { await pg.evaluate(() => localStorage.setItem('fllare.theme', document.documentElement.classList.contains('dark') ? 't-light' : 't-dark')); await pg.reload(); } };
     await setTheme(p);
-    for (const [hash, sel, name] of [['/#/admin/system', '[data-errors]', 'system-health'], ['/#/admin', '[data-first-run]', 'admin-first-run']]) {
+    for (const [hash, sel, name] of [['/#/admin', '[data-first-run]', 'admin-first-run']]) {
       await p.goto(BASE + hash); await p.reload(); await p.waitForSelector(sel, { timeout: 15000 }); await p.waitForTimeout(600);
       await p.screenshot({ path: `${OUT}/${name}-${scheme}.png` });
     }

@@ -7,9 +7,10 @@
 //   3. Import (tailored to the stated provider) skipped; a teammate invited; the teammate opens the join link,
 //      chooses a password, signs in and gets the short personal welcome.
 //   4. Isolation: the new owner sees nothing of the dev workspace (fllare.test), and cannot open the operator page.
-//   5. The operator (amara@) sees the workspace, suspends it (the owner can no longer sign in) and restores it.
+//   5. The operator (amara@, through the Operator API) sees the workspace, suspends it (nobody can sign in) and
+//      restores it. The old /operator page of the customer app shows nothing.
 //   6. Modes: a second gateway with FLLARE_SIGNUP_MODE=closed hides "Create a workspace" and refuses signup; one
-//      with FLLARE_SIGNUP_MODE=invite asks for a code and accepts one an operator created.
+//      with FLLARE_SIGNUP_MODE=invite asks for a code and accepts one an operator created in the Operator API.
 // Always cleans up (dev/dns.json, the workspaces, their mailboxes and domains, the extra gateways), also on failure.
 // Screenshots: SHOTS=<dir> writes signup_*.png (1440x900 @2x, light + dark; signup and domain step also 390x844).
 import { chromium } from '@playwright/test';
@@ -18,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { totp } from './totp.mjs';
+import { operatorSession } from './operator_lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '../../..');
@@ -38,6 +40,8 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const extra = [];
 /** Contexts that signed in to :4000; signed out before cleanup so no session outlives its mailbox. */
 const signedIn = [];
+/** Operator sessions (two-step sign-in turned on for the run); turned off again in cleanup. */
+const operators = [];
 let page;
 
 async function theme(p, t) { await p.evaluate((t) => { document.documentElement.classList.remove('t-light', 't-dark', 'dark'); document.body.className = t; document.documentElement.classList.add(t); if (t === 't-dark') document.documentElement.classList.add('dark'); for (const r of document.querySelectorAll('.root')) { r.classList.remove('t-light', 't-dark'); r.classList.add(t); } }, t); }
@@ -76,7 +80,7 @@ async function fillAbout(p, email) {
 
 /** A gateway on another port with a different signup mode (its own database; same Stalwart). */
 async function gateway(mode, port) {
-  const env = { ...process.env, FLLARE_SIGNUP_MODE: mode, FLLARE_GATEWAY_BIND: `127.0.0.1:${port}`, FLLARE_DB: `/tmp/fllare_qa/signup-${mode}-${ts}.db`, FLLARE_AUDIT_LOG: `/tmp/fllare_qa/signup-${mode}-${ts}.log`, FLLARE_AUTH_MAX_FAILURES: '200' };
+  const env = { ...process.env, FLLARE_SIGNUP_MODE: mode, FLLARE_GATEWAY_BIND: `127.0.0.1:${port}`, FLLARE_OPERATOR_BIND: `127.0.0.1:${port + 100}`, FLLARE_DB: `/tmp/fllare_qa/signup-${mode}-${ts}.db`, FLLARE_AUDIT_LOG: `/tmp/fllare_qa/signup-${mode}-${ts}.log`, FLLARE_AUTH_MAX_FAILURES: '200' };
   const log = `/tmp/fllare_qa/gateway-${mode}-${ts}.log`;
   const out = await import('node:fs').then((fs) => fs.openSync(log, 'w'));
   const child = spawn(path.join(ROOT, 'target/debug/fllare-gateway'), [], { cwd: ROOT, env, stdio: ['ignore', out, out] });
@@ -201,8 +205,8 @@ try {
   const users = (await api(page, 'GET', '/api/v1/admin/users')).json;
   if (users.some((u) => u.email.endsWith('@fllare.test'))) fail('the new owner sees dev workspace people');
   if ((await api(page, 'GET', '/api/v1/admin/domains/fllare.test')).status !== 404) fail('the new owner can open the dev domain');
-  if ((await api(page, 'GET', '/api/v1/admin/system')).status !== 403) fail('a signup workspace sees system health');
-  if ((await api(page, 'GET', '/api/v1/operator/workspaces')).status !== 403) fail('a signup owner reaches the operator page');
+  if ((await api(page, 'GET', '/api/v1/admin/system')).status !== 404) fail('system health is still in the customer API');
+  if ((await api(page, 'GET', '/api/v1/operator/workspaces')).status !== 404) fail('the old operator API still answers');
   const audit = (await api(page, 'GET', '/api/v1/admin/audit?limit=200')).json;
   if (JSON.stringify(audit.events).includes('@fllare.test')) fail('the dev workspace audit leaks');
   if (!audit.events.some((e) => e.action === 'legal.accept')) fail('terms acceptance not audited');
@@ -221,26 +225,27 @@ try {
   if (me.role !== 'member' || me.isAdmin) fail(`teammate role: ${JSON.stringify(me)}`);
   if (await mp.$('[data-setup]')) fail('a member saw the owner setup flow');
 
-  /* 5. The operator. */
-  const op = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
-  const opp = await op.newPage();
-  await opp.goto(BASE + '/#/mail');
-  await opp.fill('#email', 'amara@fllare.test'); await opp.click('button[type=submit]'); await opp.waitForSelector('#password'); await opp.fill('#password', 'fllare-dev-1'); await opp.click('button[type=submit]');
-  await opp.waitForSelector('.mail-list-head h1', { timeout: 20000 });
-  await opp.goto(BASE + '/operator');
-  await opp.waitForSelector(`[data-workspace="${DOMAIN}"]`);
-  await shot(opp, 'operator');
-  await opp.click(`[data-workspace="${DOMAIN}"] [data-suspend]`);
-  await opp.click('[role=alertdialog] button:has-text("Suspend workspace")');
-  await opp.waitForSelector(`[data-workspace="${DOMAIN}"] [data-unsuspend]`);
+  /* 5. The operator, through the Operator API. */
+  const op = await operatorSession();
+  operators.push(op);
+  const found = await op.call('GET', `/op/v1/workspaces?q=${DOMAIN}`);
+  const wsId = found.json?.workspaces?.[0]?.id;
+  if (!wsId) fail(`the operator does not see ${DOMAIN}: ${JSON.stringify(found.json)}`);
+  const sus = await op.call('POST', `/op/v1/workspaces/${wsId}/suspend`, { reason: 'e2e' });
+  if (sus.status !== 200 || sus.json.workspace.status !== 'suspended') fail(`suspend: ${sus.status} ${JSON.stringify(sus.json)}`);
   const refused = await fetch(BASE + '/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: MATE, password: MATE_PW }) });
   if (refused.status !== 403) fail(`a suspended workspace could sign in (${refused.status})`);
-  await opp.click(`[data-workspace="${DOMAIN}"] [data-unsuspend]`);
-  await opp.waitForSelector(`[data-workspace="${DOMAIN}"] [data-suspend]`);
+  const res = await op.call('POST', `/op/v1/workspaces/${wsId}/restore`);
+  if (res.status !== 200) fail(`restore: ${res.status}`);
   const chk = await browser.newContext();
   signedIn.push(chk);
   const back = await chk.request.post(BASE + '/api/v1/auth/login', { data: { email: MATE, password: MATE_PW } });
   if (back.status() !== 200) fail(`restored workspace sign-in failed (${back.status()})`);
+  // The customer app has no operator page any more.
+  await page.goto(BASE + '/operator');
+  await page.waitForTimeout(800);
+  if (await page.$('[data-workspace], [data-new-invite]')) fail('the old /operator page still renders');
+  await op.done(); operators.splice(operators.indexOf(op), 1);
 
   /* 6. Modes. */
   const closed = await gateway('closed', 4091);
@@ -255,13 +260,12 @@ try {
   if (r.status !== 403) fail(`closed mode accepted a signup (${r.status})`);
 
   const inv = await gateway('invite', 4092);
-  const ip = await (await browser.newContext()).newPage();
-  await ip.goto(inv.url + '/#/mail');
-  await ip.fill('#email', 'amara@fllare.test'); await ip.click('button[type=submit]'); await ip.waitForSelector('#password'); await ip.fill('#password', 'fllare-dev-1'); await ip.click('button[type=submit]');
-  await ip.waitForSelector('.mail-list-head h1', { timeout: 20000 });
-  await ip.goto(inv.url + '/operator');
-  await ip.click('[data-new-invite]');
-  const inviteCode = await (await ip.waitForSelector('[data-invite-code]')).getAttribute('data-invite-code');
+  // Its own Operator API (its own database: two-step sign-in is turned on there and off again).
+  const iop = await operatorSession({ base: inv.url, opBase: 'http://127.0.0.1:4192' });
+  operators.push(iop);
+  const created = await iop.call('POST', '/op/v1/invites', { note: 'e2e invite mode', days: 1 });
+  if (created.status !== 201) fail(`invite code: ${created.status} ${JSON.stringify(created.json)}`);
+  const inviteCode = created.json.code;
   const sp = await (await browser.newContext()).newPage();
   await sp.goto(inv.url + '/signup');
   await sp.waitForSelector('#su-invite');
@@ -287,6 +291,7 @@ try {
   console.log(`e2e signup ok: ${OWNER} created ${DOMAIN}, connected it, invited ${MATE}, isolation, operator suspend, closed and invite modes`);
 } finally {
   try { if (existsSync(DNS_FILE)) unlinkSync(DNS_FILE); } catch {}
+  for (const o of operators) { try { await o.done(); } catch (e) { console.error('cleanup:', e.message); } }
   for (const c of signedIn) { try { await c.request.post(BASE + '/api/v1/auth/logout', { headers: { 'x-fllare-request': '1' } }); } catch {} }
   for (const c of extra) { try { c.kill('SIGTERM'); } catch {} }
   for (const d of [DOMAIN, INVITE_DOMAIN]) {

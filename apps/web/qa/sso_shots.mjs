@@ -28,7 +28,7 @@ const gw = spawn(`${ROOT}target/debug/fllare-gateway`, [], {
   cwd: ROOT,
   env: {
     ...process.env,
-    FLLARE_GATEWAY_BIND: '127.0.0.1:4190', FLLARE_DB: DB, FLLARE_AUDIT_LOG: '/tmp/fllare_qa/sso_shots_audit.log', FLLARE_AUTH_MAX_FAILURES: '200',
+    FLLARE_GATEWAY_BIND: '127.0.0.1:4190', FLLARE_OPERATOR_BIND: '127.0.0.1:4191', FLLARE_DB: DB, FLLARE_AUDIT_LOG: '/tmp/fllare_qa/sso_shots_audit.log', FLLARE_AUTH_MAX_FAILURES: '200',
     FLLARE_OIDC_REDIRECT_BASE: BASE,
     FLLARE_OIDC_GOOGLE_CLIENT_ID: 'shots-google', FLLARE_OIDC_GOOGLE_CLIENT_SECRET: 'shots-google-secret', FLLARE_OIDC_GOOGLE_ISSUER: `${idp.base}/google`,
     FLLARE_OIDC_MICROSOFT_CLIENT_ID: 'shots-ms', FLLARE_OIDC_MICROSOFT_CLIENT_SECRET: 'shots-ms-secret', FLLARE_OIDC_MICROSOFT_AUTHORITY: `${idp.base}/ms/organizations/v2.0`,
