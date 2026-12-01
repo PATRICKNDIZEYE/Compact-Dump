@@ -2,21 +2,24 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Ban, CheckCheck, ExternalLink, MailCheck } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Button } from '@/components/ui/button';
 import { DefList, Section } from '@/components/PageHeader';
 import { Timeline } from '@/components/Timeline';
 import { ConfirmDialog, type ConfirmSpec } from '@/components/ConfirmDialog';
 import { CodeReveal, type RevealedCode } from '@/components/CodeReveal';
+import { GatedButton } from '@/components/Gate';
 import { ErrorState, Spinner } from '@/components/Feedback';
 import { SignupStatusPill, Pill } from '@/components/Pill';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api/endpoints';
+import { ApiError } from '@/lib/api/client';
 import { qk, useAction, useSignup } from '@/lib/api/hooks';
 import type { SignupDetail } from '@/lib/api/types';
-import { CHOICE_LABEL, PROOF_LABEL, STEP_LABEL } from '@/lib/labels';
-import { formatDateTime, humanize } from '@/lib/format';
+import { CHOICE_LABEL, PROOF_LABEL, PROVIDER_LABEL, actionLabel } from '@/lib/labels';
+import { SIGNUP_ERROR, idleFor, isStuck, stageLabel } from '@/lib/onboarding';
+import { formatDateTime } from '@/lib/format';
 
 export function SignupDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const q = useSignup(id);
@@ -34,21 +37,26 @@ export function SignupDrawer({ id, onClose }: { id: string | null; onClose: () =
 }
 
 const dash = (v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? '—' : String(v));
+/** The API's refusal codes become plain sentences before they reach a toast or dialog. */
+async function humane<T>(p: Promise<T>): Promise<T> {
+  try { return await p; } catch (e) { if (e instanceof ApiError && SIGNUP_ERROR[e.code]) throw new ApiError(e.status, e.code, SIGNUP_ERROR[e.code]!, e.requestId); throw e; }
+}
 
 function DrawerBody({ s }: { s: SignupDetail }) {
   const [confirm, setConfirm] = useState<'block' | 'approve' | null>(null);
   const [blockKind, setBlockKind] = useState<'email' | 'domain'>('email');
   const [code, setCode] = useState<RevealedCode | null>(null);
-  const inv = [qk.signup(s.id), ['signups'], qk.overview, qk.invites, ['audit']];
-  const resend = useAction(() => api.signups.resend(s.id), { success: (r) => r.delivery === 'sent' ? `Resume link emailed to ${r.sentTo}.` : `Resume link created for ${r.sentTo}, but only logged: this environment does not send mail.`, invalidate: inv });
-  const approve = useAction(() => api.signups.approve(s.id), { success: 'Approved. An invite code was created.', invalidate: inv, toastError: false });
-  const block = useAction((v: { kind: 'email' | 'domain'; note: string }) => api.signups.block(s.id, v.kind, v.note), { success: (r) => `Blocked ${r.value}.`, invalidate: [...inv, qk.blocklist], toastError: false });
+  const inv = [qk.signup(s.id), ['signups'], ['nav-badge'], qk.overview, qk.invites, ['audit']];
+  const resend = useAction(() => humane(api.signups.resend(s.id)), { success: (r) => r.delivery === 'sent' ? `Resume link emailed to ${r.sentTo}.` : `Resume link created for ${r.sentTo}, but only logged: this environment does not send mail.`, invalidate: inv });
+  const approve = useAction(() => humane(api.signups.approve(s.id)), { success: 'Approved. An invite code was created.', invalidate: inv, toastError: false });
+  const block = useAction((v: { kind: 'email' | 'domain'; note: string }) => humane(api.signups.block(s.id, v.kind, v.note)), { success: (r) => `Blocked ${r.value}.`, invalidate: [...inv, qk.blocklist], toastError: false });
 
   const done = s.status === 'completed';
-  const canResend = !done && s.status !== 'waitlist';
+  const canResend = !done && s.status !== 'waitlist' && s.status !== 'approved';
   const canApprove = s.status === 'waitlist';
+  const stuck = isStuck(s);
   const spec: ConfirmSpec = confirm === 'block'
-    ? { title: `Block ${blockKind === 'email' ? s.contact : (s.domain ?? s.contact.split('@')[1] ?? 'this domain')}?`, description: 'Signups from it are refused from now on, as a contact address or as a workspace domain. You can remove the entry from the blocklist later. This is recorded in the audit log.', confirmLabel: 'Block', destructive: true, reason: { label: 'Note', placeholder: 'e.g. Abuse report, fraud review' }, onConfirm: ({ reason }) => block.mutateAsync({ kind: blockKind, note: reason }),
+    ? { title: `Block ${blockKind === 'email' ? s.contact : (s.domain ?? s.contact.split('@')[1] ?? 'this domain')}?`, description: 'Signups from it are refused from now on, as a contact address or as an organization domain. You can remove the block later under Blocks & suspensions. This is recorded in the audit log.', confirmLabel: 'Block', destructive: true, reason: { label: 'Note', placeholder: 'e.g. Abuse report, fraud review' }, onConfirm: ({ reason }) => block.mutateAsync({ kind: blockKind, note: reason }),
         children: (
           <RadioGroup value={blockKind} onValueChange={(v) => setBlockKind(v as 'email' | 'domain')} aria-label="What to block" className="gap-2">
             <div className="flex items-center gap-2"><RadioGroupItem id="bk-email" value="email" /><Label htmlFor="bk-email">This contact address ({s.contact})</Label></div>
@@ -60,12 +68,12 @@ function DrawerBody({ s }: { s: SignupDetail }) {
     <>
       <SheetHeader className="border-b pe-12">
         <SheetTitle className="break-all text-base">{s.contact}</SheetTitle>
-        <SheetDescription asChild><div className="flex flex-wrap items-center gap-2"><SignupStatusPill status={s.status} /><span className="text-xs">{STEP_LABEL[s.step]}</span></div></SheetDescription>
+        <SheetDescription asChild><div className="flex flex-wrap items-center gap-2"><SignupStatusPill status={s.status} /><span className="text-xs">{stageLabel(s.step)}</span>{stuck && <Pill tone="warn" dot={false}>Stuck for {idleFor(s.lastActivityAt)}</Pill>}</div></SheetDescription>
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Signup actions">
-          {canResend && <Button variant="outline" size="sm" onClick={() => resend.mutate()} disabled={resend.isPending}>{resend.isPending ? <Spinner /> : <MailCheck />}Resend resume link</Button>}
-          {canApprove && <Button size="sm" onClick={() => setConfirm('approve')}><CheckCheck />Approve</Button>}
-          {!done && <Button variant="destructive" size="sm" onClick={() => { setBlockKind('email'); setConfirm('block'); }}><Ban />Block</Button>}
-          {s.workspaceId && <Button variant="outline" size="sm" asChild><Link to={`/workspaces/${s.workspaceId}`}><ExternalLink />Open workspace</Link></Button>}
+          {canResend && <GatedButton perm="signup.resend" variant="outline" size="sm" onClick={() => resend.mutate()} disabled={resend.isPending}>{resend.isPending ? <Spinner /> : <MailCheck />}Resend resume link</GatedButton>}
+          {canApprove && <GatedButton perm="signup.approve" size="sm" onClick={() => setConfirm('approve')}><CheckCheck />Approve</GatedButton>}
+          {!done && <GatedButton perm="block.manage" variant="destructive" size="sm" onClick={() => { setBlockKind('email'); setConfirm('block'); }}><Ban />Block</GatedButton>}
+          {s.workspaceId && <Button variant="outline" size="sm" asChild><Link to={`/organizations/${s.workspaceId}`}><ExternalLink />Open organization</Link></Button>}
         </div>
       </SheetHeader>
       <div className="grid gap-4 p-4">
@@ -75,7 +83,7 @@ function DrawerBody({ s }: { s: SignupDetail }) {
         ]} /></div></Section>
         <Section title="Company" description="What they entered" id="company"><div className="p-4">{s.company ? <DefList items={[
           { label: 'Company', value: s.company.companyName }, { label: 'Website', value: dash(s.company.website) }, { label: 'Team size', value: dash(s.company.size) }, { label: 'Industry', value: dash(s.company.industry) },
-          { label: 'Current provider', value: humanize(s.company.currentProvider) }, { label: 'Planned mailboxes', value: dash(s.company.plannedMailboxes) },
+          { label: 'Current email', value: PROVIDER_LABEL[s.company.currentProvider] ?? dash(s.company.currentProvider) }, { label: 'Planned mailboxes', value: dash(s.company.plannedMailboxes) },
         ]} /> : <p className="text-sm text-muted-foreground">They have not reached the company step.</p>}</div></Section>
         <Section title="Domain" id="domain"><div className="p-4"><DefList items={[
           { label: 'Choice', value: s.domainChoice ? CHOICE_LABEL[s.domainChoice] : '—' }, { label: 'Domain', value: <span className="font-mono text-xs">{dash(s.domain)}</span> }, { label: 'Mailbox', value: <span className="font-mono text-xs">{dash(s.mailbox)}</span> },
@@ -85,7 +93,7 @@ function DrawerBody({ s }: { s: SignupDetail }) {
           { label: 'Started', value: formatDateTime(s.createdAt) }, { label: 'Email verified', value: s.verified ? formatDateTime(s.verifiedTs ? new Date(s.verifiedTs > 1e12 ? s.verifiedTs : s.verifiedTs * 1000).toISOString() : null) : 'Not yet' },
           { label: 'Last activity', value: formatDateTime(s.lastActivityAt) }, { label: 'Completed', value: formatDateTime(s.completedAt) },
         ]} /></div></Section>
-        <Section title="Timeline" description="Audit events for this signup" id="timeline"><Timeline events={(s.events ?? []).map((e, i) => ({ id: `${i}`, at: e.at, title: e.action, detail: [e.target, e.result].filter(Boolean).join(' · ') || null, actor: null, kind: 'system' as const }))} empty="No events recorded." /></Section>
+        <Section title="Timeline" description="Events for this signup" id="timeline"><Timeline events={(s.events ?? []).map((e, i) => ({ id: `${i}`, at: e.at, title: actionLabel(e.action), detail: [e.target, e.result && e.result !== 'ok' ? e.result : ''].filter(Boolean).join(' · ') || null, actor: null, kind: 'system' as const }))} empty="No events recorded." /></Section>
       </div>
       <ConfirmDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)} spec={spec} />
       <CodeReveal reveal={code} onClose={() => setCode(null)} title="Approved" />
