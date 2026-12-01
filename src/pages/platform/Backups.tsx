@@ -27,7 +27,7 @@ export default function Backups() {
               {!b.configured ? <EmptyState title="Backups are not configured" body="This gateway has no backup record to read, so there is nothing to show." /> : (
                 <div className="grid gap-3 p-4">
                   <p className="text-sm">{backup.summary}</p>
-                  {b.lastError && <p role="alert" className="rounded-md bg-bad-tint px-3 py-2 text-sm text-bad">{String(b.lastError)}</p>}
+                  {b.lastError ? <p role="alert" className="rounded-md bg-bad-tint px-3 py-2 text-sm text-bad">{String(b.lastError)}</p> : null}
                   <DefList className="grid-cols-[11rem_1fr]" items={[
                     { label: 'Taken', value: <span title={formatDateTime(b.at)}>{formatRelative(b.at)}</span> },
                     { label: 'Age', value: b.ageHours === null || b.ageHours === undefined ? '—' : `${Math.round(b.ageHours)} hours` },
