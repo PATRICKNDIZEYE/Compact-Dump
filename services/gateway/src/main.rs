@@ -78,6 +78,25 @@ async fn run() -> Result<(), fllare_gateway::InitError> {
             }
         }
     });
+    // The Operator API: its own listener, never the public one.
+    let op_bind = state.operator.settings.bind.clone();
+    if op_bind == cfg_bind(&state) {
+        return Err("FLLARE_OPERATOR_BIND must not be the public address (FLLARE_GATEWAY_BIND)".into());
+    }
+    match tokio::net::TcpListener::bind(&op_bind).await {
+        Ok(l) => {
+            tracing::info!(bind = %op_bind, origin = ?state.operator.settings.origin, "operator API listening");
+            let op_app = fllare_gateway::operator_api::router(state.clone()).into_make_service_with_connect_info::<SocketAddr>();
+            tokio::spawn(async move {
+                if let Err(e) = axum::serve(l, op_app).await {
+                    tracing::error!(error = %e, "operator API stopped");
+                }
+            });
+        }
+        // Production refuses to start without it; a development machine keeps the mail side running.
+        Err(e) if state.config.production => return Err(format!("cannot listen for the operator API on {op_bind}: {e}").into()),
+        Err(e) => tracing::error!(bind = %op_bind, error = %e, "cannot listen for the operator API (set FLLARE_OPERATOR_BIND); continuing without it"),
+    }
     let app = build_router(state).into_make_service_with_connect_info::<SocketAddr>();
 
     let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
@@ -98,6 +117,10 @@ async fn run() -> Result<(), fllare_gateway::InitError> {
     }
     tracing::info!("stopped");
     Ok(())
+}
+
+fn cfg_bind(state: &AppState) -> String {
+    state.config.bind.clone()
 }
 
 async fn shutdown_signal() -> &'static str {

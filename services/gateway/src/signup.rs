@@ -76,8 +76,20 @@ pub const FREE_MAIL: &[&str] = &[
 /// Names that are never public domains.
 const RESERVED_TLDS: &[&str] = &["test", "example", "invalid", "localhost", "local", "internal", "lan", "home"];
 
+/// One of the built-in consumer providers (`FREE_MAIL`).
 pub fn is_free_mail(domain: &str) -> bool {
     FREE_MAIL.contains(&domain)
+}
+
+/// A consumer provider on this server: the built-in list, plus the providers
+/// operators added, minus those they took off (Operator API › blocklist).
+pub fn is_free_mail_for(state: &AppState, domain: &str) -> bool {
+    use crate::operator_api::settings::has_entry;
+    (is_free_mail(domain) && !has_entry(state, "free_mail_allow", domain)) || has_entry(state, "free_mail", domain)
+}
+
+fn blocked() -> ApiError {
+    err(StatusCode::FORBIDDEN, "blocked", "signups from this address or domain are not accepted; contact Fllare support if this is a mistake")
 }
 
 pub fn reserved_domain(domain: &str) -> bool {
@@ -105,8 +117,9 @@ fn csrf(method: &Method, headers: &HeaderMap) -> Result<(), ApiError> {
     }
 }
 
+/// The signup mode in force (an operator's override, or `FLLARE_SIGNUP_MODE`).
 fn mode(state: &AppState) -> SignupMode {
-    state.tenancy.settings.signup_mode
+    crate::operator_api::settings::signup_mode(state)
 }
 
 /* ---------------- drafts ---------------- */
@@ -253,7 +266,7 @@ pub fn local_from_name(name: &str) -> String {
 fn draft_json(state: &AppState, d: &Draft) -> Value {
     let now = db::now();
     let contact_domain = domain_part(&d.email).to_string();
-    let suggested_domain = if is_free_mail(&contact_domain) { String::new() } else { contact_domain };
+    let suggested_domain = if is_free_mail_for(state, &contact_domain) { String::new() } else { contact_domain };
     let domain = chosen_domain(d);
     let name_domain = if domain.is_empty() { suggested_domain.clone() } else { domain.clone() };
     let step = if d.data.get("company").is_none() || choice(d).is_none() {
@@ -370,6 +383,12 @@ fn domain_taken(domain: &str) -> ApiError {
 pub async fn check_contact(state: &AppState, raw: &str) -> Result<String, ApiError> {
     let invalid = || unprocessable("invalid_email", "enter an email address you can read now, like you@gmail.com or you@yourcompany.com");
     let (email, _local, domain) = parse_address(raw).ok_or_else(invalid)?;
+    {
+        use crate::operator_api::settings::has_entry;
+        if has_entry(state, "email", &email) || has_entry(state, "domain", &domain) {
+            return Err(blocked());
+        }
+    }
     if state.config.production && reserved_domain(&domain) {
         return Err(unprocessable("invalid_email", "that domain cannot receive email"));
     }
@@ -384,7 +403,7 @@ pub async fn check_contact(state: &AppState, raw: &str) -> Result<String, ApiErr
         }
         workspaces::Claim::Free => {}
     }
-    if !is_free_mail(&domain) && admin::stalwart(state).find_domain(&domain).await?.is_some() {
+    if !is_free_mail_for(state, &domain) && admin::stalwart(state).find_domain(&domain).await?.is_some() {
         return Err(domain_taken(&domain));
     }
     Ok(email)
@@ -396,7 +415,10 @@ pub async fn check_workspace_domain(state: &AppState, domain: &str) -> Result<bo
     if !domains_setup::valid_domain(domain) {
         return Err(unprocessable("invalid_domain", "enter a domain like yourcompany.com (no https:// or www)"));
     }
-    if is_free_mail(domain) {
+    if crate::operator_api::settings::has_entry(state, "domain", domain) {
+        return Err(blocked());
+    }
+    if is_free_mail_for(state, domain) {
         return Err(unprocessable(
             "free_mail",
             format!("{domain} is a personal email provider, so it can't be your company's domain. Choose \"I don't have a domain yet\" if you don't have one."),
@@ -421,9 +443,9 @@ pub async fn check_workspace_domain(state: &AppState, domain: &str) -> Result<bo
 const RESERVED_LOCALS: &[&str] = &["dmarc", "postmaster", "abuse", "hostmaster", "mailer-daemon", "noreply", "no-reply"];
 
 /// Limit key for an address: the domain, or the address itself for shared providers.
-fn limit_key(email: &str) -> String {
+fn limit_key(state: &AppState, email: &str) -> String {
     let d = domain_part(email);
-    if is_free_mail(d) { email.to_string() } else { d.to_string() }
+    if is_free_mail_for(state, d) { email.to_string() } else { d.to_string() }
 }
 
 fn invite_valid(state: &AppState, code: &str) -> Result<bool, ApiError> {
@@ -438,7 +460,7 @@ fn invite_valid(state: &AppState, code: &str) -> Result<bool, ApiError> {
         .is_some())
 }
 
-fn normalise_invite(code: &str) -> String {
+pub fn normalise_invite(code: &str) -> String {
     code.chars().filter(|c| c.is_ascii_alphanumeric()).map(|c| c.to_ascii_uppercase()).collect()
 }
 
@@ -575,9 +597,7 @@ pub async fn start(State(state): State<AppState>, method: Method, headers: Heade
     let result = async {
         match mode(&state) {
             SignupMode::Closed => return Err(closed()),
-            SignupMode::Invite if a.invite_code.trim().is_empty() => {
-                return Err(err(StatusCode::FORBIDDEN, "invite_required", "you need an invite code to create a workspace"))
-            }
+            SignupMode::Invite if a.invite_code.trim().is_empty() => return Err(waitlist(&state, &a, &ip).await),
             SignupMode::Invite if !invite_valid(&state, &a.invite_code)? => {
                 return Err(err(StatusCode::FORBIDDEN, "invalid_invite", "that invite code is not valid or was already used"))
             }
@@ -585,7 +605,7 @@ pub async fn start(State(state): State<AppState>, method: Method, headers: Heade
         }
         let about = clean_about(&a)?;
         let email = check_contact(&state, &a.email).await?;
-        let domain = limit_key(&email);
+        let domain = limit_key(&state, &email);
         let now = db::now();
         let w = &state.tenancy.windows;
         if w.full(&format!("start-ip:{ip}"), 10, HOUR, now) || w.full(&format!("start-domain:{domain}"), 5, HOUR, now) {
@@ -616,6 +636,39 @@ pub async fn start(State(state): State<AppState>, method: Method, headers: Heade
     h.insert(TOKEN_HEADER, token.parse().map_err(|_| ApiError::bad_request("token"))?);
     let d = load_draft(&state, &h)?;
     Ok(admin::no_store(StatusCode::CREATED, json!({"token": token, "draft": draft_json(&state, &d)})))
+}
+
+/// Invite mode without a code: remember the request (operators can approve
+/// it from the Operator API, which emails an invite code), and refuse.
+async fn waitlist(state: &AppState, a: &About, ip: &str) -> ApiError {
+    let refused = err(StatusCode::FORBIDDEN, "invite_required", "you need an invite code to create a workspace");
+    let (Ok(about), Ok(email)) = (clean_about(a), check_contact(state, &a.email).await) else { return refused };
+    let now = db::now();
+    let w = &state.tenancy.windows;
+    if !w.hit(&format!("start-ip:{ip}"), 10, HOUR, now) {
+        return rate_limited();
+    }
+    let known = state
+        .db
+        .c()
+        .query_row("SELECT 1 FROM signup_drafts WHERE email = ?1 AND completed_at IS NULL AND json_extract(data, '$.waitlist') = 1", params![email], |_| Ok(()))
+        .optional()
+        .ok()
+        .flatten()
+        .is_some();
+    if !known {
+        let data = json!({"about": about, "waitlist": true});
+        let r = state.db.c().execute(
+            "INSERT INTO signup_drafts (id, email, data, created_at, updated_at, ip) VALUES (?1, ?2, ?3, ?4, ?4, ?5)",
+            params![sha256_hex(&new_token()), email, data.to_string(), now, ip],
+        );
+        if let Err(e) = r {
+            tracing::warn!(error = %e, "could not record a waitlist request");
+            return refused;
+        }
+        security::record_in(state, None, &email, "signup.waitlist", &email, "ok", ip);
+    }
+    err(StatusCode::FORBIDDEN, "invite_required", "you need an invite code to create a workspace. We've noted your request; the Fllare team will email you a code")
 }
 
 /// `GET /api/v1/signup/draft`
@@ -684,7 +737,10 @@ pub async fn put_domain(State(state): State<AppState>, method: Method, headers: 
             if !admin::valid_local_part(&local) {
                 return Err(unprocessable("invalid_local_part", "use the address without + tags or unusual characters (letters, numbers, dots, dashes, underscores)"));
             }
-            if is_free_mail(&domain) {
+            if crate::operator_api::settings::has_entry(&state, "email", &email) {
+                return Err(blocked());
+            }
+            if is_free_mail_for(&state, &domain) {
                 return Err(unprocessable(
                     "free_mail",
                     "That's a personal address. Fllare runs email on your company's own domain, so enter your work email, or choose \"I have a domain but no email yet\".",
@@ -815,7 +871,7 @@ async fn send_work_code(state: &AppState, d: &mut Draft, ip: &str) -> Result<&'s
     if sends >= MAX_SENDS {
         return Err(err(StatusCode::TOO_MANY_REQUESTS, "too_many_codes", "too many codes for this signup; start again later"));
     }
-    let key = limit_key(&to);
+    let key = limit_key(state, &to);
     let w = &state.tenancy.windows;
     if w.full(&format!("code-ip:{ip}"), 20, HOUR, now) || w.full(&format!("code-domain:{key}"), 10, HOUR, now) {
         return Err(rate_limited());
@@ -899,7 +955,7 @@ pub async fn send_code(State(state): State<AppState>, method: Method, headers: H
         if d.sends >= MAX_SENDS {
             return Err(err(StatusCode::TOO_MANY_REQUESTS, "too_many_codes", "too many codes for this signup; start again later"));
         }
-        let domain = limit_key(&d.email);
+        let domain = limit_key(&state, &d.email);
         let w = &state.tenancy.windows;
         if w.full(&format!("code-ip:{ip}"), 20, HOUR, now) || w.full(&format!("code-domain:{domain}"), 10, HOUR, now) {
             return Err(rate_limited());
@@ -1242,6 +1298,11 @@ async fn create_inner(state: &AppState, d: &Draft, password: &str, accept: bool,
     Ok(ws)
 }
 
+/// Remove a domain and every mailbox on it from Stalwart, and its rows here.
+pub(crate) async fn remove_domain_data(state: &AppState, domain: &str) {
+    undo_domain(state, domain).await
+}
+
 async fn undo_domain(state: &AppState, domain: &str) {
     let sw = admin::stalwart(state);
     if let Ok(list) = sw.list_managed().await {
@@ -1443,6 +1504,105 @@ pub async fn resume(State(state): State<AppState>, method: Method, headers: Head
     Ok(admin::no_store(StatusCode::OK, json!({"token": token, "draft": draft_json(&state, &d)})))
 }
 
+/* ---------------- for the Operator API ---------------- */
+
+/// Where links in system emails point when there is no browser request to
+/// learn it from (`FLLARE_PUBLIC_URL`, else the gateway's own address).
+pub fn public_base(state: &AppState) -> String {
+    state.tenancy.settings.public_url.clone().unwrap_or_else(|| format!("http://{}", state.config.bind))
+}
+
+/// Every signup attempt as operators see it (newest first). The IP address
+/// is kept for abuse handling and never returned.
+pub fn operator_rows(state: &AppState) -> Result<Vec<Value>, ApiError> {
+    let drafts: Vec<(Draft, i64)> = {
+        let c = state.db.c();
+        let mut st = c.prepare(&format!("SELECT {DCOLS}, updated_at, workspace_id FROM signup_drafts ORDER BY created_at DESC LIMIT 5000")).map_err(db::internal)?;
+        let it = st.query_map([], |r| Ok((draft_of(r)?, r.get::<_, i64>(14)?, r.get::<_, Option<String>>(15)?))).map_err(db::internal)?;
+        it.filter_map(Result::ok).map(|(mut d, u, w)| {
+            d.data["_workspace"] = json!(w);
+            (d, u)
+        }).collect()
+    };
+    let now = db::now();
+    Ok(drafts
+        .into_iter()
+        .map(|(d, updated)| {
+            let waitlist = d.data["waitlist"].as_bool().unwrap_or(false);
+            let status = if d.completed_at.is_some() {
+                "completed"
+            } else if waitlist {
+                if d.data["approvedAt"].is_i64() { "approved" } else { "waitlist" }
+            } else if now - d.created_at > DRAFT_TTL {
+                "expired"
+            } else if now - updated > 48 * 3600 {
+                "abandoned"
+            } else {
+                "in_progress"
+            };
+            let step = if d.completed_at.is_some() {
+                "created".to_string()
+            } else if waitlist {
+                "waitlist".to_string()
+            } else {
+                draft_json(state, &d)["step"].as_str().unwrap_or("company").to_string()
+            };
+            let about = &d.data["about"];
+            json!({
+                "id": d.id, "status": status, "step": step,
+                "contact": d.email, "name": about["name"], "title": about["title"], "phone": about["phone"],
+                "company": d.data.get("company").cloned().unwrap_or(Value::Null),
+                "domainChoice": choice(&d), "domain": Some(chosen_domain(&d)).filter(|x| !x.is_empty()), "mailbox": owner_mailbox(&d),
+                "contested": contested(&d), "proof": proof(&d),
+                "verified": d.verified_at.is_some(), "verifiedTs": d.verified_at,
+                "inviteCode": d.data["invite"].as_str().map(|c| format!("…{}", &c[c.len().saturating_sub(4)..])),
+                "createdAt": crate::audit::format_utc(d.created_at.max(0) as u64), "createdTs": d.created_at,
+                "lastActivityAt": crate::audit::format_utc(updated.max(0) as u64),
+                "completedAt": d.completed_at.map(|t| crate::audit::format_utc(t.max(0) as u64)),
+                "workspaceId": d.data["_workspace"],
+            })
+        })
+        .collect())
+}
+
+/// Email the person of signup `id` (the draft id) a fresh link to continue it.
+pub async fn email_resume_link(state: &AppState, id: &str) -> Result<&'static str, ApiError> {
+    let (email, data): (String, String) = state
+        .db
+        .c()
+        .query_row("SELECT email, data FROM signup_drafts WHERE id = ?1 AND completed_at IS NULL", params![id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+        .map_err(db::internal)?
+        .ok_or_else(|| err(StatusCode::NOT_FOUND, "not_found", "no such signup in progress"))?;
+    let token = new_token();
+    let now = db::now();
+    // A resumed draft starts its 30 days again.
+    state
+        .db
+        .c()
+        .execute("UPDATE signup_drafts SET resume_hash = ?2, resume_expires = ?3, created_at = MAX(created_at, ?4) WHERE id = ?1", params![id, sha256_hex(&token), now + RESUME_TTL, now - DRAFT_TTL + RESUME_TTL])
+        .map_err(db::internal)?;
+    let name = serde_json::from_str::<Value>(&data).ok().and_then(|v| v["about"]["name"].as_str().map(str::to_string)).unwrap_or_default();
+    let link = format!("{}/signup#resume={token}", public_base(state));
+    let text = format!("Hello {name},\n\nYour Fllare signup is saved. Continue where you left off:\n\n{link}\n\nThe link works for 7 days and only once. If you didn't start a Fllare signup, ignore this email.\n");
+    system_mail(state, &email, "Continue setting up Fllare", &text, &link).await
+}
+
+/// Mark a waitlist request approved (its invite code was emailed).
+pub fn mark_approved(state: &AppState, id: &str) -> Result<(), ApiError> {
+    state
+        .db
+        .c()
+        .execute("UPDATE signup_drafts SET data = json_set(data, '$.approvedAt', ?2), updated_at = ?2 WHERE id = ?1", params![id, db::now()])
+        .map(|_| ())
+        .map_err(db::internal)
+}
+
+/// A 7-day link that lets `email` choose a new password and sign in (the join flow).
+pub fn password_link(state: &AppState, ws: &str, email: &str, by: &str) -> Result<String, ApiError> {
+    new_invite(state, ws, email, by, &public_base(state))
+}
+
 /* ---------------- team invitations ---------------- */
 
 #[derive(Deserialize)]
@@ -1597,7 +1757,7 @@ pub async fn join_lookup(State(state): State<AppState>, method: Method, headers:
     let b: JoinBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {token}"))?;
     let inv = find_invite(&state, &b.token, &security::peer(&headers))?;
     let ws = workspaces::get(&state.db, &inv.workspace)?.ok_or_else(|| err(StatusCode::NOT_FOUND, "invalid_invite", "this workspace no longer exists"))?;
-    if ws.suspended() {
+    if ws.blocked() {
         return Err(admin::workspace_suspended());
     }
     let min = security::min_password(&state, &ws.primary_domain)?;
@@ -1612,7 +1772,7 @@ pub async fn join_accept(State(state): State<AppState>, method: Method, headers:
     let inv = find_invite(&state, &b.token, &ip)?;
     let password = Zeroizing::new(b.password.unwrap_or_default());
     let ws = workspaces::get(&state.db, &inv.workspace)?.ok_or_else(|| err(StatusCode::NOT_FOUND, "invalid_invite", "this workspace no longer exists"))?;
-    if ws.suspended() {
+    if ws.blocked() {
         return Err(admin::workspace_suspended());
     }
     let min = security::min_password(&state, &ws.primary_domain)?;

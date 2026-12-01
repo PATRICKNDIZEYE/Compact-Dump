@@ -579,6 +579,16 @@ impl Stalwart<'_> {
         Ok(())
     }
 
+    /// Does the engine answer at all? (Any HTTP answer to the JMAP discovery URL counts.)
+    pub async fn reachable(&self) -> bool {
+        self.http
+            .get(format!("{}/.well-known/jmap", self.config.stalwart_url))
+            .timeout(std::time::Duration::from_secs(3))
+            .send()
+            .await
+            .is_ok()
+    }
+
     /// How many messages wait in Stalwart's outbound queue (delivery in progress or retrying).
     pub async fn queue_depth(&self) -> Result<u64, ApiError> {
         let r = self

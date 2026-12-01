@@ -19,19 +19,16 @@ use std::{
 
 use axum::{
     body::Bytes,
-    extract::{Path, Request, State},
+    extract::{Request, State},
     http::{HeaderMap, Method, StatusCode},
     middleware::Next,
     response::Response,
-    Json,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::{
-    admin::{self, require_admin},
-    audit::format_utc,
     db::{self, ErrorSample},
     error::ApiError,
     security, session, AppState,
@@ -277,10 +274,6 @@ pub async fn capture_5xx(State(state): State<AppState>, req: Request, next: Next
 
 /* ---------------- System health ---------------- */
 
-fn iso(ts: i64) -> String {
-    format_utc(ts.max(0) as u64)
-}
-
 /// Read the marker file the backup script writes.
 pub fn backup_status(path: Option<&std::path::Path>, now: i64) -> Value {
     let Some(path) = path else {
@@ -310,75 +303,7 @@ pub fn backup_status(path: Option<&std::path::Path>, now: i64) -> Value {
     out
 }
 
-/// System health is about the whole server (every workspace's errors, the shared queue): it is for
-/// the operators and the admins of the server's own (bootstrap) workspace, not for signup workspaces.
-fn require_server_admin(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<(), ApiError> {
-    let email = admin::signed_in(state, headers)?;
-    if state.tenancy.settings.is_operator(&email) {
-        if !crate::session::csrf_ok(method, headers) {
-            return Err(crate::auth::csrf_rejected());
-        }
-        return Ok(());
-    }
-    let a = require_admin(state, method, headers)?;
-    if a.ws(state)?.source != "bootstrap" {
-        return Err(ApiError::new(StatusCode::FORBIDDEN, "not_admin", "system health is for the people who run this server"));
-    }
-    Ok(())
-}
-
-/// `GET /api/v1/admin/system`
-pub async fn system(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
-    require_server_admin(&state, &method, &headers)?;
-    let now = db::now();
-    let started = state.started_at;
-    let t0 = Instant::now();
-    let reachable = state
-        .http
-        .get(format!("{}/.well-known/jmap", state.config.stalwart_url))
-        .timeout(Duration::from_secs(3))
-        .send()
-        .await
-        .is_ok();
-    let latency = t0.elapsed().as_millis() as u64;
-    let queue = match admin::stalwart(&state).queue_depth().await {
-        Ok(n) => json!({"available": true, "messages": n}),
-        Err(e) => json!({"available": false, "reason": e.message}),
-    };
-    let groups = state.db.error_groups(100)?;
-    let day_ago = now - 86_400;
-    let recent = groups.iter().filter(|g| g.last_seen >= day_ago).count();
-    let listed: Vec<Value> = groups
-        .iter()
-        .map(|g| {
-            json!({
-                "fingerprint": g.sample.fingerprint, "source": g.sample.source, "message": g.sample.message,
-                "stack": g.sample.stack, "route": g.sample.route, "version": g.sample.version, "agent": g.sample.agent,
-                "user": g.sample.user_id, "count": g.count, "firstSeen": iso(g.first_seen), "lastSeen": iso(g.last_seen),
-            })
-        })
-        .collect();
-    Ok(Json(json!({
-        "gateway": {
-            "version": VERSION, "build": BUILD, "startedAt": iso(started), "uptimeSeconds": (now - started).max(0),
-            "production": state.config.production,
-        },
-        "stalwart": {"reachable": reachable, "latencyMs": latency},
-        "queue": queue,
-        "backup": backup_status(state.config.backup_marker.as_deref(), now),
-        "errors": {"groups": listed, "last24h": recent, "retentionDays": RETENTION_DAYS},
-    })))
-}
-
-/// `DELETE /api/v1/admin/system/errors/{fingerprint}`: mark a group as dealt with.
-pub async fn dismiss(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(fp): Path<String>) -> Result<StatusCode, ApiError> {
-    require_server_admin(&state, &method, &headers)?;
-    if fp.len() > 32 || !fp.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(ApiError::bad_request("not a fingerprint"));
-    }
-    state.db.dismiss_error(&fp)?;
-    Ok(StatusCode::NO_CONTENT)
-}
+// System health (`GET /op/v1/system`) lives in the Operator API (operator_api::system).
 
 /* ---------------- retention ---------------- */
 
@@ -397,6 +322,14 @@ pub fn spawn_maintenance(state: AppState) {
             if n > 0 {
                 tracing::info!(closed = n, "closed workspaces whose domain claim lapsed");
             }
+            crate::operator_api::job_ran(&state.db, "maintenance", Ok(()));
+            let purged = crate::operator_api::tenants::purge_deleted(&state, db::now()).await;
+            match &purged {
+                Ok(n) if *n > 0 => tracing::info!(purged = n, "purged deleted workspaces"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!(error = %e.message, "purging deleted workspaces failed"),
+            }
+            crate::operator_api::job_ran(&state.db, "purge", purged.map(|_| ()).map_err(|e| e.message));
         }
     });
 }

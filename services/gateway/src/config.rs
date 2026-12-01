@@ -99,6 +99,10 @@ pub fn production_problems(get: &dyn Fn(&str) -> Option<String>) -> Vec<String> 
             out.push("FLLARE_PUBLIC_URL must be the public https:// address (links in signup and invitation emails)".to_string());
         }
     }
+    // The Operator API (platform administration) needs the admin app's origin when there are operators.
+    if set("FLLARE_OPERATORS") && !get("FLLARE_OPERATOR_ORIGIN").is_some_and(|v| v.trim().starts_with("https://")) {
+        out.push("FLLARE_OPERATOR_ORIGIN must be the admin application's https:// origin (CORS for the Operator API)".to_string());
+    }
     if !set("FLLARE_DB") {
         out.push("FLLARE_DB is not set (the default path is inside the source tree; use /app/data/fllare.db on a volume)".to_string());
     }

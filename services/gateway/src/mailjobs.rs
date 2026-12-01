@@ -625,6 +625,7 @@ pub fn spawn_worker(state: AppState) {
                 Ok(_) => {}
                 Err(e) => tracing::error!(target: "worker", error = %e.message, "mail worker pass failed"),
             }
+            crate::operator_api::job_ran(&state.db, "mail_scheduler", Ok(()));
         }
     });
 }

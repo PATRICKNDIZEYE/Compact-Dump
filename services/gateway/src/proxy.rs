@@ -145,8 +145,15 @@ pub async fn handler(
         }
     }
     // A workspace whose domain is not proven yet may send only a few messages a day.
+    let mut sent: Option<(String, i64)> = None;
     if parts.method == axum::http::Method::POST && matches!(parts.uri.path(), "/jmap" | "/jmap/") {
         if let Some(ws) = who.as_deref().map(|u| crate::workspaces::for_email(&state, u)).transpose()?.flatten() {
+            // Mail volume for the Operator API (submissions through the gateway).
+            let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
+                .await
+                .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
+            sent = Some((ws.id.clone(), submissions_in(&bytes)));
+            body = Body::from(bytes);
             if ws.domain_pending() {
                 // The domain is claimed but not proven: mail may only stay inside the workspace.
                 let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
@@ -174,6 +181,9 @@ pub async fn handler(
                 body = Body::from(bytes);
             }
         }
+    }
+    if let Some((ws, n)) = &sent {
+        crate::operator_api::count_sent(&state.db, ws, *n);
     }
     let pq = parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
     let url = format!("{}{}", state.config.stalwart_url, pq);

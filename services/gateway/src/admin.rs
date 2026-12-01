@@ -113,6 +113,9 @@ pub(crate) fn workspace_closed(ws: &crate::workspaces::Workspace) -> ApiError {
             format!("this workspace is closed because {} was not proven in time. Publish its ownership record (_fllare-verify.{}) and it reopens on its own, or contact Fllare support", ws.primary_domain, ws.primary_domain),
         );
     }
+    if ws.deleted() {
+        return ApiError::new(StatusCode::FORBIDDEN, "workspace_deleted", "this workspace has been deleted; contact Fllare support");
+    }
     workspace_suspended()
 }
 
@@ -125,8 +128,8 @@ pub(crate) fn require_admin(state: &AppState, method: &Method, headers: &HeaderM
         return Err(csrf_rejected());
     }
     let ws = crate::workspaces::for_email(state, &email)?.ok_or_else(not_admin)?;
-    if ws.suspended() {
-        return Err(workspace_suspended());
+    if ws.blocked() {
+        return Err(workspace_closed(&ws));
     }
     let role = crate::workspaces::role_in(state, &ws, &email);
     if !role.is_admin() {
@@ -241,18 +244,16 @@ pub(crate) fn audit(state: &AppState, admin: &Admin, action: &str, target: &str,
 /// `GET /api/v1/admin/me`
 pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let email = signed_in(&state, &headers)?;
-    let operator = state.tenancy.settings.is_operator(&email);
     let Some(ws) = crate::workspaces::for_email(&state, &email)? else {
-        return Ok(Json(json!({"isAdmin": false, "domain": domain_of(&email), "role": "member", "workspace": null, "operator": operator})));
+        return Ok(Json(json!({"isAdmin": false, "domain": domain_of(&email), "role": "member", "workspace": null})));
     };
     let role = crate::workspaces::role_in(&state, &ws, &email);
     let workspace = json!({"id": ws.id, "name": ws.name, "primaryDomain": ws.primary_domain, "status": ws.status});
-    if role.is_admin() && !ws.suspended() {
+    if role.is_admin() && !ws.blocked() {
         let domains = crate::domains_setup::workspace_domains(&state, &ws.primary_domain);
-        let server_admin = operator || ws.source == "bootstrap";
-        return Ok(Json(json!({"isAdmin": true, "domain": ws.primary_domain, "domains": domains, "role": role.as_str(), "workspace": workspace, "operator": operator, "serverAdmin": server_admin})));
+        return Ok(Json(json!({"isAdmin": true, "domain": ws.primary_domain, "domains": domains, "role": role.as_str(), "workspace": workspace})));
     }
-    Ok(Json(json!({"isAdmin": false, "domain": ws.primary_domain, "role": role.as_str(), "workspace": workspace, "operator": operator})))
+    Ok(Json(json!({"isAdmin": false, "domain": ws.primary_domain, "role": role.as_str(), "workspace": workspace})))
 }
 
 /// `GET /api/v1/admin/users`

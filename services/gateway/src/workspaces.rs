@@ -206,11 +206,21 @@ pub struct Workspace {
     pub contact_email: Option<String>,
     /// Who suspended it (`system:claim_expired` when an unproven claim lapsed).
     pub suspended_by: Option<String>,
+    /// Soft-deleted by an operator (status `deleted`), purged after `purge_after`.
+    pub deleted_at: Option<i64>,
+    pub purge_after: Option<i64>,
 }
 
 impl Workspace {
     pub fn suspended(&self) -> bool {
         self.status == "suspended"
+    }
+    pub fn deleted(&self) -> bool {
+        self.status == "deleted"
+    }
+    /// Nobody in it may sign in (suspended, or soft-deleted).
+    pub fn blocked(&self) -> bool {
+        self.suspended() || self.deleted()
     }
     /// The domain is claimed but not proven yet: people can use Fllare inside the
     /// workspace, but adding people and sending mail outside it stay locked.
@@ -227,7 +237,7 @@ pub const CLAIM_EXPIRED_BY: &str = "system:claim_expired";
 /// How long an unproven domain claim lasts.
 pub const CLAIM_DAYS: i64 = 14;
 
-const COLS: &str = "id, name, primary_domain, created_at, owner, plan, status, source, profile, onboarding, domain_proof, claim_expires_at, contact_email, suspended_by";
+const COLS: &str = "id, name, primary_domain, created_at, owner, plan, status, source, profile, onboarding, domain_proof, claim_expires_at, contact_email, suspended_by, deleted_at, purge_after";
 
 fn row_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Workspace> {
     let json = |s: String| serde_json::from_str(&s).unwrap_or_else(|_| json!({}));
@@ -246,6 +256,8 @@ fn row_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Workspace> {
         claim_expires_at: r.get(11)?,
         contact_email: r.get(12)?,
         suspended_by: r.get(13)?,
+        deleted_at: r.get(14)?,
+        purge_after: r.get(15)?,
     })
 }
 
@@ -330,7 +342,7 @@ pub fn role_in(state: &AppState, ws: &Workspace, email: &str) -> Role {
 /// Is `email` an owner or admin of the (active) workspace its domain belongs to?
 pub fn is_admin(state: &AppState, email: &str) -> bool {
     match for_email(state, email) {
-        Ok(Some(ws)) if !ws.suspended() => role_in(state, &ws, email).is_admin(),
+        Ok(Some(ws)) if !ws.blocked() => role_in(state, &ws, email).is_admin(),
         _ => false,
     }
 }
@@ -517,6 +529,21 @@ pub fn claim_json(ws: &Workspace) -> Value {
         "daysLeft": ws.claim_expires_at.filter(|_| ws.domain_pending()).map(|t| ((t - now).max(0) + 86_399) / 86_400),
         "expired": ws.claim_expired(),
     })
+}
+
+/// Soft-delete (operators): nobody signs in; purged after `purge_after`.
+pub fn soft_delete(db: &Db, id: &str, by: &str, now: i64, purge_after: i64) -> R<()> {
+    db.c()
+        .execute("UPDATE workspaces SET status = 'deleted', deleted_at = ?2, purge_after = ?3, suspended_by = ?4 WHERE id = ?1", params![id, now, purge_after, by])
+        .map(|_| ())
+        .map_err(db::internal)
+}
+
+pub fn undelete(db: &Db, id: &str) -> R<()> {
+    db.c()
+        .execute("UPDATE workspaces SET status = 'active', deleted_at = NULL, purge_after = NULL, suspended_by = NULL, suspended_at = NULL WHERE id = ?1 AND status = 'deleted'", params![id])
+        .map(|_| ())
+        .map_err(db::internal)
 }
 
 fn update_json(db: &Db, id: &str, column: &str, v: &Value) -> R<()> {

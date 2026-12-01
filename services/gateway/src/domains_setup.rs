@@ -1260,6 +1260,7 @@ pub fn spawn_worker(state: AppState) {
             tick.tick().await;
             n += 1;
             let Ok(all) = all_rows(&state.db) else { continue };
+            crate::operator_api::job_ran(&state.db, "domain_checks", Ok(()));
             let now = db::now();
             for row in all {
                 let settled = row.live_notified_at.is_some();

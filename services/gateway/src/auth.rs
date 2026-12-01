@@ -67,7 +67,7 @@ pub(crate) fn federated_alive(state: &AppState, id: &str, creds: &Credentials) -
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
     }
     // A workspace the operator suspended: every session of its people ends.
-    if let Some(ws) = crate::workspaces::for_email(state, &email)?.filter(|w| w.suspended()) {
+    if let Some(ws) = crate::workspaces::for_email(state, &email)?.filter(|w| w.blocked()) {
         state.sessions.remove(id);
         return Err(crate::admin::workspace_closed(&ws));
     }
@@ -168,7 +168,7 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
         log("suspended");
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended; contact your workspace admin"));
     }
-    if let Some(ws) = crate::workspaces::for_email(&state, &lower)?.filter(|w| w.suspended()) {
+    if let Some(ws) = crate::workspaces::for_email(&state, &lower)?.filter(|w| w.blocked()) {
         log("workspace_suspended");
         return Err(crate::admin::workspace_closed(&ws));
     }
@@ -244,7 +244,7 @@ pub(crate) async fn start_session(state: &AppState, creds: Credentials, origin: 
 
 /// Is the person's workspace suspended by the operator?
 pub(crate) fn workspace_blocked(state: &AppState, email: &str) -> Result<bool, ApiError> {
-    Ok(crate::workspaces::for_email(state, email)?.is_some_and(|w| w.suspended()))
+    Ok(crate::workspaces::for_email(state, email)?.is_some_and(|w| w.blocked()))
 }
 
 /// `GET /api/v1/auth/session`: the JMAP session, fetched fresh.

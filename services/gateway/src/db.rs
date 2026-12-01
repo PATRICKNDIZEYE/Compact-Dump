@@ -136,6 +136,28 @@ const MIGRATIONS: &[&str] = &[
      CREATE TABLE account_contacts (
         email TEXT PRIMARY KEY, contact TEXT NOT NULL, workspace_id TEXT, created_at INTEGER NOT NULL);
      CREATE INDEX account_contacts_contact ON account_contacts (contact);",
+    // 7: the Operator API: a platform audit trail (separate from workspace
+    // audits), internal notes on workspaces, platform settings and the signup
+    // blocklist (overrides on the built-in defaults), background job runs,
+    // mail volume, soft-deleted workspaces, revocable invite codes.
+    "CREATE TABLE platform_audit (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, operator TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '',
+        action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT 'ok', detail TEXT NOT NULL DEFAULT '');
+     CREATE INDEX platform_audit_ts ON platform_audit (ts);
+     CREATE INDEX platform_audit_action ON platform_audit (action, id);
+     CREATE TABLE operator_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+     CREATE INDEX operator_notes_ws ON operator_notes (workspace_id, id);
+     CREATE TABLE platform_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_by TEXT NOT NULL, updated_at INTEGER NOT NULL);
+     CREATE TABLE blocklist (
+        kind TEXT NOT NULL, value TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, value));
+     CREATE TABLE job_runs (job TEXT PRIMARY KEY, last_run INTEGER NOT NULL, last_ok INTEGER, last_error TEXT, runs INTEGER NOT NULL DEFAULT 0);
+     CREATE TABLE mail_volume (day INTEGER NOT NULL, workspace_id TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (day, workspace_id));
+     ALTER TABLE workspaces ADD COLUMN deleted_at INTEGER;
+     ALTER TABLE workspaces ADD COLUMN purge_after INTEGER;
+     ALTER TABLE signup_invites ADD COLUMN revoked_at INTEGER;
+     ALTER TABLE signup_invites ADD COLUMN sent_to TEXT;",
 ];
 
 pub struct Db {

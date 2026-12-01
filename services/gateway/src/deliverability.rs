@@ -581,12 +581,15 @@ pub fn spawn_worker(state: AppState) {
             let mut domains: Vec<String> = crate::workspaces::all(&state.db)
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|w| !w.suspended() && crate::workspaces::primary_verified(&state, w))
+                .filter(|w| !w.blocked() && crate::workspaces::primary_verified(&state, w))
                 .map(|w| w.primary_domain)
                 .collect();
             domains.sort();
             domains.dedup();
-            for d in domains {
+            let mut failures: Vec<String> = Vec::new();
+            let mut dmarc_failures: Vec<String> = Vec::new();
+            for d in &domains {
+                let d = d.clone();
                 let due = match state.db.last_dns_check(&d) {
                     Ok(Some(t)) => db::now() - t >= check_interval().as_secs() as i64,
                     Ok(None) => true,
@@ -595,14 +598,23 @@ pub fn spawn_worker(state: AppState) {
                 if due {
                     match run_check(&state, &d).await {
                         Ok(_) => tracing::info!(domain = %d, "deliverability check done"),
-                        Err(e) => tracing::warn!(domain = %d, error = %e.message, "deliverability check failed"),
+                        Err(e) => {
+                            tracing::warn!(domain = %d, error = %e.message, "deliverability check failed");
+                            failures.push(format!("{d}: {}", e.message));
+                        }
                     }
                 }
                 if n % 10 == 1 {
                     if let Err(e) = crate::dmarc::poll(&state, &d).await {
                         tracing::warn!(domain = %d, error = %e.message, "DMARC mailbox read failed");
+                        dmarc_failures.push(format!("{d}: {}", e.message));
                     }
                 }
+            }
+            let outcome = |f: Vec<String>| if f.is_empty() { Ok(()) } else { Err(f.join("; ")) };
+            crate::operator_api::job_ran(&state.db, "deliverability", outcome(failures));
+            if n % 10 == 1 {
+                crate::operator_api::job_ran(&state.db, "dmarc", outcome(dmarc_failures));
             }
         }
     });

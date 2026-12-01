@@ -20,7 +20,7 @@ pub mod mailjobs;
 pub mod middleware;
 pub mod oidc;
 pub mod ops;
-pub mod operator;
+pub mod operator_api;
 pub mod prefs;
 pub mod proxy;
 pub mod registrar;
@@ -84,6 +84,8 @@ pub struct AppState {
     pub sso: Arc<sso::SsoRuntime>,
     /// Signup mode, operators, system mail and their limits (tests replace it).
     pub tenancy: Arc<workspaces::Runtime>,
+    /// The Operator API's settings and its operator sessions (tests replace it).
+    pub operator: Arc<operator_api::Runtime>,
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -125,6 +127,7 @@ impl AppState {
         }
         let sso = Arc::new(sso::SsoRuntime::new(oidc::SsoSettings::from_env(config.production, &config.bind)));
         let tenancy = Arc::new(workspaces::Runtime::new(workspaces::Settings::from_env(config.production)));
+        let operator = Arc::new(operator_api::Runtime::new(operator_api::Settings::from_env(config.production)));
         let state = Self {
             config: Arc::new(config),
             http,
@@ -142,6 +145,7 @@ impl AppState {
             started_at: db::now(),
             sso,
             tenancy,
+            operator,
         };
         // The workspaces FLLARE_ORG_ADMINS implies (the existing dev data lands in "Fllare dev").
         workspaces::bootstrap(&state).map_err(|e| format!("cannot create the bootstrap workspaces: {}", e.message))?;
@@ -237,8 +241,6 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/audit", get(console::audit_log))
         .route("/api/v1/admin/reports", get(console::reports))
         .route("/api/v1/admin/storage", get(console::storage_get).put(console::storage_put))
-        .route("/api/v1/admin/system", get(ops::system))
-        .route("/api/v1/admin/system/errors/{fingerprint}", delete(ops::dismiss))
         .route("/api/v1/admin/deliverability", get(deliverability::get))
         .route("/api/v1/admin/deliverability/check", post(deliverability::check_now))
         .route("/api/v1/admin/dmarc", put(dmarc::enable).delete(dmarc::disable))
@@ -302,11 +304,6 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/workspace", get(workspaces::settings_get).put(workspaces::settings_put))
         .route("/api/v1/admin/users/{id}/role", put(workspaces::set_user_role))
         .route("/api/v1/admin/invites", get(signup::list_team_invites).post(signup::invite_team))
-        .route("/api/v1/operator/me", get(operator::me))
-        .route("/api/v1/operator/workspaces", get(operator::workspaces))
-        .route("/api/v1/operator/workspaces/{id}/suspend", post(operator::suspend))
-        .route("/api/v1/operator/workspaces/{id}/unsuspend", post(operator::unsuspend))
-        .route("/api/v1/operator/invites", get(operator::invites).post(operator::create_invite))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
     // Preference values may be up to 64 KB.

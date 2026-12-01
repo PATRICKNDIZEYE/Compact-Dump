@@ -466,6 +466,9 @@ pub fn spawn_worker(state: AppState) {
         loop {
             kick(&state);
             n += 1;
+            if n % 20 == 1 {
+                crate::operator_api::job_ran(&state.db, "import", Ok(()));
+            }
             if n.is_multiple_of(1200) {
                 let cutoff = db::now() - 30 * 86_400;
                 let _ = state.db.c().execute("UPDATE import_jobs SET secret = NULL WHERE secret IS NOT NULL AND state IN ('complete', 'failed') AND COALESCE(last_sync_at, finished_at, created_at) < ?1", params![cutoff]);
