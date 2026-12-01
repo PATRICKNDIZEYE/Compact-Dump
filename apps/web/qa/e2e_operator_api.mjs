@@ -3,7 +3,7 @@
 //     CORS answers the admin app's origin only;
 //   - the overview counts a new signup; an abandoned signup is listed;
 //   - suspend and restore a fresh workspace (its owner is refused, then let in);
-//   - soft-delete (typed name) and undelete;
+//   - deletion: typed name, then a four-eyes request (self-approval refused), cancelled;
 //   - system health (engine pin, jobs), the platform audit trail;
 //   - a blocklist entry takes effect at signup at once, and is removed.
 // Cleans up: the workspace, its mailboxes and domain, drafts, the blocklist entry, and amara's two-step sign-in.
@@ -65,7 +65,7 @@ try {
   if (r.status !== 201) fail(`create: ${r.status} ${JSON.stringify(r.json)}`);
   const left = await signup('POST', '/api/v1/signup/start', null, { name: 'Left Behind', email: `left@${PERSONAL}`, title: 'CEO' });
   await signup('PUT', '/api/v1/signup/draft/company', left.json.token, company);
-  execFileSync('sqlite3', [path.join(ROOT, 'dev/fllare.db'), `UPDATE signup_drafts SET updated_at = updated_at - 259200 WHERE email = 'left@${PERSONAL}'`]);
+  execFileSync('sqlite3', [process.env.FLLARE_DB || path.join(ROOT, 'dev/fllare.db'), `UPDATE signup_drafts SET updated_at = updated_at - 259200 WHERE email = 'left@${PERSONAL}'`]);
 
   const after = (await op.call('GET', '/op/v1/overview')).json;
   const created = (o) => o.funnel.find((f) => f.id === 'workspace_created').count;
@@ -84,16 +84,18 @@ try {
   if ((await op.call('POST', `/op/v1/workspaces/${ws.id}/restore`)).status !== 200) fail('restore');
   if (await login() !== 200) fail('the restored owner cannot sign in (with the contact address)');
   console.log('4. Suspend and restore (the owner signs in with the contact address again)');
-  const wrong = await op.call('DELETE', `/op/v1/workspaces/${ws.id}`, undefined, { 'x-fllare-confirm': 'wrong' });
+  const wrong = await op.call('DELETE', `/op/v1/workspaces/${ws.id}`, { reason: 'e2e' }, { 'x-fllare-confirm': 'wrong' });
   if (wrong.status !== 400) fail('delete without the typed name');
-  const del = await op.call('DELETE', `/op/v1/workspaces/${ws.id}`, undefined, { 'x-fllare-confirm': 'Opapi Ltd' });
-  if (del.status !== 200 || del.json.workspace.status !== 'deleted' || !del.json.purgeAfter) fail(`soft delete: ${JSON.stringify(del.json)}`);
-  if (await login() !== 403) fail('a deleted workspace signed in');
-  if ((await op.call('POST', `/op/v1/workspaces/${ws.id}/undelete`)).status !== 200) fail('undelete');
-  if (await login() !== 200) fail('the undeleted owner cannot sign in');
+  // Deleting needs a second Owner (four eyes): the request waits, nothing changes, and the requester cancels it.
+  const del = await op.call('DELETE', `/op/v1/workspaces/${ws.id}`, { reason: 'e2e' }, { 'x-fllare-confirm': 'Opapi Ltd' });
+  if (del.status !== 202 || del.json.approval.status !== 'pending') fail(`delete request: ${JSON.stringify(del.json)}`);
+  const self = await op.call('POST', `/op/v1/approvals/${del.json.approval.id}/approve`, {});
+  if (self.status !== 403 || self.json.error.code !== 'self_approval') fail('the requester approved their own deletion');
+  if (await login() !== 200) fail('the workspace changed before a second approval');
+  if ((await op.call('POST', `/op/v1/approvals/${del.json.approval.id}/cancel`)).json.approval.status !== 'cancelled') fail('cancel the deletion request');
   const tl = (await op.call('GET', `/op/v1/workspaces/${ws.id}/timeline`)).json.events.map((e) => e.action);
-  for (const a of ['signup.create', 'domain.claim', 'workspace.suspend', 'workspace.delete', 'workspace.undelete']) if (!tl.includes(a)) fail(`${a} missing from the timeline: ${tl}`);
-  console.log('5. Soft-delete with the typed name, sign-in refused, undelete; all on the timeline');
+  for (const a of ['signup.create', 'domain.claim', 'workspace.suspend', 'approval.request', 'approval.cancel']) if (!tl.includes(a)) fail(`${a} missing from the timeline: ${tl}`);
+  console.log('5. Deletion needs the typed name and a second Owner: the request waits, self-approval is refused, it is cancelled; all on the timeline');
 
   const h = (await op.call('GET', '/op/v1/system')).json;
   if (!h.engine.reachable || h.engine.pinnedVersion !== 'v1.2.1') fail(`engine: ${JSON.stringify(h.engine)}`);
@@ -106,7 +108,7 @@ try {
   if ((await op.call('DELETE', `/op/v1/blocklist/domain/blocked-${ts}.test`)).status !== 204) fail('blocklist remove');
   console.log('7. A blocked domain is refused at signup at once; the entry is removed');
   const audit = (await op.call('GET', '/op/v1/audit?limit=50')).json.events.map((e) => e.action);
-  for (const a of ['blocklist.remove', 'blocklist.add', 'workspace.undelete', 'workspace.delete', 'workspace.restore', 'workspace.suspend', 'auth.login']) if (!audit.includes(a)) fail(`${a} missing from the platform audit: ${audit}`);
+  for (const a of ['blocklist.remove', 'blocklist.add', 'approval.cancel', 'approval.request', 'workspace.restore', 'workspace.suspend', 'auth.login']) if (!audit.includes(a)) fail(`${a} missing from the platform audit: ${audit}`);
   console.log('8. Every action is in the platform audit trail');
   console.log('OK');
 } catch (e) {
