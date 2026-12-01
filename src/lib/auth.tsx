@@ -3,11 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/endpoints';
 import { onApiActivity, onUnauthorized } from '@/lib/api/client';
 import type { Session } from '@/lib/api/types';
+import { isRole, type Role } from '@/lib/permissions';
 
 type State =
   | { status: 'loading' }
   | { status: 'anon'; reason: 'signed_out' | 'expired' | null }
-  | { status: 'authed'; email: string; idleMs: number; hardExpiresAt: number | null };
+  | { status: 'authed'; email: string; role: Role; roleReported: boolean; idleMs: number; hardExpiresAt: number | null };
 
 type AuthApi = {
   state: State;
@@ -20,6 +21,8 @@ type AuthApi = {
   stayActive: () => Promise<void>;
 };
 const Ctx = createContext<AuthApi | null>(null);
+/** The v1 Operator API does not report a role (v2 does). Until then every signed-in staff member is treated as Owner in the UI; the server remains the authority. */
+const DEFAULT_ROLE: Role = 'owner';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
@@ -30,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const establish = useCallback((s: Session) => {
     const t = Date.now();
     setLastActivity(t);
-    setState({ status: 'authed', email: s.email, idleMs: s.idleTimeout * 1000, hardExpiresAt: s.expiresIn ? t + s.expiresIn * 1000 : null });
+    setState({ status: 'authed', email: s.email, role: isRole(s.role) ? s.role : DEFAULT_ROLE, roleReported: isRole(s.role), idleMs: s.idleTimeout * 1000, hardExpiresAt: s.expiresIn ? t + s.expiresIn * 1000 : null });
   }, []);
   const drop = useCallback((reason: 'signed_out' | 'expired') => { qc.clear(); setState({ status: 'anon', reason }); }, [qc]);
 
@@ -64,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 export function useAuth() { const c = useContext(Ctx); if (!c) throw new Error('useAuth outside AuthProvider'); return c; }
 /** The signed-in operator. The API identifies operators by mailbox address only. */
-export function useOperator(): { email: string } {
+export function useOperator(): { email: string; role: Role; roleReported: boolean } {
   const { state } = useAuth(); if (state.status !== 'authed') throw new Error('useOperator outside an authenticated route');
-  return { email: state.email };
+  return { email: state.email, role: state.role, roleReported: state.roleReported };
 }

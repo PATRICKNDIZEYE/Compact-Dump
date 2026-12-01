@@ -57,4 +57,4 @@ export type AuditEvent = Strict<Schemas['AuditEvent']>;
 export type AuditQuery = { operator?: string; action?: string; q?: string; from?: string; to?: string; includeRequests?: boolean };
 export type AuditPage = { events: AuditEvent[]; nextBefore: number | null };
 
-export type Session = { email: string; idleTimeout: number; expiresIn?: number };
+export type Session = { email: string; idleTimeout: number; expiresIn?: number; /** Operator API v2: owner | operations | support | readonly. */ role?: string };

@@ -3,6 +3,7 @@ import { humanize } from '@/lib/format';
 import { STATUS_LABEL } from '@/lib/labels';
 import type { Alert, SignupStatus, WorkspaceStatus } from '@/lib/api/types';
 import type { Status as HealthStatus } from '@/lib/health';
+import { ROLE_LABEL, type Role } from '@/lib/permissions';
 
 type AlertSeverity = Alert['level'];
 
@@ -35,3 +36,5 @@ export const severityTone: Record<AlertSeverity, Tone> = { critical: 'bad', warn
 export const SignupStatusPill = ({ status }: { status: SignupStatus }) => <Pill tone={signupTone[status]}>{STATUS_LABEL[status]}</Pill>;
 export const WorkspaceStatusPill = ({ status }: { status: WorkspaceStatus }) => <Pill tone={workspaceTone[status]}>{humanize(status)}</Pill>;
 export const HealthPill = ({ status }: { status: HealthStatus }) => <Pill tone={healthTone[status]}>{healthLabel[status]}</Pill>;
+
+export const RolePill = ({ role }: { role: Role }) => <Pill tone={role === 'owner' ? 'brand' : 'neutral'} dot={false} className={role === 'readonly' ? 'text-ink-2' : undefined}>{ROLE_LABEL[role]}</Pill>;
