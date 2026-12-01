@@ -57,6 +57,16 @@ Not verified here: the compose file is validated with `docker compose config`; I
 - [ ] `deploy/.env` readable only by the operator (`chmod 600`), not in git, not in backups unless `--include-secrets` with encryption.
 - [ ] `FLLARE_SECRET_KEY`, the Stalwart admin password and the backup passphrase are in a password manager that is not on this server.
 
+## Support assistant ("Need a hand?")
+- [ ] **Claude API key** in a file the gateway reads once at start: `FLLARE_ANTHROPIC_KEY_FILE` (default `dev/secrets/anthropic.key`; in production e.g. `/run/secrets/anthropic.key` from the secret manager, or a file on the host). Owner-only: `chmod 600`; a group- or world-readable file is refused (the log names the path, never the key). Lines starting with `#` are comments; `REPLACE_WITH_YOUR_ANTHROPIC_API_KEY` means "not set". `FLLARE_ANTHROPIC_API_KEY` is accepted when a secret manager injects environment variables. Never in `deploy/.env` in git, never in backups unless encrypted. The gateway refuses a production start without a key unless `FLLARE_ASSISTANT_ENABLED=false`.
+- [ ] Ask Anthropic for zero data retention for this workload if wanted; list Anthropic as a subprocessor (purpose: support assistant; no mail content) and notify customers per the DPA before launch.
+- [ ] The model: `FLLARE_ASSISTANT_MODEL` (default `claude-sonnet-5-5`). Requests go only to `https://api.anthropic.com` (fixed in code). Egress firewall: allow that host from the gateway.
+- [ ] Limits sized for the budget: `FLLARE_ASSISTANT_DAILY_TOKENS` (all workspaces, per UTC day), `FLLARE_ASSISTANT_WORKSPACE_DAILY_TOKENS`, `FLLARE_ASSISTANT_CONVERSATION_TOKENS`, `FLLARE_ASSISTANT_PER_MINUTE`/`_PER_HOUR`/`_PER_WORKSPACE_DAY`, `FLLARE_ASSISTANT_MAX_MESSAGES`, `FLLARE_ASSISTANT_MAX_TOKENS`. Kill switch: `FLLARE_ASSISTANT_ENABLED=false` (the widget then offers a person only). Also set a spend limit in the Anthropic console.
+- [ ] Support mail: `FLLARE_SUPPORT_FROM` (e.g. `support@fllare.com`; created at start and hidden from workspaces), `FLLARE_SUPPORT_HOURS` (e.g. `mon-fri 09:00-17:00 +00:00`), `FLLARE_SUPPORT_REPLY_HOURS`. Replies by email are not read back yet (phase 2).
+- [ ] `FLLARE_SUPPORT_RETENTION_DAYS` (default 730) agreed with counsel.
+- [ ] Staff who answer the queue have the `support` (or `operations`/`owner`) role; transcripts are visible only through the Operator API and every view is audited.
+- [ ] Threat model reviewed: `docs/security/assistant-threat-model.md`.
+
 ## Monitoring
 - [ ] An external check on `https://<host>/health` (alert on a non-200 or `"stalwart":false`).
 - [ ] Someone looks at Admin > System health weekly: errors people ran into, the outgoing queue, the last backup.
