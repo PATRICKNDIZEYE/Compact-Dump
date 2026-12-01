@@ -610,6 +610,127 @@ impl Stalwart<'_> {
             .ok_or_else(|| ApiError::upstream("Stalwart did not report its queue"))
     }
 
+    /// The outbound queue: its real size and up to `limit` messages (oldest first by the engine's order),
+    /// with envelope metadata and per-recipient delivery state only (never content).
+    pub async fn queued_messages(&self, limit: usize) -> Result<(u64, Vec<QueuedMessage>), ApiError> {
+        let r = self
+            .call(json!([
+                ["x:QueuedMessage/query", {"limit": limit, "calculateTotal": true}, "q"],
+                ["x:QueuedMessage/get", {"#ids": {"resultOf": "q", "name": "x:QueuedMessage/query", "path": "/ids"}, "properties": QUEUE_PROPS}, "g"]
+            ]))
+            .await?;
+        let total = r.first().and_then(|m| m.pointer("/1/total")).and_then(Value::as_u64).ok_or_else(|| ApiError::upstream("Stalwart did not report its queue"))?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).cloned().unwrap_or_default();
+        Ok((total, list.iter().filter_map(parse_queued).collect()))
+    }
+
+    /// One queued message (None when it has left the queue).
+    pub async fn queued_message(&self, id: &str) -> Result<Option<QueuedMessage>, ApiError> {
+        let r = self.call(json!([["x:QueuedMessage/get", {"ids": [id], "properties": QUEUE_PROPS}, "g"]])).await?;
+        Ok(r.first().and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).and_then(|l| l.first()).and_then(parse_queued))
+    }
+
+    /// Try a queued message again now: moving its next attempt to `now` makes the engine deliver it at once
+    /// (verified against v1.2.1: the recipients' `retryDue` follows).
+    pub async fn retry_queued(&self, id: &str, now_rfc3339: &str) -> Result<QueueChange, ApiError> {
+        let r = self.call(json!([["x:QueuedMessage/set", {"update": {id: {"nextRetry": now_rfc3339}}}, "u"]])).await?;
+        let resp = r.first().map(|m| &m[1]).cloned().unwrap_or_default();
+        Ok(queue_change(&resp, "updated", id))
+    }
+
+    /// Remove a message from the queue (no further attempts, no bounce to the sender). The engine refuses while a
+    /// delivery attempt is running (v1.2.1: `forbidden`, "being delivered or modified, retry later").
+    pub async fn cancel_queued(&self, id: &str) -> Result<QueueChange, ApiError> {
+        let r = self.call(json!([["x:QueuedMessage/set", {"destroy": [id]}, "d"]])).await?;
+        let resp = r.first().map(|m| &m[1]).cloned().unwrap_or_default();
+        Ok(queue_change(&resp, "destroyed", id))
+    }
+
+    /// Feedback-loop (ARF) reports the engine received at its report addresses (`postmaster@` by default):
+    /// spam complaints and other feedback about mail we sent. Metadata only (no reported message).
+    pub async fn complaint_reports(&self, limit: usize) -> Result<Vec<ComplaintReport>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:ArfExternalReport/query", {"limit": limit}, "q"],
+                ["x:ArfExternalReport/get", {"#ids": {"resultOf": "q", "name": "x:ArfExternalReport/query", "path": "/ids"}, "properties": ["from", "receivedAt", "report"]}, "g"]
+            ]))
+            .await?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).cloned().unwrap_or_default();
+        Ok(list.iter().filter_map(parse_arf).collect())
+    }
+
+    /// The engine's webhooks pointing at `url` (ids).
+    pub async fn webhooks_to(&self, url: &str) -> Result<Vec<String>, ApiError> {
+        let r = self
+            .call(json!([
+                ["x:WebHook/query", {}, "q"],
+                ["x:WebHook/get", {"#ids": {"resultOf": "q", "name": "x:WebHook/query", "path": "/ids"}, "properties": ["url", "enable"]}, "g"]
+            ]))
+            .await?;
+        let list = r.get(1).and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).cloned().unwrap_or_default();
+        Ok(list.iter().filter(|w| w["url"].as_str() == Some(url)).filter_map(|w| w["id"].as_str().map(str::to_string)).collect())
+    }
+
+    /// Does the webhook exist and is it on?
+    pub async fn webhook_enabled(&self, id: &str) -> Result<Option<bool>, ApiError> {
+        let r = self.call(json!([["x:WebHook/get", {"ids": [id], "properties": ["url", "enable"]}, "g"]])).await?;
+        Ok(r.first().and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).and_then(|l| l.first()).map(|w| w["enable"].as_bool().unwrap_or(true)))
+    }
+
+    /// Create (or replace) a signed webhook that sends `events` to `url`, and reload the engine's settings.
+    /// Returns the webhook id.
+    pub async fn set_delivery_webhook(&self, existing: Option<&str>, url: &str, secret: &str, events: &[&str]) -> Result<String, ApiError> {
+        let ev: serde_json::Map<String, Value> = events.iter().map(|e| (e.to_string(), json!(true))).collect();
+        let hook = json!({
+            "url": url, "enable": true, "eventsPolicy": "include", "events": ev, "level": "info",
+            "signatureKey": {"@type": "Value", "secret": secret}, "lossy": false,
+        });
+        let r = match existing {
+            Some(id) => self.call(json!([["x:WebHook/set", {"update": {id: hook}}, "w"]])).await?,
+            None => self.call(json!([["x:WebHook/set", {"create": {"w": hook}}, "w"]])).await?,
+        };
+        let id = match existing {
+            Some(id) if r.first().and_then(|m| m.pointer("/1/updated")).and_then(Value::as_object).is_some_and(|o| o.contains_key(id)) => id.to_string(),
+            Some(_) => return Err(ApiError::upstream("Stalwart did not update the webhook")),
+            None => r
+                .first()
+                .and_then(|m| m.pointer("/1/created/w/id"))
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| ApiError::upstream(format!("Stalwart did not create the webhook: {}", r.first().and_then(|m| m.pointer("/1/notCreated")).cloned().unwrap_or_default())))?,
+        };
+        self.reload_settings().await?;
+        Ok(id)
+    }
+
+    pub async fn delete_webhook(&self, id: &str) -> Result<(), ApiError> {
+        self.call(json!([["x:WebHook/set", {"destroy": [id]}, "d"]])).await?;
+        self.reload_settings().await
+    }
+
+    /// Apply changed settings without a restart.
+    pub async fn reload_settings(&self) -> Result<(), ApiError> {
+        self.call(json!([["x:Action/set", {"create": {"a": {"@type": "ReloadSettings"}}}, "r"]])).await.map(|_| ())
+    }
+
+    /// The recipients (to, cc, bcc) of existing emails, read with the sender's own credentials (standard JMAP).
+    pub async fn email_recipients(&self, auth: reqwest::header::HeaderValue, account: &str, ids: &[String]) -> Result<Vec<String>, ApiError> {
+        let r = self
+            .call_as(auth, &["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"], json!([["Email/get", {"accountId": account, "ids": ids, "properties": ["to", "cc", "bcc"]}, "g"]]))
+            .await?;
+        let mut out = Vec::new();
+        for e in r.first().and_then(|m| m.pointer("/1/list")).and_then(Value::as_array).into_iter().flatten() {
+            for f in ["to", "cc", "bcc"] {
+                for a in e[f].as_array().into_iter().flatten() {
+                    if let Some(x) = a["email"].as_str() {
+                        out.push(x.to_ascii_lowercase());
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// The DNS zone Stalwart recommends for `domain` (the server-set
     /// `dnsZoneFile` property of `x:Domain`, which includes the DKIM public
     /// keys). `None` if the domain is unknown.
@@ -681,6 +802,147 @@ impl Stalwart<'_> {
         let kind = resp.pointer(&format!("/notDestroyed/{domain_id}/type")).and_then(Value::as_str).unwrap_or("unknown");
         Err(ApiError::upstream(format!("Stalwart refused to remove the domain: {kind}")))
     }
+}
+
+/* ---------------- the outbound queue and feedback reports ---------------- */
+
+/// What the engine did with a change to a queued message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueueChange {
+    Done,
+    /// Not (or no longer) in the queue.
+    NotFound,
+    /// A delivery attempt is running; try again in a moment.
+    Busy,
+}
+
+fn queue_change(resp: &Value, key: &str, id: &str) -> QueueChange {
+    let done = match key {
+        "destroyed" => resp[key].as_array().is_some_and(|a| a.iter().any(|v| v.as_str() == Some(id))),
+        _ => resp[key].as_object().is_some_and(|o| o.contains_key(id)),
+    };
+    if done {
+        return QueueChange::Done;
+    }
+    let not = if key == "destroyed" { "notDestroyed" } else { "notUpdated" };
+    match resp[not][id]["type"].as_str() {
+        Some("forbidden") => QueueChange::Busy,
+        _ => QueueChange::NotFound,
+    }
+}
+
+const QUEUE_PROPS: [&str; 7] = ["createdAt", "nextRetry", "returnPath", "recipients", "size", "flags", "receivedFromIp"];
+
+/// A message in the outbound queue (envelope metadata only).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedMessage {
+    pub id: String,
+    pub created_at: Option<String>,
+    pub next_retry: Option<String>,
+    /// The envelope sender (MAIL FROM).
+    pub return_path: String,
+    pub size: u64,
+    /// `authenticated`, `dsn`, `report`, `autogenerated`, …
+    pub flags: Vec<String>,
+    pub recipients: Vec<QueuedRecipient>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedRecipient {
+    pub address: String,
+    /// `scheduled`, `completed`, `temporary_failure`, `permanent_failure`.
+    pub status: String,
+    pub retry_count: u64,
+    pub retry_due: Option<String>,
+    pub expires_at: Option<String>,
+    /// `dnsError`, `unexpectedResponse`, `connectionError`, `tlsError`, `rateLimited`, … (failures only).
+    pub error_type: Option<String>,
+    pub error_message: Option<String>,
+    pub remote_host: Option<String>,
+    pub response_code: Option<u64>,
+    pub response_enhanced: Option<String>,
+    pub response_message: Option<String>,
+}
+
+fn s(v: &Value) -> Option<String> {
+    v.as_str().map(str::to_string)
+}
+
+fn parse_queued(v: &Value) -> Option<QueuedMessage> {
+    let recipients = v["recipients"]
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .map(|(addr, r)| {
+                    let st = &r["status"];
+                    QueuedRecipient {
+                        address: addr.to_ascii_lowercase(),
+                        status: match st["@type"].as_str().unwrap_or("Scheduled") {
+                            "Completed" => "completed",
+                            "TemporaryFailure" => "temporary_failure",
+                            "PermanentFailure" => "permanent_failure",
+                            _ => "scheduled",
+                        }
+                        .to_string(),
+                        retry_count: r["retryCount"].as_u64().unwrap_or(0),
+                        retry_due: s(&r["retryDue"]),
+                        expires_at: s(&r["expires"]["expiresAt"]),
+                        error_type: s(&st["errorType"]),
+                        error_message: s(&st["errorMessage"]),
+                        remote_host: s(&st["responseHostname"]),
+                        response_code: st["responseCode"].as_u64(),
+                        response_enhanced: s(&st["responseEnhanced"]),
+                        response_message: s(&st["responseMessage"]),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(QueuedMessage {
+        id: v["id"].as_str()?.to_string(),
+        created_at: s(&v["createdAt"]),
+        next_retry: s(&v["nextRetry"]),
+        return_path: v["returnPath"].as_str().unwrap_or("").to_ascii_lowercase(),
+        size: v["size"].as_u64().unwrap_or(0),
+        flags: v["flags"].as_object().map(|o| o.iter().filter(|(_, on)| on.as_bool() != Some(false)).map(|(k, _)| k.clone()).collect()).unwrap_or_default(),
+        recipients,
+    })
+}
+
+/// A feedback report (ARF, RFC 5965) about mail we sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComplaintReport {
+    pub id: String,
+    pub received_at: Option<String>,
+    /// `abuse` (a spam complaint), `authFailure`, `fraud`, `notSpam`, `virus`, `other`.
+    pub feedback_type: String,
+    /// Who sent the report (the mailbox provider's feedback loop).
+    pub reporter: String,
+    /// Our sender (the original MAIL FROM).
+    pub original_mail_from: Option<String>,
+    /// The person who complained (the original RCPT TO), when the provider includes it.
+    pub original_rcpt_to: Option<String>,
+    pub source_ip: Option<String>,
+    pub user_agent: Option<String>,
+}
+
+/// An address from a feedback report header (v1.2.1 keeps the angle brackets: `<a@b.co>`).
+fn bare(v: &Value) -> Option<String> {
+    v.as_str().map(|a| a.trim().trim_start_matches('<').trim_end_matches('>').trim().to_ascii_lowercase()).filter(|a| !a.is_empty())
+}
+
+fn parse_arf(v: &Value) -> Option<ComplaintReport> {
+    let r = &v["report"];
+    Some(ComplaintReport {
+        id: v["id"].as_str()?.to_string(),
+        received_at: s(&v["receivedAt"]),
+        feedback_type: r["feedbackType"].as_str().unwrap_or("other").to_string(),
+        reporter: v["from"].as_str().unwrap_or("").to_ascii_lowercase(),
+        original_mail_from: bare(&r["originalMailFrom"]),
+        original_rcpt_to: bare(&r["originalRcptTo"]),
+        source_ip: s(&r["sourceIp"]),
+        user_agent: s(&r["userAgent"]),
+    })
 }
 
 /// A user or group with its group memberships.
@@ -781,6 +1043,29 @@ fn parse_account(v: &Value) -> Option<Account> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queue_changes_from_engine_answers() {
+        // Recorded from Stalwart v1.2.1.
+        let busy = json!({"notDestroyed": {"jrfvf0ckb0aa": {"type": "forbidden", "description": "The message is being delivered or modified, retry later."}}});
+        assert_eq!(queue_change(&busy, "destroyed", "jrfvf0ckb0aa"), QueueChange::Busy);
+        assert_eq!(queue_change(&json!({"destroyed": ["a"]}), "destroyed", "a"), QueueChange::Done);
+        assert_eq!(queue_change(&json!({"updated": {"a": null}}), "updated", "a"), QueueChange::Done);
+        assert_eq!(queue_change(&json!({"notUpdated": {"a": {"type": "notFound"}}}), "updated", "a"), QueueChange::NotFound);
+        let m = parse_queued(&json!({"id": "q", "createdAt": "2026-12-01T09:25:18Z", "returnPath": "Sender@x.co", "size": 316, "flags": {"authenticated": true},
+            "recipients": {"a@b.co": {"retryCount": 1, "retryDue": "2026-12-01T09:27:23Z", "expires": {"expiresAt": "2026-12-04T09:25:18Z", "@type": "Ttl"},
+                "status": {"errorType": "tlsError", "errorMessage": "Handshake failed", "responseHostname": "mail.b.co", "responseCode": null, "@type": "TemporaryFailure"}}}})).unwrap();
+        assert_eq!((m.return_path.as_str(), m.flags.clone(), m.recipients[0].status.as_str(), m.recipients[0].error_type.as_deref()), ("sender@x.co", vec!["authenticated".to_string()], "temporary_failure", Some("tlsError")));
+    }
+
+    #[test]
+    fn feedback_reports_from_the_engine() {
+        // Recorded from Stalwart v1.2.1 (an ARF report delivered to postmaster@).
+        let v = json!({"id": "jrfwgdkkccaa", "from": "fbl@feedback.example", "receivedAt": "2026-12-01T10:32:28Z",
+            "report": {"feedbackType": "abuse", "originalMailFrom": "<Sender@opv2probe.test>", "originalRcptTo": "<complainer@feedback.example>", "sourceIp": "102.22.169.169", "userAgent": "fllare-probe/1.0"}});
+        let r = parse_arf(&v).unwrap();
+        assert_eq!((r.original_mail_from.as_deref(), r.original_rcpt_to.as_deref(), r.feedback_type.as_str()), (Some("sender@opv2probe.test"), Some("complainer@feedback.example"), "abuse"));
+    }
 
     #[test]
     fn splits_emails() {

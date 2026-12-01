@@ -13,6 +13,7 @@ pub mod directory;
 pub mod dmarc;
 pub mod dns;
 pub mod domains_setup;
+pub mod engine_events;
 pub mod error;
 pub mod imapc;
 pub mod import;
@@ -306,6 +307,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/invites", get(signup::list_team_invites).post(signup::invite_team))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
+    // Delivery events from the mail engine (signed; absent without FLLARE_ENGINE_EVENTS_SECRET).
+    let engine = Router::new()
+        .route(engine_events::PATH, post(engine_events::receive))
+        .layer(RequestBodyLimitLayer::new(engine_events::BODY_LIMIT));
     // Preference values may be up to 64 KB.
     let prefs = Router::new()
         .route("/api/v1/prefs/{key}", put(prefs::put).delete(prefs::delete))
@@ -316,6 +321,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(jmap)
         .merge(upload)
         .merge(prefs)
+        .merge(engine)
         .merge(api)
         .merge(scim::router())
         .fallback_service(static_files)

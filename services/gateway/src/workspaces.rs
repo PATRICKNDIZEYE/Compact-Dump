@@ -631,26 +631,6 @@ fn has_stored_role(db: &Db, email: &str) -> R<bool> {
         .map_err(db::internal)
 }
 
-/* ---------------- sending before the domain is proven ---------------- */
-
-/// Count one outgoing message for a workspace whose domain is not verified yet; false when over the daily limit.
-pub fn allow_unverified_send(state: &AppState, ws: &str, count: i64) -> R<bool> {
-    let limit = state.tenancy.settings.unverified_daily_sends;
-    let now = db::now();
-    let c = state.db.c();
-    c.execute("DELETE FROM workspace_sends WHERE ts < ?1", params![now - 86_400]).map_err(db::internal)?;
-    let sent: i64 = c
-        .query_row("SELECT COUNT(*) FROM workspace_sends WHERE workspace_id = ?1", params![ws], |r| r.get(0))
-        .map_err(db::internal)?;
-    if sent + count > limit {
-        return Ok(false);
-    }
-    for _ in 0..count {
-        c.execute("INSERT INTO workspace_sends (workspace_id, ts) VALUES (?1, ?2)", params![ws, now]).map_err(db::internal)?;
-    }
-    Ok(true)
-}
-
 /* ---------------- onboarding state ---------------- */
 
 pub const STEPS: [&str; 3] = ["domain", "import", "team"];

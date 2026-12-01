@@ -144,46 +144,46 @@ pub async fn handler(
             who = Some(creds.email.trim().to_ascii_lowercase());
         }
     }
-    // A workspace whose domain is not proven yet may send only a few messages a day.
-    let mut sent: Option<(String, i64)> = None;
+    // Mail an organization submits through the gateway: suppressed recipients are refused, an unproven
+    // domain sends only inside the workspace, and every message counts against the sending limits.
     if parts.method == axum::http::Method::POST && matches!(parts.uri.path(), "/jmap" | "/jmap/") {
         if let Some(ws) = who.as_deref().map(|u| crate::workspaces::for_email(&state, u)).transpose()?.flatten() {
-            // Mail volume for the Operator API (submissions through the gateway).
             let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
                 .await
                 .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
-            sent = Some((ws.id.clone(), submissions_in(&bytes)));
-            body = Body::from(bytes);
-            if ws.domain_pending() {
-                // The domain is claimed but not proven: mail may only stay inside the workspace.
-                let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
-                    .await
-                    .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
-                if submissions_in(&bytes) > 0 {
+            let n = submissions_in(&bytes);
+            if n > 0 {
+                if ws.domain_pending() {
+                    // The domain is claimed but not proven: mail may only stay inside the workspace.
                     let domains = crate::domains_setup::workspace_domains(&state, &ws.primary_domain);
                     if !only_internal(&bytes, &domains) {
                         return Err(crate::workspaces::domain_unproven("you can send mail outside your workspace"));
                     }
                 }
-                body = Body::from(bytes);
-            } else if !crate::workspaces::primary_verified(&state, &ws) {
-                let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
-                    .await
-                    .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
-                let n = submissions_in(&bytes);
-                if n > 0 && !crate::workspaces::allow_unverified_send(&state, &ws.id, n)? {
-                    return Err(ApiError::new(
-                        StatusCode::TOO_MANY_REQUESTS,
-                        "sending_limit",
-                        "your workspace can send more mail once its domain is connected; finish the domain step in Admin",
-                    ));
+                if crate::operator_api::suppressions::count(&state, &ws.id)? > 0 {
+                    let (mut rcpts, unknown) = submission_recipients(&bytes);
+                    if !unknown.is_empty() {
+                        let auth = headers.get(header::AUTHORIZATION).cloned().ok_or_else(auth::session_expired)?;
+                        let sw = crate::admin::stalwart(&state);
+                        for (account, ids) in group_by_account(unknown) {
+                            rcpts.extend(sw.email_recipients(auth.clone(), &account, &ids).await?);
+                        }
+                    }
+                    let hit = crate::operator_api::suppressions::suppressed(&state, &ws.id, &rcpts)?;
+                    if !hit.is_empty() {
+                        let shown = hit.iter().take(10).cloned().collect::<Vec<_>>().join(", ");
+                        return Err(ApiError::new(
+                            StatusCode::UNPROCESSABLE_ENTITY,
+                            "recipient_suppressed",
+                            format!("not sent: mail to {shown} is blocked for your organization (an earlier message bounced or was reported as spam); remove the address and send again"),
+                        ));
+                    }
                 }
-                body = Body::from(bytes);
+                crate::operator_api::limits::allow_send(&state, &ws, n)?;
+                crate::operator_api::count_sent(&state.db, &ws.id, n);
             }
+            body = Body::from(bytes);
         }
-    }
-    if let Some((ws, n)) = &sent {
-        crate::operator_api::count_sent(&state.db, ws, *n);
     }
     let pq = parts.uri.path_and_query().map(|p| p.as_str()).unwrap_or("/");
     let url = format!("{}{}", state.config.stalwart_url, pq);
@@ -237,6 +237,46 @@ pub fn submissions_in(body: &[u8]) -> i64 {
         .unwrap_or(0)
 }
 
+/// Every recipient of the messages this JMAP request submits that the request itself shows (the envelope, or the
+/// `Email/set` create it refers to), and the (account, email id) of submissions of existing emails.
+pub fn submission_recipients(body: &[u8]) -> (Vec<String>, Vec<(String, String)>) {
+    let (mut known, mut unknown) = (Vec::new(), Vec::new());
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else { return (known, unknown) };
+    let Some(calls) = v["methodCalls"].as_array() else { return (known, unknown) };
+    let mut created: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for c in calls.iter().filter(|c| c[0].as_str() == Some("Email/set")) {
+        for (k, e) in c[1]["create"].as_object().into_iter().flatten() {
+            let to = ["to", "cc", "bcc"].iter().flat_map(|f| e[*f].as_array().into_iter().flatten()).filter_map(|a| a["email"].as_str()).map(str::to_ascii_lowercase).collect();
+            created.insert(k.clone(), to);
+        }
+    }
+    for c in calls.iter().filter(|c| c[0].as_str() == Some("EmailSubmission/set")) {
+        let account = c[1]["accountId"].as_str().unwrap_or("").to_string();
+        for (_, sub) in c[1]["create"].as_object().into_iter().flatten() {
+            if let Some(r) = sub["envelope"]["rcptTo"].as_array() {
+                known.extend(r.iter().filter_map(|x| x["email"].as_str()).map(str::to_ascii_lowercase));
+            } else if let Some(id) = sub["emailId"].as_str() {
+                match id.strip_prefix('#') {
+                    Some(k) => known.extend(created.get(k).cloned().unwrap_or_default()),
+                    None => unknown.push((account.clone(), id.to_string())),
+                }
+            }
+        }
+    }
+    (known, unknown)
+}
+
+fn group_by_account(list: Vec<(String, String)>) -> Vec<(String, Vec<String>)> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for (a, id) in list {
+        match out.iter_mut().find(|(x, _)| *x == a) {
+            Some((_, ids)) => ids.push(id),
+            None => out.push((a, vec![id])),
+        }
+    }
+    out
+}
+
 /// Does every message this JMAP request submits go only to addresses on
 /// `domains`? Recipients are read from the envelope, or from the `Email/set`
 /// create the submission refers to in the same request; anything the gateway
@@ -276,6 +316,15 @@ pub fn only_internal(body: &[u8], domains: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recipients_of_submissions() {
+        let b = br##"{"methodCalls":[["Email/set",{"create":{"m":{"to":[{"email":"A@x.co"}],"bcc":[{"email":"b@y.co"}]}}},"0"],
+            ["EmailSubmission/set",{"accountId":"acc","create":{"s":{"emailId":"#m"},"t":{"emailId":"e42"},"u":{"emailId":"e1","envelope":{"rcptTo":[{"email":"c@z.co"}]}}}},"1"]]}"##;
+        let (known, unknown) = super::submission_recipients(b);
+        assert_eq!(known, vec!["a@x.co", "b@y.co", "c@z.co"]);
+        assert_eq!(unknown, vec![("acc".to_string(), "e42".to_string())]);
+    }
+
     #[test]
     fn counts_submissions() {
         let b = br#"{"methodCalls":[["Email/set",{"create":{"a":{}}},"0"],["EmailSubmission/set",{"create":{"s":{},"t":{}}},"1"]]}"#;

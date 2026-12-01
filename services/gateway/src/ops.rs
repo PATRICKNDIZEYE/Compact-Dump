@@ -330,6 +330,11 @@ pub fn spawn_maintenance(state: AppState) {
                 Err(e) => tracing::warn!(error = %e.message, "purging deleted workspaces failed"),
             }
             crate::operator_api::job_ran(&state.db, "purge", purged.map(|_| ()).map_err(|e| e.message));
+            let audit = crate::operator_api::retention(&state, db::now());
+            if let Err(e) = &audit {
+                tracing::warn!(error = %e.message, "audit retention failed");
+            }
+            crate::operator_api::job_ran(&state.db, "audit_retention", audit.map(|_| ()).map_err(|e| e.message));
         }
     });
 }

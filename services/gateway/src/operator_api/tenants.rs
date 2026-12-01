@@ -15,7 +15,7 @@ use rusqlite::params;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{auth::{require, Op}, csv_response, err, iso, not_found, record};
+use super::{auth::{require, Op}, csv_response, err, iso, not_found, record_system};
 use crate::{
     admin::{self, domain_of},
     db,
@@ -35,7 +35,7 @@ fn get_ws(state: &AppState, id: &str) -> Result<Workspace, ApiError> {
 
 /// The people of a workspace: mailboxes on its domains, without the DMARC
 /// report mailbox, privileged accounts and the system mailbox.
-fn people_of<'a>(state: &AppState, accounts: &'a [ManagedAccount], ws: &Workspace) -> Vec<&'a ManagedAccount> {
+pub fn people_of<'a>(state: &AppState, accounts: &'a [ManagedAccount], ws: &Workspace) -> Vec<&'a ManagedAccount> {
     let domains = domains_setup::workspace_domains(state, &ws.primary_domain);
     let system = state.tenancy.settings.system_from.clone().unwrap_or_default();
     accounts
@@ -44,7 +44,7 @@ fn people_of<'a>(state: &AppState, accounts: &'a [ManagedAccount], ws: &Workspac
         .collect()
 }
 
-fn last_activity(state: &AppState, ws: &Workspace) -> Option<i64> {
+pub fn last_activity(state: &AppState, ws: &Workspace) -> Option<i64> {
     let c = state.db.c();
     let audit: Option<i64> = c.query_row("SELECT MAX(ts) FROM audit_events WHERE workspace = ?1", params![ws.id], |r| r.get(0)).ok().flatten();
     let signin: Option<i64> = c
@@ -64,7 +64,7 @@ fn sent_since(state: &AppState, ws: &str, days: i64) -> i64 {
 }
 
 /// `active`, `suspended`, `claim_expired`, `deleted`.
-fn status_of(ws: &Workspace) -> &'static str {
+pub fn status_of(ws: &Workspace) -> &'static str {
     if ws.deleted() {
         "deleted"
     } else if ws.claim_expired() {
@@ -73,6 +73,25 @@ fn status_of(ws: &Workspace) -> &'static str {
         "suspended"
     } else {
         "active"
+    }
+}
+
+/// Who suspended the workspace, when and why (null when it is not suspended).
+pub fn suspension(state: &AppState, ws: &Workspace) -> Value {
+    if !ws.suspended() {
+        return Value::Null;
+    }
+    let row: Option<(Option<i64>, Option<String>, Option<String>)> = state
+        .db
+        .c()
+        .query_row("SELECT suspended_at, suspended_by, suspend_reason FROM workspaces WHERE id = ?1", params![ws.id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .ok();
+    match row {
+        Some((at, by, reason)) => {
+            let reason = reason.or_else(|| ws.claim_expired().then(|| "The unproven domain claim lapsed.".to_string()));
+            json!({"at": at.map(iso), "by": by, "reason": reason})
+        }
+        None => Value::Null,
     }
 }
 
@@ -90,6 +109,7 @@ fn row_json(state: &AppState, ws: &Workspace, people: &[&ManagedAccount]) -> Val
     v["deletedAt"] = json!(ws.deleted_at.map(iso));
     v["purgeAfter"] = json!(ws.purge_after.map(iso));
     v["companySize"] = ws.profile["size"].clone();
+    v["suspension"] = suspension(state, ws);
     v
 }
 
@@ -127,7 +147,7 @@ pub async fn csv(State(state): State<AppState>, method: Method, headers: HeaderM
     let op = require(&state, &method, &headers)?;
     let accounts = admin::stalwart(&state).list_managed().await?;
     let rows = list_rows(&state, &accounts, &q)?;
-    record(&state, &op.email, &op.ip, "workspaces.export", "", "ok", &format!("{} rows", rows.len()));
+    op.record(&state, "workspaces.export", "", "ok", &format!("{} rows", rows.len()));
     let s = |v: &Value| match v {
         Value::Null => String::new(),
         Value::String(s) => s.clone(),
@@ -140,20 +160,15 @@ pub async fn csv(State(state): State<AppState>, method: Method, headers: HeaderM
     Ok(csv_response("fllare-workspaces.csv", &["id", "name", "domain", "proof", "domain_status", "owner", "contact", "plan", "users", "storage_bytes", "created_at", "last_activity_at", "status"], out))
 }
 
-/// `GET /op/v1/workspaces/{id}`
-pub async fn detail(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
-    require(&state, &method, &headers)?;
-    let ws = get_ws(&state, &id)?;
-    let accounts = admin::stalwart(&state).list_managed().await?;
-    let people = people_of(&state, &accounts, &ws);
-    let mut v = row_json(&state, &ws, &people);
-    v["profile"] = ws.profile.clone();
-    // Domains: the primary (operator-provisioned ones have no row) and every added domain.
+/// A workspace's domains: the primary (operator-provisioned ones have no row) and every added domain, with
+/// their DNS records' state and deliverability regressions.
+pub fn domains_json(state: &AppState, ws: &Workspace) -> Result<Vec<Value>, ApiError> {
     let mut domains = Vec::new();
     let rows = domains_setup::rows(&state.db, &ws.primary_domain)?;
     if !rows.iter().any(|r| r.domain == ws.primary_domain) {
         domains.push(json!({"domain": ws.primary_domain, "primary": true, "verified": true, "status": "live", "provisioned": true,
-            "deliverability": {"regressions": crate::deliverability::regressions(&state, &ws.primary_domain)?}}));
+            "records": {"ok": null, "total": null, "list": []}, "mxLiveAt": null, "checkedAt": null,
+            "deliverability": {"regressions": crate::deliverability::regressions(state, &ws.primary_domain)?}}));
     }
     for r in rows {
         let rep: Option<Value> = r.last_report.as_deref().and_then(|s| serde_json::from_str(s).ok());
@@ -165,9 +180,21 @@ pub async fn detail(State(state): State<AppState>, method: Method, headers: Head
             "status": rep.as_ref().map_or(json!("pending"), |x| x["status"].clone()), "registrar": rep.as_ref().and_then(|x| x["registrar"]["name"].as_str().map(str::to_string)),
             "records": {"ok": req.iter().filter(|x| x["status"] == "ok").count(), "total": req.len(), "list": recs.iter().map(|x| json!({"id": x["id"], "type": x["type"], "name": x["name"], "status": x["status"], "required": x["required"]})).collect::<Vec<_>>()},
             "mxLiveAt": r.mx_live_at.map(iso),
-            "deliverability": {"regressions": crate::deliverability::regressions(&state, &r.domain)?},
+            "deliverability": {"regressions": crate::deliverability::regressions(state, &r.domain)?},
         }));
     }
+    Ok(domains)
+}
+
+/// `GET /op/v1/workspaces/{id}`
+pub async fn detail(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+    require(&state, &method, &headers)?;
+    let ws = get_ws(&state, &id)?;
+    let accounts = admin::stalwart(&state).list_managed().await?;
+    let people = people_of(&state, &accounts, &ws);
+    let mut v = row_json(&state, &ws, &people);
+    v["profile"] = ws.profile.clone();
+    let domains = domains_json(&state, &ws)?;
     v["domains"] = json!(domains);
     v["people"] = json!(people
         .iter()
@@ -185,6 +212,11 @@ pub async fn detail(State(state): State<AppState>, method: Method, headers: Head
     v["signup"] = crate::signup::operator_rows(&state)?.into_iter().find(|r| r["workspaceId"] == ws.id.as_str()).unwrap_or(Value::Null);
     let notes: i64 = state.db.c().query_row("SELECT COUNT(*) FROM operator_notes WHERE workspace_id = ?1", params![ws.id], |r| r.get(0)).unwrap_or(0);
     v["notes"] = json!(notes);
+    v["sendingLimit"] = super::limits::org_json(&state, &ws)?;
+    v["mail"] = super::mailhealth::org_summary(&state, &ws.id, 30)?;
+    v["suppressions"] = json!(super::suppressions::count(&state, &ws.id)?);
+    v["openAbuseCases"] = json!(super::abuse::open_count(&state, &ws.id)?);
+    v["pendingApprovals"] = json!(super::approvals::pending_for(&state, &ws.id)?);
     Ok(Json(v))
 }
 
@@ -266,7 +298,7 @@ pub async fn add_note(State(state): State<AppState>, method: Method, headers: He
         .c()
         .execute("INSERT INTO operator_notes (workspace_id, author, text, created_at) VALUES (?1, ?2, ?3, ?4)", params![ws.id, op.email, text, db::now()])
         .map_err(db::internal)?;
-    record(&state, &op.email, &op.ip, "workspace.note", &ws.id, "ok", "");
+    op.record(&state, "workspace.note", &ws.id, "ok", "");
     Ok((StatusCode::CREATED, Json(json!({"notes": notes_of(&state, &ws.id)?}))))
 }
 
@@ -288,16 +320,31 @@ fn own(op: &Op, ws: &Workspace) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// An action on one workspace: run it, audit it (platform trail, and the workspace's own trail), answer the fresh workspace.
-async fn act<F>(state: &AppState, op: &Op, id: &str, action: &str, detail: &str, f: F) -> Result<Json<Value>, ApiError>
+/// The state an action changes (the audit trail's before and after).
+pub fn snapshot(state: &AppState, id: &str) -> Option<Value> {
+    let ws = workspaces::get(&state.db, id).ok().flatten()?;
+    let mut v = json!({"status": status_of(&ws), "owner": ws.owner});
+    if let Some(s) = suspension(state, &ws).as_object() {
+        v["suspendReason"] = s.get("reason").cloned().unwrap_or(Value::Null);
+    }
+    if ws.domain_pending() {
+        v["claimExpiresAt"] = json!(ws.claim_expires_at.map(iso));
+    }
+    Some(v)
+}
+
+/// An action on one workspace: run it, audit it with the state before and after (platform trail, and the
+/// workspace's own trail), answer the fresh workspace.
+async fn act<F>(state: &AppState, op: &Op, id: &str, action: &str, detail: &str, reason: &str, f: F) -> Result<Json<Value>, ApiError>
 where
     F: AsyncFnOnce(Workspace) -> Result<Value, ApiError>,
 {
+    let before = snapshot(state, id);
     let result = match get_ws(state, id) {
         Ok(ws) => f(ws).await,
         Err(e) => Err(e),
     };
-    record(state, &op.email, &op.ip, action, id, result.as_ref().map_or_else(|e| e.code, |_| "ok"), detail);
+    op.change_detail(state, action, "organization", id, result.as_ref().map_or_else(|e| e.code, |_| "ok"), detail, reason, before, snapshot(state, id));
     if result.is_ok() {
         crate::security::record_in(state, Some(id), &format!("operator:{}", op.email), action, id, "ok", &op.ip);
     }
@@ -313,25 +360,36 @@ where
     Ok(Json(v))
 }
 
-/// `POST /op/v1/workspaces/{id}/suspend {reason?}`: every session ends; sign-in answers 403 `workspace_suspended`; mail keeps arriving.
+fn reason_of(body: &[u8]) -> String {
+    serde_json::from_slice::<Value>(body).ok().and_then(|v| v["reason"].as_str().map(|s| s.trim().to_string())).unwrap_or_default()
+}
+
+/// `POST /op/v1/workspaces/{id}/suspend {reason}`: every session ends; sign-in answers 403 `workspace_suspended`;
+/// mail keeps arriving. The reason is required and stored on the workspace with who and when.
 pub async fn suspend(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
-    let reason = serde_json::from_slice::<Value>(&body).ok().and_then(|v| v["reason"].as_str().map(str::to_string)).unwrap_or_default();
-    act(&state, &op, &id, "workspace.suspend", &reason, async |ws: Workspace| {
+    let reason = reason_of(&body);
+    act(&state, &op, &id, "workspace.suspend", "", &reason, async |ws: Workspace| {
         own(&op, &ws)?;
         if ws.deleted() {
             return Err(err(StatusCode::CONFLICT, "workspace_deleted", "this workspace is deleted"));
         }
-        workspaces::set_status(&state.db, &ws.id, "suspended", &op.email, db::now())?;
+        if reason.is_empty() || reason.chars().count() > 1000 {
+            return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "reason_required", "say why the organization is suspended (up to 1,000 characters)"));
+        }
+        let now = db::now();
+        workspaces::set_status(&state.db, &ws.id, "suspended", &op.email, now)?;
+        state.db.c().execute("UPDATE workspaces SET suspend_reason = ?2 WHERE id = ?1", params![ws.id, reason]).map_err(db::internal)?;
         Ok(json!({"sessionsEnded": end_sessions(&state, &ws)}))
     })
     .await
 }
 
-/// `POST /op/v1/workspaces/{id}/restore`: undo a suspension (a lapsed claim needs `extend-claim`).
-pub async fn restore(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+/// `POST /op/v1/workspaces/{id}/restore {reason?}`: undo a suspension (a lapsed claim needs `extend-claim`).
+pub async fn restore(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
-    act(&state, &op, &id, "workspace.restore", "", async |ws: Workspace| {
+    let reason = reason_of(&body);
+    act(&state, &op, &id, "workspace.restore", "", &reason, async |ws: Workspace| {
         if ws.deleted() {
             return Err(err(StatusCode::CONFLICT, "workspace_deleted", "this workspace is deleted; undelete it instead"));
         }
@@ -339,6 +397,7 @@ pub async fn restore(State(state): State<AppState>, method: Method, headers: Hea
             return Err(err(StatusCode::CONFLICT, "claim_expired", "this workspace closed because its domain claim lapsed; extend the claim instead"));
         }
         workspaces::set_status(&state.db, &ws.id, "active", &op.email, db::now())?;
+        state.db.c().execute("UPDATE workspaces SET suspend_reason = NULL WHERE id = ?1", params![ws.id]).map_err(db::internal)?;
         Ok(json!({}))
     })
     .await
@@ -347,13 +406,15 @@ pub async fn restore(State(state): State<AppState>, method: Method, headers: Hea
 #[derive(Deserialize)]
 struct ExtendBody {
     days: i64,
+    #[serde(default)]
+    reason: String,
 }
 
 /// `POST /op/v1/workspaces/{id}/extend-claim {days: 1..60}`: move an unproven claim's deadline (reopens a lapsed one).
 pub async fn extend_claim(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
     let b: ExtendBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {days}"))?;
-    act(&state, &op, &id, "workspace.extend_claim", &format!("{} days", b.days), async |ws: Workspace| {
+    act(&state, &op, &id, "workspace.extend_claim", &format!("{} days", b.days), &b.reason, async |ws: Workspace| {
         if !(1..=60).contains(&b.days) {
             return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_days", "extend by 1 to 60 days"));
         }
@@ -373,6 +434,8 @@ pub async fn extend_claim(State(state): State<AppState>, method: Method, headers
 struct ResetBody {
     #[serde(default)]
     reset_two_factor: bool,
+    #[serde(default)]
+    reason: String,
 }
 
 /// `POST /op/v1/workspaces/{id}/reset-owner-access {resetTwoFactor?}`: end the
@@ -381,7 +444,7 @@ struct ResetBody {
 pub async fn reset_owner_access(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
     let b: ResetBody = if body.is_empty() { ResetBody::default() } else { serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {resetTwoFactor?}"))? };
-    act(&state, &op, &id, "workspace.reset_owner_access", if b.reset_two_factor { "with two-step reset" } else { "" }, async |ws: Workspace| {
+    act(&state, &op, &id, "workspace.reset_owner_access", if b.reset_two_factor { "with two-step reset" } else { "" }, &b.reason, async |ws: Workspace| {
         if ws.deleted() || ws.suspended() {
             return Err(err(StatusCode::CONFLICT, "workspace_closed", "restore the workspace first"));
         }
@@ -410,61 +473,114 @@ pub async fn reset_owner_access(State(state): State<AppState>, method: Method, h
 #[derive(Deserialize)]
 struct TransferBody {
     email: String,
+    #[serde(default)]
+    reason: String,
 }
 
-/// `POST /op/v1/workspaces/{id}/transfer-ownership {email}`: an existing person of the workspace becomes its owner; the old owner stays an admin.
-pub async fn transfer_ownership(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, ApiError> {
+fn check_transfer(ws: &Workspace, email: &str, members: &[&ManagedAccount]) -> Result<(), ApiError> {
+    if ws.deleted() {
+        return Err(err(StatusCode::CONFLICT, "workspace_deleted", "this workspace is deleted"));
+    }
+    if email == ws.owner {
+        return Err(err(StatusCode::CONFLICT, "already_owner", "that person already owns the workspace"));
+    }
+    if !members.iter().any(|a| a.email == email) {
+        return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "not_a_member", "the new owner must already have a mailbox in this workspace"));
+    }
+    Ok(())
+}
+
+/// `POST /op/v1/workspaces/{id}/transfer-ownership {email, reason}` → 202 `{approval}`. Four-eyes: the
+/// transfer happens when a different staff member with the same permission approves it (within 24 hours).
+pub async fn request_transfer(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<(StatusCode, Json<Value>), ApiError> {
     let op = require(&state, &method, &headers)?;
-    let b: TransferBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {email}"))?;
+    let b: TransferBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {email, reason}"))?;
     let email = b.email.trim().to_ascii_lowercase();
-    act(&state, &op, &id, "workspace.transfer_ownership", &email, async |ws: Workspace| {
-        if ws.deleted() {
-            return Err(err(StatusCode::CONFLICT, "workspace_deleted", "this workspace is deleted"));
-        }
-        if email == ws.owner {
-            return Err(err(StatusCode::CONFLICT, "already_owner", "that person already owns the workspace"));
-        }
+    let checked = async {
+        let ws = get_ws(&state, &id)?;
         let accounts = admin::stalwart(&state).list_managed().await?;
-        if !people_of(&state, &accounts, &ws).iter().any(|a| a.email == email) {
-            return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "not_a_member", "the new owner must already have a mailbox in this workspace"));
+        check_transfer(&ws, &email, &people_of(&state, &accounts, &ws))?;
+        Ok::<Workspace, ApiError>(ws)
+    }
+    .await;
+    let ws = match checked {
+        Ok(ws) => ws,
+        Err(e) => {
+            op.change(&state, "approval.request", "organization", &id, e.code, &b.reason, None, None);
+            return Err(e);
         }
-        let now = db::now();
-        workspaces::set_role(&state.db, &ws.id, &ws.owner, Role::Admin, &op.email, now)?;
-        workspaces::set_role(&state.db, &ws.id, &email, Role::Owner, &op.email, now)?;
-        state.db.c().execute("UPDATE workspaces SET owner = ?2 WHERE id = ?1", params![ws.id, email]).map_err(db::internal)?;
-        Ok(json!({"previousOwner": ws.owner, "owner": email}))
-    })
-    .await
+    };
+    let a = super::approvals::request(&state, &op, "workspace.transfer_ownership", &ws.id, &ws.name, json!({"email": email, "previousOwner": ws.owner}), &b.reason)?;
+    Ok((StatusCode::ACCEPTED, Json(json!({"approval": a}))))
 }
 
-/// `DELETE /op/v1/workspaces/{id}` with `x-fllare-confirm: <workspace name>`:
-/// soft-delete. Sessions end, sign-in answers 403 `workspace_deleted`, mail
-/// stays; everything is purged after 30 days unless it is undeleted.
-pub async fn soft_delete(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+/// Carry out an approved transfer (checked again: things may have changed since the request).
+pub async fn execute_transfer(state: &AppState, by: &str, id: &str, params_: &Value) -> Result<Value, ApiError> {
+    let email = params_["email"].as_str().unwrap_or("").to_string();
+    let ws = get_ws(state, id)?;
+    let accounts = admin::stalwart(state).list_managed().await?;
+    check_transfer(&ws, &email, &people_of(state, &accounts, &ws))?;
+    let now = db::now();
+    workspaces::set_role(&state.db, &ws.id, &ws.owner, Role::Admin, by, now)?;
+    workspaces::set_role(&state.db, &ws.id, &email, Role::Owner, by, now)?;
+    state.db.c().execute("UPDATE workspaces SET owner = ?2 WHERE id = ?1", params![ws.id, email]).map_err(db::internal)?;
+    crate::security::record_in(state, Some(&ws.id), &format!("operator:{by}"), "workspace.transfer_ownership", &ws.id, "ok", "");
+    Ok(json!({"previousOwner": ws.owner, "owner": email}))
+}
+
+fn check_delete(op_email: &str, ws: &Workspace, confirm: &str) -> Result<(), ApiError> {
+    if domain_of(op_email) == ws.primary_domain {
+        return Err(err(StatusCode::BAD_REQUEST, "own_workspace", "you cannot do this to your own workspace"));
+    }
+    if ws.source == "bootstrap" {
+        return Err(err(StatusCode::BAD_REQUEST, "bootstrap_workspace", "the server's own workspace (FLLARE_ORG_ADMINS) cannot be deleted here"));
+    }
+    if ws.deleted() {
+        return Err(err(StatusCode::CONFLICT, "workspace_deleted", "this workspace is already deleted"));
+    }
+    if confirm != ws.name {
+        return Err(err(StatusCode::BAD_REQUEST, "confirm_mismatch", "x-fllare-confirm must be the workspace's exact name"));
+    }
+    Ok(())
+}
+
+/// `DELETE /op/v1/workspaces/{id}` with `x-fllare-confirm: <workspace name>` and body `{reason}` → 202
+/// `{approval}`. Four-eyes: the soft-delete happens when a different staff member with the same permission
+/// approves it (within 24 hours). Then sessions end, sign-in answers 403 `workspace_deleted`, mail stays, and
+/// everything is purged after 30 days unless it is undeleted.
+pub async fn request_delete(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<(StatusCode, Json<Value>), ApiError> {
     let op = require(&state, &method, &headers)?;
     let confirm = headers.get(admin::CONFIRM_HEADER).and_then(|v| v.to_str().ok()).map(str::trim).unwrap_or("").to_string();
-    act(&state, &op, &id, "workspace.delete", "", async |ws: Workspace| {
-        own(&op, &ws)?;
-        if ws.source == "bootstrap" {
-            return Err(err(StatusCode::BAD_REQUEST, "bootstrap_workspace", "the server's own workspace (FLLARE_ORG_ADMINS) cannot be deleted here"));
+    let reason = reason_of(&body);
+    let ws = match get_ws(&state, &id).and_then(|ws| check_delete(&op.email, &ws, &confirm).map(|_| ws)) {
+        Ok(ws) => ws,
+        Err(e) => {
+            op.change(&state, "approval.request", "organization", &id, e.code, &reason, None, None);
+            return Err(e);
         }
-        if ws.deleted() {
-            return Err(err(StatusCode::CONFLICT, "workspace_deleted", "this workspace is already deleted"));
-        }
-        if confirm != ws.name {
-            return Err(err(StatusCode::BAD_REQUEST, "confirm_mismatch", "x-fllare-confirm must be the workspace's exact name"));
-        }
-        let now = db::now();
-        workspaces::soft_delete(&state.db, &ws.id, &op.email, now, now + PURGE_DAYS * 86_400)?;
-        Ok(json!({"sessionsEnded": end_sessions(&state, &ws), "purgeAfter": iso(now + PURGE_DAYS * 86_400)}))
-    })
-    .await
+    };
+    let a = super::approvals::request(&state, &op, "workspace.delete", &ws.id, &ws.name, json!({"confirm": ws.name}), &reason)?;
+    Ok((StatusCode::ACCEPTED, Json(json!({"approval": a}))))
 }
 
-/// `POST /op/v1/workspaces/{id}/undelete`: bring a soft-deleted workspace back (before its purge).
-pub async fn undelete(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
+/// Carry out an approved deletion (checked again, with the requester's identity for the own-workspace rule).
+pub async fn execute_delete(state: &AppState, requested_by: &str, by: &str, id: &str, params_: &Value) -> Result<Value, ApiError> {
+    let ws = get_ws(state, id)?;
+    check_delete(requested_by, &ws, params_["confirm"].as_str().unwrap_or(""))?;
+    if domain_of(by) == ws.primary_domain {
+        return Err(err(StatusCode::BAD_REQUEST, "own_workspace", "you cannot approve this for your own workspace"));
+    }
+    let now = db::now();
+    workspaces::soft_delete(&state.db, &ws.id, by, now, now + PURGE_DAYS * 86_400)?;
+    crate::security::record_in(state, Some(&ws.id), &format!("operator:{by}"), "workspace.delete", &ws.id, "ok", "");
+    Ok(json!({"sessionsEnded": end_sessions(state, &ws), "purgeAfter": iso(now + PURGE_DAYS * 86_400)}))
+}
+
+/// `POST /op/v1/workspaces/{id}/undelete {reason?}`: bring a soft-deleted workspace back (before its purge).
+pub async fn undelete(State(state): State<AppState>, method: Method, headers: HeaderMap, Path(id): Path<String>, body: Bytes) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
-    act(&state, &op, &id, "workspace.undelete", "", async |ws: Workspace| {
+    let reason = reason_of(&body);
+    act(&state, &op, &id, "workspace.undelete", "", &reason, async |ws: Workspace| {
         if !ws.deleted() {
             return Err(err(StatusCode::CONFLICT, "not_deleted", "this workspace is not deleted"));
         }
@@ -490,12 +606,19 @@ pub async fn purge_deleted(state: &AppState, now: i64) -> Result<usize, ApiError
         }
         {
             let c = state.db.c();
-            for sql in ["DELETE FROM account_contacts WHERE workspace_id = ?1", "DELETE FROM team_invites WHERE workspace_id = ?1", "DELETE FROM workspace_sends WHERE workspace_id = ?1", "DELETE FROM operator_notes WHERE workspace_id = ?1"] {
+            for sql in [
+                "DELETE FROM account_contacts WHERE workspace_id = ?1",
+                "DELETE FROM team_invites WHERE workspace_id = ?1",
+                "DELETE FROM workspace_sends WHERE workspace_id = ?1",
+                "DELETE FROM operator_notes WHERE workspace_id = ?1",
+                "DELETE FROM suppressions WHERE workspace_id = ?1",
+                "DELETE FROM sending_limits WHERE workspace_id = ?1",
+            ] {
                 c.execute(sql, params![ws.id]).map_err(db::internal)?;
             }
         }
         workspaces::delete(&state.db, &ws.id)?;
-        record(state, "system", "", "workspace.purge", &ws.id, "ok", &ws.primary_domain);
+        record_system(state, "workspace.purge", "organization", &ws.id, "ok", &ws.primary_domain, Some(json!({"status": "deleted", "name": ws.name})), None);
         n += 1;
     }
     Ok(n)

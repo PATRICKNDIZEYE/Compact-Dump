@@ -67,6 +67,7 @@ async fn run() -> Result<(), fllare_gateway::InitError> {
     fllare_gateway::deliverability::spawn_worker(state.clone());
     fllare_gateway::domains_setup::spawn_worker(state.clone());
     fllare_gateway::import::spawn_worker(state.clone());
+    fllare_gateway::operator_api::spawn_workers(state.clone());
     let sessions = state.sessions.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SESSION_PURGE_EVERY);
