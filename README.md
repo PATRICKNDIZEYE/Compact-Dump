@@ -22,8 +22,10 @@ browser ──▶ fllare-gateway (Rust, axum, :4000) ──▶ Stalwart (Rust, J
                the browser), CSRF, lockout
              · security headers, body limits
              · workspace admin API + audit log
+admin app ──▶ Operator API (same gateway, own listener :4100, operators only, password + TOTP)
 ```
 - `services/gateway`: the Rust gateway. `CONTRACT.md` is the API spec.
+- **Operator API** (platform administration: signups including abandoned ones, every workspace with its timeline, notes and actions, system health, signup mode, invite codes, blocklist, a platform audit trail): a separate JSON API on `FLLARE_OPERATOR_BIND` (default `127.0.0.1:4100`), for the separate Fllare admin application. Operators are `FLLARE_OPERATORS` with two-step sign-in. Contract: `CONTRACT.md` › Operator API and `docs/operator-api.yaml` (OpenAPI 3.1).
 - `apps/web`: Vite, React and TypeScript, speaking JMAP to Stalwart through the gateway.
 - `design/`: approved brand tokens and logo files. Use these and never retype the wordmark.
 - `scripts/`: `dev.sh` starts everything, `e2e_send.py` tests JMAP send and receive, and `smtp_inject.py` delivers a realistic HTML newsletter with an attachment.

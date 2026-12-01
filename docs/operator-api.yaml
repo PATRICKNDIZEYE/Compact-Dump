@@ -1,0 +1,996 @@
+openapi: 3.1.0
+info:
+  title: Fllare Operator API
+  version: 1.0.0
+  summary: Platform administration for the team running Fllare.
+  description: |
+    A separate JSON API on its own listener (`FLLARE_OPERATOR_BIND`, default `127.0.0.1:4100`), never on the
+    public port. Consumed by the Fllare admin application. The prose contract is CONTRACT.md › "Operator API".
+
+    **Authentication.** Operators are the mailboxes listed in `FLLARE_OPERATORS`. `POST /op/v1/auth/login` takes
+    the mailbox password and a TOTP code (two-step sign-in is mandatory) and sets the `__Host-fllare_op` cookie
+    (HttpOnly, Secure, SameSite=Strict, Path=/; 30 minutes idle, 12 hours at most). Customer sessions are not
+    accepted.
+
+    **CSRF.** Every request other than GET/HEAD needs the header `x-fllare-op: 1`. A request with an `Origin`
+    other than `FLLARE_OPERATOR_ORIGIN` is refused (403 `origin_not_allowed`); CORS allows only that origin, with
+    credentials.
+
+    **Audit.** Every request and every action is written to the platform audit trail (`GET /op/v1/audit`).
+
+    **Errors** are `{"error": {"code": "...", "message": "..."}}`.
+servers:
+  - url: http://127.0.0.1:4100
+    description: Development (FLLARE_OPERATOR_BIND)
+security:
+  - operatorCookie: []
+tags:
+  - name: auth
+  - name: overview
+  - name: signups
+  - name: workspaces
+  - name: system
+  - name: settings
+  - name: audit
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      summary: Liveness of the Operator API listener
+      security: []
+      responses:
+        "200":
+          description: Up
+          content:
+            application/json:
+              schema: {type: object, properties: {status: {type: string, const: ok}}}
+
+  /op/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in with mailbox password and TOTP code
+      security: []
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, code]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string}
+                code: {type: string, description: "6-digit TOTP code (recovery codes are not accepted)"}
+      responses:
+        "200":
+          description: Signed in
+          headers:
+            Set-Cookie:
+              schema: {type: string}
+              description: "__Host-fllare_op=<id>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email: {type: string}
+                  idleTimeout: {type: integer, example: 1800}
+                  expiresIn: {type: integer, example: 43200}
+        "401": {$ref: "#/components/responses/Error", description: "invalid_credentials (not an operator, wrong password or code) or two_factor_required (code missing)"}
+        "403": {$ref: "#/components/responses/Error", description: "two_factor_enrolment_required, csrf_header_required, origin_not_allowed"}
+        "429": {$ref: "#/components/responses/Error", description: "locked_out (Retry-After)"}
+
+  /op/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Sign out
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      responses:
+        "204": {description: "Signed out; cookie cleared"}
+
+  /op/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: The signed-in operator
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {type: object, properties: {email: {type: string}, idleTimeout: {type: integer}}}
+        "401": {$ref: "#/components/responses/Error"}
+
+  /op/v1/overview:
+    get:
+      tags: [overview]
+      summary: Signups, funnel, workspaces, mailboxes, storage, mail volume and alerts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Overview"}
+        "401": {$ref: "#/components/responses/Error"}
+
+  /op/v1/signups:
+    get:
+      tags: [signups]
+      summary: Every signup attempt, newest first
+      parameters:
+        - {name: status, in: query, schema: {$ref: "#/components/schemas/SignupStatus"}}
+        - {name: choice, in: query, schema: {type: string, enum: [email, no_email, none]}}
+        - {name: q, in: query, schema: {type: string}, description: "contact, name, domain, company name or workspace id"}
+        - {$ref: "#/components/parameters/From"}
+        - {$ref: "#/components/parameters/To"}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 50}}
+        - {name: offset, in: query, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  counts: {type: object, additionalProperties: {type: integer}, description: "count per status (all signups)"}
+                  signups: {type: array, items: {$ref: "#/components/schemas/Signup"}}
+
+  /op/v1/signups.csv:
+    get:
+      tags: [signups]
+      summary: Signups as CSV (same filters, no paging)
+      parameters:
+        - {name: status, in: query, schema: {$ref: "#/components/schemas/SignupStatus"}}
+        - {name: choice, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+        - {$ref: "#/components/parameters/From"}
+        - {$ref: "#/components/parameters/To"}
+      responses:
+        "200":
+          description: "id,status,step,contact,name,title,phone,company,size,industry,current_provider,planned_mailboxes,domain_choice,domain,mailbox,created_at,last_activity_at,workspace_id"
+          content: {text/csv: {schema: {type: string}}}
+
+  /op/v1/signups/{id}:
+    parameters: [{$ref: "#/components/parameters/SignupId"}]
+    get:
+      tags: [signups]
+      summary: One signup with its audit events
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/Signup"}
+                  - type: object
+                    properties:
+                      events:
+                        type: array
+                        items: {type: object, properties: {at: {type: string}, action: {type: string}, target: {type: string}, result: {type: string}}}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /op/v1/signups/{id}/resend:
+    parameters: [{$ref: "#/components/parameters/SignupId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [signups]
+      summary: Email a fresh resume link to the contact address
+      responses:
+        "200": {$ref: "#/components/responses/Delivery"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error", description: "signup_complete, waitlisted"}
+
+  /op/v1/signups/{id}/block:
+    parameters: [{$ref: "#/components/parameters/SignupId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [signups]
+      summary: Block the contact address or the domain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: {type: string, enum: [email, domain]}
+                note: {type: string}
+      responses:
+        "200":
+          description: Blocked
+          content: {application/json: {schema: {type: object, properties: {kind: {type: string}, value: {type: string}}}}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_kind, free_mail_domain"}
+
+  /op/v1/signups/{id}/approve:
+    parameters: [{$ref: "#/components/parameters/SignupId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [signups]
+      summary: Issue a one-time invite code and email it (waitlist / invite mode)
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema: {type: object, properties: {code: {type: string, example: ABCD-EFGH-JKLM}, delivery: {type: string, enum: [sent, logged]}, sentTo: {type: string}}}
+        "409": {$ref: "#/components/responses/Error", description: "signup_complete"}
+
+  /op/v1/workspaces:
+    get:
+      tags: [workspaces]
+      summary: Every workspace
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [active, suspended, claim_expired, deleted, pending]}}
+        - {name: q, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  workspaces: {type: array, items: {$ref: "#/components/schemas/Workspace"}}
+
+  /op/v1/workspaces.csv:
+    get:
+      tags: [workspaces]
+      summary: Workspaces as CSV
+      parameters:
+        - {name: status, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: "id,name,domain,proof,domain_status,owner,contact,plan,users,storage_bytes,created_at,last_activity_at,status"
+          content: {text/csv: {schema: {type: string}}}
+
+  /op/v1/workspaces/{id}:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
+    get:
+      tags: [workspaces]
+      summary: Workspace detail
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/WorkspaceDetail"}}}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      tags: [workspaces]
+      summary: Soft-delete (purged after 30 days unless undeleted)
+      parameters:
+        - {$ref: "#/components/parameters/Csrf"}
+        - {name: x-fllare-confirm, in: header, required: true, schema: {type: string}, description: "the workspace's exact name"}
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/ActionResult"}
+                  - {type: object, properties: {sessionsEnded: {type: integer}, purgeAfter: {type: string, format: date-time}}}
+        "400": {$ref: "#/components/responses/Error", description: "confirm_mismatch, own_workspace, bootstrap_workspace"}
+        "409": {$ref: "#/components/responses/Error", description: "workspace_deleted"}
+
+  /op/v1/workspaces/{id}/timeline:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
+    get:
+      tags: [workspaces]
+      summary: Signup steps, domain events, workspace events and operator actions
+      parameters: [{name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 200}}]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        at: {type: string, format: date-time}
+                        kind: {type: string, enum: [signup, domain, workspace, operator]}
+                        actor: {type: string}
+                        action: {type: string}
+                        target: {type: string}
+                        result: {type: string}
+                        detail: {type: string}
+
+  /op/v1/workspaces/{id}/notes:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
+    get:
+      tags: [workspaces]
+      summary: Internal operator notes
+      responses:
+        "200": {$ref: "#/components/responses/Notes"}
+    post:
+      tags: [workspaces]
+      summary: Add a note (internal; never shown to the customer)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, minLength: 1, maxLength: 4000}}}}}
+      responses:
+        "201": {$ref: "#/components/responses/Notes"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_note"}
+
+  /op/v1/workspaces/{id}/suspend:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [workspaces]
+      summary: Suspend (sessions end, sign-in refused, mail keeps arriving)
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {reason: {type: string}}}}}
+      responses:
+        "200":
+          description: Suspended
+          content: {application/json: {schema: {allOf: [{$ref: "#/components/schemas/ActionResult"}, {type: object, properties: {sessionsEnded: {type: integer}}}]}}}
+        "400": {$ref: "#/components/responses/Error", description: "own_workspace"}
+        "409": {$ref: "#/components/responses/Error", description: "workspace_deleted"}
+
+  /op/v1/workspaces/{id}/restore:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [workspaces]
+      summary: Undo a suspension
+      responses:
+        "200": {$ref: "#/components/responses/Action"}
+        "409": {$ref: "#/components/responses/Error", description: "claim_expired, workspace_deleted"}
+
+  /op/v1/workspaces/{id}/undelete:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [workspaces]
+      summary: Bring back a soft-deleted workspace
+      responses:
+        "200": {$ref: "#/components/responses/Action"}
+        "409": {$ref: "#/components/responses/Error", description: "not_deleted"}
+
+  /op/v1/workspaces/{id}/extend-claim:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [workspaces]
+      summary: Extend an unproven domain claim (reopens a lapsed one)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [days], properties: {days: {type: integer, minimum: 1, maximum: 60}}}}}
+      responses:
+        "200":
+          description: Extended
+          content: {application/json: {schema: {allOf: [{$ref: "#/components/schemas/ActionResult"}, {type: object, properties: {claimExpiresAt: {type: string, format: date-time}}}]}}}
+        "409": {$ref: "#/components/responses/Error", description: "no_pending_claim"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_days"}
+
+  /op/v1/workspaces/{id}/reset-owner-access:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [workspaces]
+      summary: Email the owner a link to choose a new password (to their contact address)
+      requestBody:
+        content: {application/json: {schema: {type: object, properties: {resetTwoFactor: {type: boolean, default: false}}}}}
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/ActionResult"}
+                  - {type: object, properties: {sentTo: {type: string}, delivery: {type: string, enum: [sent, logged]}, twoFactorReset: {type: boolean}}}
+        "409": {$ref: "#/components/responses/Error", description: "workspace_closed"}
+
+  /op/v1/workspaces/{id}/transfer-ownership:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      tags: [workspaces]
+      summary: Make an existing person the owner (the previous owner becomes an admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [email], properties: {email: {type: string, format: email}}}}}
+      responses:
+        "200":
+          description: Transferred
+          content: {application/json: {schema: {allOf: [{$ref: "#/components/schemas/ActionResult"}, {type: object, properties: {owner: {type: string}, previousOwner: {type: string}}}]}}}
+        "409": {$ref: "#/components/responses/Error", description: "already_owner, workspace_deleted"}
+        "422": {$ref: "#/components/responses/Error", description: "not_a_member"}
+
+  /op/v1/system:
+    get:
+      tags: [system]
+      summary: System health
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/SystemHealth"}}}
+
+  /op/v1/system/errors/{fingerprint}:
+    delete:
+      tags: [system]
+      summary: Dismiss an error group
+      parameters:
+        - {name: fingerprint, in: path, required: true, schema: {type: string, pattern: "^[0-9a-f]{1,32}$"}}
+        - {$ref: "#/components/parameters/Csrf"}
+      responses:
+        "204": {description: "Dismissed"}
+        "400": {$ref: "#/components/responses/Error"}
+
+  /op/v1/settings:
+    get:
+      tags: [settings]
+      summary: Platform settings
+      responses:
+        "200": {$ref: "#/components/responses/Settings"}
+
+  /op/v1/settings/signup-mode:
+    put:
+      tags: [settings]
+      summary: Override the signup mode (null returns to FLLARE_SIGNUP_MODE)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [mode], properties: {mode: {type: [string, "null"], enum: [open, invite, closed, null]}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/Settings"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_mode"}
+
+  /op/v1/invites:
+    get:
+      tags: [settings]
+      summary: Signup invite codes (newest 500)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invites: {type: array, items: {$ref: "#/components/schemas/Invite"}}
+                  signupMode: {type: string}
+    post:
+      tags: [settings]
+      summary: Create a one-time invite code (shown once), optionally emailed
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: string, maxLength: 200}
+                days: {type: integer, minimum: 1, maximum: 365, default: 30}
+                email: {type: string, format: email}
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: {type: object, properties: {code: {type: string}, delivery: {type: [string, "null"]}, sentTo: {type: [string, "null"]}}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_email"}
+
+  /op/v1/invites/{id}:
+    delete:
+      tags: [settings]
+      summary: Revoke an unused invite code
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}, description: "the code's SHA-256 (Invite.id)"}
+        - {$ref: "#/components/parameters/Csrf"}
+      responses:
+        "204": {description: "Revoked"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /op/v1/blocklist:
+    get:
+      tags: [settings]
+      summary: Blocked addresses and domains, consumer-mail overrides
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries: {type: array, items: {$ref: "#/components/schemas/BlockEntry"}}
+                  freeMailDefaults: {type: array, items: {type: string}}
+    post:
+      tags: [settings]
+      summary: Add an entry (takes effect at once)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, value]
+              properties:
+                kind: {$ref: "#/components/schemas/BlockKind"}
+                value: {type: string}
+                note: {type: string, maxLength: 200}
+      responses:
+        "201":
+          description: Added
+          content: {application/json: {schema: {type: object, properties: {entries: {type: array, items: {$ref: "#/components/schemas/BlockEntry"}}}}}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_kind, invalid_value"}
+
+  /op/v1/blocklist/{kind}/{value}:
+    delete:
+      tags: [settings]
+      summary: Remove an entry
+      parameters:
+        - {name: kind, in: path, required: true, schema: {$ref: "#/components/schemas/BlockKind"}}
+        - {name: value, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/Csrf"}
+      responses:
+        "204": {description: "Removed"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /op/v1/audit:
+    get:
+      tags: [audit]
+      summary: The platform audit trail (newest first)
+      parameters:
+        - {name: operator, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}, description: "prefix, e.g. workspace"}
+        - {name: q, in: query, schema: {type: string}, description: "searches target and detail"}
+        - {$ref: "#/components/parameters/From"}
+        - {$ref: "#/components/parameters/To"}
+        - {name: before, in: query, schema: {type: integer}, description: "event id, for paging"}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+        - {name: includeRequests, in: query, schema: {type: boolean, default: false}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events: {type: array, items: {$ref: "#/components/schemas/AuditEvent"}}
+                  nextBefore: {type: [integer, "null"]}
+
+  /op/v1/audit.csv:
+    get:
+      tags: [audit]
+      summary: The platform audit trail as CSV (same filters, up to 50,000 rows)
+      parameters:
+        - {name: operator, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+        - {$ref: "#/components/parameters/From"}
+        - {$ref: "#/components/parameters/To"}
+        - {name: includeRequests, in: query, schema: {type: boolean}}
+      responses:
+        "200":
+          description: "id,at,operator,ip,action,target,result,detail"
+          content: {text/csv: {schema: {type: string}}}
+
+components:
+  securitySchemes:
+    operatorCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-fllare_op
+
+  parameters:
+    Csrf:
+      name: x-fllare-op
+      in: header
+      required: true
+      schema: {type: string, const: "1"}
+    SignupId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+    WorkspaceId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, example: ws_0123456789abcdef01234567}
+    From:
+      name: from
+      in: query
+      schema: {type: string, format: date}
+      description: inclusive, UTC
+    To:
+      name: to
+      in: query
+      schema: {type: string, format: date}
+      description: inclusive, UTC
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Delivery:
+      description: Sent
+      content:
+        application/json:
+          schema: {type: object, properties: {delivery: {type: string, enum: [sent, logged]}, sentTo: {type: string}}}
+    Action:
+      description: Done
+      content: {application/json: {schema: {$ref: "#/components/schemas/ActionResult"}}}
+    Notes:
+      description: Notes, newest first
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              notes:
+                type: array
+                items: {type: object, properties: {id: {type: integer}, author: {type: string}, text: {type: string}, createdAt: {type: string, format: date-time}}}
+    Settings:
+      description: Settings
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              signupMode:
+                type: object
+                properties:
+                  effective: {type: string, enum: [open, invite, closed]}
+                  environment: {type: string, enum: [open, invite, closed]}
+                  override: {type: [string, "null"], enum: [open, invite, closed, null]}
+              operators:
+                type: array
+                items: {type: object, properties: {email: {type: string}, twoFactor: {type: boolean}}}
+              operatorsSource: {type: string, const: FLLARE_OPERATORS}
+              operatorApi: {type: object, properties: {bind: {type: string}, origin: {type: [string, "null"]}, idleTimeout: {type: integer}, maxSession: {type: integer}}}
+              systemFrom: {type: [string, "null"]}
+              publicUrl: {type: [string, "null"]}
+              unverifiedDailySends: {type: integer}
+              claimDays: {type: integer}
+              production: {type: boolean}
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string, example: not_signed_in}
+            message: {type: string}
+
+    SignupStatus:
+      type: string
+      enum: [in_progress, abandoned, expired, completed, waitlist, approved]
+
+    Signup:
+      type: object
+      properties:
+        id: {type: string}
+        status: {$ref: "#/components/schemas/SignupStatus"}
+        step: {type: string, enum: [company, no_domain, verify, prove, secure, created, waitlist]}
+        contact: {type: string}
+        name: {type: [string, "null"]}
+        title: {type: [string, "null"]}
+        phone: {type: [string, "null"]}
+        company:
+          type: [object, "null"]
+          properties:
+            companyName: {type: string}
+            website: {type: string}
+            size: {type: string, enum: ["1-9", "10-49", "50-249", "250-999", "1000+"]}
+            industry: {type: string}
+            currentProvider: {type: string, enum: [google, microsoft, zoho, other, none]}
+            plannedMailboxes: {type: integer}
+            country: {type: string}
+        domainChoice: {type: [string, "null"], enum: [email, no_email, none, null]}
+        domain: {type: [string, "null"]}
+        mailbox: {type: [string, "null"]}
+        contested: {type: boolean}
+        proof: {type: [string, "null"], enum: [email, dns, null]}
+        verified: {type: boolean}
+        verifiedTs: {type: [integer, "null"]}
+        inviteCode: {type: [string, "null"], description: "last four characters"}
+        createdAt: {type: string, format: date-time}
+        createdTs: {type: integer}
+        lastActivityAt: {type: string, format: date-time}
+        completedAt: {type: [string, "null"], format: date-time}
+        workspaceId: {type: [string, "null"]}
+
+    Claim:
+      type: object
+      properties:
+        pending: {type: boolean}
+        proof: {type: [string, "null"]}
+        expiresAt: {type: [string, "null"], format: date-time}
+        daysLeft: {type: [integer, "null"]}
+        expired: {type: boolean}
+
+    Workspace:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        primaryDomain: {type: string}
+        createdAt: {type: string, format: date-time}
+        owner: {type: string}
+        plan: {type: "null", description: "no plans yet"}
+        status: {type: string, enum: [active, suspended, claim_expired, deleted]}
+        source: {type: string, enum: [bootstrap, signup]}
+        domain:
+          type: object
+          properties:
+            domain: {type: string}
+            status: {type: string, enum: [pending, verified, records_ready, live]}
+            verified: {type: boolean}
+            recordsReady: {type: boolean}
+            live: {type: boolean}
+            registrar: {type: [string, "null"]}
+            proof: {type: string, enum: [email, dns, operator, pending, legacy]}
+        claim: {$ref: "#/components/schemas/Claim"}
+        contact: {type: [string, "null"]}
+        users: {type: integer}
+        storageBytes: {type: integer}
+        lastActivityAt: {type: [string, "null"], format: date-time}
+        deletedAt: {type: [string, "null"], format: date-time}
+        purgeAfter: {type: [string, "null"], format: date-time}
+        companySize: {type: [string, "null"]}
+
+    WorkspaceDetail:
+      allOf:
+        - {$ref: "#/components/schemas/Workspace"}
+        - type: object
+          properties:
+            profile: {type: object, additionalProperties: true}
+            domains:
+              type: array
+              items:
+                type: object
+                properties:
+                  domain: {type: string}
+                  primary: {type: boolean}
+                  provisioned: {type: boolean}
+                  verified: {type: boolean}
+                  verifiedAt: {type: [string, "null"]}
+                  addedAt: {type: string}
+                  checkedAt: {type: [string, "null"]}
+                  status: {type: string}
+                  registrar: {type: [string, "null"]}
+                  records:
+                    type: object
+                    properties:
+                      ok: {type: integer}
+                      total: {type: integer}
+                      list: {type: array, items: {type: object, properties: {id: {type: string}, type: {type: string}, name: {type: string}, status: {type: string, enum: [ok, missing, conflict, unknown]}, required: {type: boolean}}}}
+                  mxLiveAt: {type: [string, "null"]}
+                  deliverability:
+                    type: object
+                    properties:
+                      regressions: {type: array, items: {type: object, properties: {id: {type: string}, label: {type: string}, status: {type: string}, detail: {type: string}, since: {type: string}}}}
+            people:
+              type: array
+              items:
+                type: object
+                properties:
+                  email: {type: string}
+                  name: {type: [string, "null"]}
+                  role: {type: string, enum: [owner, admin, member]}
+                  usedBytes: {type: [integer, "null"]}
+                  quotaBytes: {type: [integer, "null"]}
+                  suspended: {type: boolean}
+                  twoFactor: {type: boolean}
+                  createdAt: {type: [string, "null"]}
+            usage:
+              type: object
+              properties:
+                users: {type: integer}
+                storageBytes: {type: integer}
+                quotaBytes: {type: integer}
+                sent24h: {type: integer}
+                sent30d: {type: integer}
+            signup: {oneOf: [{$ref: "#/components/schemas/Signup"}, {type: "null"}]}
+            notes: {type: integer}
+
+    ActionResult:
+      type: object
+      properties:
+        workspace:
+          type: object
+          properties:
+            id: {type: string}
+            name: {type: string}
+            primaryDomain: {type: string}
+            status: {type: string, enum: [active, suspended, claim_expired, deleted]}
+
+    Alert:
+      type: object
+      properties:
+        level: {type: string, enum: [critical, warning, info]}
+        kind: {type: string, enum: [engine, backup, queue, errors, job, deliverability, claim]}
+        title: {type: string}
+        detail: {type: string}
+        target: {type: [string, "null"], description: "workspace id"}
+
+    Overview:
+      type: object
+      properties:
+        generatedAt: {type: string, format: date-time}
+        signups:
+          type: object
+          properties:
+            today: {type: integer}
+            last7d: {type: integer}
+            last30d: {type: integer}
+            perDay: {type: array, items: {type: object, properties: {day: {type: string, format: date}, signups: {type: integer}}}}
+        funnel:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, enum: [started, email_verified, workspace_created, domain_proven, mail_live, two_plus_users]}
+              label: {type: string}
+              count: {type: integer}
+        workspaces:
+          type: object
+          properties:
+            total: {type: integer}
+            active: {type: integer}
+            pendingDomain: {type: integer}
+            suspended: {type: integer}
+            deleted: {type: integer}
+        mailboxes: {type: integer}
+        storage: {type: object, properties: {usedBytes: {type: integer}, quotaBytes: {type: integer}}}
+        mailVolume:
+          type: object
+          properties:
+            sent24h: {type: integer}
+            sent7d: {type: integer}
+            sent30d: {type: integer}
+            perDay: {type: array, items: {type: object, properties: {day: {type: string, format: date}, sent: {type: integer}}}}
+            note: {type: string}
+        alerts: {type: array, items: {$ref: "#/components/schemas/Alert"}}
+
+    ErrorGroup:
+      type: object
+      properties:
+        fingerprint: {type: string}
+        source: {type: string, enum: [client, server]}
+        message: {type: string}
+        stack: {type: string}
+        route: {type: string}
+        version: {type: string}
+        agent: {type: string}
+        user: {type: string, description: "masked id"}
+        count: {type: integer}
+        firstSeen: {type: string, format: date-time}
+        lastSeen: {type: string, format: date-time}
+
+    Job:
+      type: object
+      properties:
+        id: {type: string, enum: [mail_scheduler, domain_checks, deliverability, dmarc, import, maintenance, purge]}
+        label: {type: string}
+        everySeconds: {type: integer}
+        status: {type: string, enum: [ok, failing, stale, not_run]}
+        lastRunAt: {type: [string, "null"]}
+        lastOkAt: {type: [string, "null"]}
+        lastError: {type: [string, "null"]}
+        runs: {type: integer}
+
+    SystemHealth:
+      type: object
+      properties:
+        checkedAt: {type: string, format: date-time}
+        engine:
+          type: object
+          properties:
+            reachable: {type: boolean}
+            latencyMs: {type: integer}
+            pinnedVersion: {type: [string, "null"]}
+            pinnedImage: {type: [string, "null"]}
+            pinnedDigest: {type: [string, "null"]}
+            runningDigest: {type: [string, "null"]}
+            matchesPin: {type: [boolean, "null"]}
+            pinFile: {type: string}
+        gateway:
+          type: object
+          properties:
+            version: {type: string}
+            build: {type: string}
+            startedAt: {type: string}
+            uptimeSeconds: {type: integer}
+            production: {type: boolean}
+        queue:
+          type: object
+          properties:
+            available: {type: boolean}
+            messages: {type: integer}
+            reason: {type: string}
+        backup:
+          type: object
+          description: from the FLLARE_BACKUP_MARKER file written by scripts/backup.sh
+          properties:
+            configured: {type: boolean}
+            found: {type: boolean}
+            readable: {type: boolean}
+            ok: {type: boolean}
+            at: {type: [string, "null"]}
+            ageHours: {type: [number, "null"]}
+            file: {type: [string, "null"]}
+            bytes: {type: [integer, "null"]}
+            encrypted: {type: [boolean, "null"]}
+            verified: {type: [boolean, "null"]}
+            lastError: {}
+        restoreTest:
+          type: object
+          properties:
+            available: {type: boolean}
+            ok: {type: boolean}
+            at: {type: string}
+            seconds: {type: integer}
+            reason: {type: string}
+        contractSuite:
+          type: object
+          properties:
+            available: {type: boolean}
+            ok: {type: boolean}
+            at: {type: string}
+            image: {type: string}
+            reason: {type: string}
+        errors:
+          type: object
+          properties:
+            groups: {type: array, items: {$ref: "#/components/schemas/ErrorGroup"}}
+            client: {type: object, properties: {groups: {type: integer}, last24h: {type: integer}, lastHour: {type: integer}}}
+            server5xx: {type: object, properties: {groups: {type: integer}, last24h: {type: integer}, lastHour: {type: integer}}}
+            retentionDays: {type: integer}
+        jobs: {type: array, items: {$ref: "#/components/schemas/Job"}}
+
+    Invite:
+      type: object
+      properties:
+        id: {type: string}
+        hint: {type: string, description: "last four characters"}
+        note: {type: string}
+        createdBy: {type: string}
+        createdAt: {type: string}
+        expiresAt: {type: string}
+        usedAt: {type: [string, "null"]}
+        usedBy: {type: [string, "null"]}
+        sentTo: {type: [string, "null"]}
+        revokedAt: {type: [string, "null"]}
+        status: {type: string, enum: [active, used, expired, revoked]}
+
+    BlockKind:
+      type: string
+      enum: [email, domain, free_mail, free_mail_allow]
+
+    BlockEntry:
+      type: object
+      properties:
+        kind: {$ref: "#/components/schemas/BlockKind"}
+        value: {type: string}
+        note: {type: string}
+        createdBy: {type: string}
+        createdAt: {type: string}
+
+    AuditEvent:
+      type: object
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        operator: {type: string}
+        ip: {type: string}
+        action: {type: string}
+        target: {type: string}
+        result: {type: string}
+        detail: {type: string}
