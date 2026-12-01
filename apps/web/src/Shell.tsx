@@ -85,7 +85,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   const [tick, setTick] = useState(0);
   const [live, setLive] = useState(false);
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [org, setOrg] = useState<{ isAdmin: boolean; domain: string; serverAdmin?: boolean; workspace?: { name: string } | null } | null>(null);
+  const [org, setOrg] = useState<{ isAdmin: boolean; domain: string; workspace?: { name: string } | null } | null>(null);
   const [contacts, setContacts] = useState<{ name: string; email: string }[]>([]);
   const [vips, setVips] = useState<string[]>(() => vipStore.get() ?? []);
   const [compose, setCompose] = useState<ComposeInit | null>(null);
@@ -335,7 +335,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     ) : view === 'calendar' ? <Suspense fallback={null}><div className="h-full"><Calendar client={client} onOpenNav={() => setDrawer(true)} /></div></Suspense>
     : view === 'contacts' ? <Suspense fallback={placeholder('Contacts')}><ContactsApp client={client} showMenu={false} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onOpenEmail={(id) => { setView('mail'); setOpenReq({ email: { id, receivedAt: '' }, n: Date.now() }); }} /></Suspense>
     : view === 'files' ? <Suspense fallback={placeholder('Files')}><FilesApp client={client} showMenu={false} onMenu={() => setDrawer(true)} onCompose={(to) => setCompose({ to, body: sig })} notify={(text, undo) => notify(text, undo)} onComposeWith={(init) => setCompose({ ...init, body: sig })} /></Suspense>
-    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} serverAdmin={org.serverAdmin !== false} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} notify={(t) => notify(t)} /></div></Suspense>
+    : view === 'admin' && org ? <Suspense fallback={null}><div className="h-full"><Admin me={me} domain={org.domain} onBack={() => setView('mail')} onOpenNav={() => setDrawer(true)} notify={(t) => notify(t)} /></div></Suspense>
     : null;
 
   const immersive = isPhone && view === 'mail' && phoneThread;

@@ -49,13 +49,6 @@ export interface ErrorGroup {
   fingerprint: string; source: 'client' | 'server'; message: string; stack: string; route: string; version: string; agent: string;
   user: string; count: number; firstSeen: string; lastSeen: string;
 }
-export interface SystemHealth {
-  gateway: { version: string; build: string; startedAt: string; uptimeSeconds: number; production: boolean };
-  stalwart: { reachable: boolean; latencyMs: number };
-  queue: { available: boolean; messages?: number; reason?: string };
-  backup: { configured: boolean; found?: boolean; readable?: boolean; ok?: boolean; at?: string | null; ageHours?: number | null; file?: string; bytes?: number; encrypted?: boolean; verified?: boolean; lastError?: { at: string; error: string } | null };
-  errors: { groups: ErrorGroup[]; last24h: number; retentionDays: number };
-}
 export type TwoFactorPolicy = 'off' | 'admins' | 'everyone';
 export interface SecurityPolicy {
   twoFactor: TwoFactorPolicy; minPasswordLength: number; available: boolean; protectsMailApps: boolean;
@@ -107,7 +100,7 @@ const qs = (o: Record<string, string | number | undefined>) => {
 };
 
 export const admin = {
-  me: () => req<{ isAdmin: boolean; domain: string; domains?: string[]; role?: string; serverAdmin?: boolean; operator?: boolean; workspace?: { id: string; name: string; primaryDomain: string } | null }>('GET', '/me'),
+  me: () => req<{ isAdmin: boolean; domain: string; domains?: string[]; role?: string; workspace?: { id: string; name: string; primaryDomain: string } | null }>('GET', '/me'),
   overview: (refresh = false) => req<Overview>('GET', `/overview${refresh ? '?refresh=1' : ''}`),
   users: () => req<AdminUser[]>('GET', '/users'),
   user: (uid: string) => req<UserDetail>('GET', `/users/${id(uid)}`),
@@ -139,8 +132,6 @@ export const admin = {
   revokeSession: (sid: string) => req<void>('DELETE', `/sessions/${id(sid)}`),
   audit: (o: { actor?: string; action?: string; target?: string; from?: number; to?: number; before?: number; limit?: number }) =>
     req<{ events: AuditEvent[]; actions: string[]; nextBefore: number | null }>('GET', `/audit${qs(o)}`),
-  system: () => req<SystemHealth>('GET', '/system'),
-  dismissError: (fingerprint: string) => req<void>('DELETE', `/system/errors/${id(fingerprint)}`),
   deliverability: () => req<Deliverability>('GET', '/deliverability'),
   checkDeliverability: () => req<Deliverability>('POST', '/deliverability/check', {}),
   enableDmarc: () => req<DmarcSummary>('PUT', '/dmarc', {}),

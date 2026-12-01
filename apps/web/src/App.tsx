@@ -14,17 +14,15 @@ const loadShell = () => import('./Shell');
 const SignupPage = lazy(() => import('./signup/SignupPage').then((m) => ({ default: m.SignupPage })));
 const JoinPage = lazy(() => import('./signup/JoinPage').then((m) => ({ default: m.JoinPage })));
 const LegalPage = lazy(() => import('./signup/LegalPage').then((m) => ({ default: m.LegalPage })));
-const OperatorPage = lazy(() => import('./operator/OperatorPage').then((m) => ({ default: m.OperatorPage })));
 
-/** Pages outside the workspace: /signup, /join, /legal/terms|privacy and /operator. */
-type Page = 'app' | 'signup' | 'join' | 'terms' | 'privacy' | 'operator';
+/** Pages outside the workspace: /signup, /join, /legal/terms|privacy. (Platform administration is a separate application.) */
+type Page = 'app' | 'signup' | 'join' | 'terms' | 'privacy';
 function pageOf(path: string): Page {
   const p = path.replace(/\/+$/, '');
   if (p === '/signup') return 'signup';
   if (p === '/join') return 'join';
   if (p === '/legal/terms') return 'terms';
   if (p === '/legal/privacy') return 'privacy';
-  if (p === '/operator') return 'operator';
   return 'app';
 }
 const Shell = lazy(() => loadShell().then((m) => ({ default: m.Shell })));
@@ -94,8 +92,6 @@ export function App() {
         <Suspense fallback={<div className="boot" aria-label="Loading" />}><SignupPage theme={theme} onToggleTheme={toggle} onCreated={(s) => { toApp(); adopt(new JmapClient(s)); }} /></Suspense>
       ) : page === 'join' && !client ? (
         <Suspense fallback={<div className="boot" aria-label="Loading" />}><JoinPage theme={theme} onToggleTheme={toggle} onJoined={(s) => { toApp(); adopt(new JmapClient(s)); }} /></Suspense>
-      ) : page === 'operator' && client ? (
-        <Suspense fallback={<div className="boot" aria-label="Loading" />}><OperatorPage /></Suspense>
       ) : client ? (
         <ErrorBoundary><Suspense fallback={<div className="boot" aria-label="Loading" />}><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></Suspense></ErrorBoundary>
       ) : (

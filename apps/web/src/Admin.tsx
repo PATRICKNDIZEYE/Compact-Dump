@@ -1,7 +1,7 @@
 // Admin console (Phase 5, spec research_v2/admin/SPEC.md): 232px left nav + full-width content.
 // Sub-routes live in the hash: #/admin/<section>[/<id>].
 import {
-  Activity, ArrowLeft, BarChart3, Building2, CreditCard, Download, Globe, Inbox, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldCheck, Users, UsersRound, type LucideIcon,
+  ArrowLeft, BarChart3, Building2, CreditCard, Download, Globe, Inbox, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldCheck, Users, UsersRound, type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -18,10 +18,9 @@ import { SecurityPage } from '@/admin/Security';
 import { AuditPage } from '@/admin/Audit';
 import { ReportsPage } from '@/admin/Reports';
 import { BillingPage } from '@/admin/Billing';
-import { SystemPage } from '@/admin/System';
 import { WorkspacePage } from '@/admin/Workspace';
 
-export type AdminSection = 'overview' | 'workspace' | 'people' | 'groups' | 'shared' | 'domains' | 'import' | 'security' | 'audit' | 'reports' | 'billing' | 'system';
+export type AdminSection = 'overview' | 'workspace' | 'people' | 'groups' | 'shared' | 'domains' | 'import' | 'security' | 'audit' | 'reports' | 'billing';
 
 const NAV: { group?: string; items: { id: AdminSection; label: string; icon: LucideIcon }[] }[] = [
   { items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }] },
@@ -41,9 +40,6 @@ const NAV: { group?: string; items: { id: AdminSection; label: string; icon: Luc
     { id: 'reports', label: 'Reports', icon: BarChart3 },
     { id: 'billing', label: 'Billing', icon: CreditCard },
   ] },
-  { group: 'System', items: [
-    { id: 'system', label: 'System health', icon: Activity },
-  ] },
 ];
 const ALL_IDS = NAV.flatMap((g) => g.items.map((i) => i.id));
 
@@ -60,11 +56,12 @@ export interface AdminNav {
   notify: (text: string) => void;
 }
 
-/** System health is about the whole server: shown only to its operators and the server's own workspace. */
-interface Props { me: string; domain: string; serverAdmin?: boolean; onBack: () => void; onOpenNav: () => void; notify?: (text: string) => void }
+/** A workspace's own administration. Platform administration (system health, every workspace) is the
+ *  separate Fllare admin application, over the gateway's Operator API. */
+interface Props { me: string; domain: string; onBack: () => void; onOpenNav: () => void; notify?: (text: string) => void }
 
-export function Admin({ me, domain, serverAdmin = true, onBack, onOpenNav, notify }: Props) {
-  const nav_ = NAV.map((g) => ({ ...g, items: g.items.filter((i) => serverAdmin || i.id !== 'system') })).filter((g) => g.items.length);
+export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {
+  const nav_ = NAV;
   const [route, setRoute] = useState(readRoute);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('fllare.admin.nav') === 'collapsed');
   useEffect(() => {
@@ -92,7 +89,6 @@ export function Admin({ me, domain, serverAdmin = true, onBack, onOpenNav, notif
       case 'reports': return <ReportsPage nav={nav} />;
       case 'billing': return <BillingPage nav={nav} />;
       case 'workspace': return <WorkspacePage nav={nav} />;
-      case 'system': return serverAdmin ? <SystemPage nav={nav} /> : <OverviewPage nav={nav} />;
       default: return <OverviewPage nav={nav} />;
     }
   })();

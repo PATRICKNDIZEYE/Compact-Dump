@@ -1,5 +1,5 @@
-// Client for signup, joining from an invitation, first-run setup, the workspace profile and the operator page
-// (services/gateway/src/{signup,workspaces,operator}.rs). Signup drafts are identified by a random token the
+// Client for signup, joining from an invitation, first-run setup and the workspace profile
+// (services/gateway/src/{signup,workspaces}.rs). Signup drafts are identified by a random token the
 // browser keeps in localStorage (only its hash is stored on the server), so a person can leave and come back.
 import { rewriteSession, type Session } from "@/jmap"
 
@@ -118,15 +118,3 @@ export const workspace = {
   setRole: (id: string, role: "admin" | "member") => call<{ email: string; role: string }>("PUT", `/api/v1/admin/users/${encodeURIComponent(id)}/role`, { role }),
 }
 
-export interface OperatorWorkspace {
-  id: string; name: string; primaryDomain: string; createdAt: string; owner: string; status: "active" | "suspended"; source: string
-  users: number; domain: { status: string; verified: boolean; live: boolean }; companySize: string | null
-}
-export const operator = {
-  me: () => call<{ isOperator: boolean }>("GET", "/api/v1/operator/me"),
-  workspaces: () => call<{ workspaces: OperatorWorkspace[]; signupMode: string }>("GET", "/api/v1/operator/workspaces"),
-  suspend: (id: string) => call<{ sessionsEnded: number }>("POST", `/api/v1/operator/workspaces/${encodeURIComponent(id)}/suspend`, {}),
-  unsuspend: (id: string) => call<object>("POST", `/api/v1/operator/workspaces/${encodeURIComponent(id)}/unsuspend`, {}),
-  invites: () => call<{ invites: { hint: string; note: string; createdBy: string; createdAt: string; expiresAt: string; usedAt: string | null; usedBy: string | null }[]; signupMode: string }>("GET", "/api/v1/operator/invites"),
-  createInvite: (note: string, days: number) => call<{ code: string }>("POST", "/api/v1/operator/invites", { note, days }),
-}
