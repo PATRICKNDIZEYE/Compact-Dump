@@ -1,10 +1,11 @@
 // Real-browser end-to-end: Amara composes and sends to Kwame in the UI; Kwame sees it, opens it, replies.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const subject = `UI e2e ${Date.now()}`;
 const browser = await chromium.launch({ channel: 'chrome' });
 async function login(user) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] }))); // whole inbox, no split tabs
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');

@@ -1,11 +1,12 @@
 // Settings e2e (amara@ and kwame@ only): signature persists and is used; auto-reply really arrives; forwarding saves a
 // server rule and turns off; appearance and notification toggles persist on the account; unsaved changes are guarded.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 async function login(user) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] }))); // whole inbox, no split tabs
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');

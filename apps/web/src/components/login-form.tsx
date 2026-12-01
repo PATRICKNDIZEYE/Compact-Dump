@@ -6,6 +6,11 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { discover, startUrl, type ProviderId, type SignInMethods } from "@/sso"
+import { AuthHeading } from "@/signup/AuthLayout"
+import { BrokenLinkIllustration, PausedIllustration } from "@/assets/auth/illustrations"
+import { StuckHelper } from "@/help/StuckHelper"
+import { useStuckDetector } from "@/help/useStuckDetector"
+import { signInEmailHelp, signInPasswordHelp } from "@/help/content"
 
 interface LoginFormProps extends Omit<React.ComponentProps<"div">, "onSubmit"> {
   onSignIn: (email: string, password: string) => Promise<void>
@@ -17,6 +22,8 @@ interface LoginFormProps extends Omit<React.ComponentProps<"div">, "onSubmit"> {
   describeError: (err: unknown) => string
   /** Below the email step, e.g. "Create a workspace". */
   footer?: React.ReactNode
+  /** Tells whether a thrown sign-in error is a wrong password (counts toward the "stuck" prompt). */
+  isWrongPassword?: (err: unknown) => boolean
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -51,7 +58,7 @@ function ProviderMark({ id }: { id: ProviderId }) {
  * (without revealing whether the person exists); step 2 offers "Continue with Microsoft / Google /
  * <Company>" and, unless the workspace requires single sign-on, the password.
  */
-export function LoginForm({ className, onSignIn, notice, ssoError, describeError, footer, ...props }: LoginFormProps) {
+export function LoginForm({ className, onSignIn, notice, ssoError, describeError, footer, isWrongPassword, ...props }: LoginFormProps) {
   const [step, setStep] = useState<"email" | "method">("email")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -68,11 +75,12 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
   const domain = email.split("@")[1] ?? ""
   const providers = methods.providers
   const showPasswordForm = methods.password || breakGlass
+  const stuck = useStuckDetector(step === "email" ? "signin-email" : "signin-password")
 
   const toMethod = async (e: FormEvent) => {
     e.preventDefault()
     const typed = email.trim()
-    if (!EMAIL.test(typed)) { setError("Enter your full work email, like name@company.com."); return }
+    if (!EMAIL.test(typed)) { setError("Enter your full work email, like name@company.com."); stuck.reportError("email"); return }
     setError(null)
     setEmail(typed)
     setChecking(true)
@@ -94,6 +102,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
       await onSignIn(email, password)
     } catch (err) {
       setError(describeError(err))
+      if (!isWrongPassword || isWrongPassword(err)) stuck.reportError("password")
       setBusy(false)
       passwordRef.current?.select()
     }
@@ -111,24 +120,25 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
   }
 
   const subtitle = step === "email"
-    ? "Sign in to your Fllare workspace."
+    ? "Use your work email. We’ll show you the sign-in your company uses."
     : providers.length && !showPasswordForm ? "Continue with your company sign-in."
     : providers.length ? "Choose how to sign in."
     : "Enter your password to continue."
 
+  // Arriving after a session ended, or back from a single sign-on that didn't finish, gets its own headline.
+  const expired = step === "email" && Boolean(notice) && !ssoError
+  const title = ssoError && step === "email" ? "That sign-in didn’t finish" : expired ? "Your session ended" : step === "email" ? "Sign in to Fllare" : "Welcome back"
+  const text = ssoError && step === "email" ? "Nothing changed in your account. Read what happened below, then try again." : expired ? notice : subtitle
+
   return (
     <div className={cn("flex flex-col gap-8", className)} {...props}>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="text-muted-foreground">{subtitle}</p>
-      </div>
+      <AuthHeading title={title} text={text}
+        art={ssoError && step === "email" ? <BrokenLinkIllustration /> : expired ? <PausedIllustration /> : undefined} />
 
       {ssoError && (
-        <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2.5 text-sm text-destructive" data-sso-error>{ssoError}</p>
+        <p role="alert" className="rounded-md border border-destructive/40 bg-card px-3 py-2.5 text-sm text-destructive" data-sso-error>{ssoError}</p>
       )}
-      {notice && !error && !ssoError && (
-        <p role="status" className="rounded-lg border bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">{notice}</p>
-      )}
+      {expired && <p role="status" className="sr-only">{notice}</p>}
 
       {step === "email" ? (
         <form onSubmit={(e) => void toMethod(e)} noValidate key="email" className="animate-in fade-in duration-200">
@@ -160,8 +170,8 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
         </form>
       ) : (
         <div key="method" className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-2 duration-200" data-signin-methods>
-          <div className="flex items-center gap-3 rounded-lg border px-3 py-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium uppercase">
+          <div className="flex items-center gap-3 rounded-md border bg-card px-3 py-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full border bg-muted font-mono text-sm uppercase">
               {email[0]}
             </span>
             <span className="flex min-w-0 flex-col">
@@ -186,7 +196,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
           )}
 
           {methods.ssoOnly && providers.length === 0 && (
-            <p role="status" className="rounded-lg border px-3 py-2.5 text-sm text-muted-foreground">
+            <p role="status" className="rounded-md border bg-card px-3 py-2.5 text-sm text-muted-foreground">
               Your workspace signs in with single sign-on, which isn’t available right now. Contact your workspace admin.
             </p>
           )}
@@ -232,7 +242,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
                       {showPassword ? "Hide" : "Show"}
                     </Button>
                   </div>
-                  {hint && <FieldDescription>Your workspace admin can reset it from the Fllare admin console.</FieldDescription>}
+                  {hint && <FieldDescription data-forgot-hint>Fllare doesn’t have a self-serve reset. Your workspace admin can set a temporary password for you from Admin › People.</FieldDescription>}
                   {error && <FieldError id="auth-error">{error}</FieldError>}
                 </Field>
                 <Button type="submit" size="lg" className="h-10 w-full" variant={providers.length ? "secondary" : "default"} disabled={busy || !password}>
@@ -258,6 +268,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
           )}
         </div>
       )}
+      <StuckHelper detector={stuck} hints={step === "email" ? signInEmailHelp() : signInPasswordHelp({ email, onChangeEmail: back, sso: providers.length > 0 })} />
     </div>
   )
 }

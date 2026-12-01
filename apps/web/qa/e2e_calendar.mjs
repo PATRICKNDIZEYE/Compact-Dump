@@ -4,6 +4,7 @@
 // lands in her calendar → amara answers Yes in the popover → kwame's copy shows accepted and he gets the
 // METHOD:REPLY → kwame deletes with notification → amara gets METHOD:CANCEL.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 // Test accounts only (never the demo account): kwame organises, amara is invited.
 const KWAME = 'kwame@fllare.test', AMARA = 'amara@fllare.test';
 const PW = { [KWAME]: 'fllare-dev-1', [AMARA]: 'fllare-dev-1' };
@@ -105,7 +106,7 @@ async function quickCreate(p, day, from, to, title) {
 browser = await chromium.launch({ channel: 'chrome' });
 let p, pa;
 try {
-const ctxE = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Africa/Kigali' });
+const ctxE = await seeded(browser, { viewport: { width: 1440, height: 900 }, timezoneId: 'Africa/Kigali' });
 await ctxE.addInitScript(() => { localStorage.setItem('fllare.cal.view', '"week"'); localStorage.setItem('fllare.cal.density', '"default"'); localStorage.setItem('fllare.cal.tz2', 'null'); });
 p = await login(ctxE, KWAME);
 
@@ -237,7 +238,7 @@ const amaraCopy = await waitFor(async () => (await eventsTitled(AMARA, title))[0
 console.log(`8. Invitation from kwame delivered: "${invite.subject}" with a METHOD:REQUEST text/calendar part, and the event is in amara's calendar`);
 
 // 9. Amara answers Yes in her calendar → REPLY to elena.
-const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Africa/Kigali' });
+const ctxA = await seeded(browser, { viewport: { width: 1440, height: 900 }, timezoneId: 'Africa/Kigali' });
 await ctxA.addInitScript(() => { localStorage.setItem('fllare.cal.view', '"week"'); localStorage.setItem('fllare.cal.density', '"default"'); });
 pa = await login(ctxA, AMARA);
 await toTargetWeek(pa);

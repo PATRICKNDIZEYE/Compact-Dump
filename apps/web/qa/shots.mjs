@@ -1,13 +1,14 @@
 // Visual QA: screenshots of key screens in both themes and two viewports.
 // Usage: node qa/shots.mjs [outDir]   (gateway must be running on :4000)
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const out = process.argv[2] || '/tmp/fllare_qa';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 const views = [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844, isMobile: true, deviceScaleFactor: 2 }]];
 for (const theme of ['t-dark', 't-light']) {
   for (const [vname, vp] of views) {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor || 1, isMobile: !!vp.isMobile });
+    const ctx = await seeded(browser, { viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor || 1, isMobile: !!vp.isMobile });
     await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
     const page = await ctx.newPage();
     await page.goto(BASE + '/#/mail');

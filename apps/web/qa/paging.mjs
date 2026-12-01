@@ -1,7 +1,8 @@
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const b = await chromium.launch({ channel: 'chrome' });
-const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const ctx = await seeded(b, { viewport: { width: 1440, height: 900 } });
 await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] }))); // whole inbox, no split tabs
 const p = await ctx.newPage();
 await p.goto('http://127.0.0.1:4000/#/mail');

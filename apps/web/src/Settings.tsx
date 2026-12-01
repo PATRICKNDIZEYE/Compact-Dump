@@ -1,5 +1,6 @@
 // Settings (Phase 6, spec research_v2/settings/SPEC.md): a full page over the workspace with a 240px grouped nav,
 // a 720px form column and a 300px right rail. Toggles save instantly (toast with Undo); text forms use a Save bar.
+import { openCookieSettings } from '@/consent/consent';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -116,6 +117,12 @@ export function Settings(p: Props) {
                 ))}
               </div>
             ))}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 border-t px-4 py-3 text-[11px] text-muted-foreground" data-settings-legal>
+            <a href="/legal" target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">Legal</a>
+            <a href="/legal/privacy" target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">Privacy</a>
+            <a href="/legal/security" target="_blank" rel="noreferrer" className="hover:text-foreground hover:underline">Security</a>
+            <button type="button" onClick={openCookieSettings} className="hover:text-foreground hover:underline" data-cookie-settings-link>Cookie settings</button>
           </div>
         </nav>
         <div data-settings-pane className="min-h-0 min-w-0 flex-1 overflow-y-auto">{page}</div>

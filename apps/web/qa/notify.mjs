@@ -1,9 +1,10 @@
 // Notifications + title: enable in Settings, background the tab, deliver mail, expect a notification via push.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
+import { seeded } from './consent_seed.mjs';
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const b = await chromium.launch({ channel: 'chrome' });
-const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const ctx = await seeded(b, { viewport: { width: 1440, height: 900 } });
 await ctx.grantPermissions(['notifications'], { origin: 'http://127.0.0.1:4000' });
 await ctx.addInitScript(() => {
   window.__notes = [];

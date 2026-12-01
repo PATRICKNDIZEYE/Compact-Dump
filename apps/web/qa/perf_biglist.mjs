@@ -3,12 +3,13 @@
 // in order, no duplicates) and smoothness (frame times while scrolling).
 // Usage: node qa/perf_biglist.mjs [desktop|phone]
 import { chromium, devices } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const mode = process.argv[2] || 'desktop';
 const TOTAL = 10000;
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const browser = await chromium.launch({ channel: 'chrome' });
-const ctx = await browser.newContext(mode === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } });
+const ctx = await seeded(browser, mode === 'phone' ? { ...devices['iPhone 13'] } : { viewport: { width: 1440, height: 900 } });
 await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })));
 const page = await ctx.newPage();
 const NOW = Date.now();

@@ -1,6 +1,7 @@
 // Accessibility audit (axe, WCAG 2.2 AA) of Contacts and Files screens in both themes, as kwame. Fails on serious/critical issues.
 import { chromium } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 let bad = 0;
@@ -11,7 +12,7 @@ async function audit(page, label) {
   for (const x of v) { bad++; console.log(`   - [${x.impact}] ${x.id}: ${x.help} (${x.nodes.length}) e.g. ${x.nodes[0]?.target?.join(' ')} ${(x.nodes[0]?.any?.[0]?.message || '').slice(0, 160)}`); }
 }
 for (const theme of ['t-light', 't-dark']) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/contacts');

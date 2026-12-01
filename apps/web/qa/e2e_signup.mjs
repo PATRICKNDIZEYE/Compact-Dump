@@ -20,6 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { totp } from './totp.mjs';
 import { operatorSession } from './operator_lib.mjs';
+import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '../../..');
@@ -91,7 +92,7 @@ async function gateway(mode, port) {
 
 try {
   if (existsSync(DNS_FILE)) unlinkSync(DNS_FILE);
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   signedIn.push(ctx);
   page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
@@ -167,7 +168,7 @@ try {
   await shot(page, 'domain_waiting');
   if (SHOTS) {
     // The same step as the owner sees it on a phone (the setup flow reopens where they left it).
-    const ownerPhone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, storageState: await ctx.storageState() });
+    const ownerPhone = await seeded(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, storageState: await ctx.storageState() });
     const op2 = await ownerPhone.newPage();
     await op2.goto(BASE + '/#/mail');
     await op2.waitForSelector('[data-setup] [data-domain-step=waiting]', { timeout: 30000 });
@@ -212,7 +213,7 @@ try {
   if (!audit.events.some((e) => e.action === 'legal.accept')) fail('terms acceptance not audited');
 
   /* Teammate joins. */
-  const mate = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const mate = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   signedIn.push(mate);
   const mp = await mate.newPage();
   await mp.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
@@ -237,7 +238,7 @@ try {
   if (refused.status !== 403) fail(`a suspended workspace could sign in (${refused.status})`);
   const res = await op.call('POST', `/op/v1/workspaces/${wsId}/restore`);
   if (res.status !== 200) fail(`restore: ${res.status}`);
-  const chk = await browser.newContext();
+  const chk = await seeded(browser);
   signedIn.push(chk);
   const back = await chk.request.post(BASE + '/api/v1/auth/login', { data: { email: MATE, password: MATE_PW } });
   if (back.status() !== 200) fail(`restored workspace sign-in failed (${back.status()})`);
@@ -249,7 +250,7 @@ try {
 
   /* 6. Modes. */
   const closed = await gateway('closed', 4091);
-  const cp = await (await browser.newContext()).newPage();
+  const cp = await (await seeded(browser)).newPage();
   await cp.goto(closed.url + '/');
   await cp.waitForSelector('#email');
   await cp.waitForTimeout(500);
@@ -266,7 +267,7 @@ try {
   const created = await iop.call('POST', '/op/v1/invites', { note: 'e2e invite mode', days: 1 });
   if (created.status !== 201) fail(`invite code: ${created.status} ${JSON.stringify(created.json)}`);
   const inviteCode = created.json.code;
-  const sp = await (await browser.newContext()).newPage();
+  const sp = await (await seeded(browser)).newPage();
   await sp.goto(inv.url + '/signup');
   await sp.waitForSelector('#su-invite');
   await fillAbout(sp, `grace@${INVITE_DOMAIN}`);
@@ -281,7 +282,7 @@ try {
 
   /* Phone screenshots (390x844): a fresh signup draft and the domain step. */
   if (SHOTS) {
-    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const phone = await seeded(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     const pp = await phone.newPage();
     await pp.goto(BASE + '/signup');
     await pp.waitForSelector('[data-step-form=about]');

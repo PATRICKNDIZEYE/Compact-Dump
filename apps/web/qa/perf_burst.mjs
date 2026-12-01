@@ -1,8 +1,9 @@
 // Peak concurrent JMAP/blob requests while the app loads and a thread is opened (Stalwart allows about 4 per account).
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
 const page = await ctx.newPage();
 let now = 0, peak = 0, total = 0;
 const watch = (r) => /\/jmap(\/|$)|\/jmap\/(download|upload)/.test(new URL(r.url()).pathname) && r.method() !== 'GET' || /\/jmap\/download\//.test(r.url());

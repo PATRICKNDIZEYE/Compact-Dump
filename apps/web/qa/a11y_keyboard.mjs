@@ -1,10 +1,11 @@
 // Keyboard and screen-reader basics: skip link, landmarks, visible focus on tab stops, toast live region,
 // reduced motion, and that Help lists the shortcuts of every app.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const browser = await chromium.launch({ channel: 'chrome' });
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
 await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })));
 const page = await ctx.newPage();
 await page.goto(BASE + '/#/mail');

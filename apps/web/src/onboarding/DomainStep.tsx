@@ -13,6 +13,12 @@ import { domains, relativeHost, type DomainRecord, type DomainReport } from "@/a
 import { CopyButton, Mono } from "@/admin/ui"
 import { RECORD_HELP } from "@/signup/model"
 import type { Onboarding } from "@/signup/api"
+import { StuckHelper } from "@/help/StuckHelper"
+import { useStuckDetector } from "@/help/useStuckDetector"
+import { dnsHelp } from "@/help/content"
+
+/** Waiting this long for DNS with the screen open offers specific help (where to click at the detected host). */
+const DNS_HELP_AFTER_MS = 10 * 60_000
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
 const POLL_MS = 10_000
@@ -29,11 +35,17 @@ export function DomainStep({ domain, me, claim, onContinue, onLater }: { domain:
   const [send, setSend] = useState(false)
   const [sentTo, setSentTo] = useState<string[] | null>(null)
   const [optional, setOptional] = useState(false)
+  const waiting = Boolean(report && !(report.verified && report.recordsReady))
+  // Waiting is the normal state here, so only a long wait (or repeated failed checks) counts as stuck.
+  const stuck = useStuckDetector(`onboarding-dns-${domain}`, { idleMs: DNS_HELP_AFTER_MS, quietMs: 30_000, enabled: waiting })
 
   const checkNow = useCallback(async () => {
     setChecking(true); setError(null)
     try { setReport(await domains.check(domain)) } catch (e) { setError(errText(e)) } finally { setChecking(false) }
   }, [domain])
+  // A record that newly shows up is progress.
+  const found = report?.records.filter((r) => r.status === "ok").length ?? 0
+  useEffect(() => { if (found > 0) stuck.reportProgress() }, [found]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void checkNow() }, [checkNow])
   // The gateway re-checks the nameservers on its own; keep the status fresh while this screen is open.
   useEffect(() => {
@@ -128,6 +140,7 @@ export function DomainStep({ domain, me, claim, onContinue, onLater }: { domain:
         <Button variant="outline" onClick={() => setSend(true)} data-email-steps><Mail /> Email these steps to someone who manages your domain</Button>
         <Button variant="ghost" className="ms-auto" onClick={onLater} data-domain-later>I’ll do this later</Button>
       </div>
+      <StuckHelper detector={stuck} hints={dnsHelp({ domain, host: host ? { name: host.name, url: host.url, steps: host.steps } : null, onEmailSteps: () => setSend(true), onCheck: () => void checkNow() })} />
       {send && <SendStepsDialog domain={domain} me={me} onClose={() => setSend(false)} onSent={(to) => { setSentTo(to); setSend(false) }} />}
     </div>
   )

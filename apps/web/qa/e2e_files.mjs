@@ -4,6 +4,7 @@
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { makePdf, PNG } from './files_fixture.mjs';
+import { seeded } from './consent_seed.mjs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4000/';
 const STALWART = 'http://127.0.0.1:8081/jmap';
@@ -15,7 +16,7 @@ const outer = `QA files ${stamp}`, inner = `Inner ${stamp}`;
 const txt = `notes-${stamp}.txt`, png = `pixel-${stamp}.png`, pdf = `brief-${stamp}.pdf`, renamed = `renamed-${stamp}.txt`, dropped = `dropped-${stamp}.txt`;
 
 const b = await chromium.launch({ channel: 'chrome' });
-const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+const ctx = await seeded(b, { viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const p = await ctx.newPage();
 p.on('dialog', (d) => d.accept());
 async function cleanup() {

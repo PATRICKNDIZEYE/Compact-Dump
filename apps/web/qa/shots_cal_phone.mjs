@@ -2,6 +2,7 @@
 // Usage: FLLARE_URL=http://127.0.0.1:5191 node qa/shots_cal_phone.mjs [outDir]
 import { chromium, devices } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -9,7 +10,7 @@ const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const browser = await chromium.launch({ channel: 'chrome' });
 const small = [];
 async function run(devName, theme) {
-  const ctx = await browser.newContext({ ...devices[devName] });
+  const ctx = await seeded(browser, { ...devices[devName] });
   await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));

@@ -1,9 +1,10 @@
 // PWA check: manifest served, service worker registers, app shell opens offline.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const browser = await chromium.launch({ channel: 'chrome' });
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+const ctx = await seeded(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
 const page = await ctx.newPage();
 const man = await page.request.get(BASE + '/manifest.webmanifest');
 if (!man.ok()) fail('manifest ' + man.status());

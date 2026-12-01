@@ -8,6 +8,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MOCK_TENANT, startMockIdp } from './mock_idp.mjs';
+import { seeded } from './consent_seed.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const OUT = fileURLToPath(new URL('../../../../Fllare_Design/onboarding_sso/', import.meta.url));
@@ -49,7 +50,7 @@ const login = async (email) => {
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const ctxFor = async (scheme) => {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
   await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), scheme === 'dark' ? 't-dark' : 't-light');
   return ctx;
 };

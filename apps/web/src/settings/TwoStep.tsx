@@ -64,11 +64,19 @@ export function RecoveryCodes({ codes, email }: { codes: string[]; email: string
 export interface PendingSignIn { kind: "verify" | "setup"; challenge: string; email: string; secret?: string; otpauth?: string }
 
 /** Second step of sign-in, shown by the Login screen in place of the password form. */
-export function TwoStepSignIn({ pending, onDone, onCancel }: { pending: PendingSignIn; onDone: (s: Session) => void; onCancel: () => void }) {
+export function TwoStepSignIn({ pending, onDone, onCancel, recovery: recoveryProp, onRecoveryChange, onCodeError }: {
+  pending: PendingSignIn; onDone: (s: Session) => void; onCancel: () => void
+  /** Optional control of "use a recovery code" (the sign-in page's help prompt can switch it). */
+  recovery?: boolean; onRecoveryChange?: (r: boolean) => void
+  /** A code was rejected (feeds the sign-in page's "stuck" detection). */
+  onCodeError?: () => void
+}) {
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [recovery, setRecovery] = useState(false)
+  const [recoveryState, setRecoveryState] = useState(false)
+  const recovery = recoveryProp ?? recoveryState
+  const setRecovery = (r: boolean) => { setRecoveryState(r); onRecoveryChange?.(r) }
   const [saved, setSaved] = useState<{ session: Session; codes: string[] } | null>(null)
   const [ack, setAck] = useState(false)
   const ref = useRef<HTMLFormElement>(null)
@@ -83,6 +91,7 @@ export function TwoStepSignIn({ pending, onDone, onCancel }: { pending: PendingS
       else onDone(r.session)
     } catch (x) {
       const err = x as { message?: string; code?: string; attemptsLeft?: number }
+      onCodeError?.()
       if (err.code === "challenge_expired" || err.attemptsLeft === 0) { setError("Too many wrong codes or too slow. Sign in again."); setTimeout(onCancel, 1800) }
       else setError(`${err.message ?? "That code isn’t valid."}${err.attemptsLeft ? ` ${err.attemptsLeft} ${err.attemptsLeft === 1 ? "try" : "tries"} left.` : ""}`)
       setCode(""); setBusy(false)
@@ -93,7 +102,7 @@ export function TwoStepSignIn({ pending, onDone, onCancel }: { pending: PendingS
     return (
       <div className="flex flex-col gap-6" data-two-step="codes">
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Save your recovery codes</h1>
+          <h1 className="text-[32px] leading-[1.1] font-normal tracking-[-0.035em]">Save your recovery codes</h1>
           <p className="text-muted-foreground">If you lose your phone, each of these codes signs you in once. Keep them somewhere safe; they won’t be shown again.</p>
         </div>
         <RecoveryCodes codes={saved.codes} email={pending.email} />
@@ -106,7 +115,7 @@ export function TwoStepSignIn({ pending, onDone, onCancel }: { pending: PendingS
   return (
     <div className="flex flex-col gap-6" data-two-step={pending.kind}>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{setup ? "Set up two-step sign-in" : "Two-step sign-in"}</h1>
+        <h1 className="text-[32px] leading-[1.1] font-normal tracking-[-0.035em]">{setup ? "Set up two-step sign-in" : "Two-step sign-in"}</h1>
         <p className="text-muted-foreground">{setup ? "Your organisation requires a second step when you sign in. Scan this code with an authenticator app (1Password, Google Authenticator, Microsoft Authenticator…), then enter the 6-digit code it shows." : recovery ? "Enter one of the recovery codes you saved when you set up two-step sign-in." : "Enter the 6-digit code from your authenticator app."}</p>
       </div>
       {setup && pending.otpauth && (
