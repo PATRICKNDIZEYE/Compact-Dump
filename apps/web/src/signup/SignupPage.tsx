@@ -18,6 +18,8 @@ import type { Session } from "@/jmap"
 import { CopyButton, Mono } from "@/admin/ui"
 import { ApiError, signup, signupToken, type Company, type DomainChoice, type Draft, type SignupConfig } from "./api"
 import { AuthLayout, StepBar, StepList } from "./AuthLayout"
+import { AssistantRoot } from "@/support/Assistant"
+import { AssistantLauncher } from "@/support/Launcher"
 import { DIAL_CODES, PROVIDER_LABELS, SIGNUP_STEPS, SIZE_LABELS, barStep, cleanDomainInput, fromE164, passwordStrength, toE164, type SignupStep } from "./model"
 
 interface Props { theme: string; onToggleTheme: () => void; onCreated: (s: Session) => void }
@@ -80,13 +82,15 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   else body = <AboutStep config={config} draft={null} onDone={(d) => { setDraft(d); setStep("company") }} onStartOver={startOver} />
 
   return (
-    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide
+    <AssistantRoot who="visitor" surface="signup" step={step}>
+    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide assist={<AssistantLauncher />}
       footer={<a href="/" className="ms-auto underline-offset-4 hover:text-foreground hover:underline">Already have an account? Sign in</a>}>
       <div className="flex flex-col gap-8" data-signup data-step={step}>
         {config?.mode !== "closed" && <StepBar steps={SIGNUP_STEPS} current={bar} />}
         {body}
       </div>
     </AuthLayout>
+    </AssistantRoot>
   )
 }
 

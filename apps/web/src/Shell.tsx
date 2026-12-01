@@ -20,6 +20,8 @@ import type { ComposeInit } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { ClientProvider } from '@/mail/editor/client';
 import { sendRich } from '@/mail/editor/send';
+import { AssistantRoot, OPEN_SETTINGS_EVENT, askFllare } from '@/support/Assistant';
+import { AssistantLauncher } from '@/support/Launcher';
 
 /** Phone layout below 768px: one pane at a time. */
 function useIsPhone() {
@@ -92,6 +94,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   // After confirming identity with a sign-in provider (SSO), the browser comes back here: reopen the settings page it left.
   const [reopen] = useState<SettingsSection | null>(() => { const v = sessionStorage.getItem(SETTINGS_REOPEN_KEY) as SettingsSection | null; sessionStorage.removeItem(SETTINGS_REOPEN_KEY); return v; });
   const [settings, setSettings] = useState(() => reopen !== null);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(reopen);
   const [help, setHelp] = useState(false);
   const [news, setNews] = useState(false);
   const [drawer, setDrawer] = useState(false);
@@ -260,7 +263,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   };
   const toMail = (l: Loc) => { setView('mail'); setLocReq({ loc: l, n: Date.now() }); };
   const actions = useMemo(() => buildActions({
-    dark, isAdmin: Boolean(org?.isAdmin), threadOpen, onAction: act, onApp: go, onHelp: () => setHelp(true),
+    dark, isAdmin: Boolean(org?.isAdmin), threadOpen, onAction: act, onApp: go, onHelp: () => setHelp(true), onAsk: () => askFllare({}),
     onKey: (key) => setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key })), 0),
     onFolder: (r) => {
       if (r === 'snoozed') toMail({ kind: 'view', id: 'snoozed' });
@@ -280,6 +283,13 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [compose, settings]);
+
+  // The assistant can point to a Settings page (App passwords, Security).
+  useEffect(() => {
+    const on = (e: Event) => { const s = (e as CustomEvent<{ section?: SettingsSection }>).detail?.section; setSettingsSection(s ?? null); setSettings(true); };
+    window.addEventListener(OPEN_SETTINGS_EVENT, on);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, on);
+  }, []);
 
   // Track whether a thread is open (for palette actions) from the reading pane's presence.
   useEffect(() => {
@@ -348,6 +358,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
 
   return (
     <ClientProvider client={client}>
+    <AssistantRoot who="member" surface={view === 'admin' && window.location.hash.startsWith('#/admin/domains') ? 'admin-domains' : view}>
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <a href="#main-content" className="sr-only z-[70] rounded-md bg-foreground px-3 py-2 text-[13px] font-medium text-background focus:not-sr-only focus:fixed focus:start-3 focus:top-3"
         onClick={(e) => { e.preventDefault(); mainRef.current?.focus(); }}>Skip to content</a>
@@ -356,6 +367,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
           workspace={workspace} dark={dark} name={myName} email={me} isAdmin={Boolean(org?.isAdmin)} search={phoneSearch} compact={isPhone}
           bell={<NotificationCentre client={client} tick={tick} inboxId={roleId(boxes, 'inbox')} me={me}
             onOpenEmail={(e) => { setView('mail'); setOpenReq({ email: e, n: Date.now() }); }} onOpenCalendar={() => setView('calendar')} />}
+          assist={<AssistantLauncher compact={isPhone} />}
           onHelp={() => setHelp(true)} onSettings={() => setSettings(true)} onAdmin={() => setView('admin')} onToggleTheme={onToggleTheme} onLogout={onLogout} onWhatsNew={() => setNews(true)}
         />
       )}
@@ -385,7 +397,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
       {isPhone && !immersive && view !== 'admin' && <TabBar app={view} unread={unreadInbox} onApp={go} />}
 
       <Toaster id="frame" position="bottom-left" offset={isPhone ? { left: 12, bottom: immersive ? 72 : 'calc(68px + env(safe-area-inset-bottom))' } : { left: 72 + (view === 'mail' ? 220 : 0), bottom: 16 }} gap={8} mobileOffset={{ left: 12, bottom: immersive ? 72 : 'calc(68px + env(safe-area-inset-bottom))' }} toastOptions={{ unstyled: true }} />
-      {settings && <Suspense fallback={null}><Settings initial={reopen ?? undefined} client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => setSettings(false)}
+      {settings && <Suspense fallback={null}><Settings initial={settingsSection ?? undefined} client={client} identity={identity} theme={theme} onToggleTheme={onToggleTheme} onIdentity={setIdentity} onClose={() => { setSettings(false); setSettingsSection(null); }}
         isAdmin={Boolean(org?.isAdmin)} notify={(t, undo) => notify(t, undo)} onOpenAdmin={() => setView('admin')}
         onOpenRules={() => { setView('mail'); setRulesReq(Date.now()); }} onOpenSplits={() => { setView('mail'); setSplitReq(Date.now()); }} /></Suspense>}
       {compose && (
@@ -406,6 +418,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
         </div>
       )}
     </div>
+    </AssistantRoot>
     </ClientProvider>
   );
 }

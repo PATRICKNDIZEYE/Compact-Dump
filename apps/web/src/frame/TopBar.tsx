@@ -20,6 +20,8 @@ interface Props {
   bell: ReactNode
   compact?: boolean
   menuButton?: ReactNode
+  /** The "Need a hand?" launcher. */
+  assist?: ReactNode
   onHelp: () => void
   onSettings: () => void
   onAdmin: () => void
@@ -103,6 +105,7 @@ export function TopBar(p: Props) {
       {p.compact ? <div className="flex-1" /> : <div className="flex min-w-0 flex-1 justify-center px-3">{p.search}</div>}
       <div className={cn("flex shrink-0 items-center gap-1", p.compact ? "pe-2" : "pe-3")}>
         {p.compact && p.search}
+        {p.assist}
         {!p.compact && <IconBtn size={32} label="Help" keys="?" onClick={p.onHelp}><CircleHelp /></IconBtn>}
         {p.bell}
         {!p.compact && <IconBtn size={32} label="Settings" onClick={p.onSettings}><Settings /></IconBtn>}

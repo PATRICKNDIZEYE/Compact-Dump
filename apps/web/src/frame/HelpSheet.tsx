@@ -1,5 +1,6 @@
 // Help: getting-started checklist, every keyboard shortcut, and how to reach support. Opens from the rail and the top bar (?).
-import { Check, ChevronRight, LifeBuoy, Sparkles } from "lucide-react"
+import { Check, ChevronRight, LifeBuoy, MessageCircleQuestion, Sparkles } from "lucide-react"
+import { askFllare } from "@/support/Assistant"
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -111,6 +112,7 @@ export function HelpSheet(p: Props) {
             </section>
           </div>
           <div className="flex shrink-0 flex-col gap-1 border-t px-3 py-3">
+            <Row icon={<MessageCircleQuestion />} label="Need a hand? Ask the Fllare assistant" onClick={() => { p.onOpenChange(false); askFllare({ surface: "help" }) }} />
             <Row icon={<Sparkles />} label="What’s new" onClick={() => { p.onOpenChange(false); p.onWhatsNew() }} />
             <Row icon={<LifeBuoy />} label={`Contact support · ${SUPPORT_EMAIL}`} href={`mailto:${SUPPORT_EMAIL}`} />
           </div>

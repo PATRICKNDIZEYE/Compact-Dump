@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/Wordmark"
 
-export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer }: {
-  theme: string; onToggleTheme: () => void; side?: ReactNode; children: ReactNode; wide?: boolean; footer?: ReactNode
+export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer, assist }: {
+  theme: string; onToggleTheme: () => void; side?: ReactNode; children: ReactNode; wide?: boolean; footer?: ReactNode; /** The "Need a hand?" launcher. */ assist?: ReactNode
 }) {
   const dark = theme === "t-dark"
   return (
@@ -16,9 +16,9 @@ export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer 
       <div className="flex min-w-0 flex-col p-5 md:p-10">
         <div className="flex items-center justify-between">
           <a href="/" aria-label="Fllare home" className="flex items-center"><Wordmark height={22} /></a>
-          <Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
+          <div className="flex items-center gap-1">{assist}<Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
             {dark ? <Sun /> : <Moon />}
-          </Button>
+          </Button></div>
         </div>
         <div className="flex flex-1 justify-center py-8 md:items-center md:py-12">
           <div className={cn("w-full", wide ? "max-w-xl" : "max-w-md")}>{children}</div>
