@@ -1,0 +1,29 @@
+# Example: Fllare Admin on the internal network, next to the gateway. Adjust the upstream and the published address.
+# It is published on a private interface only (VPN / internal LAN). Never route it through the customer-facing domain.
+services:
+  admin:
+    build: .
+    image: fllare-admin:local
+    restart: unless-stopped
+    environment:
+      FLLARE_ENVIRONMENT: production              # production | staging | development
+      OPERATOR_UPSTREAM: http://gateway:4100      # the gateway's operator listener (internal network only)
+    ports:
+      - "10.8.0.5:8080:8080"                      # bind to the VPN interface, not 0.0.0.0
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+networks:
+  internal:
+    # Shared with the gateway. In the product repo's compose file this is the network the gateway's operator listener is on.
+    name: fllare-internal
+    external: true
