@@ -121,3 +121,23 @@ export const RECORD_HELP: Record<string, { title: string; text: string }> = {
   autoconfig: { title: "Mail apps set themselves up (optional)", text: "Outlook, Apple Mail and Thunderbird find the right settings on their own." },
   srv: { title: "App discovery (optional)", text: "Helps mail and calendar apps find the right server." },
 }
+
+/** The server's draft steps include two sub-steps; the progress bar shows them under their parent step. */
+export function barStep(step: string): SignupStep {
+  if (step === "no_domain") return "company"
+  if (step === "prove") return "verify"
+  return (SIGNUP_STEPS.some((s) => s.id === step) ? step : "about") as SignupStep
+}
+
+/** What a person types as a domain → the bare name ("https://www.Acme.com/" → "acme.com"), as the server does. */
+export function cleanDomainInput(raw: string): string {
+  let d = raw.trim().toLowerCase().replace(/^https?:\/\//, "")
+  d = d.split(/[/?#]/)[0]!.replace(/\.+$/, "")
+  return d.startsWith("www.") ? d.slice(4) : d
+}
+
+/** A mailbox name from a person's name ("Grace Uwase" → "grace"), as the server suggests. */
+export function localFromName(name: string): string {
+  const s = (name.trim().split(/\s+/)[0] ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")
+  return s || "owner"
+}

@@ -41,7 +41,11 @@ export function SetupHost({ me, onOpen }: { me: string; onOpen: (hash: string) =
   return (
     <div className="flex items-center gap-3 border-b bg-brand-tint px-4 py-2 text-[13px]" role="region" aria-label="Domain setup" data-domain-banner>
       <Globe className="size-4 shrink-0 text-brand" aria-hidden="true" />
-      <span className="min-w-0 flex-1"><b className="font-medium">Connect {state.workspace.primaryDomain}</b><span className="text-ink-2"> to send and receive as your company. Your current email keeps working until you switch.</span></span>
+      {state.claim?.pending ? (
+        <span className="min-w-0 flex-1" data-claim-banner><b className="font-medium">Prove {state.workspace.primaryDomain} is yours</b><span className="text-ink-2"> to invite your team and send mail outside Fllare. {state.claim.daysLeft === 1 ? "1 day left." : `${state.claim.daysLeft} days left.`}</span></span>
+      ) : (
+        <span className="min-w-0 flex-1"><b className="font-medium">Connect {state.workspace.primaryDomain}</b><span className="text-ink-2"> to send and receive as your company. Your current email keeps working until you switch.</span></span>
+      )}
       <Button size="sm" onClick={() => setOpen(true)} data-banner-continue>Continue setup</Button>
       <Button variant="ghost" size="icon" className="size-7" aria-label="Dismiss" onClick={() => { onboarding.put({ bannerDismissed: true }).then(setState).catch(() => undefined) }}><X className="size-4" /></Button>
     </div>

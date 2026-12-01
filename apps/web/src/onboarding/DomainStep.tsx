@@ -2,7 +2,7 @@
 // status, Cloudflare one-click when the DNS is there, otherwise the few records to add at the detected DNS
 // host with plain-language help, "email these steps", and "I'll do this later". The MX record is never
 // switched here: the person's current email keeps working until they choose to switch.
-import { Check, ChevronDown, CircleDashed, Loader2, Mail, PartyPopper, RotateCw } from "lucide-react"
+import { Check, ChevronDown, CircleDashed, Loader2, Lock, Mail, PartyPopper, RotateCw } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
@@ -12,6 +12,7 @@ import { SendStepsDialog } from "@/admin/domain/SendSteps"
 import { domains, relativeHost, type DomainRecord, type DomainReport } from "@/admin/domain/api"
 import { CopyButton, Mono } from "@/admin/ui"
 import { RECORD_HELP } from "@/signup/model"
+import type { Onboarding } from "@/signup/api"
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
 const POLL_MS = 10_000
@@ -21,7 +22,7 @@ export function simpleRecords(r: DomainReport): DomainRecord[] {
   return r.records.filter((x) => x.required && x.group !== "mx")
 }
 
-export function DomainStep({ domain, me, onContinue, onLater }: { domain: string; me: string; onContinue: () => void; onLater: () => void }) {
+export function DomainStep({ domain, me, claim, onContinue, onLater }: { domain: string; me: string; claim?: Onboarding["claim"]; onContinue: () => void; onLater: () => void }) {
   const [report, setReport] = useState<DomainReport | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
@@ -84,6 +85,12 @@ export function DomainStep({ domain, me, onContinue, onLater }: { domain: string
         <p className="text-muted-foreground">Add a few records where {domain}’s DNS is managed so Fllare can send and receive as {domain}. Your current email keeps working until you switch.</p>
       </div>
 
+      {claim?.pending && !report.verified && (
+        <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm" data-claim-note>
+          <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="text-muted-foreground"><b className="font-medium text-foreground">The first record proves {domain} is yours.</b> Until it’s found, inviting your team and sending mail outside Fllare stay locked. {claim.daysLeft === 1 ? "1 day left" : `${claim.daysLeft} days left`}; after that the workspace closes until the record appears.</span>
+        </div>
+      )}
       <div className="flex items-center gap-4 rounded-xl border px-5 py-4" role="status" aria-live="polite" data-domain-status={report.status}>
         <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full border">
           {checking ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : <CircleDashed className="size-5 text-brand" aria-hidden="true" />}

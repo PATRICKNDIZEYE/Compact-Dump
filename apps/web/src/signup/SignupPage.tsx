@@ -1,6 +1,9 @@
 // Create a workspace: a business signup in five validated, resumable steps (about you, your company, verify
-// your email, secure your account, review). The server keeps the draft; this browser keeps only its token.
-import { ArrowLeft, Check, Loader2, Mail, ShieldCheck } from "lucide-react"
+// your email, secure your account, review). The server keeps the draft; this browser keeps only its token, and
+// an emailed resume link (#resume=…) continues it anywhere. The contact address can be any address the person
+// reads; "Your company domain" decides the workspace's domain: a) a domain with email on it, b) a domain without
+// email yet (proven later by DNS, the workspace starts pending), c) no domain yet (guidance, saved for later).
+import { ArrowLeft, Check, ExternalLink, Globe, Loader2, Lock, Mail, RotateCw, ShieldCheck } from "lucide-react"
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -12,9 +15,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CodeInput, QrCode, RecoveryCodes, groupSecret } from "@/settings/TwoStep"
 import type { Session } from "@/jmap"
-import { ApiError, signup, signupToken, type Company, type Draft, type SignupConfig } from "./api"
+import { CopyButton, Mono } from "@/admin/ui"
+import { ApiError, signup, signupToken, type Company, type DomainChoice, type Draft, type SignupConfig } from "./api"
 import { AuthLayout, StepBar, StepList } from "./AuthLayout"
-import { DIAL_CODES, PROVIDER_LABELS, SIGNUP_STEPS, SIZE_LABELS, fromE164, passwordStrength, toE164, type SignupStep } from "./model"
+import { DIAL_CODES, PROVIDER_LABELS, SIGNUP_STEPS, SIZE_LABELS, barStep, cleanDomainInput, fromE164, passwordStrength, toE164, type SignupStep } from "./model"
 
 interface Props { theme: string; onToggleTheme: () => void; onCreated: (s: Session) => void }
 
@@ -24,7 +28,8 @@ const codeOf = (e: unknown) => (e instanceof ApiError ? e.code ?? "" : "")
 export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   const [config, setConfig] = useState<SignupConfig | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [step, setStep] = useState<SignupStep>("about")
+  // The server's step ("no_domain" and "prove" are sub-steps of company and verify), or a step the person went back to.
+  const [step, setStep] = useState<SignupStep | "no_domain" | "prove">("about")
   const [loading, setLoading] = useState(true)
   const [fatal, setFatal] = useState<string | null>(null)
   // Step 4 → 5: the password stays in memory only, never in storage.
@@ -34,7 +39,15 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   useEffect(() => {
     let live = true
     signup.config().then((c) => { if (live) setConfig(c) }).catch((e) => setFatal(errText(e)))
-    if (signupToken.get()) {
+    const resume = new URLSearchParams(window.location.hash.slice(1)).get("resume")
+    if (resume) {
+      // A link from "Email me a link to continue": a fresh token for this browser.
+      history.replaceState(null, "", "/signup")
+      signup.resume(resume)
+        .then((r) => { if (!live) return; signupToken.set(r.token); setDraft(r.draft); setStep(r.draft.step) })
+        .catch((e) => live && setFatal(errText(e)))
+        .finally(() => live && setLoading(false))
+    } else if (signupToken.get()) {
       signup.draft()
         .then((d) => { if (!live) return; setDraft(d); setStep(d.step) })
         .catch(() => signupToken.clear())
@@ -44,10 +57,12 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   }, [])
 
   const startOver = () => { signupToken.clear(); setDraft(null); setPassword(""); setAccepted(false); setStep("about") }
-  const doneUpTo = (id: string) => SIGNUP_STEPS.findIndex((s) => s.id === id) < SIGNUP_STEPS.findIndex((s) => s.id === step)
+  const bar = barStep(step)
+  const doneUpTo = (id: string) => SIGNUP_STEPS.findIndex((s) => s.id === id) < SIGNUP_STEPS.findIndex((s) => s.id === bar)
+  const after = (d: Draft) => { setDraft(d); setStep(d.step) }
 
   const side = (
-    <StepList steps={SIGNUP_STEPS} current={step} done={doneUpTo} title="Create your Fllare workspace"
+    <StepList steps={SIGNUP_STEPS} current={bar} done={doneUpTo} title="Create your Fllare workspace"
       intro="Business email, calendar and files on your own domain. Setting up takes about five minutes." />
   )
 
@@ -55,9 +70,11 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   if (loading || (!config && !fatal)) body = <div className="flex justify-center py-20"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" /></div>
   else if (fatal || !config) body = <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2.5 text-sm text-destructive">{fatal}</p>
   else if (config.mode === "closed") body = <Closed />
-  else if (step === "about") body = <AboutStep config={config} draft={draft} onDone={(d) => { setDraft(d); setStep(d.company ? (d.verified ? "secure" : "verify") : "company") }} onStartOver={startOver} />
-  else if (step === "company" && draft) body = <CompanyStep config={config} draft={draft} onBack={() => setStep("about")} onDone={(d) => { setDraft(d); setStep(d.verified ? "secure" : "verify") }} />
-  else if (step === "verify" && draft) body = <VerifyStep draft={draft} onBack={() => setStep("company")} onStartOver={startOver} onDone={(d) => { setDraft(d); setStep("secure") }} />
+  else if (step === "about") body = <AboutStep config={config} draft={draft} onDone={after} onStartOver={startOver} />
+  else if (step === "company" && draft) body = <CompanyStep config={config} draft={draft} onBack={() => setStep("about")} onDone={after} />
+  else if (step === "no_domain" && draft) body = <NoDomainStep config={config} draft={draft} onBack={() => setStep("company")} />
+  else if (step === "verify" && draft) body = <VerifyStep key={draft.verified ? "work" : "contact"} draft={draft} onBack={() => setStep("company")} onStartOver={startOver} onDone={after} />
+  else if (step === "prove" && draft) body = <ProveStep draft={draft} onBack={() => setStep("company")} onDone={after} />
   else if (step === "secure" && draft) body = <SecureStep draft={draft} config={config} password={password} setPassword={setPassword} accepted={accepted} setAccepted={setAccepted} onDraft={setDraft} onBack={() => setStep("company")} onDone={() => setStep("review")} />
   else if (step === "review" && draft) body = <ReviewStep draft={draft} password={password} onEdit={setStep} onCreated={(s) => { signupToken.clear(); onCreated(s) }} />
   else body = <AboutStep config={config} draft={null} onDone={(d) => { setDraft(d); setStep("company") }} onStartOver={startOver} />
@@ -66,7 +83,7 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
     <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide
       footer={<a href="/" className="ms-auto underline-offset-4 hover:text-foreground hover:underline">Already have an account? Sign in</a>}>
       <div className="flex flex-col gap-8" data-signup data-step={step}>
-        {config?.mode !== "closed" && <StepBar steps={SIGNUP_STEPS} current={step} />}
+        {config?.mode !== "closed" && <StepBar steps={SIGNUP_STEPS} current={bar} />}
         {body}
       </div>
     </AuthLayout>
@@ -104,7 +121,7 @@ function Actions({ busy, label, onBack, disabled }: { busy: boolean; label: stri
 
 /* ---------------- 1. About you ---------------- */
 
-const EMAIL_CODES = ["free_mail", "domain_taken", "invalid_email", "invalid_local_part"]
+const EMAIL_CODES = ["domain_taken", "domain_pending", "invalid_email"]
 
 function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfig; draft: Draft | null; onDone: (d: Draft) => void; onStartOver: () => void }) {
   const initialPhone = fromE164(draft?.about.phone ?? "")
@@ -121,7 +138,7 @@ function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfi
     e.preventDefault()
     const local: Record<string, string> = {}
     if (!name.trim()) local.name = "Enter your full name."
-    if (!draft && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) local.email = "Enter your work email, like you@yourcompany.com."
+    if (!draft && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) local.email = "Enter an email address you can read now."
     if (!title.trim()) local.title = "Enter your job title or role."
     if (config.inviteRequired && !draft && !invite.trim()) local.invite = "Enter the invite code you were given."
     setErrors(local)
@@ -153,13 +170,13 @@ function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfi
           {errors.name && <FieldError>{errors.name}</FieldError>}
         </Field>
         <Field data-invalid={errors.email ? true : undefined}>
-          <FieldLabel htmlFor="su-email">Work email</FieldLabel>
-          <Input id="su-email" type="email" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@yourcompany.com"
+          <FieldLabel htmlFor="su-email">Your email</FieldLabel>
+          <Input id="su-email" type="email" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@example.com"
             value={email} onChange={(e) => setEmail(e.target.value)} readOnly={Boolean(draft)} aria-invalid={errors.email ? true : undefined} className="h-10" />
           {draft ? (
-            <FieldDescription>Your workspace will use <b className="font-medium text-foreground">{draft.domain}</b>. <button type="button" onClick={onStartOver} className="underline underline-offset-4 hover:text-foreground">Use a different email</button></FieldDescription>
+            <FieldDescription>We send codes here, and it stays your recovery address. <button type="button" onClick={onStartOver} className="underline underline-offset-4 hover:text-foreground">Use a different email</button></FieldDescription>
           ) : (
-            <FieldDescription>Use the address you already use at work. Its domain becomes your workspace’s domain.</FieldDescription>
+            <FieldDescription>Any address you can read now: a work address, or a personal one like Gmail or Outlook. We send your code here, and it stays your recovery address. Your company’s domain comes next.</FieldDescription>
           )}
           {errors.email && <FieldError data-email-error>{errors.email}</FieldError>}
         </Field>
@@ -208,6 +225,12 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
   const [busy, setBusy] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const set = <K extends keyof Company>(k: K, v: Company[K]) => setForm((f) => ({ ...f, [k]: v }))
+  // "Your company domain": a) domain and email on it, b) domain without email yet, c) no domain yet.
+  const [choice, setChoice] = useState<DomainChoice | "">(draft.domainChoice ?? "")
+  const [workEmail, setWorkEmail] = useState(draft.workEmail ?? (draft.suggested.domain ? draft.contact : ""))
+  const [domain, setDomain] = useState(draft.domainChoice === "no_email" ? draft.domain : draft.suggested.domain)
+  const [localPart, setLocalPart] = useState(draft.localPart ?? draft.suggested.localPart)
+  const typedDomain = cleanDomainInput(domain)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -217,15 +240,30 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
     if (!form.industry) local.industry = "Choose an industry."
     if (!form.currentProvider) local.currentProvider = "Tell us where your email is today."
     if (!(form.plannedMailboxes >= 1)) local.plannedMailboxes = "Enter how many mailboxes you plan to create (at least 1)."
+    if (!choice) local.choice = "Tell us about your company’s domain."
+    if (choice === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail.trim())) local.workEmail = "Enter your work email, like you@yourcompany.com."
+    if (choice === "no_email" && !typedDomain.includes(".")) local.domain = "Enter your domain, like yourcompany.com."
+    if (choice === "no_email" && !localPart.trim()) local.localPart = "Choose the name before the @."
     setErrors(local)
-    if (Object.keys(local).length) return
+    if (Object.keys(local).length || !choice) return
     setBusy(true)
-    try { onDone(await signup.company({ ...form, companyName: form.companyName.trim(), website: form.website.trim() })) } catch (x) {
+    try {
+      await signup.company({ ...form, companyName: form.companyName.trim(), website: form.website.trim() })
+      onDone(await signup.domain(choice === "email" ? { choice, workEmail: workEmail.trim() } : choice === "no_email" ? { choice, domain: typedDomain, localPart: localPart.trim().toLowerCase() } : { choice }))
+    } catch (x) {
       const code = codeOf(x)
-      const field = code === "company_required" ? "companyName" : code === "invalid_website" ? "website" : code === "size_required" ? "size" : code === "industry_required" ? "industry" : code === "provider_required" ? "currentProvider" : code === "invalid_mailboxes" ? "plannedMailboxes" : "form"
+      const domainField = choice === "email" ? "workEmail" : "domain"
+      const field = code === "company_required" ? "companyName" : code === "invalid_website" ? "website" : code === "size_required" ? "size" : code === "industry_required" ? "industry" : code === "provider_required" ? "currentProvider" : code === "invalid_mailboxes" ? "plannedMailboxes"
+        : ["invalid_local_part", "reserved_local_part"].includes(code) ? (choice === "email" ? "workEmail" : "localPart") : ["free_mail", "invalid_work_email", "invalid_domain", "domain_taken"].includes(code) ? domainField : code === "choice_required" ? "choice" : "form"
       setErrors({ [field]: errText(x) }); setBusy(false)
     }
   }
+  const option = (value: DomainChoice, title: string, text: string) => (
+    <label className={cn("flex cursor-pointer items-start gap-3 rounded-md border px-3 py-3 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring", choice === value && "border-brand bg-brand-tint")} data-domain-choice={value}>
+      <RadioGroupItem value={value} className="mt-0.5" />
+      <span className="flex flex-col gap-0.5"><span className="font-medium">{title}</span><span className="text-muted-foreground">{text}</span></span>
+    </label>
+  )
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="company">
@@ -281,6 +319,42 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
           </RadioGroup>
           {errors.currentProvider && <FieldError>{errors.currentProvider}</FieldError>}
         </FieldSet>
+        <FieldSet data-invalid={errors.choice ? true : undefined} data-domain-question>
+          <FieldLegend variant="label">Your company domain</FieldLegend>
+          <FieldDescription>Fllare runs your email on your company’s own domain, like yourcompany.com.</FieldDescription>
+          <RadioGroup value={choice} onValueChange={(v) => setChoice(v as DomainChoice)} className="grid gap-2" aria-label="Your company domain">
+            {option("email", "I have a domain and email on it", "You already get email at your company’s address. We send it a code to prove the domain is yours.")}
+            {option("no_email", "I have a domain but no email yet", "You own a domain but nobody has an address on it yet. You prove it with a DNS record after signing up.")}
+            {option("none", "I don’t have a domain yet", "We explain how to get one, and save your progress so you can come back.")}
+          </RadioGroup>
+          {errors.choice && <FieldError>{errors.choice}</FieldError>}
+        </FieldSet>
+        {choice === "email" && (
+          <Field data-invalid={errors.workEmail ? true : undefined}>
+            <FieldLabel htmlFor="co-work">Your work email</FieldLabel>
+            <Input id="co-work" type="email" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@yourcompany.com" value={workEmail} onChange={(e) => { setWorkEmail(e.target.value); setErrors((x) => ({ ...x, workEmail: "" })) }} className="h-10" />
+            <FieldDescription>{workEmail.trim().toLowerCase() === draft.contact ? "The code you get next proves both your email and the domain." : "Its domain becomes your workspace’s domain, and this becomes your Fllare address. We send it its own code."}</FieldDescription>
+            {errors.workEmail && <FieldError data-domain-error>{errors.workEmail}</FieldError>}
+          </Field>
+        )}
+        {choice === "no_email" && (
+          <div className="grid gap-6 sm:grid-cols-2">
+            <Field data-invalid={errors.domain ? true : undefined}>
+              <FieldLabel htmlFor="co-domain">Your domain</FieldLabel>
+              <Input id="co-domain" inputMode="url" spellCheck={false} placeholder="yourcompany.com" value={domain} onChange={(e) => { setDomain(e.target.value); setErrors((x) => ({ ...x, domain: "" })) }} className="h-10" />
+              {errors.domain && <FieldError data-domain-error>{errors.domain}</FieldError>}
+            </Field>
+            <Field data-invalid={errors.localPart ? true : undefined}>
+              <FieldLabel htmlFor="co-local">Your Fllare address</FieldLabel>
+              <div className="flex h-10 items-center rounded-md border focus-within:ring-2 focus-within:ring-ring">
+                <input id="co-local" spellCheck={false} autoComplete="off" value={localPart} onChange={(e) => { setLocalPart(e.target.value); setErrors((x) => ({ ...x, localPart: "" })) }} className="h-full min-w-0 flex-1 rounded-s-md rounded-e-none border-0 bg-transparent px-3 py-0 text-sm outline-none focus:border-0 focus-visible:outline-none" aria-describedby="co-local-domain" />
+                <span id="co-local-domain" className="max-w-[55%] truncate border-s px-3 font-mono text-xs text-muted-foreground">@{typedDomain || "yourcompany.com"}</span>
+              </div>
+              {errors.localPart && <FieldError>{errors.localPart}</FieldError>}
+            </Field>
+            <p className="text-sm text-muted-foreground sm:col-span-2" data-pending-note>Your workspace is ready as soon as you sign up, and you can use it right away. Until you add one DNS record that proves the domain is yours, inviting your team and sending mail outside Fllare stay locked. You have {draft.claimDays} days.</p>
+          </div>
+        )}
         {errors.form && <FieldError role="alert">{errors.form}</FieldError>}
       </FieldGroup>
       <Actions busy={busy} label="Continue" onBack={onBack} />
@@ -291,23 +365,27 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
 /* ---------------- 3. Verify your email ---------------- */
 
 function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBack: () => void; onStartOver: () => void; onDone: (d: Draft) => void }) {
+  // First the contact address; then, for a work address that is not the contact address, the work address.
+  const target: "contact" | "work" = draft.verified ? "work" : "contact"
+  const to = target === "work" ? draft.workEmail ?? "" : draft.contact
+  const alreadySent = target === "work" ? draft.work.codeSent : draft.codeSent
   const [code, setCode] = useState("")
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
-  const [wait, setWait] = useState(draft.resendIn)
-  const [sent, setSent] = useState(draft.codeSent)
+  const [wait, setWait] = useState(target === "work" ? draft.work.resendIn : draft.resendIn)
+  const [sent, setSent] = useState(alreadySent)
 
   const send = async () => {
     setSending(true); setError(null)
     try {
-      const d = await signup.sendCode()
-      setSent(true); setWait(d.resendIn); setInfo(d.delivery === "logged" ? "Development server: the code is in the gateway log." : null)
+      const d = await signup.sendCode(target)
+      setSent(true); setWait(target === "work" ? d.work.resendIn : d.resendIn); setInfo(d.delivery === "logged" ? "Development server: the code is in the gateway log." : null)
     } catch (x) { setError(errText(x)) } finally { setSending(false) }
   }
   // The first code goes out as soon as this step opens.
-  useEffect(() => { if (!draft.codeSent) void send() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!alreadySent) void send() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (wait <= 0) return
     const t = setTimeout(() => setWait((w) => w - 1), 1000)
@@ -318,12 +396,20 @@ function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBa
     e.preventDefault()
     if (code.length !== 6) { setError("Enter the 6-digit code."); return }
     setBusy(true); setError(null)
-    try { onDone(await signup.verify(code)) } catch (x) { setError(errText(x)); setBusy(false) }
+    try { onDone(await signup.verify(code, target)) } catch (x) { setError(errText(x)); setBusy(false) }
+  }
+  // Can't get mail at the work address? Prove the domain with a DNS record instead (path b with the same name).
+  const useDns = async () => {
+    setBusy(true); setError(null)
+    const [local, domain] = (draft.workEmail ?? "").split("@")
+    try { onDone(await signup.domain({ choice: "no_email", domain, localPart: local })) } catch (x) { setError(errText(x)); setBusy(false) }
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="verify">
-      <Heading title="Check your inbox" text={<>We {sent ? "sent" : "are sending"} a 6-digit code to <b className="font-medium text-foreground">{draft.email}</b>. It proves you own this address. Your current email keeps working as it is.</>} />
+    <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="verify" data-verify-target={target}>
+      <Heading title={target === "work" ? "Confirm your work address" : "Check your inbox"} text={target === "work"
+        ? <>Your email is confirmed. Now we {sent ? "sent" : "are sending"} a code to <b className="font-medium text-foreground">{to}</b>. It proves {draft.domain} is your company’s domain. Your current email keeps working as it is.</>
+        : <>We {sent ? "sent" : "are sending"} a 6-digit code to <b className="font-medium text-foreground">{to}</b>. It proves this address is yours.{draft.mailbox === to ? " It also proves your company’s domain." : ""}</>} />
       <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm">
         <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="text-muted-foreground">The email comes from Fllare. It can take a minute; check spam if you don’t see it. The code works for 10 minutes.</span>
@@ -338,10 +424,93 @@ function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBa
         <button type="button" onClick={() => void send()} disabled={sending || wait > 0} className="underline-offset-4 enabled:hover:text-foreground enabled:hover:underline disabled:opacity-60" data-resend>
           {sending ? "Sending…" : wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
         </button>
-        <button type="button" onClick={onStartOver} className="underline-offset-4 hover:text-foreground hover:underline">Wrong address? Start again</button>
+        {target === "work"
+          ? <button type="button" onClick={() => void useDns()} className="underline-offset-4 hover:text-foreground hover:underline" data-use-dns>Can’t get mail there? Prove the domain with a DNS record instead</button>
+          : <button type="button" onClick={onStartOver} className="underline-offset-4 hover:text-foreground hover:underline">Wrong address? Start again</button>}
       </div>
       <Actions busy={busy} label="Verify" onBack={onBack} disabled={code.length !== 6} />
     </form>
+  )
+}
+
+/* ---------------- 2b. No domain yet ---------------- */
+
+function NoDomainStep({ config, draft, onBack }: { config: SignupConfig; draft: Draft; onBack: () => void }) {
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState<{ to: string; logged: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const emailLink = async () => {
+    setSending(true); setError(null)
+    try { const r = await signup.resumeLink(); setSent({ to: r.sentTo, logged: r.delivery === "logged" }) } catch (x) { setError(errText(x)) } finally { setSending(false) }
+  }
+  return (
+    <div className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="no_domain">
+      <Heading title="First, get a domain" text="Your company’s email will live on its own domain, like yourcompany.com. It takes a few minutes to get one, and your progress here is saved." />
+      <section className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
+        <h2 className="flex items-center gap-2 font-medium"><Globe className="size-4" aria-hidden="true" /> What a domain is</h2>
+        <p className="text-muted-foreground">A domain is your company’s name on the internet. You rent it yearly from a registrar, usually for a modest fee. Once you have it, Fllare gives everyone an address on it (you@yourcompany.com), and your website can use it too.</p>
+        <ol className="flex flex-col gap-2 text-muted-foreground">
+          <li className="flex gap-3"><span className="font-mono">1</span><span>Choose a name that’s short and easy to spell. Most registrars show at once whether it’s free.</span></li>
+          <li className="flex gap-3"><span className="font-mono">2</span><span>Register it in your company’s name, with an address you’ll keep reading. Turn on automatic renewal so it never lapses.</span></li>
+          <li className="flex gap-3"><span className="font-mono">3</span><span>Come back here and choose “I have a domain but no email yet”. We show you the one DNS record to add.</span></li>
+        </ol>
+      </section>
+      <section className="flex flex-col gap-3" data-registrars>
+        <h2 className="text-sm font-medium">Some well-known registrars</h2>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {config.noDomain.registrars.map((r) => (
+            <li key={r.name}><a href={r.url} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-between rounded-md border px-3 text-sm hover:bg-muted/50">{r.name}<ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" /></a></li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">Listed alphabetically. Fllare has no arrangement with any of them; many countries also have their own registrars for local endings.</p>
+      </section>
+      <section className="flex flex-col gap-3 border-t pt-6">
+        {sent ? (
+          <p role="status" className="text-sm" data-resume-sent>We sent a link to <b className="font-medium">{sent.to}</b>. Open it on any device to continue where you left off; it works for 7 days.{sent.logged && <span className="block text-muted-foreground">Development server: the link is in the gateway log.</span>}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground">We’ll keep your answers. Get a link at {draft.contact} to continue later, on any device.</p>
+        )}
+        {error && <FieldError role="alert">{error}</FieldError>}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="ghost" className="h-10" onClick={onBack}><ArrowLeft /> I have a domain now</Button>
+          <Button type="button" className="ms-auto h-10" onClick={() => void emailLink()} disabled={sending} data-resume-link>{sending ? <Loader2 className="animate-spin" /> : <Mail />} Email me a link to continue</Button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/* ---------------- 3b. Prove a contested domain ---------------- */
+
+function ProveStep({ draft, onBack, onDone }: { draft: Draft; onBack: () => void; onDone: (d: Draft) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const rec = draft.dnsRecord
+  const check = async () => {
+    setBusy(true); setError(null)
+    try { const d = await signup.checkDomain(); setStatus(d.dnsStatus ?? null); if (d.step !== "prove") onDone(d) } catch (x) { setError(errText(x)) } finally { setBusy(false) }
+  }
+  const rel = rec ? rec.name.slice(0, -(draft.domain.length + 1)) : ""
+  return (
+    <div className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="prove">
+      <Heading title={`Prove ${draft.domain} is yours`} text={<>Someone else has started a Fllare workspace on {draft.domain} but hasn’t proven it. Whoever adds their record first gets the domain. Add this record where {draft.domain}’s DNS is managed, then check.</>} />
+      {rec && (
+        <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm" data-prove-record>
+          <dt className="text-muted-foreground">Type</dt><dd><Mono>{rec.type}</Mono></dd>
+          <dt className="text-muted-foreground">Name</dt><dd className="flex items-start gap-1"><Mono className="break-all">{rel}</Mono><CopyButton text={rel} label="Copy record name" /></dd>
+          <dt className="text-muted-foreground">Value</dt><dd className="flex items-start gap-1"><Mono className="break-all">{rec.value}</Mono><CopyButton text={rec.value} label="Copy record value" /></dd>
+        </dl>
+      )}
+      <p className="text-sm text-muted-foreground" role="status" aria-live="polite" data-prove-status={status ?? ""}>
+        {status === "missing" ? "Not found yet. DNS changes usually show up in 5–30 minutes." : status === "unknown" ? "The domain’s nameservers didn’t answer. Try again in a moment." : "We read the domain’s own nameservers, so a record counts as soon as they publish it."}
+      </p>
+      {error && <FieldError role="alert">{error}</FieldError>}
+      <div className="flex items-center gap-3">
+        <Button type="button" variant="ghost" className="h-10" onClick={onBack} disabled={busy}><ArrowLeft /> Back</Button>
+        <Button type="button" size="lg" className="ms-auto h-10 min-w-36" onClick={() => void check()} disabled={busy} data-prove-check>{busy ? <Loader2 className="animate-spin" /> : <RotateCw />} Check now</Button>
+      </div>
+    </div>
   )
 }
 
@@ -354,7 +523,8 @@ function SecureStep({ draft, config, password, setPassword, accepted, setAccepte
   const [show, setShow] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [termsError, setTermsError] = useState<string | null>(null)
-  const strength = useMemo(() => passwordStrength(password, draft.email, draft.minPasswordLength), [password, draft])
+  const mailbox = draft.mailbox ?? draft.contact
+  const strength = useMemo(() => passwordStrength(password, mailbox, draft.minPasswordLength), [password, mailbox, draft.minPasswordLength])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -367,9 +537,9 @@ function SecureStep({ draft, config, password, setPassword, accepted, setAccepte
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="secure">
-      <Heading title="Secure your account" text={<>Choose the password for <b className="font-medium text-foreground">{draft.email}</b> on Fllare.</>} />
+      <Heading title="Secure your account" text={<>Choose the password for <b className="font-medium text-foreground">{mailbox}</b>, your Fllare address.{mailbox !== draft.contact && <> You can also sign in with {draft.contact}.</>}</>} />
       <FieldGroup>
-        <input type="email" name="username" autoComplete="username" value={draft.email} readOnly hidden />
+        <input type="email" name="username" autoComplete="username" value={mailbox} readOnly hidden />
         <Field data-invalid={error ? true : undefined}>
           <FieldLabel htmlFor="su-password">Password</FieldLabel>
           <div className="relative">
@@ -426,7 +596,7 @@ function TwoStepCard({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => 
         <div className="flex flex-col gap-3">
           <p className="text-sm font-medium">Save these recovery codes</p>
           <p className="text-sm text-muted-foreground">Each one works once if you lose your phone. Keep them somewhere safe, like a password manager.</p>
-          <RecoveryCodes codes={codes} email={draft.email} />
+          <RecoveryCodes codes={codes} email={draft.mailbox ?? draft.contact} />
           <Button type="button" variant="outline" className="self-start" onClick={() => setCodes(null)} data-codes-saved><Check /> I’ve saved them</Button>
         </div>
       ) : setup ? (
@@ -490,13 +660,20 @@ function ReviewStep({ draft, password, onEdit, onCreated }: { draft: Draft; pass
         <FieldDescription>Shown to your team. You can rename it later.</FieldDescription>
       </Field>
       <dl className="rounded-lg border" data-review>
-        {row("Domain", <span className="font-mono">{draft.domain}</span>)}
-        {row("Owner", <>{draft.about.name}<span className="block text-muted-foreground">{draft.email}{draft.about.title ? ` · ${draft.about.title}` : ""}</span></>, "about")}
+        {row("Domain", <><span className="font-mono">{draft.domain}</span><span className="block text-muted-foreground" data-review-proof={draft.proof ?? "pending"}>{draft.proof === "email" ? "Proven by the code to your work address" : draft.proof === "dns" ? "Proven by your DNS record" : "Not proven yet: you’ll add one DNS record after creating"}</span></>, "company")}
+        {row("Owner", <>{draft.about.name}<span className="block text-muted-foreground">{draft.mailbox}{draft.about.title ? ` · ${draft.about.title}` : ""}</span><span className="block text-muted-foreground">Contact and recovery: {draft.contact}</span></>, "about")}
         {c && row("Company", <>{c.companyName}<span className="block text-muted-foreground">{SIZE_LABELS[c.size] ?? c.size} · {c.industry} · {c.plannedMailboxes} mailbox{c.plannedMailboxes === 1 ? "" : "es"}</span></>, "company")}
         {c && row("Email today", PROVIDER_LABELS[c.currentProvider] ?? c.currentProvider, "company")}
         {row("Security", <>{missingPassword ? "Password not set" : "Password set"} · Two-step sign-in {draft.twoFactor === "on" ? "on" : "off"}</>, "secure")}
       </dl>
-      <p className="text-sm text-muted-foreground">Nothing changes for your current email when you create the workspace. Mail keeps arriving where it does today until you choose to switch.</p>
+      {draft.proof ? (
+        <p className="text-sm text-muted-foreground">Nothing changes for your current email when you create the workspace. Mail keeps arriving where it does today until you choose to switch.</p>
+      ) : (
+        <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm" data-review-pending>
+          <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="text-muted-foreground">You can use your workspace right away. Inviting your team and sending mail outside Fllare unlock when the DNS record proves {draft.domain} is yours. You have {draft.claimDays} days; after that the workspace closes until the record appears.</span>
+        </div>
+      )}
       {error && <FieldError role="alert">{error}</FieldError>}
       <Actions busy={busy} label={missingPassword ? "Set your password" : busy ? "Creating…" : "Create workspace"} onBack={() => onEdit("secure")} />
     </form>

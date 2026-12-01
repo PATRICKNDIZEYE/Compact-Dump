@@ -2,7 +2,7 @@
 // done) with a progress indicator. Every step can be skipped and the progress lives on the server, so the
 // owner can leave and come back (the banner and Admin › Overview bring them back). Invited members never see
 // this; they get the short personal welcome instead.
-import { ArrowRight, Check, Copy, Download, Loader2, UsersRound, X } from "lucide-react"
+import { ArrowRight, Check, Copy, Download, Loader2, Lock, UsersRound, X } from "lucide-react"
 import { useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -64,7 +64,7 @@ export function Setup({ state, me, onState, onClose, onOpen }: Props) {
       </nav>
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8 md:py-12">
         {step === "domain" || step === "account" ? (
-          <DomainStep domain={domain} me={me} onContinue={() => void save("domain", "done", "import")} onLater={() => void save("domain", "later", "import")} />
+          <DomainStep domain={domain} me={me} claim={state.claim} onContinue={() => void save("domain", "done", "import")} onLater={() => void save("domain", "later", "import")} />
         ) : step === "import" ? (
           <StepFrame title="Bring your existing email" text={provider && state.currentProvider !== "none" ? `Copy mail from ${provider} into Fllare. Your ${provider} account is only read, never changed.` : "Copy mail from your current provider into Fllare. The old account is only read, never changed."}>
             <ImportHelp provider={state.currentProvider ?? ""} />
@@ -74,7 +74,7 @@ export function Setup({ state, me, onState, onClose, onOpen }: Props) {
             </div>
           </StepFrame>
         ) : step === "team" ? (
-          <TeamStep domain={domain} onDone={(any) => void save("team", any ? "done" : "skipped", "done")} />
+          <TeamStep domain={domain} locked={Boolean(state.claim?.pending)} onDone={(any) => void save("team", any ? "done" : "skipped", "done")} />
         ) : (
           <StepFrame title="You’re all set" text="Your workspace is ready. You can come back to any of these steps from Admin › Overview.">
             <ul className="flex flex-col gap-2 text-sm">
@@ -120,7 +120,7 @@ function ImportHelp({ provider }: { provider: string }) {
   )
 }
 
-function TeamStep({ domain, onDone }: { domain: string; onDone: (anyInvited: boolean) => void }) {
+function TeamStep({ domain, locked, onDone }: { domain: string; locked: boolean; onDone: (anyInvited: boolean) => void }) {
   const [raw, setRaw] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -134,6 +134,17 @@ function TeamStep({ domain, onDone }: { domain: string; onDone: (anyInvited: boo
     try { setResults((await team.invite(parsed.emails.map((email) => ({ email })))).results); setRaw("") } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   const invited = results?.filter((r) => r.status === "invited") ?? []
+  if (locked) {
+    return (
+      <StepFrame title="Invite your team" text={`Inviting people unlocks when ${domain} is proven to be yours.`}>
+        <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm" data-team-locked>
+          <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="text-muted-foreground">Anyone could type a domain, so Fllare only creates addresses on {domain} once its DNS shows the ownership record from the domain step. Add it, and come back here from Admin › Overview.</span>
+        </div>
+        <Button variant="ghost" className="self-start" onClick={() => onDone(false)} data-skip>Skip for now</Button>
+      </StepFrame>
+    )
+  }
 
   return (
     <StepFrame title="Invite your team" text={`Type the people who should have a Fllare mailbox at ${domain}. Each gets a mailbox and an email with a link to choose their password.`}>

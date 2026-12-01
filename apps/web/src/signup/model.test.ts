@@ -44,3 +44,16 @@ describe("setup", () => {
     expect(nameFromDomain("acme-tools.co.uk")).toBe("Acme Tools")
   })
 })
+
+describe("domain answers", () => {
+  it("cleans typed domains and suggests a mailbox name", async () => {
+    const { cleanDomainInput, localFromName, barStep } = await import("./model")
+    expect(cleanDomainInput(" https://www.Acme-Tools.co.uk/about ")).toBe("acme-tools.co.uk")
+    expect(cleanDomainInput("acme.com.")).toBe("acme.com")
+    expect(localFromName("Grace Uwase")).toBe("grace")
+    expect(localFromName("  ")).toBe("owner")
+    expect(barStep("no_domain")).toBe("company")
+    expect(barStep("prove")).toBe("verify")
+    expect(barStep("secure")).toBe("secure")
+  })
+})

@@ -36,17 +36,26 @@ const withToken = () => ({ "x-fllare-signup": signupToken.get() ?? "" })
 
 export interface SignupConfig {
   mode: "open" | "invite" | "closed"; inviteRequired: boolean; sizes: string[]; industries: string[]; providers: string[]
-  termsVersion: string; minPasswordLength: number; twoFactorAvailable: boolean
+  termsVersion: string; minPasswordLength: number; twoFactorAvailable: boolean; claimDays: number
+  /** "I don't have a domain yet": registrars (neutral list). purchase / temporaryAddress stay null until offered. */
+  noDomain: { registrars: { name: string; url: string }[]; purchase: null; temporaryAddress: null }
 }
 export interface About { name: string; email: string; title: string; phone: string; inviteCode?: string }
 export interface Company {
   companyName: string; website: string; size: string; industry: string; currentProvider: string; plannedMailboxes: number; country: string
 }
+export type DomainChoice = "email" | "no_email" | "none"
+export interface DomainAnswer { choice: DomainChoice; workEmail?: string; domain?: string; localPart?: string }
 export interface Draft {
-  email: string; domain: string; about: { name?: string; title?: string; phone?: string }; company: Company | null
-  step: "company" | "verify" | "secure"; verified: boolean; codeSent: boolean; resendIn: number; sendsLeft: number
-  twoFactor: "off" | "pending" | "on"; twoFactorAvailable: boolean; suggested: { workspaceName: string; website: string }
-  termsVersion: string; minPasswordLength: number; delivery?: "sent" | "logged"; expiresIn?: number
+  /** The contact address (any address the person can read). */
+  email: string; contact: string; domain: string; about: { name?: string; title?: string; phone?: string }; company: Company | null
+  domainChoice: DomainChoice | null; workEmail: string | null; localPart: string | null; mailbox: string | null
+  contested: boolean; proof: "email" | "dns" | null; dnsRecord: { type: string; name: string; value: string } | null; claimDays: number
+  step: "company" | "no_domain" | "verify" | "prove" | "secure"; verified: boolean; codeSent: boolean; resendIn: number; sendsLeft: number
+  work: { needed: boolean; verified: boolean; codeSent: boolean; resendIn: number }
+  twoFactor: "off" | "pending" | "on"; twoFactorAvailable: boolean
+  suggested: { workspaceName: string; website: string; domain: string; localPart: string }
+  termsVersion: string; minPasswordLength: number; delivery?: "sent" | "logged"; expiresIn?: number; dnsStatus?: "ok" | "missing" | "unknown" | "not_needed"
 }
 
 export const signup = {
@@ -55,8 +64,12 @@ export const signup = {
   draft: () => call<Draft>("GET", "/api/v1/signup/draft", undefined, withToken()),
   about: (a: Omit<About, "email">) => call<Draft>("PUT", "/api/v1/signup/draft/about", a, withToken()),
   company: (c: Company) => call<Draft>("PUT", "/api/v1/signup/draft/company", c, withToken()),
-  sendCode: () => call<Draft>("POST", "/api/v1/signup/code", undefined, withToken()),
-  verify: (code: string) => call<Draft>("POST", "/api/v1/signup/verify", { code }, withToken()),
+  domain: (d: DomainAnswer) => call<Draft>("PUT", "/api/v1/signup/draft/domain", d, withToken()),
+  sendCode: (target: "contact" | "work" = "contact") => call<Draft>("POST", "/api/v1/signup/code", { target }, withToken()),
+  verify: (code: string, target: "contact" | "work" = "contact") => call<Draft>("POST", "/api/v1/signup/verify", { code, target }, withToken()),
+  checkDomain: () => call<Draft>("POST", "/api/v1/signup/domain/check", undefined, withToken()),
+  resumeLink: () => call<{ delivery: "sent" | "logged"; sentTo: string }>("POST", "/api/v1/signup/resume-link", undefined, withToken()),
+  resume: (token: string) => call<{ token: string; draft: Draft }>("POST", "/api/v1/signup/resume", { token }),
   twoFactorSetup: () => call<{ secret: string; otpauth: string }>("POST", "/api/v1/signup/2fa/setup", undefined, withToken()),
   twoFactorEnable: (code: string) => call<{ recoveryCodes: string[] }>("POST", "/api/v1/signup/2fa/enable", { code }, withToken()),
   twoFactorRemove: () => call<Draft>("POST", "/api/v1/signup/2fa/remove", undefined, withToken()),
@@ -79,6 +92,8 @@ export interface Onboarding {
   steps?: { domain: StepState; import: StepState; team: StepState }
   bannerDismissed?: boolean
   domain?: { domain: string; status: string; verified: boolean; recordsReady: boolean; live: boolean; registrar: string | null }
+  /** An unproven domain claim (signup without email on the domain): what is locked and until when. */
+  claim?: { pending: boolean; proof: string | null; expiresAt: string | null; daysLeft: number | null; expired: boolean }
   currentProvider?: string
 }
 export const onboarding = {
