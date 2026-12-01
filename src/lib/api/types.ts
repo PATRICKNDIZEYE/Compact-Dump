@@ -21,11 +21,11 @@ export type Overview = { generated_at: string; kpis: Kpi[]; funnel: FunnelStep[]
 // ---- Signups
 export const SIGNUP_STATUSES = ['in_progress', 'abandoned', 'pending_review', 'approved', 'completed', 'blocked'] as const;
 export type SignupStatus = (typeof SIGNUP_STATUSES)[number];
-export const SIGNUP_STEPS = ['email', 'verify', 'company', 'domain', 'plan', 'done'] as const;
+export const SIGNUP_STEPS = ['email', 'verify', 'company', 'workspace', 'domain', 'live'] as const;
 export type SignupStep = (typeof SIGNUP_STEPS)[number];
 
 export type Signup = {
-  id: string; email: string; company_name: string | null; domain: string | null; country: string | null;
+  id: string; email: string; company_name: string | null; domain: string | null;
   started_at: string; last_activity_at: string; last_step: SignupStep; status: SignupStatus;
   source: string | null; email_verified: boolean; workspace_id: string | null;
 };
@@ -37,7 +37,7 @@ export type SignupQuery = { q?: string; status?: SignupStatus[]; step?: SignupSt
 // ---- Workspaces
 export type WorkspaceStatus = 'active' | 'suspended' | 'deleted';
 export type Workspace = {
-  id: string; name: string; slug: string; primary_domain: string; status: WorkspaceStatus; plan: string;
+  id: string; name: string; slug: string; primary_domain: string; status: WorkspaceStatus;
   people_count: number; created_at: string; last_active_at: string | null; owner: { id: string; name: string; email: string };
 };
 export type DnsCheck = 'pass' | 'fail' | 'missing';

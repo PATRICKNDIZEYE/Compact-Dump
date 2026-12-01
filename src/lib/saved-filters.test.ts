@@ -12,9 +12,9 @@ describe('saved filters', () => {
     expect(loadSavedFilters('signups')).toEqual([{ name: 'ok', params: {} }]);
   });
   it('saves, trims, overwrites by name and drops empty params', () => {
-    saveFilter('signups', ' Kenya ', { q: '.ke', status: '', from: '' });
-    saveFilter('signups', 'Kenya', { q: '.co.ke' });
-    expect(loadSavedFilters('signups')).toEqual([{ name: 'Kenya', params: { q: '.co.ke' } }]);
+    saveFilter('signups', ' Net ', { q: '.net', status: '', from: '' });
+    saveFilter('signups', 'Net', { q: '.example.net' });
+    expect(loadSavedFilters('signups')).toEqual([{ name: 'Net', params: { q: '.example.net' } }]);
   });
   it('keeps scopes apart and deletes by name', () => {
     saveFilter('signups', 'a', { q: '1' }); saveFilter('audit', 'a', { q: '2' });

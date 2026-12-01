@@ -42,14 +42,13 @@ export default function Workspaces() {
             <div className={q.isFetching ? 'opacity-70 transition-opacity' : ''} aria-busy={q.isFetching}>
               <Table>
                 <caption className="sr-only">Workspaces, {q.data.total} results</caption>
-                <TableHeader><TableRow><TableHead>Workspace</TableHead><TableHead>Owner</TableHead><TableHead>Status</TableHead><TableHead>Plan</TableHead><TableHead className="text-end">People</TableHead><TableHead>Created</TableHead><TableHead>Last active</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Workspace</TableHead><TableHead>Owner</TableHead><TableHead>Status</TableHead><TableHead className="text-end">People</TableHead><TableHead>Created</TableHead><TableHead>Last active</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {q.data.items.map((w) => (
                     <TableRow key={w.id} data-row={w.id}>
                       <TableCell className="max-w-72"><Link to={`/workspaces/${w.id}`} className="block truncate font-medium hover:underline">{w.name}</Link><span className="block truncate font-mono text-xs text-ink-4">{w.primary_domain}</span></TableCell>
                       <TableCell className="max-w-56"><span className="block truncate">{w.owner.name}</span><span className="block truncate text-xs text-ink-4">{w.owner.email}</span></TableCell>
                       <TableCell><WorkspaceStatusPill status={w.status} /></TableCell>
-                      <TableCell className="text-ink-2">{w.plan}</TableCell>
                       <TableCell className="tnum text-end">{formatNumber(w.people_count)}</TableCell>
                       <TableCell className="whitespace-nowrap text-ink-2">{formatDate(w.created_at)}</TableCell>
                       <TableCell className="whitespace-nowrap text-ink-2">{formatRelative(w.last_active_at)}</TableCell>

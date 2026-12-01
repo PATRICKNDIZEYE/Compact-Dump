@@ -14,10 +14,10 @@ test('lists signups, paginates and sorts', async ({ page }) => {
 });
 
 test('search, status and step filters narrow the list and live in the URL', async ({ page }) => {
-  await page.getByLabel('Search signups').fill('kigaliridge');
-  await expect(page).toHaveURL(/q=kigaliridge/);
+  await page.getByLabel('Search signups').fill('northwind');
+  await expect(page).toHaveURL(/q=northwind/);
   await expect(page.locator('tbody tr')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.getByRole('search').getByRole('button', { name: /^Status/ }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Abandoned' }).click();
   await page.keyboard.press('Escape');
@@ -35,29 +35,29 @@ test('no matches shows an empty state with a way out', async ({ page }) => {
 });
 
 test('saved views store a filter set and re-apply it', async ({ page }) => {
-  await page.getByLabel('Search signups').fill('.co.ke');
+  await page.getByLabel('Search signups').fill('example.net');
   await expect(page).toHaveURL(/q=/);
   await page.getByRole('button', { name: /Saved views/ }).click();
-  await page.getByLabel('Saved view name').fill('Kenya domains');
+  await page.getByLabel('Saved view name').fill('Net domains');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Kenya domains', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Net domains', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page).not.toHaveURL(/q=/);
   await page.getByRole('button', { name: /Saved views/ }).click();
-  await page.getByRole('button', { name: 'Kenya domains', exact: true }).click();
-  await expect(page).toHaveURL(/q=\.co\.ke/);
+  await page.getByRole('button', { name: 'Net domains', exact: true }).click();
+  await expect(page).toHaveURL(/q=example\.net/);
   await page.getByRole('button', { name: /Saved views/ }).click();
-  await page.getByRole('button', { name: 'Delete saved view Kenya domains' }).click();
+  await page.getByRole('button', { name: 'Delete saved view Net domains' }).click();
   await expect(page.getByText('No saved views yet')).toBeVisible();
 });
 
 test('a row opens the detail drawer with every answer and the step timeline', async ({ page }) => {
-  await page.getByLabel('Search signups').fill('kigaliridge');
+  await page.getByLabel('Search signups').fill('northwind');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.locator('tbody tr').first().click();
   const drawer = page.getByRole('dialog');
-  await expect(drawer.getByRole('heading', { name: /@kigaliridge\.rw/ })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: /@northwind-logistics\.example/ })).toBeVisible();
   await expect(drawer.getByText('Company name')).toBeVisible();
   await expect(drawer.getByText('Migrating from')).toBeVisible();
   await expect(drawer.getByRole('list', { name: 'Timeline' }).getByRole('listitem').first()).toBeVisible();
@@ -117,7 +117,7 @@ test('resend verification works for unverified signups', async ({ page }) => {
 });
 
 test('export downloads a CSV of the current filter', async ({ page }) => {
-  await page.getByLabel('Search signups').fill('.rw');
+  await page.getByLabel('Search signups').fill('example.org');
   await expect(page).toHaveURL(/q=/);
   await expect(page.getByText(/of \d+ signups/)).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
@@ -125,6 +125,6 @@ test('export downloads a CSV of the current filter', async ({ page }) => {
   const csv = readFileSync((await dl.path())!, 'utf8').trim().split('\n');
   expect(csv[0]).toContain('email,company,domain');
   expect(csv.length).toBeGreaterThan(1);
-  for (const line of csv.slice(1)) expect(line.toLowerCase()).toContain('.rw');
+  for (const line of csv.slice(1)) expect(line.toLowerCase()).toContain('example.org');
   await expect(page.getByText(/Exported \d+ signups/)).toBeVisible();
 });

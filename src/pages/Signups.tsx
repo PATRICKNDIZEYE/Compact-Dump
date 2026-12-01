@@ -21,7 +21,7 @@ import { useDebouncedParam, useUrlState } from '@/lib/use-url-state';
 
 const PAGE_SIZE = 25;
 const FILTER_KEYS = ['q', 'status', 'step', 'from', 'to'] as const;
-const STEP_LABEL: Record<SignupStep, string> = { email: 'Email entered', verify: 'Email verified', company: 'Company details', domain: 'Domain claimed', plan: 'Plan chosen', done: 'Workspace created' };
+const STEP_LABEL: Record<SignupStep, string> = { email: 'Signup started', verify: 'Email verified', company: 'Company details', workspace: 'Workspace created', domain: 'Domain proven', live: 'Mail live' };
 
 function SortHead({ label, field, sort, onSort, className }: { label: string; field: string; sort: string; onSort: (s: string) => void; className?: string }) {
   const [cur, dir] = sort.split(':'); const active = cur === field;

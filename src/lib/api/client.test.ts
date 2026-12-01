@@ -71,7 +71,7 @@ describe('endpoints', () => {
   });
   it('passes list filters as query parameters', async () => {
     fetchMock.mockResolvedValue(json(200, { items: [], total: 0, page: 1, page_size: 25 }));
-    await api.signups.list({ q: 'kigali', status: ['abandoned'], page: 3 });
-    expect(fetchMock.mock.calls[0]![0]).toBe('/operator-api/signups?q=kigali&status=abandoned&page=3');
+    await api.signups.list({ q: 'northwind', status: ['abandoned'], page: 3 });
+    expect(fetchMock.mock.calls[0]![0]).toBe('/operator-api/signups?q=northwind&status=abandoned&page=3');
   });
 });

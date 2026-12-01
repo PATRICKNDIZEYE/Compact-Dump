@@ -9,28 +9,28 @@ export function rng(seed: number) {
 const DAY = 86_400_000, HOUR = 3_600_000, MIN = 60_000;
 export const iso = (ms: number) => new Date(ms).toISOString();
 
-const COMPANIES: [string, string, string][] = [
-  ['Kigali Ridge Logistics', 'kigaliridge.rw', 'RW'], ['Mwangaza Health Collective', 'mwangaza.health', 'KE'], ['Savannah Grain Co-op', 'savannahgrain.org', 'GH'],
-  ['Lagos Harbour Legal', 'harbourlegal.ng', 'NG'], ['Atlas Solar Systems', 'atlas-solar.ma', 'MA'], ['Nile Basin Surveyors', 'nilebasin.ug', 'UG'],
-  ['Cape Fynbos Studio', 'fynbos.studio', 'ZA'], ['Dakar Tech Hub', 'dakartech.sn', 'SN'], ['Akili Education Trust', 'akili.ac.tz', 'TZ'],
-  ['Bluewater Fisheries', 'bluewater.mu', 'MU'], ['Ubuntu Capital Partners', 'ubuntucapital.co.za', 'ZA'], ['Kilimani Dental Clinic', 'kilimanidental.co.ke', 'KE'],
-  ['Harmattan Media', 'harmattan.media', 'NG'], ['Rift Valley Coffee Exports', 'riftvalleycoffee.com', 'KE'], ['Zanzibar Spice Trading', 'zanzibarspice.co.tz', 'TZ'],
-  ['Tamarind Architects', 'tamarind.arch', 'GB'], ['Sahel Logistics SARL', 'sahellog.ml', 'ML'], ['Obsidian Analytics', 'obsidian-analytics.io', 'US'],
-  ['Pearl Hospitality Group', 'pearlhospitality.ug', 'UG'], ['Maji Safi Water', 'majisafi.org', 'KE'], ['Lumen Fintech', 'lumenfin.ng', 'NG'],
-  ['Coastline Customs Brokers', 'coastlinecustoms.co.ke', 'KE'], ['Baobab Agritech', 'baobabagri.sn', 'SN'], ['Amani Women Cooperative', 'amanicoop.rw', 'RW'],
-  ['Meridian Consulting', 'meridian-consulting.ae', 'AE'], ['Sunbird Telecom', 'sunbird.mw', 'MW'], ['Kora Design Lab', 'koralab.in', 'IN'],
-  ['Highveld Mining Services', 'highveldmining.co.za', 'ZA'], ['Ndaba Accounting', 'ndaba-accounting.zw', 'ZW'], ['Habari Radio Network', 'habari.fm', 'TZ'],
-  ['Teranga Foods', 'terangafoods.sn', 'SN'], ['Ivory Coast Cocoa Board', 'cocoaboard.ci', 'CI'], ['Gondwana Geoscience', 'gondwana.na', 'NA'],
-  ['Eko Creative Agency', 'ekocreative.ng', 'NG'], ['Serengeti Wildlife Fund', 'serengetifund.org', 'TZ'], ['Mombasa Marine Services', 'mombasamarine.co.ke', 'KE'],
+const COMPANIES: [string, string][] = [
+  ['Northwind Logistics', 'northwind-logistics.example'], ['Halden & Co', 'halden.example.com'], ['Aster Health Collective', 'asterhealth.example.org'],
+  ['Brightwater Legal', 'brightwaterlegal.example'], ['Atlas Solar Systems', 'atlas-solar.example.net'], ['Meridian Surveyors', 'meridiansurveyors.example'],
+  ['Fernhill Studio', 'fernhill.example.com'], ['Orbit Tech Hub', 'orbit-tech.example.org'], ['Linden Education Trust', 'linden-edu.example'],
+  ['Bluewater Fisheries', 'bluewater.example.net'], ['Cobalt Capital Partners', 'cobaltcapital.example.com'], ['Maple Street Dental', 'maplestreetdental.example'],
+  ['Harbour Media', 'harbourmedia.example.org'], ['Rivermill Coffee Exports', 'rivermillcoffee.example.com'], ['Saffron Trading', 'saffrontrading.example.net'],
+  ['Juniper Architects', 'juniper-arch.example'], ['Sable Logistics', 'sablelogistics.example.com'], ['Obsidian Analytics', 'obsidian-analytics.example'],
+  ['Pearl Hospitality Group', 'pearlhospitality.example.org'], ['Clearwater Utilities', 'clearwater.example.net'], ['Lumen Fintech', 'lumenfin.example.com'],
+  ['Coastline Customs Brokers', 'coastlinecustoms.example'], ['Quartz Agritech', 'quartzagri.example.org'], ['Willow Cooperative', 'willowcoop.example.net'],
+  ['Meridian Consulting', 'meridian-consulting.example.com'], ['Skyline Telecom', 'skyline-telecom.example'], ['Kora Design Lab', 'koralab.example.org'],
+  ['Highfield Mining Services', 'highfieldmining.example.net'], ['Ledger & Lime Accounting', 'ledgerlime.example'], ['Tidewater Radio Network', 'tidewater.example.org'],
+  ['Foxglove Foods', 'foxglovefoods.example.com'], ['Granite Peak Cocoa', 'granitepeak.example.net'], ['Gondwana Geoscience', 'gondwana.example'],
+  ['Ember Creative Agency', 'embercreative.example.com'], ['Wildlife Fund Trust', 'wildlifefund.example.org'], ['Mariner Marine Services', 'marinermarine.example.net'],
 ];
-const FIRST = ['Amara', 'Kwame', 'Zawadi', 'Chidi', 'Imani', 'Thabo', 'Nia', 'Kofi', 'Aisha', 'Tendai', 'Folake', 'Jabari', 'Sanaa', 'Mpho', 'Yaw', 'Lindiwe', 'Omari', 'Esi', 'Sekou', 'Wanjiru', 'Eric', 'Claire', 'Diane', 'Patrick'];
-const LAST = ['Okafor', 'Mensah', 'Mwangi', 'Diallo', 'Nkosi', 'Habimana', 'Osei', 'Abdi', 'Banda', 'Camara', 'Kamau', 'Tshabalala', 'Uwase', 'Adeyemi', 'Mutesi', 'Sow'];
-const SOURCES = ['Direct', 'Referral', 'Search', 'Partner: AfriTech Hub', 'Event: Kigali Tech Week', 'Invite code'];
+const FIRST = ['Maya', 'Daniel', 'Elena', 'Chen', 'Imani', 'Lukas', 'Nia', 'Omar', 'Sofia', 'Arjun', 'Hannah', 'Mateo', 'Yuki', 'Priya', 'Tomas', 'Aisha', 'Leo', 'Clara', 'Ravi', 'Ingrid', 'Eric', 'Noor', 'Diego', 'Freya'];
+const LAST = ['Okafor', 'Mensah', 'Larsen', 'Moreau', 'Tanaka', 'Silva', 'Novak', 'Haddad', 'Banerjee', 'Kowalski', 'Reyes', 'Fischer', 'Adeyemi', 'Rossi', 'Lindqvist', 'Singh'];
+const SOURCES = ['Direct', 'Referral', 'Search', 'Partner: Northstar Accelerator', 'Event: Founders Summit', 'Invite code'];
 const ROLES = ['Owner', 'Founder', 'IT lead', 'Office manager', 'Operations director'];
 const SIZES = ['1-5', '6-20', '21-50', '51-200', '200+'];
 const MIGRATING = ['Google Workspace', 'Microsoft 365', 'Zoho Mail', 'cPanel email', 'Nothing yet', 'Gmail (free)'];
 
-const STEP_LABEL: Record<T.SignupStep, string> = { email: 'Email entered', verify: 'Email verified', company: 'Company details', domain: 'Domain claimed', plan: 'Plan chosen', done: 'Workspace created' };
+const STEP_LABEL: Record<T.SignupStep, string> = { email: 'Signup started', verify: 'Email verified', company: 'Company details entered', workspace: 'Workspace created', domain: 'Domain proven', live: 'Mail live' };
 
 export type Seed = ReturnType<typeof seed>;
 
@@ -69,10 +69,10 @@ export function seed(now = Date.now()) {
     }];
     if (i % 5 === 1) domains.push({ name: domain.replace(/\.[a-z.]+$/, '') + '.net', primary: false, status: 'verified', claim_expires_at: null, last_checked_at: iso(now - 2 * HOUR), dns: { mx: 'pass', spf: 'pass', dkim: 'pass', dmarc: 'pass' }, deliverability: { bounce_rate_pct: 0.4, spam_rate_pct: 0.02, sent_7d: 212 } });
     const quota = 50 * 1024 ** 3;
-    wsList.push({ id: wid, name, slug: domain.split('.')[0]!, primary_domain: domain, status, plan: i % 8 === 0 ? 'Business' : i % 3 === 0 ? 'Team' : 'Starter', people_count: peopleN, created_at: iso(created), last_active_at: status === 'deleted' ? null : iso(now - Math.floor(r() * 2 * DAY)), owner: { id: ownerId, name: ownerName, email: people[0]!.email } });
+    wsList.push({ id: wid, name, slug: domain.split('.')[0]!, primary_domain: domain, status, people_count: peopleN, created_at: iso(created), last_active_at: status === 'deleted' ? null : iso(now - Math.floor(r() * 2 * DAY)), owner: { id: ownerId, name: ownerName, email: people[0]!.email } });
     wsDomains.set(wid, domains); wsPeople.set(wid, people);
     wsUsage.set(wid, { messages_sent_30d: Math.floor(r() * 12000), messages_received_30d: Math.floor(r() * 40000), storage_used_bytes: Math.floor(r() * 0.7 * quota), storage_quota_bytes: quota, seats_used: peopleN, seats_total: Math.max(peopleN + 2, 5), files_count: Math.floor(r() * 3000), calendar_events_30d: Math.floor(r() * 400) });
-    wsNotes.set(wid, i % 4 === 0 ? [{ id: `note_${wid}_1`, at: iso(now - 9 * DAY), author: 'Rita Mukamana', body: 'Onboarding call done. They are migrating from Google Workspace in two waves; second wave after month end.' }] : []);
+    wsNotes.set(wid, i % 4 === 0 ? [{ id: `note_${wid}_1`, at: iso(now - 9 * DAY), author: 'Morgan Ellis', body: 'Onboarding call done. They are migrating from Google Workspace in two waves; second wave after month end.' }] : []);
     wsTimeline.set(wid, [
       { id: `tl_${wid}_3`, at: iso(created + 2 * DAY), title: 'First message sent', detail: null, actor: null, kind: 'system' },
       { id: `tl_${wid}_2`, at: iso(created + 20 * MIN), title: 'Domain verified', detail: domain, actor: null, kind: 'system' },
@@ -81,10 +81,10 @@ export function seed(now = Date.now()) {
     if (status === 'suspended') {
       const at = iso(now - 3 * DAY);
       wsMeta.set(wid, { suspended_reason: i === 5 ? 'Outbound spam complaints above threshold' : 'Payment dispute under review', deleted_at: null, purge_at: null });
-      wsTimeline.get(wid)!.unshift({ id: `tl_${wid}_s`, at, title: 'Workspace suspended', detail: wsMeta.get(wid)!.suspended_reason, actor: 'Rita Mukamana', kind: 'operator' });
+      wsTimeline.get(wid)!.unshift({ id: `tl_${wid}_s`, at, title: 'Workspace suspended', detail: wsMeta.get(wid)!.suspended_reason, actor: 'Morgan Ellis', kind: 'operator' });
     } else if (status === 'deleted') {
       wsMeta.set(wid, { suspended_reason: null, deleted_at: iso(now - 5 * DAY), purge_at: iso(now + 25 * DAY) });
-      wsTimeline.get(wid)!.unshift({ id: `tl_${wid}_d`, at: iso(now - 5 * DAY), title: 'Workspace soft-deleted', detail: 'Purge scheduled in 30 days', actor: 'Rita Mukamana', kind: 'operator' });
+      wsTimeline.get(wid)!.unshift({ id: `tl_${wid}_d`, at: iso(now - 5 * DAY), title: 'Workspace soft-deleted', detail: 'Purge scheduled in 30 days', actor: 'Morgan Ellis', kind: 'operator' });
     } else wsMeta.set(wid, { suspended_reason: null, deleted_at: null, purge_at: null });
   }
 
@@ -96,33 +96,32 @@ export function seed(now = Date.now()) {
     const idn = `sgn_${(5000 + i * 53).toString(36)}`;
     const started = now - Math.floor((i < 12 ? r() * 1.5 : r() * 40) * DAY);
     const person = `${pick(FIRST)} ${pick(LAST)}`;
-    const co = i < wsCount ? COMPANIES[i]! : [`${pick(LAST)} ${pick(['Holdings', 'Trading', 'Labs', 'Partners', 'Group', 'Clinic'])}`, `${pick(LAST).toLowerCase()}${pick(['hq', 'group', 'labs', 'co'])}.${pick(['com', 'co.ke', 'ng', 'rw', 'org', 'co.za'])}`, pick(['KE', 'NG', 'RW', 'GH', 'ZA', 'TZ', 'UG', 'FR', 'GB'])] as [string, string, string];
+    const co: [string, string] = i < wsCount ? COMPANIES[i]! : i - wsCount < COMPANIES.length - wsCount ? COMPANIES[i]! : [`${pick(LAST)} ${pick(['Holdings', 'Trading', 'Labs', 'Partners', 'Group', 'Clinic'])}`, `${pick(LAST).toLowerCase()}${pick(['hq', 'group', 'labs', 'co'])}.${pick(['example', 'example.com', 'example.org', 'example.net'])}`];
     let status: T.SignupStatus; let step: T.SignupStep;
-    if (i < wsCount) { status = 'completed'; step = 'done'; }
+    if (i < wsCount) { status = 'completed'; step = 'live'; }
     else {
       const roll = r();
-      if (roll < 0.42) { status = 'abandoned'; step = pick(['email', 'verify', 'company', 'domain', 'plan'] as T.SignupStep[]); }
-      else if (roll < 0.62) { status = 'in_progress'; step = pick(['verify', 'company', 'domain'] as T.SignupStep[]); }
-      else if (roll < 0.78) { status = 'pending_review'; step = 'plan'; }
-      else if (roll < 0.9) { status = 'approved'; step = 'plan'; }
+      if (roll < 0.42) { status = 'abandoned'; step = pick(['email', 'verify', 'company', 'workspace', 'domain'] as T.SignupStep[]); }
+      else if (roll < 0.62) { status = 'in_progress'; step = pick(['verify', 'company', 'workspace'] as T.SignupStep[]); }
+      else if (roll < 0.78) { status = 'pending_review'; step = 'company'; }
+      else if (roll < 0.9) { status = 'approved'; step = 'company'; }
       else { status = 'blocked'; step = pick(['email', 'company'] as T.SignupStep[]); }
     }
     if (status === 'in_progress' || (status === 'abandoned' && i < 30)) { /* keep recent activity plausible */ }
     const idx = steps.indexOf(step);
     const verified = idx >= 1 && status !== 'blocked' || status === 'blocked' && r() > 0.5;
     const last = status === 'abandoned' ? started + Math.floor(r() * 4 * HOUR) : status === 'in_progress' ? now - Math.floor(r() * 50 * MIN) : started + Math.floor(r() * 2 * DAY);
-    const email = `${person.toLowerCase().replace(' ', '.')}@${status === 'blocked' && r() > 0.5 ? 'mailinator.com' : co[1]}`;
+    const email = `${person.toLowerCase().replace(' ', '.')}@${status === 'blocked' && r() > 0.5 ? 'disposable-mail.example' : co[1]}`;
     const showCo = idx >= 2 || status === 'completed';
     signups.push({
-      id: idn, email, company_name: showCo ? co[0] : null, domain: idx >= 3 || status === 'completed' ? co[1] : null, country: co[2], started_at: iso(started), last_activity_at: iso(Math.min(last, now)),
+      id: idn, email, company_name: showCo ? co[0] : null, domain: idx >= 3 || status === 'completed' ? co[1] : null, started_at: iso(started), last_activity_at: iso(Math.min(last, now)),
       last_step: step, status, source: pick(SOURCES), email_verified: verified, workspace_id: i < wsCount ? wsList[i]!.id : null,
     });
     details.set(idn, {
       answers: [
         { key: 'name', label: 'Full name', value: person }, { key: 'email', label: 'Work email', value: email },
         ...(idx >= 2 || status === 'completed' ? [{ key: 'company', label: 'Company name', value: co[0] }, { key: 'size', label: 'Team size', value: pick(SIZES) }, { key: 'role', label: 'Your role', value: pick(ROLES) }, { key: 'migrating', label: 'Migrating from', value: pick(MIGRATING) }] : []),
-        ...(idx >= 3 || status === 'completed' ? [{ key: 'domain', label: 'Domain', value: co[1] }] : []),
-        ...(idx >= 4 || status === 'completed' ? [{ key: 'plan', label: 'Plan', value: pick(['Starter', 'Team', 'Business']) }] : []),
+        ...(idx >= 3 || status === 'completed' ? [{ key: 'domain', label: 'Domain', value: co[1] }] : [])
       ],
       ip: `${41 + Math.floor(r() * 150)}.${Math.floor(r() * 255)}.${Math.floor(r() * 255)}.${1 + Math.floor(r() * 253)}`,
       ua: pick(['Chrome 131 on Windows 11', 'Safari 18 on iOS 18', 'Chrome 131 on Android 15', 'Firefox 133 on Ubuntu', 'Edge 131 on Windows 10']),
@@ -135,20 +134,20 @@ export function seed(now = Date.now()) {
 
   // ---- invite codes / blocklist / audit
   const invites: T.InviteCode[] = [
-    { id: 'inv_a1', hint: 'FLR-…9K2Q', note: 'Kigali Tech Week partner batch', created_at: iso(now - 12 * DAY), created_by: 'Rita Mukamana', expires_at: iso(now + 18 * DAY), used_at: null, used_by: null, revoked_at: null, status: 'active' },
-    { id: 'inv_a2', hint: 'FLR-…4MZ7', note: 'Press: early access', created_at: iso(now - 20 * DAY), created_by: 'Daniel Okello', expires_at: iso(now - 2 * DAY), used_at: null, used_by: null, revoked_at: null, status: 'expired' },
-    { id: 'inv_a3', hint: 'FLR-…Q8TD', note: 'Amani Women Cooperative', created_at: iso(now - 30 * DAY), created_by: 'Rita Mukamana', expires_at: null, used_at: iso(now - 28 * DAY), used_by: 'claire.uwase@amanicoop.rw', revoked_at: null, status: 'used' },
-    { id: 'inv_a4', hint: 'FLR-…B3WX', note: 'Withdrawn: wrong recipient', created_at: iso(now - 6 * DAY), created_by: 'Daniel Okello', expires_at: iso(now + 24 * DAY), used_at: null, used_by: null, revoked_at: iso(now - 5 * DAY), status: 'revoked' },
+    { id: 'inv_a1', hint: 'FLR-…9K2Q', note: 'Founders Summit partner batch', created_at: iso(now - 12 * DAY), created_by: 'Morgan Ellis', expires_at: iso(now + 18 * DAY), used_at: null, used_by: null, revoked_at: null, status: 'active' },
+    { id: 'inv_a2', hint: 'FLR-…4MZ7', note: 'Press: early access', created_at: iso(now - 20 * DAY), created_by: 'Priya Raman', expires_at: iso(now - 2 * DAY), used_at: null, used_by: null, revoked_at: null, status: 'expired' },
+    { id: 'inv_a3', hint: 'FLR-…Q8TD', note: 'Willow Cooperative', created_at: iso(now - 30 * DAY), created_by: 'Morgan Ellis', expires_at: null, used_at: iso(now - 28 * DAY), used_by: 'claire.moreau@willowcoop.example.net', revoked_at: null, status: 'used' },
+    { id: 'inv_a4', hint: 'FLR-…B3WX', note: 'Withdrawn: wrong recipient', created_at: iso(now - 6 * DAY), created_by: 'Priya Raman', expires_at: iso(now + 24 * DAY), used_at: null, used_by: null, revoked_at: iso(now - 5 * DAY), status: 'revoked' },
   ];
   const blocks: T.BlockEntry[] = [
-    { id: 'blk_1', kind: 'domain', value: 'mailinator.com', reason: 'Disposable mailbox provider', created_at: iso(now - 60 * DAY), created_by: 'Rita Mukamana' },
-    { id: 'blk_2', kind: 'domain', value: 'tempmail.dev', reason: 'Disposable mailbox provider', created_at: iso(now - 60 * DAY), created_by: 'Rita Mukamana' },
-    { id: 'blk_3', kind: 'email', value: 'fraud.ring@proton.me', reason: 'Chargeback ring (case 2291)', created_at: iso(now - 14 * DAY), created_by: 'Daniel Okello' },
+    { id: 'blk_1', kind: 'domain', value: 'disposable-mail.example', reason: 'Disposable mailbox provider', created_at: iso(now - 60 * DAY), created_by: 'Morgan Ellis' },
+    { id: 'blk_2', kind: 'domain', value: 'tempbox.example', reason: 'Disposable mailbox provider', created_at: iso(now - 60 * DAY), created_by: 'Morgan Ellis' },
+    { id: 'blk_3', kind: 'email', value: 'fraud.ring@mail.example', reason: 'Chargeback ring (case 2291)', created_at: iso(now - 14 * DAY), created_by: 'Priya Raman' },
   ];
   const operators: T.Operator[] = [
-    { id: 'op_1', email: 'ops@fllare.test', name: 'Rita Mukamana', role: 'admin', last_login_at: iso(now - 2 * HOUR), totp_enrolled: true },
-    { id: 'op_2', email: 'daniel@fllare.test', name: 'Daniel Okello', role: 'support', last_login_at: iso(now - 1 * DAY), totp_enrolled: true },
-    { id: 'op_3', email: 'finance@fllare.test', name: 'Grace Achieng', role: 'read_only', last_login_at: iso(now - 6 * DAY), totp_enrolled: true },
+    { id: 'op_1', email: 'ops@fllare.test', name: 'Morgan Ellis', role: 'admin', last_login_at: iso(now - 2 * HOUR), totp_enrolled: true },
+    { id: 'op_2', email: 'daniel@fllare.test', name: 'Priya Raman', role: 'support', last_login_at: iso(now - 1 * DAY), totp_enrolled: true },
+    { id: 'op_3', email: 'finance@fllare.test', name: 'Tomas Berg', role: 'read_only', last_login_at: iso(now - 6 * DAY), totp_enrolled: true },
   ];
   const audit: T.AuditEntry[] = [];
   const actions: [string, string, boolean][] = [['workspace.suspend', 'workspace', true], ['signup.approve', 'signup', true], ['signup.block', 'signup', true], ['invite.create', 'invite', false], ['blocklist.add', 'blocklist', false], ['workspace.note', 'workspace', true], ['settings.signup_mode', 'settings', false], ['auth.login', 'operator', false], ['workspace.restore', 'workspace', true], ['signup.resend', 'signup', true]];
@@ -164,4 +163,4 @@ export function seed(now = Date.now()) {
   return { wsList, wsDomains, wsPeople, wsNotes, wsTimeline, wsMeta, wsUsage, signups, details, invites, blocks, operators, audit, STEP_LABEL };
 }
 
-export const T_STEPS: T.SignupStep[] = ['email', 'verify', 'company', 'domain', 'plan', 'done'];
+export const T_STEPS: T.SignupStep[] = ['email', 'verify', 'company', 'workspace', 'domain', 'live'];

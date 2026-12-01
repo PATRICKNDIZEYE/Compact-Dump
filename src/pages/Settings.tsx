@@ -109,7 +109,7 @@ function CreateInvite({ open, onOpenChange, onCreated }: { open: boolean; onOpen
       <DialogContent className="sm:max-w-md">
         <form onSubmit={(e) => { e.preventDefault(); setErr(null); create.mutate(undefined, { onSuccess: (c) => { onOpenChange(false); onCreated(c); }, onError: (x) => setErr(errorMessage(x)) }); }} className="contents">
           <DialogHeader><DialogTitle>Create invite code</DialogTitle><DialogDescription>Who is it for? The note helps the next operator understand why it exists.</DialogDescription></DialogHeader>
-          <div className="grid gap-1.5"><Label htmlFor="inv-note">Note</Label><Input id="inv-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Partner batch, Kigali Tech Week" /></div>
+          <div className="grid gap-1.5"><Label htmlFor="inv-note">Note</Label><Input id="inv-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Partner batch, Founders Summit" /></div>
           <div className="grid gap-1.5"><Label htmlFor="inv-days">Expires</Label>
             <Select value={days} onValueChange={setDays}><SelectTrigger id="inv-days" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="7">In 7 days</SelectItem><SelectItem value="14">In 14 days</SelectItem><SelectItem value="30">In 30 days</SelectItem><SelectItem value="never">Never</SelectItem></SelectContent></Select></div>
           {err && <p role="alert" className="rounded-md bg-bad-tint px-3 py-2 text-sm text-bad">{err}</p>}

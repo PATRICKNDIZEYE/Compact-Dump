@@ -13,7 +13,7 @@ const SESSION_TTL = 8 * 3600_000;
 const COOKIE = 'fllare_op'; // the real listener uses __Host-fllare_op (Secure); plain here so http://localhost works in every browser
 
 let db: Seed = seed();
-let signupMode: T.SignupSettings = { mode: 'approval', updated_at: iso(Date.now() - 9 * 86400_000), updated_by: 'Rita Mukamana' };
+let signupMode: T.SignupSettings = { mode: 'approval', updated_at: iso(Date.now() - 9 * 86400_000), updated_by: 'Morgan Ellis' };
 let scenario: 'normal' | 'incident' = 'normal';
 const extraSignupEvents = new Map<string, T.TimelineEvent[]>();
 const sessions = new Map<string, { csrf: string; expires: number; operator: T.Operator }>();
@@ -120,9 +120,9 @@ function overview(): T.Overview {
       { id: 'suspended', label: 'Suspended workspaces', value: db.wsList.filter((w) => w.status === 'suspended').length, unit: 'count', delta_pct: null, period: 'now', series: series(6, 2, 1) },
     ],
     funnel: [
-      { step: 'email', label: 'Entered email', count: db.signups.length }, { step: 'verify', label: 'Verified email', count: count('verify') },
-      { step: 'company', label: 'Company details', count: count('company') }, { step: 'domain', label: 'Domain claimed', count: count('domain') },
-      { step: 'plan', label: 'Plan chosen', count: count('plan') }, { step: 'done', label: 'Workspace created', count: count('done') },
+      { step: 'email', label: 'Started', count: db.signups.length }, { step: 'verify', label: 'Email verified', count: count('verify') },
+      { step: 'company', label: 'Company details', count: count('company') }, { step: 'workspace', label: 'Workspace created', count: count('workspace') },
+      { step: 'domain', label: 'Domain proven', count: count('domain') }, { step: 'live', label: 'Mail live', count: count('live') },
     ],
     trends: [trend('signups', 'Signups per day', 5, 3, 0), trend('workspaces', 'Workspaces created per day', 1, 1, 2), trend('messages', 'Messages sent per day (thousands)', 40, 10, 4)],
     alerts,
@@ -163,7 +163,7 @@ function health(): T.Health {
   };
 }
 
-function reset() { db = seed(); extraSignupEvents.clear(); sessions.clear(); challenges.clear(); loginFails.clear(); failRule = null; scenario = 'normal'; signupMode = { mode: 'approval', updated_at: iso(Date.now() - 9 * DAY), updated_by: 'Rita Mukamana' }; }
+function reset() { db = seed(); extraSignupEvents.clear(); sessions.clear(); challenges.clear(); loginFails.clear(); failRule = null; scenario = 'normal'; signupMode = { mode: 'approval', updated_at: iso(Date.now() - 9 * DAY), updated_by: 'Morgan Ellis' }; }
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? '/', 'http://x');
@@ -223,7 +223,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   if (path === '/signups' && method === 'GET') return send(res, 200, paginate(filterSignups(q), q));
   if (path === '/signups/export.csv') {
-    const rows = filterSignups(q).map((s) => ({ id: s.id, email: s.email, company: s.company_name, domain: s.domain, country: s.country, status: s.status, last_step: s.last_step, email_verified: s.email_verified, source: s.source, started_at: s.started_at, last_activity_at: s.last_activity_at }));
+    const rows = filterSignups(q).map((s) => ({ id: s.id, email: s.email, company: s.company_name, domain: s.domain, status: s.status, last_step: s.last_step, email_verified: s.email_verified, source: s.source, started_at: s.started_at, last_activity_at: s.last_activity_at }));
     recordAudit('signup.export', 'signup', null, null, `${rows.length} rows`);
     return send(res, 200, toCsv(rows), { 'Content-Type': 'text/csv; charset=utf-8' });
   }

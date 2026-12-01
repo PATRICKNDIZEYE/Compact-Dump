@@ -66,7 +66,7 @@ function DrawerBody({ s }: { s: SignupDetail }) {
         <Section title="Answers" description="Everything they entered, in order" id="answers"><div className="p-4"><DefList items={s.answers.map((a) => ({ label: a.label, value: a.value }))} /></div></Section>
         <Section title="Details" id="details"><div className="p-4"><DefList items={[
           { label: 'Email verified', value: s.email_verified ? 'Yes' : 'No' }, { label: 'Furthest step', value: humanize(s.last_step) }, { label: 'Source', value: s.source ?? '—' },
-          { label: 'Country', value: s.country ?? '—' }, { label: 'Started', value: formatDateTime(s.started_at) }, { label: 'Last activity', value: formatDateTime(s.last_activity_at) },
+          { label: 'Started', value: formatDateTime(s.started_at) }, { label: 'Last activity', value: formatDateTime(s.last_activity_at) },
           { label: 'IP address', value: <span className="font-mono text-xs">{s.ip ?? '—'}</span> }, { label: 'Browser', value: s.user_agent ?? '—' }, { label: 'Verification emails resent', value: String(s.resend_count) },
         ]} /></div></Section>
         <Section title="Timeline" id="timeline"><Timeline events={s.timeline} /></Section>

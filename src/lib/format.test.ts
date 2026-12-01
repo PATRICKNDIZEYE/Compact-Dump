@@ -57,6 +57,6 @@ describe('numbers', () => {
 
 describe('text', () => {
   it('humanizes status codes', () => { expect(humanize('pending_review')).toBe('Pending review'); expect(humanize('read_only')).toBe('Read only'); });
-  it('builds initials', () => { expect(initials('Rita Mukamana')).toBe('RM'); expect(initials('Cher')).toBe('C'); expect(initials('')).toBe('?'); });
+  it('builds initials', () => { expect(initials('Morgan Ellis')).toBe('ME'); expect(initials('Cher')).toBe('C'); expect(initials('')).toBe('?'); });
   it('formats the session countdown', () => { expect(formatCountdown(4 * 60_000 - 10)).toBe('4 min'); expect(formatCountdown(30_000)).toBe('30 s'); expect(formatCountdown(-5)).toBe('0 s'); });
 });

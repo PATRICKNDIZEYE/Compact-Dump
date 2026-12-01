@@ -14,7 +14,7 @@ test('lists, searches and filters workspaces', async ({ page }) => {
   await page.getByRole('option', { name: 'Suspended' }).click();
   await expect(page).toHaveURL(/status=suspended/);
   await expect(page.locator('tbody tr')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.getByLabel('Search workspaces').fill('nobody-here');
   await expect(page.locator('[data-state="empty"]')).toBeVisible();
 });
@@ -22,8 +22,8 @@ test('lists, searches and filters workspaces', async ({ page }) => {
 test('detail shows profile, domains with DNS status, people, usage, timeline', async ({ page }) => {
   await open(page, 'Atlas Solar');
   await expect(page.getByRole('heading', { name: 'Atlas Solar Systems', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-domain="atlas-solar.ma"]')).toBeVisible();
-  await expect(page.getByRole('list', { name: /DNS checks for atlas-solar.ma/ }).getByRole('listitem')).toHaveCount(4);
+  await expect(page.locator('[data-domain="atlas-solar.example.net"]')).toBeVisible();
+  await expect(page.getByRole('list', { name: /DNS checks for atlas-solar.example.net/ }).getByRole('listitem')).toHaveCount(4);
   await expect(page.getByRole('table', { name: /People in/ })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Storage used' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Timeline' })).toBeVisible();
@@ -74,8 +74,8 @@ test('a server error stays in the dialog and the dialog stays open', async ({ pa
 });
 
 test('extend a pending domain claim', async ({ page }) => {
-  await open(page, 'Rift Valley');
-  const d = page.locator('[data-domain="riftvalleycoffee.com"]');
+  await open(page, 'Rivermill');
+  const d = page.locator('[data-domain="rivermillcoffee.example.com"]');
   await expect(d).toContainText('Pending');
   await d.getByRole('button', { name: 'Extend claim' }).click();
   await page.getByLabel(/Extend by/).fill('0');

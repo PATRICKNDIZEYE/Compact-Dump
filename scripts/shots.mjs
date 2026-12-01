@@ -26,9 +26,9 @@ for (const theme of ['light', 'dark']) {
   await page.locator('tbody tr').nth(2).click(); await page.getByRole('list', { name: 'Timeline' }).waitFor(); await shot('05_signup_drawer');
   await page.keyboard.press('Escape');
   await page.goto(`${BASE}/workspaces`); await page.locator('tbody tr').first().waitFor(); await shot('06_workspaces');
-  await page.getByLabel('Search workspaces').fill('Kigali'); await page.waitForTimeout(600);
+  await page.getByLabel('Search workspaces').fill('Northwind'); await page.waitForTimeout(600);
   await page.locator('tbody tr').first().getByRole('link').click(); await page.getByRole('list', { name: 'Timeline' }).waitFor(); await shot('07_workspace_detail');
-  await page.getByRole('button', { name: 'Suspend', exact: true }).click(); await page.getByRole('alertdialog').getByLabel(/Reason/).fill('Outbound spam complaints above threshold'); await page.getByRole('alertdialog').getByLabel(/Type/).fill('Kigali Ridge'); await shot('08_suspend_confirm');
+  await page.getByRole('button', { name: 'Suspend', exact: true }).click(); await page.getByRole('alertdialog').getByLabel(/Reason/).fill('Outbound spam complaints above threshold'); await page.getByRole('alertdialog').getByLabel(/Type/).fill('Northwind Logistics'); await shot('08_suspend_confirm');
   await page.keyboard.press('Escape');
   await page.goto(`${BASE}/health`); await page.locator('[data-check]').first().waitFor(); await shot('09_health');
   await page.goto(`${BASE}/settings/signup`); await page.getByRole('radio').first().waitFor(); await shot('10_settings_signup_mode');

@@ -152,7 +152,7 @@ export default function WorkspaceDetail() {
         </div>
         <div className="grid content-start gap-5">
           <Section title="Profile" id="profile"><div className="p-4"><DefList className="grid-cols-[6.5rem_1fr]" items={[
-            { label: 'Owner', value: <>{ws.owner.name}<br /><span className="text-xs text-ink-4">{ws.owner.email}</span></> }, { label: 'Plan', value: ws.plan },
+            { label: 'Owner', value: <>{ws.owner.name}<br /><span className="text-xs text-ink-4">{ws.owner.email}</span></> },
             { label: 'Created', value: formatDate(ws.created_at) }, { label: 'Last active', value: formatRelative(ws.last_active_at) }, { label: 'Slug', value: <span className="font-mono text-xs">{ws.slug}</span> },
           ]} /></div></Section>
           <Section title="Usage" description="Last 30 days" id="usage"><div className="grid gap-3 p-4">

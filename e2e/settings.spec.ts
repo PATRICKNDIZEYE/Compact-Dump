@@ -40,7 +40,7 @@ test('blocklist: validates input, adds and removes entries', async ({ page }) =>
   await page.getByLabel('Reason').fill('Seen in abuse report');
   await page.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(page.locator('tbody tr', { hasText: 'spam-farm.example' })).toBeVisible();
-  await page.getByLabel('Domain', { exact: true }).fill('mailinator.com');
+  await page.getByLabel('Domain', { exact: true }).fill('disposable-mail.example');
   await page.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(page.locator('#b-err')).toContainText('Already on the blocklist');
   await page.getByRole('button', { name: 'Remove spam-farm.example from the blocklist' }).click();
@@ -63,10 +63,10 @@ test('audit log: filters, paginates and exports CSV', async ({ page }) => {
   await expect(page).toHaveURL(/action=workspace.suspend/);
   await expect(page.locator('tbody tr td:nth-child(3)').first()).toHaveText('workspace.suspend');
   await expect(page.locator('tbody tr td:nth-child(3):not(:text-is("workspace.suspend"))')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.getByLabel('Search audit log').fill('zzzz-nothing');
   await expect(page.locator('[data-state="empty"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByText(/26–50 of/)).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);

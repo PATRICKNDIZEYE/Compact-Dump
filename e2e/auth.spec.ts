@@ -43,7 +43,7 @@ test('the session survives a reload and sign out ends it', async ({ page }) => {
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: /Rita Mukamana/ }).click();
+  await page.getByRole('button', { name: /Morgan Ellis/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText('You have been signed out.')).toBeVisible();
