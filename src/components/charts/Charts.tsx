@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { formatDate, formatNumber } from '@/lib/format';
-import type { FunnelStep } from '@/lib/api/types';
+import type { PipelineStage } from '@/lib/home';
 
 export type TrendPoint = { date: string; value: number };
 
@@ -55,22 +55,18 @@ export function TrendChart({ label, points, height = 150 }: { label: string; poi
   );
 }
 
-/** Horizontal funnel: bar length is the count, direct labels carry count and conversion from the first step. */
-export function FunnelChart({ steps }: { steps: FunnelStep[] }) {
-  const top = steps[0]?.count || 1;
+/** Horizontal funnel: every stage is "reached at least this stage"; bar length is the count, the label gives count and share of those who started. */
+export function FunnelChart({ stages }: { stages: PipelineStage[] }) {
+  const top = stages[0]?.count || 1;
   return (
-    <ol className="grid gap-2.5" aria-label="Signup funnel">
-      {steps.map((s, i) => {
-        const prev = i === 0 ? null : steps[i - 1]!.count;
-        const drop = prev ? Math.round(((prev - s.count) / prev) * 100) : null;
-        return (
-          <li key={s.id} className="grid grid-cols-[8.5rem_1fr_7rem] items-center gap-3 text-sm" data-funnel-step={s.id}>
-            <span className="truncate text-ink-2">{s.label}</span>
-            <span className="h-5 rounded-sm bg-muted" aria-hidden><span className="block h-full rounded-sm bg-brand" style={{ width: `${Math.max(1.5, (s.count / top) * 100)}%` }} /></span>
-            <span className="tnum text-end"><span className="font-medium">{formatNumber(s.count)}</span> <span className="text-xs text-ink-4">{drop !== null && drop > 0 ? `−${drop}%` : i === 0 ? '100%' : '0%'}</span></span>
-          </li>
-        );
-      })}
+    <ol className="grid gap-2.5" aria-label="Onboarding pipeline">
+      {stages.map((s) => (
+        <li key={s.id} className="grid grid-cols-[8.5rem_1fr_6.5rem] items-center gap-3 text-sm" data-funnel-step={s.id}>
+          <span className="truncate text-ink-2">{s.label}</span>
+          <span className="h-4 rounded-sm bg-muted" aria-hidden><span className="block h-full rounded-sm bg-brand" style={{ width: `${Math.max(1.5, (s.count / top) * 100)}%` }} /></span>
+          <span className="tnum text-end"><span className="font-medium">{formatNumber(s.count)}</span> <span className="text-xs text-ink-4">{s.pctOfStarted}%</span></span>
+        </li>
+      ))}
     </ol>
   );
 }
