@@ -21,7 +21,8 @@ use crate::{db::{self, Db}, error::ApiError};
 type R<T> = Result<T, ApiError>;
 
 pub fn init(db: &Db) -> Result<(), rusqlite::Error> {
-    db.c().execute_batch(
+    let c = db.c();
+    c.execute_batch(
         "CREATE TABLE IF NOT EXISTS support_conversations (
             id TEXT PRIMARY KEY, actor_kind TEXT NOT NULL, owner_key TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL DEFAULT '',
             workspace_id TEXT, subject TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open', mode TEXT NOT NULL DEFAULT 'assistant',
@@ -39,8 +40,15 @@ pub fn init(db: &Db) -> Result<(), rusqlite::Error> {
          CREATE TABLE IF NOT EXISTS support_actions (
             id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES support_conversations (id) ON DELETE CASCADE, kind TEXT NOT NULL,
             args TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL, created_at INTEGER NOT NULL, decided_at INTEGER, result TEXT);
-         CREATE TABLE IF NOT EXISTS support_usage (day INTEGER PRIMARY KEY, tokens INTEGER NOT NULL);",
-    )
+         CREATE TABLE IF NOT EXISTS support_usage (day INTEGER PRIMARY KEY, tokens INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS support_usage_ws (day INTEGER NOT NULL, workspace_id TEXT NOT NULL, tokens INTEGER NOT NULL, PRIMARY KEY (day, workspace_id));",
+    )?;
+    // Added after the first version: the hash of the single-use confirmation token of a proposed action.
+    let has: bool = c.prepare("SELECT 1 FROM pragma_table_info('support_actions') WHERE name = 'token_hash'")?.exists([])?;
+    if !has {
+        c.execute_batch("ALTER TABLE support_actions ADD COLUMN token_hash TEXT")?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone)]
@@ -315,13 +323,25 @@ fn action_of(r: &Row) -> rusqlite::Result<Action> {
     })
 }
 
-pub fn add_action(db: &Db, conv: &str, kind: &str, args: &Value) -> R<Action> {
+/// A proposed action and its single-use confirmation token (only its hash is stored; the token goes to the
+/// person's widget, never to the model).
+pub fn add_action(db: &Db, conv: &str, kind: &str, args: &Value) -> R<(Action, String)> {
     let id = new_id("act");
+    let token = crate::session::new_id();
     let now = db::now();
     db.c()
-        .execute("INSERT INTO support_actions (id, conversation_id, kind, args, status, created_at) VALUES (?1, ?2, ?3, ?4, 'proposed', ?5)", params![id, conv, kind, args.to_string(), now])
+        .execute(
+            "INSERT INTO support_actions (id, conversation_id, kind, args, status, created_at, token_hash) VALUES (?1, ?2, ?3, ?4, 'proposed', ?5, ?6)",
+            params![id, conv, kind, args.to_string(), now, crate::workspaces::sha256_hex(&token)],
+        )
         .map_err(db::internal)?;
-    Ok(Action { id, conversation_id: conv.into(), kind: kind.into(), args: args.clone(), status: "proposed".into(), created_at: now, decided_at: None, result: None })
+    Ok((Action { id, conversation_id: conv.into(), kind: kind.into(), args: args.clone(), status: "proposed".into(), created_at: now, decided_at: None, result: None }, token))
+}
+
+/// Does `token` confirm action `id`? (constant-time compare of hashes)
+pub fn token_ok(db: &Db, id: &str, token: &str) -> R<bool> {
+    let h: Option<Option<String>> = db.c().query_row("SELECT token_hash FROM support_actions WHERE id = ?1", params![id], |r| r.get(0)).optional().map_err(db::internal)?;
+    Ok(h.flatten().is_some_and(|h| crate::crypto::digest_eq(&h, &crate::workspaces::sha256_hex(token))))
 }
 
 pub fn action(db: &Db, id: &str) -> R<Option<Action>> {
@@ -357,6 +377,14 @@ pub fn action_states(db: &Db, conv: &str) -> R<std::collections::HashMap<String,
 pub fn add_usage(db: &Db, conv: &str, tokens: i64) -> R<()> {
     let day = db::now() / 86_400;
     let c = db.c();
+    let ws: Option<String> = c.query_row("SELECT workspace_id FROM support_conversations WHERE id = ?1", params![conv], |r| r.get(0)).optional().map_err(db::internal)?.flatten();
+    if let Some(ws) = ws {
+        c.execute(
+            "INSERT INTO support_usage_ws (day, workspace_id, tokens) VALUES (?1, ?2, ?3) ON CONFLICT (day, workspace_id) DO UPDATE SET tokens = tokens + excluded.tokens",
+            params![day, ws, tokens],
+        )
+        .map_err(db::internal)?;
+    }
     c.execute("INSERT INTO support_usage (day, tokens) VALUES (?1, ?2) ON CONFLICT (day) DO UPDATE SET tokens = tokens + excluded.tokens", params![day, tokens]).map_err(db::internal)?;
     c.execute("UPDATE support_conversations SET tokens = tokens + ?2 WHERE id = ?1", params![conv, tokens]).map_err(db::internal)?;
     Ok(())
@@ -365,4 +393,18 @@ pub fn add_usage(db: &Db, conv: &str, tokens: i64) -> R<()> {
 pub fn usage_today(db: &Db) -> R<i64> {
     let day = db::now() / 86_400;
     Ok(db.c().query_row("SELECT tokens FROM support_usage WHERE day = ?1", params![day], |r| r.get(0)).optional().map_err(db::internal)?.unwrap_or(0))
+}
+
+pub fn workspace_usage_today(db: &Db, ws: &str) -> R<i64> {
+    let day = db::now() / 86_400;
+    Ok(db.c().query_row("SELECT tokens FROM support_usage_ws WHERE day = ?1 AND workspace_id = ?2", params![day, ws], |r| r.get(0)).optional().map_err(db::internal)?.unwrap_or(0))
+}
+
+/// Retention: delete conversations untouched for `days` (messages and actions go with them), and old usage rows.
+pub fn purge(db: &Db, now: i64, days: i64) -> R<usize> {
+    let c = db.c();
+    let n = c.execute("DELETE FROM support_conversations WHERE updated_at < ?1", params![now - days * 86_400]).map_err(db::internal)?;
+    c.execute("DELETE FROM support_usage WHERE day < ?1", params![now / 86_400 - 400]).map_err(db::internal)?;
+    c.execute("DELETE FROM support_usage_ws WHERE day < ?1", params![now / 86_400 - 400]).map_err(db::internal)?;
+    Ok(n)
 }

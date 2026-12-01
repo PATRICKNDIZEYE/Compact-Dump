@@ -11,3 +11,4 @@ dev/fllare.db-*
 backups/
 .restore-test.*/
 dev/status/
+dev/secrets/

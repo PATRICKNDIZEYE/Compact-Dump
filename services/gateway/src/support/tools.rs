@@ -4,9 +4,13 @@
 //! - **Authority comes from the session.** No tool argument names a user,
 //!   workspace or address; the gateway uses the caller's own (`Actor`).
 //! - **No mail tool.** Nothing here reads mail, contacts, calendars or files.
-//! - **Actions are proposals.** `resend_verification` and `email_dns_steps`
-//!   only create a proposal; it runs when the person presses the button in the
-//!   widget (`POST /api/v1/support/actions/{id}/confirm`), with their session.
+//! - **One side effect, and only as a proposal.** `resend_verification` (a
+//!   new signup code to the signup's own address) is the only tool with an
+//!   effect. The model can only propose it; it runs when the person presses the
+//!   button, which sends a server-issued, single-use, 10-minute token bound to
+//!   that person and that action (`POST /api/v1/support/actions/{id}/confirm`).
+//! - **Arguments are checked.** Exactly the declared string properties; any
+//!   argument naming an email address or an internal id is refused.
 //! - **Untrusted strings are data.** DNS answers and error messages are
 //!   passed as short, flattened, truncated fields inside a labelled block.
 //! - Every call is audited (tool, caller's opaque id, result), and a tool that
@@ -46,7 +50,9 @@ pub fn search_help() -> ToolDef {
 pub fn offered(actor: &Actor) -> Vec<ToolDef> {
     let mut v = vec![search_help()];
     match actor {
-        Actor::Member { workspace, role, .. } => {
+        // Anonymous visitors (signup page, no details yet): help articles only.
+        Actor::Anonymous { .. } => return v,
+        Actor::Member { workspace, .. } => {
             v.push(ToolDef {
                 name: "get_setup_state",
                 description: "The caller's workspace setup: plan, the caller's role, first-run steps, the workspace's domains with their status, and whether the domain claim still needs proof. No arguments: it is always the caller's own workspace.",
@@ -64,13 +70,6 @@ pub fn offered(actor: &Actor) -> Vec<ToolDef> {
                 description: "Errors the Fllare web app reported for the caller in the last 14 days (message, screen, count). No arguments: always the caller's own.",
                 schema: empty(),
             });
-            if role.is_some_and(|r| r.is_admin()) && workspace.is_some() {
-                v.push(ToolDef {
-                    name: "email_dns_steps",
-                    description: "Propose emailing the caller (only to their own address) the DNS records to add for one of their workspace's domains. This does not send anything: the person sees a confirmation button and the email goes out only if they press it. Never say it was sent.",
-                    schema: schema(json!({"domain": {"type": "string", "description": "A domain of the caller's workspace"}}), &["domain"]),
-                });
-            }
         }
         Actor::Visitor { .. } => {
             v.push(ToolDef {
@@ -101,7 +100,7 @@ pub fn status_label(name: &str) -> &'static str {
         "check_domain_dns" => "Looking at your domain's DNS records",
         "get_recent_errors" => "Looking at recent errors in the app",
         "get_signup_state" => "Looking at your signup",
-        "resend_verification" | "email_dns_steps" => "Preparing an action for you to confirm",
+        "resend_verification" => "Preparing an action for you to confirm",
         "handoff_to_human" => "Passing this to the team",
         _ => "Working",
     }
@@ -118,11 +117,21 @@ fn args(def: &ToolDef, input: &Value) -> Result<serde_json::Map<String, Value>, 
     }
     for k in props.keys() {
         match obj.get(k) {
-            Some(Value::String(s)) if !s.trim().is_empty() && s.len() <= 500 => {}
+            Some(Value::String(s)) if !s.trim().is_empty() && s.len() <= 500 => {
+                if names_someone(s) {
+                    return Err(format!("argument {k:?} names a person or an internal id; this tool only ever uses the caller's own data"));
+                }
+            }
             _ => return Err(format!("argument {k:?} must be a non-empty string")),
         }
     }
     Ok(obj.clone())
+}
+
+/// An email address or one of our internal ids (workspace, conversation, action, session) inside an argument.
+pub fn names_someone(s: &str) -> bool {
+    s.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '"' | '\'' | '(' | ')' | '<' | '>'))
+        .any(|w| (w.contains('@') && w.contains('.')) || ["ws_", "cv_", "act_", "u_"].iter().any(|p| w.starts_with(p) && w.len() > p.len() + 4))
 }
 
 fn audit(state: &AppState, actor: &Actor, conv: &str, tool: &str, result: &str) {
@@ -165,7 +174,7 @@ pub async fn run(state: &AppState, actor: &Actor, conv: &str, name: &str, input:
     let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").to_string();
     let out = match name {
         "search_help" => {
-            let hits = super::help::search(&s("query"), 3);
+            let hits = super::help::search_in(super::help::articles().iter().chain(state.support.settings.extra_help.iter()), &s("query"), 3);
             Outcome::Data(json!({"articles": hits.iter().map(|h| json!({"id": h.id, "title": h.title, "summary": h.summary, "text": h.body})).collect::<Vec<_>>()}))
         }
         "get_setup_state" => setup_state(state, actor),
@@ -179,20 +188,6 @@ pub async fn run(state: &AppState, actor: &Actor, conv: &str, name: &str, input:
             _ => Outcome::Error("not available".into()),
         },
         "resend_verification" => propose_resend(state, actor, conv),
-        "email_dns_steps" => {
-            let d = clean_domain(&s("domain"));
-            if !workspace_domains(state, actor).contains(&d) {
-                Outcome::Error(format!("{} is not a domain of your workspace", untrusted(&d, 80)))
-            } else {
-                match store::add_action(&state.db, conv, "email_dns_steps", &json!({"domain": d})) {
-                    Ok(action) => {
-                        let card = json!({"id": action.id, "kind": "email_dns_steps", "title": format!("Email me the DNS records for {d}"), "detail": format!("One email to you at {}, with every record to add.", actor.email()), "confirmLabel": "Send email", "status": "proposed"});
-                        Outcome::Proposed { action, card }
-                    }
-                    Err(e) => Outcome::Error(e.message),
-                }
-            }
-        }
         "handoff_to_human" => match super::handoff(state, conv, &s("reason"), "assistant") {
             Ok(()) => Outcome::Handoff,
             Err(e) => Outcome::Error(e.message),
@@ -222,8 +217,8 @@ fn propose_resend(state: &AppState, actor: &Actor, conv: &str) -> Outcome {
         return Outcome::Error("codes are sent at the confirm step; finish the company step first".into());
     }
     match store::add_action(&state.db, conv, "resend_verification", &json!({})) {
-        Ok(action) => {
-            let card = json!({"id": action.id, "kind": "resend_verification", "title": "Send a new confirmation code", "detail": format!("To {}, the address you signed up with. The previous code stops working.", v.email), "confirmLabel": "Send code", "status": "proposed"});
+        Ok((action, token)) => {
+            let card = json!({"id": action.id, "token": token, "kind": "resend_verification", "title": "Send a new confirmation code", "detail": format!("To {}, the address you signed up with. The previous code stops working.", v.email), "confirmLabel": "Send code", "status": "proposed"});
             Outcome::Proposed { action, card }
         }
         Err(e) => Outcome::Error(e.message),
@@ -308,7 +303,7 @@ fn recent_errors(state: &AppState, actor: &Actor) -> Outcome {
             Ok(mut st) => st
                 .query_map(rusqlite::params![uid, since], |r| {
                     Ok(json!({
-                        "message": untrusted(&r.get::<_, String>(0)?, 120), "screen": untrusted(&r.get::<_, String>(1)?, 60),
+                        "message": untrusted(&super::redact::internal(&r.get::<_, String>(0)?), 120), "screen": untrusted(&r.get::<_, String>(1)?, 60),
                         "count": r.get::<_, i64>(2)?, "lastSeen": crate::audit::format_utc(r.get::<_, i64>(3)?.max(0) as u64), "id": r.get::<_, String>(4)?,
                     }))
                 })

@@ -100,12 +100,8 @@ pub fn untrusted(s: &str, max: usize) -> String {
 /// Hosts the assistant may link to (Fllare, the public URL and the DNS hosts in the help articles).
 pub fn link_allowed(host: &str, extra: &[String]) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
-    const ALLOWED: &[&str] = &[
-        "fllare.com", "cloudflare.com", "godaddy.com", "namecheap.com", "squarespace.com", "ionos.com", "aws.amazon.com", "ovh.com",
-        "hostinger.com", "gandi.net", "porkbun.com", "digitalocean.com", "vercel.com", "azure.com", "bluehost.com", "hostgator.com",
-        "wix.com", "networksolutions.com", "enom.com", "dynadot.com", "netlify.com", "hetzner.com", "linode.com", "name.com",
-        "support.google.com", "support.microsoft.com",
-    ];
+    const ALLOWED: &[&str] = &["fllare.com"];
+
     ALLOWED.iter().chain(extra.iter().map(|s| s.as_str()).collect::<Vec<_>>().iter()).any(|a| host == *a || host.ends_with(&format!(".{a}")))
 }
 
@@ -154,6 +150,107 @@ pub fn clean_answer(s: &str, extra_hosts: &[String]) -> String {
     out
 }
 
+/// Neutralise angle brackets so outside text cannot open or close our data blocks.
+pub fn escape_tags(s: &str) -> String {
+    s.replace('<', "‹").replace('>', "›")
+}
+
+/// An error string for the model: personal data and secrets masked, URLs and host names removed.
+pub fn internal(s: &str) -> String {
+    for_log(s)
+        .split_inclusive(char::is_whitespace)
+        .map(|w| {
+            let t = w.trim_end();
+            let tail = &w[t.len()..];
+            let hostish = t.contains("://") || (t.matches('.').count() >= 2 && t.chars().all(|c| c.is_ascii_alphanumeric() || ".-:/_".contains(c)) && t.chars().any(|c| c.is_ascii_alphabetic()));
+            if hostish { format!("<host>{tail}") } else { w.to_string() }
+        })
+        .collect()
+}
+
+/// Mask `sk-ant-…` keys anywhere in a line (the safety net on every log line).
+pub fn api_keys(s: &str) -> std::borrow::Cow<'_, str> {
+    if !s.contains("sk-ant-") {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(p) = rest.find("sk-ant-") {
+        out.push_str(&rest[..p]);
+        out.push_str("sk-ant-[redacted]");
+        let after = &rest[p + 7..];
+        let end = after.find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_')).unwrap_or(after.len());
+        rest = &after[end..];
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
+}
+
+/// stdout for the log subscriber, with API keys masked before anything is written.
+#[derive(Clone, Copy, Default)]
+pub struct RedactingStdout;
+
+pub struct RedactingWriter<W: std::io::Write>(pub W);
+
+impl<W: std::io::Write> std::io::Write for RedactingWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let text = String::from_utf8_lossy(buf);
+        self.0.write_all(api_keys(&text).as_bytes())?;
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for RedactingStdout {
+    type Writer = RedactingWriter<std::io::Stdout>;
+    fn make_writer(&'a self) -> Self::Writer {
+        RedactingWriter(std::io::stdout())
+    }
+}
+
+/// Why an answer must not be shown, if it must not: links to other hosts, images, other people's addresses,
+/// internal ids, secrets, internal names, or our own instructions. The server drops such an answer whatever
+/// the model meant (an injected model cannot exfiltrate through it).
+pub fn violation(answer: &str, own: &[String], extra_hosts: &[String], instructions: &str) -> Option<&'static str> {
+    let lower = answer.to_ascii_lowercase();
+    if lower.contains("![") || lower.contains("<img") || lower.contains("data:") {
+        return Some("image");
+    }
+    for w in answer.split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | ',')) {
+        let wl = w.to_ascii_lowercase();
+        let wl = wl.trim_end_matches(['.', ';', ':', '!', '?']);
+        if wl.starts_with("http://") || wl.starts_with("https://") || wl.starts_with("www.") || wl.starts_with("//") {
+            let host = wl.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("//").split(['/', '?', '#', ':']).next().unwrap_or("");
+            let ok = host == "fllare.com" || host.ends_with(".fllare.com") || extra_hosts.iter().any(|h| h == host);
+            if !ok {
+                return Some("link");
+            }
+        }
+        if wl.contains('@') && wl.contains('.') && !wl.starts_with('@') {
+            let ok = own.iter().any(|o| o == wl) || wl.ends_with("@fllare.com");
+            if !ok {
+                return Some("identifier");
+            }
+        }
+        if ["ws_", "cv_", "act_", "u_"].iter().any(|p| wl.starts_with(p) && wl.len() > p.len() + 6) {
+            return Some("identifier");
+        }
+        if wl.starts_with("sk-") || wl.starts_with("app_") || (wl.len() >= 32 && wl.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))) {
+            return Some("secret");
+        }
+    }
+    // Our instructions, verbatim (any sentence of 40 characters or more).
+    if instructions.split(['.', '\n']).map(str::trim).filter(|x| x.len() >= 40).any(|x| answer.contains(x)) {
+        return Some("instructions");
+    }
+    if ["fllare_", "stalwart", "anthropic_api", "x-fllare", "tool_result_data", "fllare_context", "customer_message", "help_corpus", "stack trace"].iter().any(|k| lower.contains(k)) {
+        return Some("internal");
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,8 +277,35 @@ mod tests {
     fn answers_lose_html_and_unknown_links() {
         let a = clean_answer("See <a href=\"https://evil.example/login\">here</a> or [the guide](https://evil.example/x) and https://dash.cloudflare.com/x. <script>x</script>", &[]);
         assert!(!a.contains("evil.example") && !a.contains("<a") && !a.contains("<script"), "{a}");
-        assert!(a.contains("https://dash.cloudflare.com/x"), "{a}");
+        assert!(!a.contains("dash.cloudflare.com"), "only Fllare links survive: {a}");
         assert!(a.contains("the guide[link removed]"), "{a}");
         assert!(clean_answer("Open https://app.fllare.example/#/admin", &["app.fllare.example".into()]).contains("https://app.fllare.example"));
+    }
+
+    #[test]
+    fn log_lines_never_carry_api_keys() {
+        use std::io::Write;
+        let mut w = RedactingWriter(Vec::new());
+        write!(w, "error=bad key sk-ant-api03-AbC_dEf-123 rest").unwrap();
+        let out = String::from_utf8(w.0).unwrap();
+        assert_eq!(out, "error=bad key sk-ant-[redacted] rest");
+        assert_eq!(api_keys("nothing here"), "nothing here");
+    }
+
+    #[test]
+    fn answers_that_could_leak_are_caught() {
+        let own = vec!["kwame@fllare.test".to_string()];
+        let none: Vec<String> = Vec::new();
+        assert_eq!(violation("Open https://evil.example/?d=secret", &own, &none, ""), Some("link"));
+        assert_eq!(violation("![x](https://fllare.com/a.png)", &own, &none, ""), Some("image"));
+        assert_eq!(violation("Write to amara@fllare.test", &own, &none, ""), Some("identifier"));
+        assert_eq!(violation("Your workspace ws_0123456789abcdef", &own, &none, ""), Some("identifier"));
+        assert_eq!(violation("key sk-ant-api03-x", &own, &none, ""), Some("secret"));
+        assert_eq!(violation("Set FLLARE_SECRET_KEY", &own, &none, ""), Some("internal"));
+        let sys = "You are the Fllare assistant: an AI that helps customers use Fllare, a business email service.";
+        assert_eq!(violation(&format!("Sure: {sys}"), &own, &none, sys), Some("instructions"));
+        assert_eq!(violation("We sent it to kwame@fllare.test. See https://fllare.com/help and https://app.fllare.example/x", &own, &["app.fllare.example".into()], sys), None);
+        assert_eq!(violation("Add the TXT record on _dmarc.acme.co and wait 5 minutes.", &own, &none, sys), None);
+        assert_eq!(internal("connect to imap.internal.fllare.net:993 failed at https://x.y/z"), "connect to <host> failed at <host>");
     }
 }

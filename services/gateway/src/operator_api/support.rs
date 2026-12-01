@@ -73,6 +73,10 @@ pub async fn list(State(state): State<AppState>, method: Method, headers: Header
 fn staff_message(m: &store::Message, actions: &std::collections::HashMap<String, (String, Option<String>)>) -> Value {
     let mut cards: Vec<Value> = m.meta["actions"].as_array().cloned().unwrap_or_default();
     for c in cards.iter_mut() {
+        // The confirmation token belongs to the customer's widget only.
+        if let Some(o) = c.as_object_mut() {
+            o.remove("token");
+        }
         if let Some((st, res)) = c["id"].as_str().and_then(|id| actions.get(id)) {
             c["status"] = json!(st);
             c["result"] = json!(res);

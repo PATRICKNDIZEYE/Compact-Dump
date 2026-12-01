@@ -112,6 +112,14 @@ pub fn production_problems(get: &dyn Fn(&str) -> Option<String>) -> Vec<String> 
     if get("FLLARE_COOKIE_SECURE").as_deref() != Some("1") && get("FLLARE_ALLOW_INSECURE_COOKIES").as_deref() != Some("1") {
         out.push("FLLARE_COOKIE_SECURE=1 is required (the gateway runs behind TLS in production)".to_string());
     }
+    // The support assistant: a Claude API key from the key file (mode 600) or a secret manager, unless switched off.
+    let assistant_off = matches!(get("FLLARE_ASSISTANT_ENABLED").map(|v| v.trim().to_ascii_lowercase()).as_deref(), Some("0" | "false" | "off" | "no"));
+    if !assistant_off && crate::support::load_key(get).0.is_none() {
+        out.push("the support assistant has no Claude API key: put it in FLLARE_ANTHROPIC_KEY_FILE (mode 600) or FLLARE_ANTHROPIC_API_KEY from a secret manager, or set FLLARE_ASSISTANT_ENABLED=false".to_string());
+    }
+    if get("FLLARE_ASSISTANT_PROVIDER").is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "mock" | "test")) {
+        out.push("FLLARE_ASSISTANT_PROVIDER=mock is for tests only".to_string());
+    }
     // Single sign-on: identity providers must send people back to an https address.
     let sso = ["FLLARE_OIDC_GOOGLE_CLIENT_ID", "FLLARE_OIDC_MICROSOFT_CLIENT_ID"].iter().any(|k| set(k));
     if sso && !get("FLLARE_OIDC_REDIRECT_BASE").is_some_and(|v| v.trim().starts_with("https://")) {
@@ -169,7 +177,22 @@ mod tests {
             ("FLLARE_COOKIE_SECURE", "1"),
             ("FLLARE_SYSTEM_FROM", "noreply@fllare.com"),
             ("FLLARE_PUBLIC_URL", "https://fllare.com"),
+            ("FLLARE_ANTHROPIC_KEY_FILE", "/nonexistent/anthropic.key"),
+            ("FLLARE_ANTHROPIC_API_KEY", "from-a-secret-manager"),
         ])
+    }
+
+    #[test]
+    fn the_assistant_needs_a_key_unless_switched_off() {
+        let mut m = good();
+        m.remove("FLLARE_ANTHROPIC_API_KEY");
+        let p = problems(&m);
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].contains("FLLARE_ANTHROPIC_KEY_FILE"));
+        m.insert("FLLARE_ASSISTANT_ENABLED", "false");
+        assert!(problems(&m).is_empty());
+        m.insert("FLLARE_ASSISTANT_PROVIDER", "mock");
+        assert_eq!(problems(&m).len(), 1);
     }
     fn problems(m: &HashMap<&'static str, &'static str>) -> Vec<String> {
         production_problems(&|k| m.get(k).map(|v| v.to_string()))

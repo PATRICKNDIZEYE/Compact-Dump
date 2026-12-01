@@ -96,6 +96,7 @@ fn truncate(s: &str, max: usize) -> String {
 /// Mask what could identify a person or a message: email addresses, long
 /// digit runs, and long opaque tokens (ids, hashes).
 pub fn scrub(s: &str) -> String {
+    let s = crate::support::redact::api_keys(s);
     s.split_inclusive(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')' | ',' | ';' | '=' | '/' | '?' | '&'))
         .map(|part| {
             let word = part.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')' | ',' | ';' | '=' | '/' | '?' | '&'));

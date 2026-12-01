@@ -14,6 +14,8 @@ async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stdout()))
+        // A safety net: API keys are masked in every log line, whatever logged them.
+        .with_writer(fllare_gateway::support::redact::RedactingStdout)
         .init();
 
     if let Err(e) = run().await {
@@ -68,6 +70,7 @@ async fn run() -> Result<(), fllare_gateway::InitError> {
     fllare_gateway::domains_setup::spawn_worker(state.clone());
     fllare_gateway::import::spawn_worker(state.clone());
     fllare_gateway::operator_api::spawn_workers(state.clone());
+    fllare_gateway::support::spawn_retention(state.clone());
     let sessions = state.sessions.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(SESSION_PURGE_EVERY);
