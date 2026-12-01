@@ -1,29 +1,21 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { Activity, Building2, ChevronsUpDown, LayoutDashboard, LogOut, Menu, Monitor, Moon, Search, Settings, Sun, UserPlus } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Menu, Monitor, Moon, Search, Sun } from 'lucide-react';
+import { SideNav } from '@/components/Sidebar';
 import { LogoMark } from '@/components/Logo';
 import { CommandPalette } from '@/components/CommandPalette';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Kbd } from '@/components/ui/kbd';
-import { useHealth } from '@/lib/api/hooks';
-import { overallStatus } from '@/lib/health';
 import { useAuth, useOperator } from '@/lib/auth';
 import { config } from '@/lib/config';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { useToast } from '@/lib/toast';
 import { formatCountdown, initials } from '@/lib/format';
+import { ROLE_LABEL } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
-
-const NAV = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: '/signups', label: 'Signups', icon: UserPlus },
-  { to: '/workspaces', label: 'Workspaces', icon: Building2 },
-  { to: '/health', label: 'System health', icon: Activity, health: true },
-  { to: '/settings', label: 'Settings', icon: Settings },
-];
 
 const ENV_BAND = {
   production: { bg: 'bg-[#8F1D14]', label: 'Production' },
@@ -38,27 +30,6 @@ export function EnvBand() {
       <span className="font-mono font-semibold uppercase tracking-wider">{e.label}</span>
       <span className="hidden opacity-90 sm:inline">Internal tool. Every action is recorded in the audit log.</span>
     </div>
-  );
-}
-
-function HealthDot() {
-  const h = useHealth();
-  if (!h.data) return null;
-  const s = overallStatus(h.data);
-  const color = s === 'ok' ? 'bg-[#5CC785]' : s === 'degraded' ? 'bg-[#E8B04A]' : s === 'down' ? 'bg-[#F97066]' : 'bg-chrome-muted';
-  return <span className="ms-auto flex items-center"><span className={cn('size-2 rounded-full', color)} aria-hidden /><span className="sr-only">Status: {s}</span></span>;
-}
-
-function SideNav({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <nav aria-label="Main" className="flex flex-col gap-0.5 px-2">
-      {NAV.map((n) => (
-        <NavLink key={n.to} to={n.to} end={n.end} onClick={onNavigate}
-          className={({ isActive }) => cn('flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-chrome-muted transition-colors hover:bg-chrome-active hover:text-chrome-fg', isActive && 'bg-chrome-active text-chrome-fg')}>
-          {({ isActive }) => <><n.icon className="size-4" aria-hidden /><span>{n.label}</span>{isActive && <span className="sr-only">(current page)</span>}{n.health && <HealthDot />}</>}
-        </NavLink>
-      ))}
-    </nav>
   );
 }
 
@@ -78,7 +49,7 @@ function OperatorMenu() {
       <DropdownMenuTrigger asChild>
         <button type="button" className="flex w-full items-center gap-2.5 rounded-md p-2 text-start hover:bg-chrome-active">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-chrome-active text-[11px] font-semibold text-chrome-fg ring-1 ring-chrome-line" aria-hidden>{initials(op.email.split('@')[0]!.replace(/[._-]+/g, ' '))}</span>
-          <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-medium text-chrome-fg">{op.email}</span><span className="block truncate text-xs text-chrome-muted">Operator</span></span>
+          <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-medium text-chrome-fg">{op.email}</span><span className="block truncate text-xs text-chrome-muted" data-role={op.role}>{ROLE_LABEL[op.role]}</span></span>
           <ChevronsUpDown className="size-3.5 text-chrome-muted" aria-hidden />
         </button>
       </DropdownMenuTrigger>
@@ -130,7 +101,7 @@ export function AppShell() {
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMenu(true)} aria-label="Open navigation"><Menu /></Button>
             <button type="button" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K Meta+K"
               className="flex h-8 w-full max-w-md items-center gap-2 rounded-md border bg-card px-2.5 text-sm text-muted-foreground hover:border-line-strong">
-              <Search className="size-3.5" aria-hidden /><span className="flex-1 truncate text-start">Jump to a workspace or signup</span><Kbd>{isMac ? '⌘' : 'Ctrl'} K</Kbd>
+              <Search className="size-3.5" aria-hidden /><span className="flex-1 truncate text-start">Search organizations, signups or pages</span><Kbd>{isMac ? '⌘' : 'Ctrl'} K</Kbd>
             </button>
           </header>
           <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none"><div className="mx-auto max-w-[1280px] px-6 py-6"><ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary></div></main>
