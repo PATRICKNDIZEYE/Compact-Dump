@@ -296,6 +296,24 @@ struct T {
     state: AppState,
     http: reqwest::Client,
     dns: Arc<Dns>,
+    /// The Operator API on its own listener.
+    op: String,
+    status_dir: std::path::PathBuf,
+}
+
+const ADMIN_ORIGIN: &str = "http://admin.fllare.test:5180";
+const RUNNING_DIGEST: &str = "sha256:ed3153af935f0125ed0424b2a6d7d5891915a9249189dda76860a27f906b64ea";
+
+fn operator_settings(status_dir: &std::path::Path) -> fllare_gateway::operator_api::Settings {
+    fllare_gateway::operator_api::Settings {
+        bind: "127.0.0.1:0".into(),
+        origin: Some(ADMIN_ORIGIN.into()),
+        idle: 30 * 60,
+        absolute: 12 * 3600,
+        engine_pin_file: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../deploy/ENGINE_VERSION"),
+        engine_running_digest: Some(RUNNING_DIGEST.into()),
+        status_dir: Some(status_dir.to_path_buf()),
+    }
 }
 
 fn settings(mode: SignupMode) -> Settings {
@@ -336,7 +354,11 @@ async fn setup_mode(mode: SignupMode) -> T {
     state.auth_dns = dns.clone();
     state.dns = Arc::new(Dns::default());
     state.tenancy = Arc::new(Runtime::new(settings(mode)));
-    T { gw: serve(build_router(state.clone())).await, world, state, http: reqwest::Client::new(), dns }
+    let status_dir = std::env::temp_dir().join(format!("fllare-status-{}", fllare_gateway::session::new_id()));
+    std::fs::create_dir_all(&status_dir).unwrap();
+    state.operator = Arc::new(fllare_gateway::operator_api::Runtime::new(operator_settings(&status_dir)));
+    let op = serve(fllare_gateway::operator_api::router(state.clone())).await;
+    T { gw: serve(build_router(state.clone())).await, world, state, http: reqwest::Client::new(), dns, op, status_dir }
 }
 
 async fn setup() -> T {
@@ -393,9 +415,41 @@ impl T {
         let text = m["bodyValues"]["1"]["value"].as_str().unwrap();
         text.split_whitespace().find(|t| t.len() == 6 && t.bytes().all(|b| b.is_ascii_digit())).unwrap().to_string()
     }
+    /// An Operator API call with the operator cookie and the CSRF header.
+    async fn op(&self, method: reqwest::Method, path: &str, cookie: &str, body: Option<Value>) -> (u16, Value) {
+        let mut b = self.http.request(method, format!("{}{path}", self.op)).header("cookie", cookie).header("x-fllare-op", "1");
+        if let Some(j) = body {
+            b = b.json(&j);
+        }
+        let r = b.send().await.unwrap();
+        (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
+    }
+    async fn op_login(&self, email: &str, pw: &str, code: &str) -> (u16, Value, Option<String>) {
+        let r = self.http.post(format!("{}/op/v1/auth/login", self.op)).header("x-fllare-op", "1").json(&json!({"email": email, "password": pw, "code": code})).send().await.unwrap();
+        let c = r.headers().get("set-cookie").map(|c| c.to_str().unwrap().to_string());
+        (r.status().as_u16(), r.json().await.unwrap_or(Value::Null), c)
+    }
+    /// amara with two-step sign-in on, signed in to the Operator API: the cookie.
+    async fn operator(&self) -> String {
+        let code = enrol_operator(&self.state, "amara@fllare.test");
+        let (s, v, c) = self.op_login("amara@fllare.test", PW, &code).await;
+        assert_eq!(s, 200, "{v}");
+        c.unwrap().split(';').next().unwrap().to_string()
+    }
     fn exists(&self, email: &str) -> bool {
         self.world.lock().unwrap().accounts.iter().any(|a| a.email == email)
     }
+}
+
+/// Turn two-step sign-in on for `email` straight in the store; returns a code valid now.
+fn enrol_operator(state: &AppState, email: &str) -> String {
+    let k = crypto::Keys::from_secret("test-secret-key-0123456789").unwrap();
+    let secret = crypto::new_secret();
+    let now = fllare_gateway::db::now();
+    state.db.mfa_clear(email).unwrap();
+    state.db.mfa_begin(email, &k.seal(email, &secret), now).unwrap();
+    state.db.mfa_accept_step(email, crypto::step_of(now) - 3, true, now).unwrap();
+    format!("{:06}", crypto::totp_at(&secret, crypto::step_of(now)))
 }
 
 fn about(email: &str) -> Value {
@@ -453,7 +507,9 @@ async fn existing_dev_data_becomes_the_fllare_dev_workspace() {
     }
     let mut state = AppState::new(config(upstream, &p)).unwrap();
     state.tenancy = Arc::new(Runtime::new(settings(SignupMode::Open)));
-    let t = T { gw: serve(build_router(state.clone())).await, world: _world, state, http: reqwest::Client::new(), dns: Arc::new(Dns::default()) };
+    let status_dir = std::env::temp_dir();
+    let op = serve(fllare_gateway::operator_api::router(state.clone())).await;
+    let t = T { gw: serve(build_router(state.clone())).await, world: _world, state, http: reqwest::Client::new(), dns: Arc::new(Dns::default()), op, status_dir };
     let amara = t.cookie("amara@fllare.test").await;
     let (_, me) = t.get("/api/v1/admin/me", &amara).await;
     assert_eq!((me["role"].as_str(), me["workspace"]["name"].as_str()), (Some("owner"), Some("Fllare dev")));
@@ -540,7 +596,7 @@ async fn signup_happy_path_creates_workspace_domain_mailbox_and_session() {
     assert_eq!((s, code_of(&v)), (409, "signup_complete"));
 
     let (_, me) = t.get("/api/v1/admin/me", &grace).await;
-    assert_eq!((me["role"].as_str(), me["workspace"]["name"].as_str(), me["serverAdmin"].as_bool()), (Some("owner"), Some("Acme Corp"), Some(false)));
+    assert_eq!((me["role"].as_str(), me["workspace"]["name"].as_str()), (Some("owner"), Some("Acme Corp")));
     let (_, ws) = t.get("/api/v1/admin/workspace", &grace).await;
     assert_eq!((ws["profile"]["industry"].as_str(), ws["profile"]["ownerTitle"].as_str()), (Some("Technology"), Some("Founder")));
     let (_, d) = t.get("/api/v1/admin/domains", &grace).await;
@@ -642,11 +698,8 @@ async fn invite_mode_needs_a_one_time_code_from_an_operator() {
     a["inviteCode"] = json!("AAAA-BBBB-CCCC");
     assert_eq!(code_of(&t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(a)).await.1), "invalid_invite");
 
-    let kwame = t.cookie("kwame@fllare.test").await;
-    let (s, v) = t.send(reqwest::Method::POST, "/api/v1/operator/invites", &kwame, json!({})).await;
-    assert_eq!((s, code_of(&v)), (403, "not_operator"));
-    let amara = t.cookie("amara@fllare.test").await;
-    let (s, v) = t.send(reqwest::Method::POST, "/api/v1/operator/invites", &amara, json!({"note": "pilot"})).await;
+    let amara = t.operator().await;
+    let (s, v) = t.op(reqwest::Method::POST, "/op/v1/invites", &amara, Some(json!({"note": "pilot"}))).await;
     assert_eq!(s, 201, "{v}");
     let code = v["code"].as_str().unwrap().to_ascii_lowercase();
     let mut a = about("grace@acmecorp.co");
@@ -665,8 +718,8 @@ async fn invite_mode_needs_a_one_time_code_from_an_operator() {
     let mut a = about("x@beta.co");
     a["inviteCode"] = json!(code);
     assert_eq!(code_of(&t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(a)).await.1), "invalid_invite");
-    let (_, list) = t.get("/api/v1/operator/invites", &amara).await;
-    assert_eq!(list["invites"][0]["usedBy"], "grace@acmecorp.co");
+    let (_, list) = t.op(reqwest::Method::GET, "/op/v1/invites", &amara, None).await;
+    assert_eq!((list["invites"][0]["usedBy"].as_str(), list["invites"][0]["status"].as_str()), (Some("grace@acmecorp.co"), Some("used")));
 }
 
 #[tokio::test]
@@ -740,8 +793,8 @@ async fn an_admin_never_sees_or_touches_another_workspace() {
     assert_eq!(v["results"][0]["error"], "wrong_domain");
     assert!(!t.exists("sneaky@fllare.test"));
     // Server-wide health is not for signup workspaces.
-    assert_eq!(t.get("/api/v1/admin/system", &grace).await.0, 403);
-    assert_eq!(t.get("/api/v1/operator/workspaces", &grace).await.0, 403);
+    assert_eq!(t.get("/api/v1/admin/system", &grace).await.0, 404, "system health is not in the customer API");
+    assert_eq!(t.get("/api/v1/operator/workspaces", &grace).await.0, 404, "neither is the old operator page");
     // A cannot reach B either.
     let (s, _) = t.get("/api/v1/admin/domains/acmecorp.co", &amara).await;
     assert_eq!(s, 404);
@@ -793,34 +846,35 @@ async fn invitations_create_mailboxes_and_join_links() {
 
 #[tokio::test]
 async fn operators_list_and_suspend_workspaces() {
+    use reqwest::Method as M;
     let t = setup().await;
     let grace = sign_up(&t, "grace@acmecorp.co").await;
-    let amara = t.cookie("amara@fllare.test").await;
-    let (s, v) = t.get("/api/v1/operator/workspaces", &amara).await;
-    assert_eq!(s, 200);
+    let amara = t.operator().await;
+    let (s, v) = t.op(M::GET, "/op/v1/workspaces", &amara, None).await;
+    assert_eq!(s, 200, "{v}");
     let list = v["workspaces"].as_array().unwrap();
     assert_eq!(list.len(), 2);
     let acme = list.iter().find(|w| w["primaryDomain"] == "acmecorp.co").unwrap();
-    assert_eq!((acme["users"].as_u64(), acme["domain"]["status"].as_str()), (Some(1), Some("pending")));
+    assert_eq!((acme["users"].as_u64(), acme["domain"]["proof"].as_str(), acme["status"].as_str()), (Some(1), Some("email"), Some("active")), "{acme}");
     let id = acme["id"].as_str().unwrap().to_string();
     let dev = list.iter().find(|w| w["primaryDomain"] == "fllare.test").unwrap()["id"].as_str().unwrap().to_string();
-    let (s, v) = t.send(reqwest::Method::POST, &format!("/api/v1/operator/workspaces/{dev}/suspend"), &amara, json!({})).await;
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{dev}/suspend"), &amara, Some(json!({}))).await;
     assert_eq!((s, code_of(&v)), (400, "own_workspace"));
 
-    let (s, v) = t.send(reqwest::Method::POST, &format!("/api/v1/operator/workspaces/{id}/suspend"), &amara, json!({})).await;
-    assert_eq!((s, v["workspace"]["status"].as_str(), v["sessionsEnded"].as_u64()), (200, Some("suspended"), Some(1)));
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/suspend"), &amara, Some(json!({"reason": "abuse report"}))).await;
+    assert_eq!((s, v["workspace"]["status"].as_str(), v["sessionsEnded"].as_u64()), (200, Some("suspended"), Some(1)), "{v}");
     assert_eq!(t.get("/api/v1/onboarding", &grace).await.0, 401, "sessions ended");
     let (s, v, _) = t.login("grace@acmecorp.co", OWNER_PW).await;
     assert_eq!((s, code_of(&v)), (403, "workspace_suspended"));
-    let (s, _) = t.send(reqwest::Method::POST, &format!("/api/v1/operator/workspaces/{id}/unsuspend"), &amara, json!({})).await;
+    let (s, _) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/restore"), &amara, Some(json!({}))).await;
     assert_eq!(s, 200);
-    assert_eq!(t.login("grace@acmecorp.co", OWNER_PW).await.0, 200);
-    let (_, audit) = t.get("/api/v1/admin/audit?action=workspace&limit=20", &amara).await;
-    assert!(!audit["events"].to_string().contains("acmecorp.co"), "the operator's actions are recorded in the workspace concerned");
     let grace = t.login("grace@acmecorp.co", OWNER_PW).await.2.unwrap();
     let (_, audit) = t.get("/api/v1/admin/audit?action=workspace&limit=20", &grace).await;
     let acts: Vec<&str> = audit["events"].as_array().unwrap().iter().map(|e| e["action"].as_str().unwrap()).collect();
-    assert_eq!(acts, ["workspace.unsuspend", "workspace.suspend"]);
+    assert_eq!(acts, ["workspace.restore", "workspace.suspend"], "the customer sees what was done to their workspace");
+    let (_, audit) = t.op(M::GET, "/op/v1/audit?action=workspace", &amara, None).await;
+    let acts: Vec<&str> = audit["events"].as_array().unwrap().iter().map(|e| e["action"].as_str().unwrap()).collect();
+    assert_eq!(acts, ["workspace.restore", "workspace.suspend", "workspace.suspend"], "and the platform trail records every attempt");
 }
 
 #[tokio::test]
@@ -1075,6 +1129,324 @@ async fn a_signup_without_a_domain_is_saved_and_resumed_from_an_emailed_link() {
     assert_eq!(v["step"], "secure", "{v}");
     let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &fresh, Some(create_body())).await;
     assert_eq!((s, v["username"].as_str()), (201, Some("grace@fresh-co.co")), "{v}");
+}
+
+/* ---------------- the Operator API ---------------- */
+
+#[tokio::test]
+async fn operator_api_needs_an_operator_with_two_step_sign_in() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let customer = t.cookie("amara@fllare.test").await;
+    // Not an operator, or a wrong password: the same answer.
+    let (s, v, _) = t.op_login("kwame@fllare.test", PW, "123456").await;
+    assert_eq!((s, code_of(&v)), (401, "invalid_credentials"));
+    let (s, v, _) = t.op_login("amara@fllare.test", "wrong-password", "123456").await;
+    assert_eq!((s, code_of(&v)), (401, "invalid_credentials"));
+    // An operator without two-step sign-in must enrol first.
+    let (s, v, c) = t.op_login("amara@fllare.test", PW, "").await;
+    assert_eq!((s, code_of(&v), c), (403, "two_factor_enrolment_required", None));
+    let code = enrol_operator(&t.state, "amara@fllare.test");
+    let (s, v, _) = t.op_login("amara@fllare.test", PW, "").await;
+    assert_eq!((s, code_of(&v)), (401, "two_factor_required"));
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    assert_eq!(t.op_login("amara@fllare.test", PW, wrong).await.0, 401);
+    // The CSRF header is required to sign in too.
+    let r = t.http.post(format!("{}/op/v1/auth/login", t.op)).json(&json!({"email": "amara@fllare.test", "password": PW, "code": code})).send().await.unwrap();
+    assert_eq!(r.status(), 403);
+    let (s, v, c) = t.op_login("amara@fllare.test", PW, &code).await;
+    assert_eq!((s, v["email"].as_str(), v["idleTimeout"].as_i64()), (200, Some("amara@fllare.test"), Some(1800)), "{v}");
+    let set = c.unwrap();
+    for part in ["__Host-fllare_op=", "Path=/", "HttpOnly", "Secure", "SameSite=Strict"] {
+        assert!(set.contains(part), "{part} in {set}");
+    }
+    let op = set.split(';').next().unwrap().to_string();
+    let (s, v) = t.op(M::GET, "/op/v1/auth/me", &op, None).await;
+    assert_eq!((s, v["email"].as_str()), (200, Some("amara@fllare.test")));
+
+    // Writes need the CSRF header.
+    let r = t.http.put(format!("{}/op/v1/settings/signup-mode", t.op)).header("cookie", &op).json(&json!({"mode": "closed"})).send().await.unwrap();
+    assert_eq!(r.status(), 403);
+    // Customer sessions mean nothing here (an operator's or a workspace admin's).
+    let grace = sign_up(&t, "grace@acmecorp.co").await;
+    for c in [&customer, &grace] {
+        let (s, v) = t.op(M::GET, "/op/v1/overview", c, None).await;
+        assert_eq!((s, code_of(&v)), (401, "not_signed_in"));
+    }
+    // The operator cookie means nothing on the public listener, and the Operator API is not mounted there.
+    let r = t.http.get(format!("{}/api/v1/admin/me", t.gw)).header("cookie", &op).send().await.unwrap();
+    assert_eq!(r.status(), 401);
+    let r = t.http.get(format!("{}/op/v1/overview", t.gw)).header("cookie", &op).send().await.unwrap();
+    assert_ne!(r.status(), 200);
+    let r = t.http.get(format!("{}/api/v1/operator/workspaces", t.gw)).header("cookie", &customer).send().await.unwrap();
+    assert_eq!(r.status(), 404, "the old operator endpoints are gone");
+
+    // CORS and the Origin check: only the admin app.
+    let r = t.http.request(M::OPTIONS, format!("{}/op/v1/overview", t.op)).header("origin", ADMIN_ORIGIN).header("access-control-request-method", "GET").send().await.unwrap();
+    assert_eq!(r.headers().get("access-control-allow-origin").and_then(|v| v.to_str().ok()), Some(ADMIN_ORIGIN));
+    assert_eq!(r.headers().get("access-control-allow-credentials").and_then(|v| v.to_str().ok()), Some("true"));
+    let r = t.http.request(M::OPTIONS, format!("{}/op/v1/overview", t.op)).header("origin", "https://evil.example").header("access-control-request-method", "GET").send().await.unwrap();
+    assert!(r.headers().get("access-control-allow-origin").and_then(|v| v.to_str().ok()).is_none_or(|o| o == ADMIN_ORIGIN), "never another origin");
+    let r = t.http.get(format!("{}/op/v1/overview", t.op)).header("cookie", &op).header("origin", "https://evil.example").send().await.unwrap();
+    assert_eq!(r.status(), 403);
+    let r = t.http.get(format!("{}/op/v1/auth/me", t.op)).header("cookie", &op).header("origin", ADMIN_ORIGIN).send().await.unwrap();
+    assert_eq!(r.status(), 200);
+
+    // Idle for more than 30 minutes: signed out.
+    t.state.operator.sessions.backdate_all_for_tests(31 * 60);
+    let (s, v) = t.op(M::GET, "/op/v1/auth/me", &op, None).await;
+    assert_eq!((s, code_of(&v)), (401, "session_expired"));
+    // Turning two-step sign-in off ends operator sessions too.
+    let code = enrol_operator(&t.state, "amara@fllare.test");
+    let op = t.op_login("amara@fllare.test", PW, &code).await.2.unwrap().split(';').next().unwrap().to_string();
+    t.state.db.mfa_clear("amara@fllare.test").unwrap();
+    assert_eq!(t.op(M::GET, "/op/v1/auth/me", &op, None).await.0, 401);
+    let op = t.operator().await;
+    let (s, _) = t.op(M::POST, "/op/v1/auth/logout", &op, None).await;
+    assert_eq!(s, 204);
+    assert_eq!(t.op(M::GET, "/op/v1/auth/me", &op, None).await.0, 401);
+
+    // Everything above is in the platform audit trail, not in a workspace's.
+    let op = t.operator().await;
+    let (_, a) = t.op(M::GET, "/op/v1/audit?action=auth.login", &op, None).await;
+    let results: Vec<&str> = a["events"].as_array().unwrap().iter().map(|e| e["result"].as_str().unwrap()).collect();
+    for r in ["not_operator", "invalid_credentials", "two_factor_enrolment_required", "two_factor_required", "invalid_code", "ok"] {
+        assert!(results.contains(&r), "{r} in {results:?}");
+    }
+    let (_, a) = t.op(M::GET, "/op/v1/audit?includeRequests=true&action=request", &op, None).await;
+    let e = &a["events"][0];
+    assert!(e["target"].as_str().unwrap().starts_with("GET /op/v1/"), "{e}");
+    assert_eq!(e["operator"], "amara@fllare.test");
+    let r = t.http.get(format!("{}/op/v1/audit.csv", t.op)).header("cookie", &op).send().await.unwrap();
+    assert!(r.headers()["content-type"].to_str().unwrap().starts_with("text/csv"));
+    assert!(r.text().await.unwrap().starts_with("id,at,operator,ip,action,target,result,detail"));
+    let (_, w) = t.get("/api/v1/admin/audit?limit=200", &customer).await;
+    assert!(!w["events"].to_string().contains("auth.login\",\"result\":\"two_factor"), "workspace audit stays separate");
+}
+
+#[tokio::test]
+async fn operator_api_overview_and_signups() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let op = t.operator().await;
+    let (s, before) = t.op(M::GET, "/op/v1/overview", &op, None).await;
+    assert_eq!(s, 200, "{before}");
+    let n = |v: &Value, id: &str| v["funnel"].as_array().unwrap().iter().find(|f| f["id"] == id).unwrap()["count"].as_u64().unwrap();
+    assert_eq!(before["engine"], Value::Null);
+    sign_up(&t, "grace@acmecorp.co").await;
+    // One abandoned (no activity for three days), one in progress.
+    let (tok, _) = draft_with(&t, "left@gmail.com", json!({"choice": "none"})).await;
+    t.state.db.exec_for_tests("UPDATE signup_drafts SET updated_at = updated_at - 259200 WHERE email = 'left@gmail.com'").unwrap();
+    let (_, _, _) = t.req(M::POST, "/api/v1/signup/start", None, None, Some(about("busy@outlook.com"))).await;
+    let (_, after) = t.op(M::GET, "/op/v1/overview", &op, None).await;
+    assert_eq!(after["signups"]["today"].as_u64().unwrap(), before["signups"]["today"].as_u64().unwrap() + 3, "{after}");
+    assert_eq!(n(&after, "workspace_created"), n(&before, "workspace_created") + 1);
+    assert_eq!(n(&after, "domain_proven"), n(&before, "domain_proven") + 1, "proven by the work-address code");
+    assert!(after["mailboxes"].as_u64().unwrap() >= 3);
+    assert!(after["alerts"].is_array());
+    assert_eq!(after["signups"]["perDay"].as_array().unwrap().len(), 30);
+
+    let (_, list) = t.op(M::GET, "/op/v1/signups", &op, None).await;
+    let st = |c: &str| list["signups"].as_array().unwrap().iter().find(|r| r["contact"] == c).unwrap().clone();
+    assert_eq!((st("left@gmail.com")["status"].as_str(), st("left@gmail.com")["step"].as_str(), st("left@gmail.com")["domainChoice"].as_str()), (Some("abandoned"), Some("no_domain"), Some("none")));
+    assert_eq!(st("busy@outlook.com")["status"], "in_progress");
+    assert_eq!(st("grace@acmecorp.co")["status"], "completed");
+    assert!(st("left@gmail.com").get("ip").is_none(), "IP addresses are kept for abuse handling only, never shown");
+    assert_eq!(st("left@gmail.com")["company"]["companyName"], "Acme Corp");
+    let (_, f) = t.op(M::GET, "/op/v1/signups?status=abandoned", &op, None).await;
+    assert_eq!(f["total"], 1);
+    let (_, f) = t.op(M::GET, "/op/v1/signups?q=OUTLOOK", &op, None).await;
+    assert_eq!(f["total"], 1);
+    let (_, f) = t.op(M::GET, "/op/v1/signups?choice=email", &op, None).await;
+    assert_eq!(f["total"], 1);
+    let r = t.http.get(format!("{}/op/v1/signups.csv?status=abandoned", t.op)).header("cookie", &op).send().await.unwrap();
+    let csv = r.text().await.unwrap();
+    assert!(csv.lines().count() == 2 && csv.contains("left@gmail.com"), "{csv}");
+    let id = st("left@gmail.com")["id"].as_str().unwrap().to_string();
+    let (s, d) = t.op(M::GET, &format!("/op/v1/signups/{id}"), &op, None).await;
+    assert_eq!(s, 200);
+    assert!(d["events"].as_array().unwrap().iter().any(|e| e["action"] == "signup.start"));
+
+    // Resend: a fresh link to continue, by email; the old browser's draft still works until it is used.
+    let (s, v) = t.op(M::POST, &format!("/op/v1/signups/{id}/resend"), &op, None).await;
+    assert_eq!((s, v["sentTo"].as_str()), (200, Some("left@gmail.com")), "{v}");
+    assert!(t.world.lock().unwrap().sent.iter().any(|(_, m)| m["to"][0]["email"] == "left@gmail.com" && m["bodyValues"]["1"]["value"].as_str().unwrap().contains("#resume=")));
+    assert_eq!(t.s(M::GET, "/api/v1/signup/draft", &tok, None).await.0, 200);
+    // Block the address: it cannot start again.
+    let (s, _) = t.op(M::POST, &format!("/op/v1/signups/{id}/block"), &op, Some(json!({"kind": "email"}))).await;
+    assert_eq!(s, 200);
+    let (s, v, _) = t.req(M::POST, "/api/v1/signup/start", None, None, Some(about("left@gmail.com"))).await;
+    assert_eq!((s, code_of(&v)), (403, "blocked"));
+    let (s, v) = t.op(M::POST, &format!("/op/v1/signups/{id}/block"), &op, Some(json!({"kind": "domain"}))).await;
+    assert_eq!((s, code_of(&v)), (422, "free_mail_domain"), "a consumer provider is never blocked whole");
+}
+
+#[tokio::test]
+async fn operator_api_settings_invites_waitlist_and_blocklist() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let op = t.operator().await;
+    let (_, st) = t.op(M::GET, "/op/v1/settings", &op, None).await;
+    assert_eq!((st["signupMode"]["effective"].as_str(), st["operators"][0]["email"].as_str(), st["operators"][0]["twoFactor"].as_bool()), (Some("open"), Some("amara@fllare.test"), Some(true)), "{st}");
+    // Invite mode by override: a request without a code joins the waitlist.
+    let (s, st) = t.op(M::PUT, "/op/v1/settings/signup-mode", &op, Some(json!({"mode": "invite"}))).await;
+    assert_eq!((s, st["signupMode"]["effective"].as_str(), st["signupMode"]["override"].as_str()), (200, Some("invite"), Some("invite")));
+    let (s, v, _) = t.req(M::POST, "/api/v1/signup/start", None, None, Some(about("wait@outlook.com"))).await;
+    assert_eq!((s, code_of(&v)), (403, "invite_required"));
+    let (_, w) = t.op(M::GET, "/op/v1/signups?status=waitlist", &op, None).await;
+    assert_eq!((w["total"].as_u64(), w["signups"][0]["contact"].as_str()), (Some(1), Some("wait@outlook.com")));
+    let id = w["signups"][0]["id"].as_str().unwrap().to_string();
+    let (s, v) = t.op(M::POST, &format!("/op/v1/signups/{id}/approve"), &op, None).await;
+    assert_eq!(s, 200, "{v}");
+    let code = v["code"].as_str().unwrap().to_string();
+    assert!(t.world.lock().unwrap().sent.iter().any(|(_, m)| m["to"][0]["email"] == "wait@outlook.com" && m["bodyValues"]["1"]["value"].as_str().unwrap().contains(&code)));
+    let mut a = about("wait@outlook.com");
+    a["inviteCode"] = json!(code);
+    assert_eq!(t.req(M::POST, "/api/v1/signup/start", None, None, Some(a)).await.0, 201, "the emailed code works");
+    let (_, w) = t.op(M::GET, "/op/v1/signups?status=approved", &op, None).await;
+    assert_eq!(w["total"], 1);
+    // Invite codes: create (optionally emailed), list, revoke.
+    let (s, v) = t.op(M::POST, "/op/v1/invites", &op, Some(json!({"note": "pilot", "days": 7, "email": "pilot@outlook.com"}))).await;
+    assert_eq!((s, v["delivery"].as_str()), (201, Some("sent")), "{v}");
+    let code2 = v["code"].as_str().unwrap().to_string();
+    let (_, l) = t.op(M::GET, "/op/v1/invites", &op, None).await;
+    let inv = l["invites"].as_array().unwrap().iter().find(|i| i["sentTo"] == "pilot@outlook.com").unwrap().clone();
+    assert_eq!(inv["status"], "active");
+    let (s, _) = t.op(M::DELETE, &format!("/op/v1/invites/{}", inv["id"].as_str().unwrap()), &op, None).await;
+    assert_eq!(s, 204);
+    let mut a = about("pilot@outlook.com");
+    a["inviteCode"] = json!(code2);
+    assert_eq!(code_of(&t.req(M::POST, "/api/v1/signup/start", None, None, Some(a)).await.1), "invalid_invite", "a revoked code stops working");
+    let (s, st) = t.op(M::PUT, "/op/v1/settings/signup-mode", &op, Some(json!({"mode": null}))).await;
+    assert_eq!((s, st["signupMode"]["effective"].as_str()), (200, Some("open")));
+
+    // Blocklist and the consumer-mail list, overriding the defaults.
+    let (s, _) = t.op(M::POST, "/op/v1/blocklist", &op, Some(json!({"kind": "free_mail", "value": "mailbox-provider.co", "note": "consumer"}))).await;
+    assert_eq!(s, 201);
+    let (s, _) = t.op(M::POST, "/op/v1/blocklist", &op, Some(json!({"kind": "domain", "value": "spammy.co"}))).await;
+    assert_eq!(s, 201);
+    assert_eq!(t.op(M::POST, "/op/v1/blocklist", &op, Some(json!({"kind": "nope", "value": "x.co"}))).await.0, 422);
+    let (tok, _) = draft_with(&t, "x@outlook.com", json!({"choice": "none"})).await;
+    let (s, v, _) = t.s(M::PUT, "/api/v1/signup/draft/domain", &tok, Some(json!({"choice": "no_email", "domain": "mailbox-provider.co"}))).await;
+    assert_eq!((s, code_of(&v)), (422, "free_mail"), "the added provider counts as free mail at once");
+    let (s, v, _) = t.s(M::PUT, "/api/v1/signup/draft/domain", &tok, Some(json!({"choice": "no_email", "domain": "spammy.co"}))).await;
+    assert_eq!((s, code_of(&v)), (403, "blocked"));
+    let (_, b) = t.op(M::GET, "/op/v1/blocklist", &op, None).await;
+    assert_eq!(b["entries"].as_array().unwrap().len(), 2);
+    assert!(b["freeMailDefaults"].as_array().unwrap().iter().any(|d| d == "gmail.com"));
+    assert_eq!(t.op(M::DELETE, "/op/v1/blocklist/free_mail/mailbox-provider.co", &op, None).await.0, 204);
+    let (s, _, _) = t.s(M::PUT, "/api/v1/signup/draft/domain", &tok, Some(json!({"choice": "no_email", "domain": "mailbox-provider.co"}))).await;
+    assert_eq!(s, 200, "removing the entry takes effect at once");
+    let (_, a) = t.op(M::GET, "/op/v1/audit?action=blocklist", &op, None).await;
+    assert_eq!(a["events"].as_array().unwrap().len(), 4, "{a}");
+}
+
+#[tokio::test]
+async fn operator_api_workspace_detail_and_actions() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let grace = sign_up(&t, "grace@acmecorp.co").await;
+    let (s, _) = t.send(M::POST, "/api/v1/admin/invites", &grace, json!({"people": [{"email": "ada@acmecorp.co"}]})).await;
+    assert_eq!(s, 200);
+    let op = t.operator().await;
+    let id = fllare_gateway::workspaces::by_primary(&t.state.db, "acmecorp.co").unwrap().unwrap().id;
+    let (s, d) = t.op(M::GET, &format!("/op/v1/workspaces/{id}"), &op, None).await;
+    assert_eq!(s, 200, "{d}");
+    assert_eq!((d["users"].as_u64(), d["profile"]["industry"].as_str(), d["signup"]["contact"].as_str()), (Some(2), Some("Technology"), Some("grace@acmecorp.co")));
+    assert_eq!(d["domains"][0]["domain"], "acmecorp.co");
+    let people: Vec<&str> = d["people"].as_array().unwrap().iter().map(|p| p["email"].as_str().unwrap()).collect();
+    assert_eq!(people.len(), 2);
+    assert!(d["people"].as_array().unwrap().iter().any(|p| p["email"] == "grace@acmecorp.co" && p["role"] == "owner"));
+    // Notes (internal) and the timeline.
+    assert_eq!(t.op(M::POST, &format!("/op/v1/workspaces/{id}/notes"), &op, Some(json!({"text": ""}))).await.0, 422);
+    let (s, n) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/notes"), &op, Some(json!({"text": "Called the owner about DNS."}))).await;
+    assert_eq!((s, n["notes"][0]["author"].as_str()), (201, Some("amara@fllare.test")));
+    let (_, tl) = t.op(M::GET, &format!("/op/v1/workspaces/{id}/timeline"), &op, None).await;
+    let acts: Vec<&str> = tl["events"].as_array().unwrap().iter().map(|e| e["action"].as_str().unwrap()).collect();
+    for a in ["signup.create", "domain.proven", "user.invite", "workspace.note", "signup.started"] {
+        assert!(acts.contains(&a), "{a} in {acts:?}");
+    }
+    // Reset the owner's access: a password link to the contact address.
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/reset-owner-access"), &op, Some(json!({"resetTwoFactor": true}))).await;
+    assert_eq!((s, v["sentTo"].as_str(), v["twoFactorReset"].as_bool()), (200, Some("grace@acmecorp.co"), Some(true)), "{v}");
+    assert_eq!(t.get("/api/v1/onboarding", &grace).await.0, 401, "the owner's sessions ended");
+    let link = {
+        let w = t.world.lock().unwrap();
+        let (_, m) = w.sent.iter().rev().find(|(_, m)| m["subject"] == "Reset your Fllare access").unwrap();
+        m["bodyValues"]["1"]["value"].as_str().unwrap().split_whitespace().find(|x| x.contains("/join#t=")).unwrap().to_string()
+    };
+    let token = link.split("#t=").nth(1).unwrap();
+    let (s, v, _) = t.req(M::POST, "/api/v1/join/accept", None, None, Some(json!({"token": token, "password": "Fresh-copper-kettle-88"}))).await;
+    assert_eq!(s, 200, "{v}");
+    assert_eq!(t.login("grace@acmecorp.co", "Fresh-copper-kettle-88").await.0, 200);
+    // Transfer ownership to Ada.
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/transfer-ownership"), &op, Some(json!({"email": "nobody@acmecorp.co"}))).await;
+    assert_eq!((s, code_of(&v)), (422, "not_a_member"));
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{id}/transfer-ownership"), &op, Some(json!({"email": "ada@acmecorp.co"}))).await;
+    assert_eq!((s, v["owner"].as_str(), v["previousOwner"].as_str()), (200, Some("ada@acmecorp.co"), Some("grace@acmecorp.co")), "{v}");
+    let ws = fllare_gateway::workspaces::get(&t.state.db, &id).unwrap().unwrap();
+    assert_eq!(fllare_gateway::workspaces::role_in(&t.state, &ws, "grace@acmecorp.co").as_str(), "admin");
+    // Soft-delete needs the exact name; sign-in is refused; undelete; delete again and purge after 30 days.
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "acme corp").send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Acme Corp").send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    let (s, v, _) = t.login("grace@acmecorp.co", "Fresh-copper-kettle-88").await;
+    assert_eq!((s, code_of(&v)), (403, "workspace_deleted"));
+    let (_, l) = t.op(M::GET, "/op/v1/workspaces?status=deleted", &op, None).await;
+    assert_eq!(l["total"], 1);
+    let csv = t.http.get(format!("{}/op/v1/workspaces.csv?status=deleted", t.op)).header("cookie", &op).send().await.unwrap().text().await.unwrap();
+    assert!(csv.starts_with("id,name,domain,proof,") && csv.lines().count() == 2 && csv.contains("acmecorp.co"), "{csv}");
+    assert_eq!(t.op(M::POST, &format!("/op/v1/workspaces/{id}/undelete"), &op, None).await.0, 200);
+    assert_eq!(t.login("grace@acmecorp.co", "Fresh-copper-kettle-88").await.0, 200);
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{id}", t.op)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Acme Corp").send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    let now = fllare_gateway::db::now();
+    assert_eq!(fllare_gateway::operator_api::tenants::purge_deleted(&t.state, now + 29 * 86_400).await.unwrap(), 0, "kept for 30 days");
+    assert_eq!(fllare_gateway::operator_api::tenants::purge_deleted(&t.state, now + 31 * 86_400).await.unwrap(), 1);
+    assert!(fllare_gateway::workspaces::get(&t.state.db, &id).unwrap().is_none());
+    assert!(!t.exists("grace@acmecorp.co") && !t.exists("ada@acmecorp.co"), "mailboxes purged");
+    let (_, a) = t.op(M::GET, "/op/v1/audit?action=workspace", &op, None).await;
+    let acts: Vec<&str> = a["events"].as_array().unwrap().iter().map(|e| e["action"].as_str().unwrap()).collect();
+    for x in ["workspace.purge", "workspace.delete", "workspace.undelete", "workspace.transfer_ownership", "workspace.reset_owner_access", "workspace.note"] {
+        assert!(acts.contains(&x), "{x} in {acts:?}");
+    }
+    // The server's own workspace cannot be deleted from here.
+    let dev = fllare_gateway::workspaces::by_primary(&t.state.db, "fllare.test").unwrap().unwrap();
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{}", t.op, dev.id)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Fllare dev").send().await.unwrap();
+    assert_eq!(r.status(), 400);
+}
+
+#[tokio::test]
+async fn operator_api_extends_claims_and_reports_system_health() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    pending_workspace(&t, "late@outlook.com", "slow.co", "late").await;
+    let op = t.operator().await;
+    let ws = fllare_gateway::workspaces::by_primary(&t.state.db, "slow.co").unwrap().unwrap();
+    let (_, l) = t.op(M::GET, "/op/v1/workspaces?status=pending", &op, None).await;
+    assert_eq!((l["total"].as_u64(), l["workspaces"][0]["domain"]["proof"].as_str()), (Some(1), Some("pending")));
+    fllare_gateway::signup::expire_claims(&t.state, fllare_gateway::db::now() + 15 * 86_400).await;
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{}/restore", ws.id), &op, None).await;
+    assert_eq!((s, code_of(&v)), (409, "claim_expired"), "a lapsed claim is extended, not restored");
+    assert_eq!(t.op(M::POST, &format!("/op/v1/workspaces/{}/extend-claim", ws.id), &op, Some(json!({"days": 99}))).await.0, 422);
+    let (s, v) = t.op(M::POST, &format!("/op/v1/workspaces/{}/extend-claim", ws.id), &op, Some(json!({"days": 7}))).await;
+    assert_eq!((s, v["workspace"]["status"].as_str()), (200, Some("active")), "{v}");
+    assert_eq!(t.login("late@slow.co", OWNER_PW).await.0, 200);
+
+    // System health: engine pin against the running digest, jobs, restore test and contract suite results.
+    std::fs::write(t.status_dir.join("restore_test.json"), r#"{"ok":true,"at":"2026-12-01T00:40:00Z","seconds":9}"#).unwrap();
+    fllare_gateway::operator_api::job_ran(&t.state.db, "maintenance", Ok(()));
+    fllare_gateway::operator_api::job_ran(&t.state.db, "purge", Err("disk full".into()));
+    let (s, h) = t.op(M::GET, "/op/v1/system", &op, None).await;
+    assert_eq!(s, 200, "{h}");
+    assert_eq!((h["engine"]["pinnedVersion"].as_str(), h["engine"]["matchesPin"].as_bool()), (Some("v1.2.1"), Some(true)), "{}", h["engine"]);
+    assert_eq!((h["restoreTest"]["available"].as_bool(), h["restoreTest"]["ok"].as_bool()), (Some(true), Some(true)));
+    assert_eq!(h["contractSuite"]["available"], false);
+    let job = |id: &str| h["jobs"].as_array().unwrap().iter().find(|j| j["id"] == id).unwrap().clone();
+    assert_eq!((job("maintenance")["status"].as_str(), job("purge")["status"].as_str(), job("dmarc")["status"].as_str()), (Some("ok"), Some("failing"), Some("not_run")));
+    let (_, o) = t.op(M::GET, "/op/v1/overview", &op, None).await;
+    assert!(o["alerts"].as_array().unwrap().iter().any(|a| a["kind"] == "job"), "{}", o["alerts"]);
 }
 
 fn b32decode(s: &str) -> Vec<u8> {

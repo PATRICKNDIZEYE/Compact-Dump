@@ -873,6 +873,37 @@ async fn new_routes_need_a_session_and_csrf() {
 
 /* ---------------- launch readiness: error reports, health, 2FA cancel, deliverability ---------------- */
 
+/// Turn two-step sign-in on for `email` straight in the store; returns a code valid now.
+fn enrol_operator(state: &AppState, email: &str) -> String {
+    let k = crypto::Keys::from_secret("test-secret-key-0123456789").unwrap();
+    let secret = crypto::new_secret();
+    let now = fllare_gateway::db::now();
+    state.db.mfa_clear(email).unwrap();
+    state.db.mfa_begin(email, &k.seal(email, &secret), now).unwrap();
+    state.db.mfa_accept_step(email, crypto::step_of(now) - 3, true, now).unwrap();
+    format!("{:06}", crypto::totp_at(&secret, crypto::step_of(now)))
+}
+
+/// The Operator API on its own listener (amara an operator with two-step on): its URL and an operator cookie.
+async fn operator(t: &T) -> (String, String) {
+    let mut st = t.state.clone();
+    let mut s = st.tenancy.settings.clone();
+    s.operators = vec!["amara@fllare.test".into()];
+    st.tenancy = Arc::new(fllare_gateway::workspaces::Runtime::new(s));
+    let url = serve(fllare_gateway::operator_api::router(st.clone())).await;
+    let code = enrol_operator(&st, "amara@fllare.test");
+    let r = t.http.post(format!("{url}/op/v1/auth/login")).header("x-fllare-op", "1")
+        .json(&json!({"email": "amara@fllare.test", "password": "fllare-dev-1", "code": code})).send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    let c = r.headers().get("set-cookie").unwrap().to_str().unwrap().split(';').next().unwrap().to_string();
+    (url, c)
+}
+
+async fn op_get(t: &T, url: &str, cookie: &str, path: &str) -> (u16, Value) {
+    let r = t.http.get(format!("{url}{path}")).header("cookie", cookie).send().await.unwrap();
+    (r.status().as_u16(), r.json().await.unwrap_or(Value::Null))
+}
+
 async fn report(t: &T, cookie: Option<&str>, body: Value) -> (u16, Value) {
     let mut b = t.http.post(format!("{}/api/v1/client-errors", t.gw)).header("x-fllare-request", "1").json(&body);
     if let Some(c) = cookie {
@@ -903,9 +934,11 @@ async fn client_errors_are_stored_deduped_scrubbed_and_admin_only() {
     assert_eq!(report(&t, None, json!({"message": "other", "kind": "unhandledrejection"})).await.0, 204);
     assert_eq!(report(&t, None, json!({"message": "tree fell", "kind": "boundary"})).await.0, 204);
 
-    assert_eq!(t.get("/api/v1/admin/system", &kwame).await.0, 403, "people cannot read reports");
-    assert_eq!(t.http.get(format!("{}/api/v1/admin/system", t.gw)).send().await.unwrap().status(), 401);
-    let (s, v) = t.get("/api/v1/admin/system", &amara).await;
+    // Reports are read in the Operator API only; the customer Admin no longer has System health.
+    assert_eq!(t.get("/api/v1/admin/system", &kwame).await.0, 404);
+    assert_eq!(t.get("/api/v1/admin/system", &amara).await.0, 404, "not even the server's own admins");
+    let (op, oc) = operator(&t).await;
+    let (s, v) = op_get(&t, &op, &oc, "/op/v1/system").await;
     assert_eq!(s, 200, "{v}");
     let groups = v["errors"]["groups"].as_array().unwrap();
     assert_eq!(groups.len(), 3, "{groups:?}");
@@ -919,13 +952,13 @@ async fn client_errors_are_stored_deduped_scrubbed_and_admin_only() {
     assert!(g["user"].as_str().unwrap().is_empty() || g["user"].as_str().unwrap().starts_with("u_"));
     assert!(groups.iter().any(|g| g["message"].as_str().unwrap().starts_with("[screen crashed]")));
     assert!(groups.iter().any(|g| g["message"].as_str().unwrap().starts_with("[unhandled promise]")));
-    assert_eq!(v["errors"]["last24h"], 3);
+    assert_eq!(v["errors"]["client"]["last24h"], 4, "four reports in three groups");
 
     // Dismiss one group.
     let fp = g["fingerprint"].as_str().unwrap().to_string();
-    let (s, _) = t.call(reqwest::Method::DELETE, &format!("/api/v1/admin/system/errors/{fp}"), &amara, None).await;
-    assert_eq!(s, 204);
-    let (_, v) = t.get("/api/v1/admin/system", &amara).await;
+    let r = t.http.delete(format!("{op}/op/v1/system/errors/{fp}")).header("cookie", &oc).header("x-fllare-op", "1").send().await.unwrap();
+    assert_eq!(r.status(), 204);
+    let (_, v) = op_get(&t, &op, &oc, "/op/v1/system").await;
     assert_eq!(v["errors"]["groups"].as_array().unwrap().len(), 2);
 }
 
@@ -948,12 +981,12 @@ async fn system_health_reports_gateway_stalwart_queue_and_backup() {
     std::fs::create_dir_all(&dir).unwrap();
     let marker = dir.join("last_backup.json");
     let t = setup().await;
-    let amara = t.cookie("amara@fllare.test").await;
-    let (s, v) = t.get("/api/v1/admin/system", &amara).await;
+    let (op, oc) = operator(&t).await;
+    let (s, v) = op_get(&t, &op, &oc, "/op/v1/system").await;
     assert_eq!(s, 200, "{v}");
     assert_eq!(v["gateway"]["version"], fllare_gateway::ops::VERSION);
     assert!(v["gateway"]["uptimeSeconds"].as_i64().unwrap() >= 0);
-    assert_eq!(v["stalwart"]["reachable"], true);
+    assert_eq!(v["engine"]["reachable"], true);
     assert_eq!(v["queue"]["available"], false, "the mock has no queue: reported as unavailable, not as zero");
     assert_eq!(v["backup"]["configured"], false);
 
