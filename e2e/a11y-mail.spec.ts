@@ -18,6 +18,7 @@ for (const theme of ['light', 'dark'] as const) {
       await signIn(page, '/mail/queue');
       await expect(page.locator('[data-kpi="queued"]')).toBeVisible(); await page.waitForTimeout(350);
       await axe(page, 'queue');
+      await page.locator('[data-message]').first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.waitForTimeout(350); await axe(page, 'queued message drawer'); await page.keyboard.press('Escape');
       await page.goto('/mail/deliverability');
       await expect(page.locator('[data-tile="complaints"]')).toBeVisible(); await page.waitForTimeout(350);
       await axe(page, 'deliverability');
@@ -25,21 +26,21 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('suppressions, add dialog, remove dialog', async ({ page }) => {
       await signIn(page, '/mail/suppressions');
-      await expect(page.locator('tbody tr').first()).toBeVisible(); await page.waitForTimeout(350);
+      await expect(page.locator('[data-suppression]').first()).toBeVisible(); await page.waitForTimeout(350);
       await axe(page, 'suppressions');
       await page.getByRole('button', { name: 'Suppress an address' }).click(); await page.waitForTimeout(350);
       await axe(page, 'add suppression dialog');
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: /^Remove / }).first().click(); await page.waitForTimeout(350);
+      await page.getByRole('button', { name: /^Remove suppression/ }).first().click(); await page.waitForTimeout(350);
       await axe(page, 'remove suppression dialog');
     });
 
     test('unavailable state and read-only role', async ({ page }) => {
-      await mock('fail', { prefix: '/op/v1/mail/queue', status: 404, count: 5 });
+      await mock('fail', { prefix: '/op/v1/queue', status: 404, count: 5 });
       await signIn(page, '/mail/queue', 'readonly');
-      await expect(page.locator('[data-state="unavailable"]')).toBeVisible(); await page.waitForTimeout(350);
+      await expect(page.locator('[data-state="unavailable"]').first()).toBeVisible(); await page.waitForTimeout(350);
       await axe(page, 'unavailable');
-      await page.goto('/mail/suppressions'); await expect(page.locator('tbody tr').first()).toBeVisible(); await page.waitForTimeout(350);
+      await page.goto('/mail/suppressions'); await expect(page.locator('[data-suppression]').first()).toBeVisible(); await page.waitForTimeout(350);
       await axe(page, 'suppressions read-only');
     });
   });

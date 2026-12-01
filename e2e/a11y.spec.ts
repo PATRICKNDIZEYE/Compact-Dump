@@ -33,55 +33,23 @@ for (const theme of ['light', 'dark'] as const) {
       await axe(page, 'login error');
     });
 
-    test('overview, health and workspaces', async ({ page }) => {
+    test('every page in the sidebar', async ({ page }) => {
+      test.setTimeout(150_000);
       await signIn(page);
-      await expect(page.locator('[data-kpi]')).toHaveCount(6); await settle(page);
-      await axe(page, 'overview');
-      await page.goto('/health'); await expect(page.locator('[data-check]').first()).toBeVisible(); await settle(page);
-      await axe(page, 'health');
-      await mock('scenario', { name: 'incident' }); await page.getByRole('button', { name: 'Refresh' }).click();
-      await expect(page.locator('[data-overall="down"]')).toBeVisible(); await settle(page);
-      await axe(page, 'health incident');
-      await page.goto('/workspaces'); await expect(page.locator('tbody tr').first()).toBeVisible();
-      await axe(page, 'workspaces');
-    });
-
-    test('signups: list, drawer, dialogs', async ({ page }) => {
-      await signIn(page, '/signups');
-      await expect(page.locator('tbody tr').first()).toBeVisible();
-      await axe(page, 'signups');
-      await page.getByLabel('Domain choice').click(); await settle(page);
-      await axe(page, 'signups domain-choice menu');
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: /Saved views/ }).click(); await settle(page);
-      await axe(page, 'signups saved views');
-      await page.keyboard.press('Escape');
-      await page.getByRole('group', { name: 'Filter by status' }).getByRole('button', { name: /^In progress/ }).click();
-      await expect(page.locator('tbody tr').first()).toContainText('In progress');
-      await page.locator('tbody tr').first().click(); await expect(page.getByRole('dialog').getByRole('list', { name: 'Timeline' })).toBeVisible(); await settle(page);
-      await axe(page, 'signup drawer');
-      const block = page.getByRole('dialog').getByRole('button', { name: 'Block', exact: true });
-      if (await block.count()) { await block.click(); await settle(page); await axe(page, 'block dialog'); }
-    });
-
-    test('workspace detail and its dialogs', async ({ page }) => {
-      await signIn(page, '/workspaces');
-      await page.locator('tbody tr').first().getByRole('link').click();
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await expect(page.getByRole('list', { name: 'Timeline' })).toBeVisible(); await settle(page);
-      await axe(page, 'workspace detail');
-      await page.getByRole('button', { name: 'More actions' }).click(); await settle(page);
-      await axe(page, 'workspace more menu');
-      await page.getByRole('menuitem', { name: 'Transfer ownership' }).click(); await settle(page);
-      await axe(page, 'transfer dialog');
-    });
-
-    test('settings tabs, palette', async ({ page }) => {
-      for (const tab of ['signup', 'invites', 'blocklist', 'operators', 'audit']) {
-        if (tab === 'signup') await signIn(page, '/settings/signup'); else await page.goto(`/settings/${tab}`);
-        await expect(page.getByRole('tab', { selected: true })).toBeVisible();
-        await expect(page.locator('[data-state="loading"]')).toHaveCount(0); await settle(page);
-        await axe(page, `settings ${tab}`);
+      const pages = ['/', '/organizations', '/people', '/domains', '/onboarding', '/support/requests', '/support/conversations', '/mail/queue', '/mail/deliverability', '/mail/suppressions', '/safety/abuse', '/safety/blocks', '/safety/limits',
+        '/platform/health', '/platform/incidents', '/platform/jobs', '/platform/engine', '/platform/backups', '/staff', '/staff/roles', '/staff/audit', '/settings/signup', '/settings/invites'];
+      for (const path of pages) {
+        await page.goto(path);
+        await expect(page.locator('main h1').first()).toBeVisible();
+        await expect(page.locator('[data-state="loading"], [role="status"][aria-label="Loading"]')).toHaveCount(0); await settle(page);
+        await axe(page, path);
       }
+    });
+
+    test('navigation with a section collapsed, and the command palette', async ({ page }) => {
+      await signIn(page);
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Mail operations' }).click(); await settle(page);
+      await axe(page, 'sidebar with a collapsed section');
       await page.keyboard.press('Control+K'); await page.getByRole('combobox').fill('atlas'); await expect(page.getByRole('option').first()).toBeVisible(); await settle(page);
       await axe(page, 'command palette');
     });

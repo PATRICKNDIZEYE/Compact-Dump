@@ -29,7 +29,7 @@ function Row({ j, open, onToggle }: { j: JobDetail; open: boolean; onToggle: () 
         <TableCell className="whitespace-normal"><Pill tone={TONE[j.status] ?? 'neutral'}>{JOB_STATUS_LABEL[j.status] ?? j.status}</Pill>{j.lastError && <p className="mt-1 max-w-80 break-words text-xs text-bad">{j.lastError}</p>}{j.failures24h > 0 && <p className="mt-1 text-xs text-ink-4">{j.failures24h} failures in 24 h</p>}</TableCell>
         <TableCell className="whitespace-nowrap text-ink-2" title={formatDateTime(j.lastOkAt)}>{formatRelative(j.lastOkAt)}</TableCell>
         <TableCell className="tnum text-end">{formatNumber(j.runs)}</TableCell>
-        <TableCell className="text-end">{j.runnable ? <GatedButton perm="jobs.run" size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(undefined, { onError: (e) => toast.error(errorMessage(e)) })} aria-label={`Run ${j.label} now`}>{run.isPending ? <Spinner /> : <Play />}Run now</GatedButton> : <span className="text-xs text-ink-4" title={j.notRunnableReason ?? undefined}>Scheduled only</span>}</TableCell>
+        <TableCell className="text-end">{j.runnable ? <GatedButton perm="jobs.run" size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate(undefined, { onError: (e) => toast.error(errorMessage(e)) })} aria-label={`Run now: ${j.label}`}>{run.isPending ? <Spinner /> : <Play />}Run now</GatedButton> : <span className="text-xs text-ink-4" title={j.notRunnableReason ?? undefined}>Scheduled only</span>}</TableCell>
       </TableRow>
       {open && <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={7} className="whitespace-normal py-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Last runs</p>

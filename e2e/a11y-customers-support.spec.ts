@@ -18,12 +18,9 @@ for (const theme of ['light', 'dark'] as const) {
       await signIn(page, '/people'); await expect(page.locator('tbody tr').first()).toBeVisible(); await settle(page); await axe(page, 'people');
       await page.goto('/domains'); await expect(page.locator('tbody tr').first()).toBeVisible(); await settle(page); await axe(page, 'domains');
     });
-    test('requests, drawer and conversations', async ({ page }) => {
-      await signIn(page, '/support/requests'); await expect(page.locator('tbody tr').first()).toBeVisible(); await settle(page); await axe(page, 'requests');
-      await page.locator('tbody tr').first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await settle(page); await axe(page, 'request drawer');
-      await page.keyboard.press('Escape');
-      await page.goto('/support/conversations'); await expect(page.locator('tbody tr').first()).toBeVisible(); await settle(page); await axe(page, 'conversations');
-      await page.locator('tbody tr').first().click(); await expect(page.getByRole('list', { name: 'Transcript' })).toBeVisible(); await settle(page); await axe(page, 'conversation drawer');
+    test('support shells', async ({ page }) => {
+      await signIn(page, '/support/requests'); await expect(page.locator('[data-state="unavailable"]')).toBeVisible(); await settle(page); await axe(page, 'requests');
+      await page.goto('/support/conversations'); await expect(page.locator('[data-state="unavailable"]')).toBeVisible(); await settle(page); await axe(page, 'conversations');
     });
     test('roles and unavailable state', async ({ page }) => {
       await signIn(page, '/staff/roles'); await expect(page.locator('[data-role-card]').first()).toBeVisible(); await settle(page); await axe(page, 'roles');

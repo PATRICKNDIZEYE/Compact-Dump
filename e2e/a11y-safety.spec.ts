@@ -33,9 +33,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('tbody tr').first().click(); await expect(page.getByRole('dialog')).toBeVisible(); await settle(page); await axe(page, 'incident drawer');
       await page.keyboard.press('Escape');
       await page.getByRole('tab', { name: /^Maintenance/ }).click(); await expect(page.locator('tbody tr').first()).toBeVisible(); await axe(page, 'maintenance');
-      await page.getByRole('button', { name: 'Create incident' }).click(); await settle(page); await axe(page, 'create incident');
-      await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Schedule maintenance' }).click(); await settle(page); await axe(page, 'schedule maintenance');
+      await page.getByRole('button', { name: 'Create incident or maintenance' }).click(); await settle(page); await axe(page, 'create incident');
+      await page.getByRole('radio', { name: 'Planned maintenance' }).click(); await settle(page); await axe(page, 'schedule maintenance');
     });
     test('unavailable state', async ({ page }) => {
       await signIn(page);
