@@ -30,7 +30,15 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let body = json!({"error": {"code": self.code, "message": self.message}});
+        // Mail-engine failures are logged in full but never shown as-is: customers must not see engine
+        // names or internals (and we are detaching from the engine, so its wording is not our contract).
+        let shown = if self.code == "upstream_error" {
+            tracing::warn!(detail = %self.message, "mail engine error");
+            "The mail server could not complete that. Please try again in a moment.".to_string()
+        } else {
+            self.message.clone()
+        };
+        let body = json!({"error": {"code": self.code, "message": shown}});
         let mut resp = (self.status, Json(body)).into_response();
         // Lets the 5xx recorder name the fault (see `ops::capture_5xx`).
         resp.extensions_mut().insert(crate::ops::ErrorInfo { code: self.code, message: self.message });

@@ -184,6 +184,60 @@ pub fn valid_domain(d: &str) -> bool {
     let labels: Vec<&str> = d.split('.').collect();
     labels.iter().all(|l| (1..=63).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') && !l.starts_with('-') && !l.ends_with('-'))
         && !labels.last().is_some_and(|t| t.bytes().all(|b| b.is_ascii_digit()))
+        && known_suffix(d)
+}
+
+/// Reserved test names (RFC 2606/6761) used by development and tests; production refuses them elsewhere.
+const TEST_TLDS: [&str; 4] = ["test", "example", "localhost", "invalid"];
+
+/// True when the domain ends in a real public suffix (the Public Suffix List), so typos such as
+/// `yourcompany.appp` are caught at the first step instead of failing later.
+pub fn known_suffix(d: &str) -> bool {
+    let tld = d.rsplit('.').next().unwrap_or("");
+    TEST_TLDS.contains(&tld) || psl::suffix(d.as_bytes()).is_some_and(|s| s.is_known())
+}
+
+/// For a domain whose ending doesn't exist, a likely intended spelling (`kyndro.appp` → `kyndro.app`).
+pub fn suggest_domain(d: &str) -> Option<String> {
+    let (head, tld) = d.rsplit_once('.')?;
+    let mut candidates: Vec<String> = Vec::new();
+    let mut collapsed = String::new();
+    for c in tld.chars() {
+        if !collapsed.ends_with(c) {
+            collapsed.push(c);
+        }
+    }
+    candidates.push(collapsed);
+    const COMMON: [&str; 14] = ["com", "net", "org", "app", "io", "co", "ai", "dev", "biz", "info", "tech", "xyz", "co.uk", "email"];
+    for c in COMMON {
+        if edit_distance(tld, c) == 1 || swapped_once(tld, c) {
+            candidates.push(c.to_string());
+        }
+    }
+    candidates.into_iter().map(|t| format!("{head}.{t}")).find(|c| c != d && known_suffix(c))
+}
+
+/// `cmo` vs `com`: the same letters with one adjacent pair swapped.
+fn swapped_once(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a.len() != b.len() {
+        return false;
+    }
+    let diff: Vec<usize> = (0..a.len()).filter(|&i| a[i] != b[i]).collect();
+    diff.len() == 2 && diff[1] == diff[0] + 1 && a[diff[0]] == b[diff[1]] && a[diff[1]] == b[diff[0]]
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut cur = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            cur.push((prev[j] + usize::from(ca != cb)).min(prev[j + 1] + 1).min(cur[j] + 1));
+        }
+        prev = cur;
+    }
+    prev[b.len()]
 }
 
 fn new_token() -> String {
@@ -1480,5 +1534,27 @@ autodiscover.acme.test. IN CNAME mail.fllare.com.
         assert_eq!(st(&done, "catchup"), "done");
         assert_eq!(st(&done, "verify"), "done");
         assert_eq!(done["current"], Value::Null);
+    }
+}
+
+#[cfg(test)]
+mod suffix_tests {
+    use super::*;
+
+    #[test]
+    fn real_and_test_suffixes_pass_typos_fail() {
+        assert!(valid_domain("kyndro.app"));
+        assert!(valid_domain("acme.co.uk"));
+        assert!(valid_domain("signup-123.test"));
+        assert!(!valid_domain("kyndro.appp"));
+        assert!(!valid_domain("acme.comm"));
+    }
+
+    #[test]
+    fn suggests_the_likely_domain() {
+        assert_eq!(suggest_domain("kyndro.appp").as_deref(), Some("kyndro.app"));
+        assert_eq!(suggest_domain("acme.comm").as_deref(), Some("acme.com"));
+        assert_eq!(suggest_domain("acme.cmo").as_deref(), Some("acme.com"));
+        assert_eq!(suggest_domain("acme.zzzzqq"), None);
     }
 }

@@ -259,11 +259,20 @@ impl Stalwart<'_> {
         let r = self
             .call(json!([["x:Domain/set", {"create": {"d": {"name": name}}}, "c"]]))
             .await?;
-        r.first()
-            .and_then(|m| m.pointer("/1/created/d/id"))
-            .and_then(Value::as_str)
-            .map(str::to_string)
-            .ok_or_else(|| ApiError::upstream("could not create domain in Stalwart"))
+        let resp = r.first().map(|m| &m[1]);
+        if let Some(id) = resp.and_then(|v| v.pointer("/created/d/id")).and_then(Value::as_str) {
+            return Ok(id.to_string());
+        }
+        let why = resp.and_then(|v| v.pointer("/notCreated/d")).cloned().unwrap_or(Value::Null);
+        tracing::warn!(domain = name, refused = %why, "mail engine refused to create domain");
+        if why.get("properties").and_then(Value::as_array).is_some_and(|p| p.iter().any(|x| x == "name")) {
+            return Err(ApiError::new(
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_domain",
+                format!("{name} isn't a valid domain name. Check the spelling, for example yourcompany.com."),
+            ));
+        }
+        Err(ApiError::upstream(format!("domain create refused: {why}")))
     }
 
     pub async fn list_accounts(&self) -> Result<Vec<Account>, ApiError> {
