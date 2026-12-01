@@ -75,7 +75,7 @@ export default function Suppressions() {
               <div className="relative w-72"><Search className="pointer-events-none absolute start-2.5 top-2 size-3.5 text-muted-foreground" aria-hidden /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search part of an address" aria-label="Search suppressions" className="h-8 ps-8" /></div>
               {active && <Button variant="ghost" size="sm" onClick={clear}><X />Clear</Button>}
             </div>
-            {res.suppressions.length === 0 ? <EmptyState title={active ? 'No suppressions match' : 'Nothing is suppressed'} body={active ? 'Try another filter.' : 'Hard bounces and spam complaints appear here automatically.'} /> : (
+            {res.suppressions.length === 0 ? <EmptyState title={active ? 'No suppressions match' : 'Nothing is suppressed'} body={active ? 'Try another filter.' : 'Hard bounces and spam complaints appear here automatically.'} action={active ? <Button variant="outline" size="sm" onClick={clear}>Clear filters</Button> : undefined} /> : (
               <div className={q.isFetching ? 'opacity-70 transition-opacity' : ''} aria-busy={q.isFetching}>
                 <Table><caption className="sr-only">Suppressions, {res.total} results</caption>
                   <TableHeader><TableRow><TableHead>Address</TableHead><TableHead>Organization</TableHead><TableHead>Reason</TableHead><TableHead>Detail</TableHead><TableHead>Added</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>

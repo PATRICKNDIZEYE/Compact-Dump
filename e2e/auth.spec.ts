@@ -8,14 +8,14 @@ async function password(page: import('@playwright/test').Page, email = OPERATOR.
 }
 
 test('protected pages send you to sign in, then back', async ({ page }) => {
-  await page.goto('/workspaces');
+  await page.goto('/organizations');
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByRole('heading', { name: 'Sign in to Fllare Admin' })).toBeVisible();
   await password(page);
   await page.getByLabel('Authentication code').fill(totp());
   await page.getByRole('button', { name: 'Verify and sign in' }).click();
-  await expect(page).toHaveURL(/\/workspaces$/);
-  await expect(page.getByRole('heading', { name: 'Workspaces', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/organizations$/);
+  await expect(page.getByRole('heading', { name: 'Organizations', level: 1 })).toBeVisible();
 });
 
 test('wrong password shows the gateway message and stays on step one', async ({ page }) => {
@@ -36,7 +36,7 @@ test('wrong code is rejected, a used code is refused, a fresh one signs in', asy
   await expect(page.getByRole('alert')).toContainText('not valid');
   await page.getByLabel('Authentication code').fill(totp());
   await verify.click();
-  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
 });
 
 test('an operator without two-step sign-in is told what to do', async ({ page }) => {
@@ -58,7 +58,7 @@ test('repeated failures lock sign-in out and say so', async ({ page }) => {
 test('the session survives a reload and sign out ends it', async ({ page }) => {
   await signIn(page);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: /ops@fllare.test/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -68,18 +68,18 @@ test('the session survives a reload and sign out ends it', async ({ page }) => {
 });
 
 test('an ended session sends you to sign in with a notice', async ({ page }) => {
-  await signIn(page, '/signups');
-  await expect(page.getByRole('heading', { name: 'Signups', level: 1 })).toBeVisible();
+  await signIn(page, '/onboarding');
+  await expect(page.getByRole('heading', { name: 'Onboarding', level: 1 })).toBeVisible();
   await mock('expire');
-  await page.getByRole('link', { name: 'Workspaces' }).click();
+  await page.getByRole('link', { name: 'Organizations' }).click({ timeout: 3000 }).catch(() => {}); // a background refresh may already have noticed
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText('Your session expired')).toBeVisible();
 });
 
 test('the idle timeout is announced five minutes ahead, can be extended, and ends the session', async ({ page }) => {
   await page.clock.install();
-  await signIn(page, '/signups'); // no page-level polling here
-  await mock('fail', { prefix: '/op/v1/system', status: 500, count: 100 }); // failed background polls do not count as activity, so the idle clock is not reset behind our back
+  await signIn(page, '/staff/roles'); // no page-level polling here
+  await mock('fail', { prefix: '/op/v1/', allow: ['/op/v1/auth/'], status: 500, count: 100 }); // failed background polls do not count as activity, so the idle clock is not reset behind our back
   await expect(page.locator('[data-session-warning]')).toHaveCount(0);
   await page.clock.fastForward('26:00'); // 26 minutes without a request: 4 minutes of the 30 left
   const warning = page.locator('[data-session-warning]');

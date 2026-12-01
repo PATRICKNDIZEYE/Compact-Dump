@@ -52,7 +52,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
   const requests: T.AuditEvent[] = [];
   const sessions = new Map<string, { email: string; created: number; seen: number }>();
   const usedCodes = new Set<string>();
-  let failRule: { prefix: string; status: number; left: number } | null = null;
+  let failRule: { prefix: string; status: number; left: number; allow: string[] } | null = null;
   const fails = new Map<string, number>();
   let created = 0; let retentionMonths = 18;
 
@@ -170,7 +170,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       if (path === '/__mock/expire') { sessions.clear(); return send(res, 204); }
       if (path === '/__mock/idle') { for (const s of sessions.values()) s.seen = Date.now() - IDLE + (Number(b.leftSeconds ?? 0) * 1000); return send(res, 204); }
       if (path === '/__mock/scenario') { scenario = b.name === 'incident' || b.name === 'no_events' ? b.name : 'normal'; return send(res, 204); }
-      if (path === '/__mock/fail') { failRule = { prefix: b.prefix, status: b.status ?? 500, left: b.count ?? 1 }; return send(res, 204); }
+      if (path === '/__mock/fail') { failRule = { prefix: b.prefix, status: b.status ?? 500, left: b.count ?? 1, allow: Array.isArray(b.allow) ? b.allow : [] }; return send(res, 204); }
       return err(res, 404, 'not_found', 'Unknown mock hook');
     }
     if (path === '/health') return send(res, 200, { status: 'ok' });
@@ -178,7 +178,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
 
     const origin = req.headers.origin;
     if (origin && !ORIGINS.includes(origin)) return err(res, 403, 'origin_not_allowed', 'This origin may not use the Operator API.');
-    if (failRule && path.startsWith(failRule.prefix) && failRule.left > 0) { failRule.left--; return err(res, failRule.status, 'injected', 'Injected failure (mock)'); }
+    if (failRule && path.startsWith(failRule.prefix) && !failRule.allow.some((a) => path.startsWith(a)) && failRule.left > 0) { failRule.left--; return err(res, failRule.status, 'injected', 'Injected failure (mock)'); }
     const write = method !== 'GET' && method !== 'HEAD';
     if (write && req.headers['x-fllare-op'] !== '1') return err(res, 403, 'csrf_header_required', 'Missing x-fllare-op header.');
 
