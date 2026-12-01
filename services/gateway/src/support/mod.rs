@@ -443,7 +443,8 @@ pub async fn status(State(state): State<AppState>, method: Method, headers: Head
 /// `GET /api/v1/support/conversations` → `{conversations: [...], unread}`
 pub async fn list(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let a = actor(&state, &method, &headers)?;
-    let list = store::for_owner(&state.db, &a.key(), 50)?;
+    // Conversations that never got a message are not worth listing.
+    let list: Vec<store::Conversation> = store::for_owner(&state.db, &a.key(), 50)?.into_iter().filter(|c| !c.subject.is_empty() || c.mode == "human").collect();
     let unread: i64 = list.iter().map(|c| c.customer_unread).sum();
     Ok(Json(json!({"conversations": list.iter().map(|c| conversation_json(&state, c)).collect::<Vec<_>>(), "unread": unread})))
 }
@@ -968,6 +969,10 @@ pub async fn share(State(state): State<AppState>, method: Method, headers: Heade
         return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "empty_share", "nothing to share"));
     }
     let now = db::now();
+    if c.subject.is_empty() {
+        let subj: String = format!("Shared message: {subject}").chars().take(90).collect();
+        store::update(&state.db, &c.id, "subject = ?1", &[&subj])?;
+    }
     store::add_message(&state.db, &c.id, "customer", None, "share", "You shared one message with support (subject and first line only).", &json!({"share": {"subject": subject, "snippet": snippet, "sharedAt": iso(now)}}))?;
     crate::operator_api::record_system(&state, "support.share", "support_conversation", &c.id, "ok", &format!("by {}", crate::ops::user_id(a.email())), None, None);
     if c.mode == "human" {
