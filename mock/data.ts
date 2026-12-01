@@ -1,4 +1,5 @@
-// Deterministic seed data for the mock Operator API. Times are relative to "now" so the console always looks live.
+// Deterministic seed data for the mock Operator API, shaped exactly like docs/operator-api.yaml.
+// Times are relative to "now" so the console always looks live. Everything is fictional and on reserved .example domains.
 import type * as T from '../src/lib/api/types';
 
 export function rng(seed: number) {
@@ -8,6 +9,7 @@ export function rng(seed: number) {
 
 const DAY = 86_400_000, HOUR = 3_600_000, MIN = 60_000;
 export const iso = (ms: number) => new Date(ms).toISOString();
+const hex = (r: () => number, n: number) => Array.from({ length: n }, () => Math.floor(r() * 16).toString(16)).join('');
 
 const COMPANIES: [string, string][] = [
   ['Northwind Logistics', 'northwind-logistics.example'], ['Halden & Co', 'halden.example.com'], ['Aster Health Collective', 'asterhealth.example.org'],
@@ -25,142 +27,161 @@ const COMPANIES: [string, string][] = [
 ];
 const FIRST = ['Maya', 'Daniel', 'Elena', 'Chen', 'Imani', 'Lukas', 'Nia', 'Omar', 'Sofia', 'Arjun', 'Hannah', 'Mateo', 'Yuki', 'Priya', 'Tomas', 'Aisha', 'Leo', 'Clara', 'Ravi', 'Ingrid', 'Eric', 'Noor', 'Diego', 'Freya'];
 const LAST = ['Okafor', 'Mensah', 'Larsen', 'Moreau', 'Tanaka', 'Silva', 'Novak', 'Haddad', 'Banerjee', 'Kowalski', 'Reyes', 'Fischer', 'Adeyemi', 'Rossi', 'Lindqvist', 'Singh'];
-const SOURCES = ['Direct', 'Referral', 'Search', 'Partner: Northstar Accelerator', 'Event: Founders Summit', 'Invite code'];
-const ROLES = ['Owner', 'Founder', 'IT lead', 'Office manager', 'Operations director'];
-const SIZES = ['1-5', '6-20', '21-50', '51-200', '200+'];
-const MIGRATING = ['Google Workspace', 'Microsoft 365', 'Zoho Mail', 'cPanel email', 'Nothing yet', 'Gmail (free)'];
+const TITLES = ['Founder', 'Managing director', 'IT lead', 'Office manager', 'Operations director'];
+const SIZES = ['1-9', '10-49', '50-249', '250-999', '1000+'] as const;
+const INDUSTRIES = ['Logistics', 'Healthcare', 'Legal', 'Energy', 'Education', 'Finance', 'Media', 'Retail', 'Consulting'];
+const PROVIDERS = ['google', 'microsoft', 'zoho', 'other', 'none'] as const;
 
-const STEP_LABEL: Record<T.SignupStep, string> = { email: 'Signup started', verify: 'Email verified', company: 'Company details entered', workspace: 'Workspace created', domain: 'Domain proven', live: 'Mail live' };
+export type Operator = { email: string; password: string; twoFactor: boolean };
+export const OPERATORS: Operator[] = [
+  { email: 'ops@fllare.test', password: 'fllare-ops-1', twoFactor: true },
+  { email: 'support@fllare.test', password: 'fllare-ops-2', twoFactor: true },
+  { email: 'newhire@fllare.test', password: 'fllare-ops-3', twoFactor: false }, // right password, two-step still off: cannot sign in
+];
 
 export type Seed = ReturnType<typeof seed>;
+export type WsInternal = {
+  ws: T.Workspace; profile: Record<string, unknown>; domains: T.WorkspaceDetail['domains']; people: T.WorkspaceDetail['people'];
+  usage: T.WorkspaceDetail['usage']; notes: T.Note[]; timeline: T.TimelineEvent[]; signupId: string | null;
+};
 
 export function seed(now = Date.now()) {
   const r = rng(20261201);
-  const pick = <X,>(a: X[]): X => a[Math.floor(r() * a.length)]!;
+  const pick = <X,>(a: readonly X[]): X => a[Math.floor(r() * a.length)]!;
+  const OP = OPERATORS[0]!.email;
 
   // ---- workspaces
-  const wsList: T.Workspace[] = [];
-  const wsDomains = new Map<string, T.Domain[]>();
-  const wsPeople = new Map<string, T.Person[]>();
-  const wsNotes = new Map<string, T.Note[]>();
-  const wsTimeline = new Map<string, T.TimelineEvent[]>();
-  const wsMeta = new Map<string, { suspended_reason: string | null; deleted_at: string | null; purge_at: string | null }>();
-  const wsUsage = new Map<string, T.Usage>();
-
+  const workspaces: WsInternal[] = [];
   const wsCount = 28;
-  for (let i = 0; i < wsCount; i++) {
-    const [name, domain] = COMPANIES[i]!;
-    const wid = `ws_${(1000 + i * 37).toString(36)}`;
+  for (let i = 0; i < wsCount + 1; i++) {
+    const boot = i === wsCount;
+    const [name, domain] = boot ? ['Fllare Platform', 'fllare.example'] as [string, string] : COMPANIES[i]!;
+    const wid = `ws_${hex(r, 24)}`;
     const created = now - Math.floor((6 + r() * 150) * DAY);
     const ownerName = `${pick(FIRST)} ${pick(LAST)}`;
-    const ownerId = `usr_${wid.slice(3)}_0`;
-    const status: T.WorkspaceStatus = i === 5 ? 'suspended' : i === 11 ? 'suspended' : i === 19 ? 'deleted' : 'active';
-    const peopleN = 2 + Math.floor(r() * (i % 7 === 0 ? 60 : 18));
-    const people: T.Person[] = [{ id: ownerId, name: ownerName, email: `${ownerName.split(' ')[0]!.toLowerCase()}@${domain}`, role: 'owner', status: 'active', mfa: true, last_seen_at: iso(now - Math.floor(r() * 3 * DAY)) }];
-    for (let p = 1; p < Math.min(peopleN, 12); p++) {
+    const ownerEmail = boot ? OP : `${ownerName.split(' ')[0]!.toLowerCase()}@${domain}`;
+    const pendingClaim = i === 13 || i === 17;               // unproven claims (two)
+    const claimExpired = i === 22;
+    const status: T.WorkspaceStatus = i === 5 || i === 11 ? 'suspended' : i === 19 ? 'deleted' : claimExpired ? 'claim_expired' : 'active';
+    const users = boot ? 3 : 2 + Math.floor(r() * (i % 7 === 0 ? 40 : 14));
+    const people: T.WorkspaceDetail['people'] = [{ email: ownerEmail, name: ownerName, role: 'owner', usedBytes: Math.floor(r() * 4e9), quotaBytes: 5e10, suspended: false, twoFactor: true, createdAt: iso(created) }];
+    for (let p = 1; p < users; p++) {
       const n = `${pick(FIRST)} ${pick(LAST)}`;
-      people.push({ id: `usr_${wid.slice(3)}_${p}`, name: n, email: `${n.toLowerCase().replace(' ', '.')}@${domain}`, role: p < 2 ? 'admin' : 'member', status: p === peopleN - 1 && p > 3 ? 'invited' : p === 4 ? 'disabled' : 'active', mfa: r() > 0.35, last_seen_at: p === peopleN - 1 && p > 3 ? null : iso(now - Math.floor(r() * 20 * DAY)) });
+      people.push({ email: `${n.toLowerCase().replace(' ', '.')}${p}@${domain}`, name: p === 3 ? null : n, role: p < 2 ? 'admin' : 'member', usedBytes: Math.floor(r() * 3e9), quotaBytes: 5e10, suspended: p === 4, twoFactor: r() > 0.35, createdAt: iso(created + p * HOUR * 7) });
     }
-    const dnsFail = i % 6 === 2;
-    const domains: T.Domain[] = [{
-      name: domain, primary: true, status: dnsFail ? 'failed' : i % 9 === 4 ? 'pending' : 'verified', claim_expires_at: i % 9 === 4 ? iso(now + 3 * DAY) : null, last_checked_at: iso(now - Math.floor(r() * 6 * HOUR)),
-      dns: dnsFail ? { mx: 'pass', spf: 'fail', dkim: 'missing', dmarc: 'missing' } : i % 9 === 4 ? { mx: 'missing', spf: 'missing', dkim: 'missing', dmarc: 'missing' } : { mx: 'pass', spf: 'pass', dkim: 'pass', dmarc: i % 4 === 0 ? 'missing' : 'pass' },
-      deliverability: i % 9 === 4 ? null : { bounce_rate_pct: +(r() * (dnsFail ? 9 : 1.6)).toFixed(1), spam_rate_pct: +(r() * 0.4).toFixed(2), sent_7d: Math.floor(r() * 4000) },
+    const dnsFail = i % 6 === 2 && !pendingClaim && !claimExpired;
+    const proven = !pendingClaim && !claimExpired;
+    const live = proven && !dnsFail;
+    const rec = (id: string, type: string, name2: string, st: 'ok' | 'missing' | 'conflict', required = true) => ({ id, type, name: name2, status: st, required });
+    const recList = !proven ? [rec('mx', 'MX', '@', 'missing'), rec('spf', 'TXT', '@', 'missing'), rec('dkim', 'TXT', 'fllare._domainkey', 'missing'), rec('dmarc', 'TXT', '_dmarc', 'missing', false)]
+      : dnsFail ? [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'conflict'), rec('dkim', 'TXT', 'fllare._domainkey', 'missing'), rec('dmarc', 'TXT', '_dmarc', 'missing', false)]
+      : [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'ok'), rec('dkim', 'TXT', 'fllare._domainkey', 'ok'), rec('dmarc', 'TXT', '_dmarc', i % 4 === 0 ? 'missing' : 'ok', false)];
+    const okCount = recList.filter((x) => x.status === 'ok').length;
+    const proof = boot ? 'legacy' : !proven ? 'pending' : i % 3 === 0 ? 'dns' : i % 3 === 1 ? 'email' : 'operator';
+    const domains: T.WorkspaceDetail['domains'] = [{
+      domain, primary: true, provisioned: proof === 'operator', verified: proven, verifiedAt: proven ? iso(created + 20 * MIN) : null, addedAt: iso(created), checkedAt: iso(now - Math.floor(r() * 6 * HOUR)),
+      status: !proven ? 'pending' : live ? 'live' : 'records_ready', registrar: proven && i % 2 ? pick(['Namecheap', 'Cloudflare', 'GoDaddy']) : null,
+      records: { ok: okCount, total: recList.length, list: recList }, mxLiveAt: live ? iso(created + 2 * HOUR) : null,
+      deliverability: { regressions: dnsFail ? [{ id: 'spf', label: 'SPF', status: 'fail', detail: 'Another SPF record conflicts with Fllare’s', since: iso(now - 2 * DAY) }] : [] },
     }];
-    if (i % 5 === 1) domains.push({ name: domain.replace(/\.[a-z.]+$/, '') + '.net', primary: false, status: 'verified', claim_expires_at: null, last_checked_at: iso(now - 2 * HOUR), dns: { mx: 'pass', spf: 'pass', dkim: 'pass', dmarc: 'pass' }, deliverability: { bounce_rate_pct: 0.4, spam_rate_pct: 0.02, sent_7d: 212 } });
-    const quota = 50 * 1024 ** 3;
-    wsList.push({ id: wid, name, slug: domain.split('.')[0]!, primary_domain: domain, status, people_count: peopleN, created_at: iso(created), last_active_at: status === 'deleted' ? null : iso(now - Math.floor(r() * 2 * DAY)), owner: { id: ownerId, name: ownerName, email: people[0]!.email } });
-    wsDomains.set(wid, domains); wsPeople.set(wid, people);
-    wsUsage.set(wid, { messages_sent_30d: Math.floor(r() * 12000), messages_received_30d: Math.floor(r() * 40000), storage_used_bytes: Math.floor(r() * 0.7 * quota), storage_quota_bytes: quota, seats_used: peopleN, seats_total: Math.max(peopleN + 2, 5), files_count: Math.floor(r() * 3000), calendar_events_30d: Math.floor(r() * 400) });
-    wsNotes.set(wid, i % 4 === 0 ? [{ id: `note_${wid}_1`, at: iso(now - 9 * DAY), author: 'Morgan Ellis', body: 'Onboarding call done. They are migrating from Google Workspace in two waves; second wave after month end.' }] : []);
-    wsTimeline.set(wid, [
-      { id: `tl_${wid}_3`, at: iso(created + 2 * DAY), title: 'First message sent', detail: null, actor: null, kind: 'system' },
-      { id: `tl_${wid}_2`, at: iso(created + 20 * MIN), title: 'Domain verified', detail: domain, actor: null, kind: 'system' },
-      { id: `tl_${wid}_1`, at: iso(created), title: 'Workspace created', detail: `Owner ${ownerName}`, actor: null, kind: 'step' },
-    ]);
-    if (status === 'suspended') {
-      const at = iso(now - 3 * DAY);
-      wsMeta.set(wid, { suspended_reason: i === 5 ? 'Outbound spam complaints above threshold' : 'Payment dispute under review', deleted_at: null, purge_at: null });
-      wsTimeline.get(wid)!.unshift({ id: `tl_${wid}_s`, at, title: 'Workspace suspended', detail: wsMeta.get(wid)!.suspended_reason, actor: 'Morgan Ellis', kind: 'operator' });
-    } else if (status === 'deleted') {
-      wsMeta.set(wid, { suspended_reason: null, deleted_at: iso(now - 5 * DAY), purge_at: iso(now + 25 * DAY) });
-      wsTimeline.get(wid)!.unshift({ id: `tl_${wid}_d`, at: iso(now - 5 * DAY), title: 'Workspace soft-deleted', detail: 'Purge scheduled in 30 days', actor: 'Morgan Ellis', kind: 'operator' });
-    } else wsMeta.set(wid, { suspended_reason: null, deleted_at: null, purge_at: null });
+    if (proof === 'operator' || boot) { const d0 = domains[0]!; delete (d0 as Partial<typeof d0>).records; delete (d0 as Partial<typeof d0>).verifiedAt; delete (d0 as Partial<typeof d0>).addedAt; delete (d0 as Partial<typeof d0>).checkedAt; delete (d0 as Partial<typeof d0>).mxLiveAt; delete (d0 as Partial<typeof d0>).registrar; d0.provisioned = true; }
+    if (i % 5 === 1) domains.push({ domain: domain.replace(/\.example(\.[a-z]+)?$/, '') + '-mail.example', primary: false, provisioned: false, verified: true, verifiedAt: iso(created + 3 * DAY), addedAt: iso(created + 3 * DAY), checkedAt: iso(now - 2 * HOUR), status: 'live', registrar: null, records: { ok: 3, total: 3, list: [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'ok'), rec('dkim', 'TXT', 'fllare._domainkey', 'ok')] }, mxLiveAt: iso(created + 3 * DAY), deliverability: { regressions: [] } });
+    const claim = { pending: pendingClaim || claimExpired, proof: pendingClaim || claimExpired ? null : null, expiresAt: pendingClaim ? iso(now + 3 * DAY) : claimExpired ? iso(now - 2 * DAY) : null, daysLeft: pendingClaim ? 3 : claimExpired ? 0 : null, expired: claimExpired } as T.Workspace['claim'];
+    const ws: T.Workspace = {
+      id: wid, name, primaryDomain: domain, createdAt: iso(created), owner: ownerEmail, plan: null, status, source: boot ? 'bootstrap' : 'signup',
+      domain: { domain, status: domains[0]!.status as T.Workspace['domain']['status'], verified: proven, recordsReady: proven && okCount >= 3, live, registrar: domains[0]!.registrar, proof: proof as T.Workspace['domain']['proof'] },
+      claim, contact: boot ? null : ownerEmail, users, storageBytes: people.reduce((a, p) => a + (p.usedBytes ?? 0), 0), lastActivityAt: status === 'deleted' ? null : iso(now - Math.floor(r() * 2 * DAY)),
+      deletedAt: status === 'deleted' ? iso(now - 5 * DAY) : null, purgeAfter: status === 'deleted' ? iso(now + 25 * DAY) : null, companySize: boot ? null : pick(SIZES),
+    };
+    const timeline: T.TimelineEvent[] = [
+      { at: iso(created + 2 * DAY), kind: 'workspace', actor: ownerEmail, action: 'message.first_sent', target: domain, result: 'ok', detail: '' },
+      { at: iso(created + 20 * MIN), kind: 'domain', actor: 'system', action: proven ? 'domain.proven' : 'domain.claimed', target: domain, result: 'ok', detail: proven ? `proof: ${proof}` : '' },
+      { at: iso(created + 10 * MIN), kind: 'workspace', actor: ownerEmail, action: 'workspace.created', target: name, result: 'ok', detail: '' },
+      { at: iso(created), kind: 'signup', actor: ownerEmail, action: 'signup.started', target: ownerEmail, result: 'ok', detail: '' },
+    ];
+    if (status === 'suspended') timeline.unshift({ at: iso(now - 3 * DAY), kind: 'operator', actor: OP, action: 'workspace.suspend', target: name, result: 'ok', detail: i === 5 ? 'Outbound spam complaints above threshold' : 'Payment dispute under review' });
+    if (status === 'deleted') timeline.unshift({ at: iso(now - 5 * DAY), kind: 'operator', actor: OP, action: 'workspace.delete', target: name, result: 'ok', detail: 'Purge in 30 days' });
+    workspaces.push({
+      ws, signupId: null, timeline, domains, people,
+      profile: boot ? {} : { companyName: name, website: `https://www.${domain}`, size: ws.companySize, industry: pick(INDUSTRIES), currentProvider: pick(PROVIDERS), plannedMailboxes: users + 2, ownerTitle: pick(TITLES), domainChoice: 'email' },
+      usage: { users, storageBytes: ws.storageBytes, quotaBytes: 5e10, sent24h: Math.floor(r() * 400), sent30d: Math.floor(r() * 12000) },
+      notes: i % 4 === 0 && !boot ? [{ id: 1, author: OP, text: 'Onboarding call done. They are migrating in two waves; second wave after month end.', createdAt: iso(now - 9 * DAY) }] : [],
+    });
   }
 
   // ---- signups
   const signups: T.Signup[] = [];
-  const details = new Map<string, { answers: T.SignupAnswer[]; ip: string; ua: string; resend: number; flags: string[]; invite: string | null }>();
-  const steps = T_STEPS;
+  const signupEvents = new Map<string, T.SignupDetail['events']>();
+  const STEPS_RUNNING: T.SignupStep[] = ['company', 'no_domain', 'verify', 'prove', 'secure'];
   for (let i = 0; i < 84; i++) {
-    const idn = `sgn_${(5000 + i * 53).toString(36)}`;
-    const started = now - Math.floor((i < 12 ? r() * 1.5 : r() * 40) * DAY);
+    const id = hex(r, 16);
     const person = `${pick(FIRST)} ${pick(LAST)}`;
-    const co: [string, string] = i < wsCount ? COMPANIES[i]! : i - wsCount < COMPANIES.length - wsCount ? COMPANIES[i]! : [`${pick(LAST)} ${pick(['Holdings', 'Trading', 'Labs', 'Partners', 'Group', 'Clinic'])}`, `${pick(LAST).toLowerCase()}${pick(['hq', 'group', 'labs', 'co'])}.${pick(['example', 'example.com', 'example.org', 'example.net'])}`];
-    let status: T.SignupStatus; let step: T.SignupStep;
-    if (i < wsCount) { status = 'completed'; step = 'live'; }
+    const co: [string, string] = i < COMPANIES.length ? COMPANIES[i]! : [`${pick(LAST)} ${pick(['Holdings', 'Trading', 'Labs', 'Partners', 'Group', 'Clinic'])}`, `${pick(LAST).toLowerCase()}${pick(['hq', 'group', 'labs', 'co'])}.${pick(['example', 'example.com', 'example.org', 'example.net'])}`];
+    let status: T.SignupStatus; let step: T.SignupStep; let started: number; let last: number;
+    if (i < wsCount) { status = 'completed'; step = 'created'; started = Date.parse(workspaces[i]!.ws.createdAt) - 10 * MIN; last = started + 10 * MIN; }
     else {
       const roll = r();
-      if (roll < 0.42) { status = 'abandoned'; step = pick(['email', 'verify', 'company', 'workspace', 'domain'] as T.SignupStep[]); }
-      else if (roll < 0.62) { status = 'in_progress'; step = pick(['verify', 'company', 'workspace'] as T.SignupStep[]); }
-      else if (roll < 0.78) { status = 'pending_review'; step = 'company'; }
-      else if (roll < 0.9) { status = 'approved'; step = 'company'; }
-      else { status = 'blocked'; step = pick(['email', 'company'] as T.SignupStep[]); }
+      if (roll < 0.26) { status = 'in_progress'; step = pick(STEPS_RUNNING); started = now - Math.floor((0.1 + r() * 1.5) * DAY); last = now - Math.floor(r() * 40 * HOUR); }
+      else if (roll < 0.55) { status = 'abandoned'; step = pick(STEPS_RUNNING); started = now - Math.floor((2.2 + r() * 20) * DAY); last = started + Math.floor(r() * 4 * HOUR); }
+      else if (roll < 0.68) { status = 'expired'; step = pick(STEPS_RUNNING); started = now - Math.floor((31 + r() * 25) * DAY); last = started + Math.floor(r() * 4 * HOUR); }
+      else if (roll < 0.86) { status = 'waitlist'; step = 'waitlist'; started = now - Math.floor((0.1 + r() * 8) * DAY); last = started; }
+      else { status = 'approved'; step = 'waitlist'; started = now - Math.floor((2 + r() * 10) * DAY); last = started + HOUR * 5; }
     }
-    if (status === 'in_progress' || (status === 'abandoned' && i < 30)) { /* keep recent activity plausible */ }
-    const idx = steps.indexOf(step);
-    const verified = idx >= 1 && status !== 'blocked' || status === 'blocked' && r() > 0.5;
-    const last = status === 'abandoned' ? started + Math.floor(r() * 4 * HOUR) : status === 'in_progress' ? now - Math.floor(r() * 50 * MIN) : started + Math.floor(r() * 2 * DAY);
-    const email = `${person.toLowerCase().replace(' ', '.')}@${status === 'blocked' && r() > 0.5 ? 'disposable-mail.example' : co[1]}`;
-    const showCo = idx >= 2 || status === 'completed';
+    const past = (s: T.SignupStep) => ['company', 'no_domain', 'verify', 'prove', 'secure', 'created'].indexOf(step) >= ['company', 'no_domain', 'verify', 'prove', 'secure', 'created'].indexOf(s);
+    const onWaitlist = step === 'waitlist';
+    const choice = onWaitlist ? null : step === 'company' ? null : step === 'no_domain' ? 'none' : (i % 5 === 3 ? 'no_email' : 'email');
+    const verified = !onWaitlist && (past('prove') || (past('verify') && r() > 0.4));
+    const hasCompany = !onWaitlist;
+    const domain = onWaitlist || step === 'company' || step === 'no_domain' ? null : co[1];
+    const contact = `${person.toLowerCase().replace(' ', '.')}@${co[1]}`;
     signups.push({
-      id: idn, email, company_name: showCo ? co[0] : null, domain: idx >= 3 || status === 'completed' ? co[1] : null, started_at: iso(started), last_activity_at: iso(Math.min(last, now)),
-      last_step: step, status, source: pick(SOURCES), email_verified: verified, workspace_id: i < wsCount ? wsList[i]!.id : null,
+      id, status, step, contact, name: person, title: pick(TITLES), phone: r() > 0.5 ? `+1 555 01${Math.floor(r() * 90 + 10)}` : null,
+      company: hasCompany ? { companyName: co[0], website: `https://www.${co[1]}`, size: pick(SIZES), industry: pick(INDUSTRIES), currentProvider: pick(PROVIDERS), plannedMailboxes: 2 + Math.floor(r() * 40), country: '' } : null,
+      domainChoice: choice as T.Signup['domainChoice'], domain, mailbox: past('secure') || status === 'completed' ? `${person.split(' ')[0]!.toLowerCase()}@${co[1]}` : null, contested: i === 40 || i === 61,
+      proof: past('secure') ? (i % 2 ? 'dns' : 'email') : null, verified, verifiedTs: verified ? Math.floor((started + 20 * MIN) / 1000) : null,
+      inviteCode: status === 'approved' || (status === 'completed' && i % 4 === 1) ? hex(r, 4).toUpperCase() : null,
+      createdAt: iso(started), createdTs: Math.floor(started / 1000), lastActivityAt: iso(Math.min(last, now)), completedAt: status === 'completed' ? iso(last) : null, workspaceId: status === 'completed' ? workspaces[i]!.ws.id : null,
     });
-    details.set(idn, {
-      answers: [
-        { key: 'name', label: 'Full name', value: person }, { key: 'email', label: 'Work email', value: email },
-        ...(idx >= 2 || status === 'completed' ? [{ key: 'company', label: 'Company name', value: co[0] }, { key: 'size', label: 'Team size', value: pick(SIZES) }, { key: 'role', label: 'Your role', value: pick(ROLES) }, { key: 'migrating', label: 'Migrating from', value: pick(MIGRATING) }] : []),
-        ...(idx >= 3 || status === 'completed' ? [{ key: 'domain', label: 'Domain', value: co[1] }] : [])
-      ],
-      ip: `${41 + Math.floor(r() * 150)}.${Math.floor(r() * 255)}.${Math.floor(r() * 255)}.${1 + Math.floor(r() * 253)}`,
-      ua: pick(['Chrome 131 on Windows 11', 'Safari 18 on iOS 18', 'Chrome 131 on Android 15', 'Firefox 133 on Ubuntu', 'Edge 131 on Windows 10']),
-      resend: status === 'abandoned' && !verified ? Math.floor(r() * 3) : 0,
-      flags: status === 'blocked' ? ['Disposable email domain'] : status === 'pending_review' ? [pick(['Free-mail domain with company name', 'Domain registered under 30 days ago', 'Several signups from the same IP'])] : [],
-      invite: status === 'approved' && r() > 0.5 ? 'inv_demo' : null,
-    });
+    if (status === 'completed') workspaces[i]!.signupId = id;
+    const ev: T.SignupDetail['events'] = [{ at: iso(started), action: 'signup.started', target: contact, result: 'ok' }];
+    if (verified) ev.unshift({ at: iso(started + 20 * MIN), action: 'signup.email_verified', target: contact, result: 'ok' });
+    if (status === 'completed') ev.unshift({ at: iso(last), action: 'signup.completed', target: co[1], result: 'ok' });
+    signupEvents.set(id, ev);
   }
-  signups.sort((a, b) => b.started_at.localeCompare(a.started_at));
+  signups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  // ---- invite codes / blocklist / audit
-  const invites: T.InviteCode[] = [
-    { id: 'inv_a1', hint: 'FLR-…9K2Q', note: 'Founders Summit partner batch', created_at: iso(now - 12 * DAY), created_by: 'Morgan Ellis', expires_at: iso(now + 18 * DAY), used_at: null, used_by: null, revoked_at: null, status: 'active' },
-    { id: 'inv_a2', hint: 'FLR-…4MZ7', note: 'Press: early access', created_at: iso(now - 20 * DAY), created_by: 'Priya Raman', expires_at: iso(now - 2 * DAY), used_at: null, used_by: null, revoked_at: null, status: 'expired' },
-    { id: 'inv_a3', hint: 'FLR-…Q8TD', note: 'Willow Cooperative', created_at: iso(now - 30 * DAY), created_by: 'Morgan Ellis', expires_at: null, used_at: iso(now - 28 * DAY), used_by: 'claire.moreau@willowcoop.example.net', revoked_at: null, status: 'used' },
-    { id: 'inv_a4', hint: 'FLR-…B3WX', note: 'Withdrawn: wrong recipient', created_at: iso(now - 6 * DAY), created_by: 'Priya Raman', expires_at: iso(now + 24 * DAY), used_at: null, used_by: null, revoked_at: iso(now - 5 * DAY), status: 'revoked' },
+  // ---- invites / blocklist / errors
+  const invites: T.Invite[] = [
+    { id: hex(r, 64), hint: '9K2Q', note: 'Founders Summit partner batch', createdBy: OP, createdAt: iso(now - 12 * DAY), expiresAt: iso(now + 18 * DAY), usedAt: null, usedBy: null, sentTo: null, revokedAt: null, status: 'active' },
+    { id: hex(r, 64), hint: '4MZ7', note: 'Press: early access', createdBy: 'support@fllare.test', createdAt: iso(now - 40 * DAY), expiresAt: iso(now - 10 * DAY), usedAt: null, usedBy: null, sentTo: 'editor@press.example', revokedAt: null, status: 'expired' },
+    { id: hex(r, 64), hint: 'Q8TD', note: 'Willow Cooperative', createdBy: OP, createdAt: iso(now - 30 * DAY), expiresAt: iso(now + 5 * DAY), usedAt: iso(now - 28 * DAY), usedBy: 'claire.moreau@willowcoop.example.net', sentTo: 'claire.moreau@willowcoop.example.net', revokedAt: null, status: 'used' },
+    { id: hex(r, 64), hint: 'B3WX', note: 'Withdrawn: wrong recipient', createdBy: 'support@fllare.test', createdAt: iso(now - 6 * DAY), expiresAt: iso(now + 24 * DAY), usedAt: null, usedBy: null, sentTo: null, revokedAt: iso(now - 5 * DAY), status: 'revoked' },
   ];
   const blocks: T.BlockEntry[] = [
-    { id: 'blk_1', kind: 'domain', value: 'disposable-mail.example', reason: 'Disposable mailbox provider', created_at: iso(now - 60 * DAY), created_by: 'Morgan Ellis' },
-    { id: 'blk_2', kind: 'domain', value: 'tempbox.example', reason: 'Disposable mailbox provider', created_at: iso(now - 60 * DAY), created_by: 'Morgan Ellis' },
-    { id: 'blk_3', kind: 'email', value: 'fraud.ring@mail.example', reason: 'Chargeback ring (case 2291)', created_at: iso(now - 14 * DAY), created_by: 'Priya Raman' },
+    { kind: 'domain', value: 'disposable-mail.example', note: 'Disposable mailbox provider', createdBy: OP, createdAt: iso(now - 60 * DAY) },
+    { kind: 'domain', value: 'tempbox.example', note: 'Disposable mailbox provider', createdBy: OP, createdAt: iso(now - 60 * DAY) },
+    { kind: 'email', value: 'fraud.ring@mail.example', note: 'Chargeback ring (case 2291)', createdBy: 'support@fllare.test', createdAt: iso(now - 14 * DAY) },
+    { kind: 'free_mail', value: 'smallmail.example', note: 'Consumer provider missing from the defaults', createdBy: OP, createdAt: iso(now - 20 * DAY) },
   ];
-  const operators: T.Operator[] = [
-    { id: 'op_1', email: 'ops@fllare.test', name: 'Morgan Ellis', role: 'admin', last_login_at: iso(now - 2 * HOUR), totp_enrolled: true },
-    { id: 'op_2', email: 'daniel@fllare.test', name: 'Priya Raman', role: 'support', last_login_at: iso(now - 1 * DAY), totp_enrolled: true },
-    { id: 'op_3', email: 'finance@fllare.test', name: 'Tomas Berg', role: 'read_only', last_login_at: iso(now - 6 * DAY), totp_enrolled: true },
+  const errors: T.ErrorGroup[] = [
+    { fingerprint: 'a1b2c3d4e5f60718', source: 'client', message: 'TypeError: Cannot read properties of undefined (reading "threadId")', stack: 'at onSelect (ThreadList.tsx:212)\n    at HTMLUnknownElement.callCallback (react-dom.js:4164)', route: '/mail', version: '0.4.2+a91c3e07', agent: 'Chrome 131 on Windows 11', user: 'u_8f2a…', count: 24, firstSeen: iso(now - 30 * HOUR), lastSeen: iso(now - 14 * MIN) },
+    { fingerprint: 'b2c3d4e5f6071829', source: 'client', message: 'JMAP request timed out after 15000 ms', stack: '', route: '/mail', version: '0.4.2+a91c3e07', agent: 'Safari 18 on iOS 18', user: 'u_31bc…', count: 13, firstSeen: iso(now - 20 * HOUR), lastSeen: iso(now - 52 * MIN) },
+    { fingerprint: 'c3d4e5f607182930', source: 'client', message: 'ResizeObserver loop completed with undelivered notifications', stack: '', route: '/calendar', version: '0.4.2+a91c3e07', agent: 'Firefox 133 on Ubuntu', user: 'u_c90d…', count: 4, firstSeen: iso(now - 70 * HOUR), lastSeen: iso(now - 5 * HOUR) },
+    { fingerprint: 'd4e5f60718293041', source: 'server', message: '502 on POST /api/v1/domains/check', stack: 'upstream DNS resolver timeout (3 s)', route: 'POST /api/v1/domains/check', version: '0.4.2+a91c3e07', agent: '', user: '', count: 31, firstSeen: iso(now - 22 * HOUR), lastSeen: iso(now - 25 * MIN) },
+    { fingerprint: 'e5f6071829304152', source: 'server', message: '500 on GET /api/v1/files/{id}/preview', stack: 'xlsx preview: unexpected sheet XML', route: 'GET /api/v1/files/{id}/preview', version: '0.4.2+a91c3e07', agent: '', user: '', count: 6, firstSeen: iso(now - 9 * HOUR), lastSeen: iso(now - 2 * HOUR) },
   ];
-  const audit: T.AuditEntry[] = [];
-  const actions: [string, string, boolean][] = [['workspace.suspend', 'workspace', true], ['signup.approve', 'signup', true], ['signup.block', 'signup', true], ['invite.create', 'invite', false], ['blocklist.add', 'blocklist', false], ['workspace.note', 'workspace', true], ['settings.signup_mode', 'settings', false], ['auth.login', 'operator', false], ['workspace.restore', 'workspace', true], ['signup.resend', 'signup', true]];
-  for (let i = 0; i < 90; i++) {
-    const [action, tt, hasT] = pick(actions);
-    const actor = pick(operators);
-    const w = pick(wsList); const s = pick(signups);
-    const tgt = tt === 'workspace' ? { id: w.id, label: w.name } : tt === 'signup' ? { id: s.id, label: s.email } : tt === 'operator' ? { id: actor.id, label: actor.email } : { id: null, label: null };
-    audit.push({ id: `aud_${i}`, at: iso(now - Math.floor((i * 0.45 + r() * 0.4) * DAY)), actor: actor.name, action, target_type: tt, target_id: hasT || tt === 'operator' ? tgt.id : null, target_label: tgt.label, ip: `10.8.${Math.floor(r() * 4)}.${10 + Math.floor(r() * 80)}`, detail: action === 'workspace.suspend' ? 'Reason: spam complaints above threshold' : null });
-  }
-  audit.sort((a, b) => b.at.localeCompare(a.at));
 
-  return { wsList, wsDomains, wsPeople, wsNotes, wsTimeline, wsMeta, wsUsage, signups, details, invites, blocks, operators, audit, STEP_LABEL };
+  // ---- audit (rows only; the server adds new ones)
+  const audit: T.AuditEvent[] = [];
+  const actions: [string, string][] = [['workspace.suspend', 'Reason: spam complaints above threshold'], ['signup.approve', ''], ['blocklist.add', 'domain'], ['invite.create', ''], ['workspace.note', ''], ['settings.signup_mode', 'mode=invite'], ['auth.login', ''], ['workspace.restore', ''], ['signup.resend', ''], ['workspaces.export', '28 rows']];
+  const ops = ['ops@fllare.test', 'support@fllare.test'];
+  for (let i = 0; i < 90; i++) {
+    const [action, detail] = pick(actions); const w = pick(workspaces);
+    audit.push({ id: i + 1, at: iso(now - Math.floor((89 - i) * 0.45 * DAY + r() * 0.2 * DAY)), operator: pick(ops), ip: `10.8.${Math.floor(r() * 4)}.${10 + Math.floor(r() * 80)}`, action, target: action.startsWith('workspace.') ? w.ws.name : action.startsWith('signup.') ? pick(signups).contact : '', result: 'ok', detail });
+  }
+  audit.sort((a, b) => a.id - b.id);
+
+  return { workspaces, signups, signupEvents, invites, blocks, errors, audit };
 }
 
-export const T_STEPS: T.SignupStep[] = ['email', 'verify', 'company', 'workspace', 'domain', 'live'];
+export const MIN_MS = MIN;
