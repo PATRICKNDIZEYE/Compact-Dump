@@ -2,6 +2,7 @@
 import { chromium } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { makePdf } from './files_fixture.mjs';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 let bad = 0;
@@ -19,7 +20,7 @@ const login = async (ctx, user) => {
   return page;
 };
 // A message with a PDF for the viewer.
-const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const sctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
 const sender = await login(sctx, 'amara@fllare.test');
 const subject = `a11y viewer ${Date.now()}`;
 await sender.keyboard.press('c'); await sender.waitForSelector('.sheet-body');
@@ -31,7 +32,7 @@ await sender.click('.sheet .send-btn');
 await sender.waitForSelector('[data-sonner-toast]:has-text("Message sent")', { timeout: 25000 });
 await sctx.close();
 for (const theme of ['t-light', 't-dark']) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })); }, theme);
   const page = await login(ctx, 'kwame@fllare.test');
   await page.keyboard.press('c'); await page.waitForSelector('.sheet-body'); await page.waitForTimeout(500);

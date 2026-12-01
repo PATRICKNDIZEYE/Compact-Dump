@@ -1,13 +1,14 @@
 // Rich-text send (bold arrives as <strong>/<b>, plain-text alternative, inline cid image) and the in-app PDF viewer.
 import { chromium } from '@playwright/test';
 import { makePdf, makeXlsx, PNG } from './files_fixture.mjs';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const subject = `Rich e2e ${Date.now()}`;
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const browser = await chromium.launch({ channel: 'chrome' });
 async function login(user) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));

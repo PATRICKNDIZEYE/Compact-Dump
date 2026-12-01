@@ -1,5 +1,6 @@
 // Signature per identity, templates (`;` picker + manager + prefs), a rich reply with folded quote, and the notification centre.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 // A failing run still puts the signature and templates back (it used to leave "Kwame Mensah <stamp>" behind).
 const fail = async (m) => {
@@ -18,7 +19,7 @@ const original = { htmlSignature: identity.htmlSignature ?? '', textSignature: i
 const restore = () => jmap([['Identity/set', { accountId: acct, update: { [identity.id]: original } }, 'u']]);
 
 const browser = await chromium.launch({ channel: 'chrome' });
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
 await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })));
 const page = await ctx.newPage();
 page.on('dialog', (d) => d.accept().catch(() => undefined)); // "Discard this message?"

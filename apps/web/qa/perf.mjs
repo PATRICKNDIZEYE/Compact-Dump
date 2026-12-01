@@ -1,12 +1,13 @@
 // Cold-load measurements: JS bytes loaded and timings for the sign-in screen and for the first inbox paint.
 // Usage: node qa/perf.mjs   (FLLARE_URL to point elsewhere). Throttled 4x CPU, like a mid-range phone.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 let state;
 async function login() {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await seeded(browser, { viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');
   await page.fill('#email', 'kwame@fllare.test'); await page.click('button[type=submit]'); await page.waitForSelector('#password');
@@ -16,7 +17,7 @@ async function login() {
 }
 async function run(authed) {
   if (authed && !state) await login();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', ...(authed ? { storageState: state } : {}) });
+  const ctx = await seeded(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', ...(authed ? { storageState: state } : {}) });
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

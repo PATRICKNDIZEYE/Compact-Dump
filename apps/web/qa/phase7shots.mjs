@@ -4,6 +4,7 @@ import { chromium, devices } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { seeded } from './consent_seed.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const accounts = JSON.parse(readFileSync(path.join(here, '../../../dev/demo_accounts.json'), 'utf8'));
 const user = 'elena@fllare.test';
@@ -20,7 +21,7 @@ const login = async (page) => {
 };
 for (const theme of ['t-light', 't-dark']) {
   const tag = theme === 't-light' ? 'light' : 'dark';
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  const ctx = await seeded(browser, { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })); }, theme);
   const page = await ctx.newPage();
   page.on('dialog', (d) => d.accept());
@@ -44,14 +45,14 @@ for (const theme of ['t-light', 't-dark']) {
   await shot('06_files');
   await ctx.close();
 }
-const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true });
+const ctx = await seeded(browser, { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true });
 for (const theme of ['t-light', 't-dark']) {
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); }, theme);
 }
 await ctx.close();
 for (const theme of ['t-light', 't-dark']) {
   const tag = theme === 't-light' ? 'light' : 'dark';
-  const c = await browser.newContext({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true });
+  const c = await seeded(browser, { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true });
   await c.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })); }, theme);
   const page = await c.newPage();
   await login(page);

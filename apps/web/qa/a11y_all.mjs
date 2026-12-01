@@ -3,6 +3,7 @@
 // Fails on serious/critical issues. Usage: node qa/a11y_all.mjs [desktop|phone|all]
 import { chromium, devices } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const only = process.argv[2] || 'all';
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -24,7 +25,7 @@ for (const [name, opts] of profiles) {
   for (const theme of ['t-light', 't-dark']) {
     if (name === 'pixel' && theme === 't-dark') continue;
     const tag = `${name} ${theme}`;
-    const ctx = await browser.newContext(opts);
+    const ctx = await seeded(browser, opts);
     await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })); }, theme);
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.accept());

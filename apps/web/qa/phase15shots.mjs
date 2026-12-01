@@ -5,6 +5,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { makePdf, makeXlsx } from './files_fixture.mjs';
+import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const accounts = JSON.parse(readFileSync(path.join(here, '../../../dev/demo_accounts.json'), 'utf8'));
@@ -34,7 +35,7 @@ const acctOf = async (user) => (await (await fetch(BASE + '/jmap/session', { hea
 // Seed: a message to Elena with a PDF and a workbook, and a meeting starting in ten minutes.
 const subject = `Q4 board pack ${Date.now()}`;
 {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   const a = await login(ctx, 'amara@fllare.test');
   await a.keyboard.press('c'); await a.waitForSelector('.sheet-body');
   await a.locator('.sheet-row input').first().pressSequentially('elena@fllare.test, ');
@@ -63,7 +64,7 @@ if (calId) {
 
 for (const theme of ['t-light', 't-dark']) {
   const tag = theme === 't-light' ? 'light' : 'dark';
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })); }, theme);
   const page = await login(ctx, 'elena@fllare.test');
   await page.waitForSelector('.mail-item', { timeout: 15000 }); await page.waitForTimeout(800);

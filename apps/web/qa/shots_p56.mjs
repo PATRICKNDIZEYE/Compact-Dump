@@ -5,6 +5,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(here, '../../../../Fllare_Design/v2_phase5_6');
@@ -16,7 +17,7 @@ const elenaPw = typeof elena === 'string' ? elena : elena.password;
 const browser = await chromium.launch({ channel: 'chrome' });
 
 async function session(user, pw, theme) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');

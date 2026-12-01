@@ -3,6 +3,7 @@
 import { chromium } from '@playwright/test';
 import { totp } from './totp.mjs';
 import { api, apiLogin } from './ops_lib.mjs';
+import { seeded } from './consent_seed.mjs';
 
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const USER = 'kwame@fllare.test';
@@ -14,7 +15,7 @@ const fail = (m) => { failed = true; throw new Error(m); };
 const state = { codes: null, secret: null, pw: PW };
 
 async function open(user, pw) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', pw);
@@ -125,7 +126,7 @@ try {
   console.error('FAIL:', e.message);
 } finally {
   // Never leave kwame with two-step on or a changed password.
-  const ctx = await browser.newContext();
+  const ctx = await seeded(browser);
   const page = await ctx.newPage();
   await page.goto(BASE + '/');
   const r = await page.evaluate(async ({ pw, codes, secret, base }) => {

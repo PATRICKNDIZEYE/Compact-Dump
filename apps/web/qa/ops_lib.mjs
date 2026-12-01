@@ -1,4 +1,5 @@
 // Helpers for the launch-readiness e2e suites: API calls with a cookie session, JMAP as a test user, browser sign-in.
+import { seeded } from './consent_seed.mjs';
 export const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 export const PW = 'fllare-dev-1';
 
@@ -81,7 +82,7 @@ export async function purgeMail(user, marker) {
 
 /** Sign in in the browser. Resolves when the mail list is up, or with `{ welcome: true }` if the welcome flow opened. */
 export async function browserLogin(browser, email, password = PW, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: opts.scale ?? 1, colorScheme: opts.colorScheme ?? 'light' });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: opts.scale ?? 1, colorScheme: opts.colorScheme ?? 'light' });
   const page = await ctx.newPage();
   await page.goto(BASE + (opts.hash ?? '/#/mail'));
   await page.fill('#email', email); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', password);

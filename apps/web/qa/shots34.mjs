@@ -4,6 +4,7 @@ import { chromium } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const accounts = JSON.parse(readFileSync(path.join(here, '../../../dev/demo_accounts.json'), 'utf8'));
@@ -17,7 +18,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 for (const theme of ['t-light', 't-dark']) {
   const tag = theme === 't-light' ? 'light' : 'dark';
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); }, theme);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));

@@ -2,6 +2,7 @@
 // check the numbers, "Sync again" copies nothing new, then contacts (.vcf) and calendar (.ics) from files. Always cleans up.
 // Screenshots: SHOTS=<dir> writes import_*_{light,dark}.png (1440x900 @2x).
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const SHOTS = process.env.SHOTS;
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -32,7 +33,7 @@ async function shot(name) {
 }
 
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })));
   page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');

@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '../../..');
@@ -59,7 +60,7 @@ async function waitFor(f, what, ms = 20000) {
   fail(`timed out waiting for ${what}`);
 }
 async function newPage() {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   contexts.push(ctx);
   const p = await ctx.newPage();
   p.on('pageerror', (e) => console.log('pageerror', e.message));

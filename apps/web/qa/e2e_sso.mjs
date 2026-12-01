@@ -9,6 +9,7 @@
 import { chromium } from '@playwright/test';
 import { startMockIdp } from './mock_idp.mjs';
 import { api, apiLogin, deleteUser } from './ops_lib.mjs';
+import { seeded } from './consent_seed.mjs';
 
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const PW = 'fllare-dev-1';
@@ -30,7 +31,7 @@ let changed = false;
 let failed = false;
 
 async function page(opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, ...opts });
   return ctx.newPage();
 }
 async function toMethods(p, email) {

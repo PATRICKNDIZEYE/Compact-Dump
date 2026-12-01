@@ -1,9 +1,10 @@
 import { chromium, devices } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const dev = process.argv[2] === 'pixel' ? 'Pixel 7' : 'iPhone 13';
 const theme = process.argv[3] || 't-light';
 const browser = await chromium.launch({ channel: 'chrome' });
-const ctx = await browser.newContext({ ...devices[dev] });
+const ctx = await seeded(browser, { ...devices[dev] });
 await ctx.addInitScript((t) => localStorage.setItem('fllare.theme', t), theme);
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));

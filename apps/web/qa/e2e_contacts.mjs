@@ -3,6 +3,7 @@
 // duplicate merge, CSV import with column mapping, vCard export, Meet (real invite to amara), delete with undo.
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { seeded } from './consent_seed.mjs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:4000/';
 const STALWART = 'http://127.0.0.1:8081/jmap';
@@ -13,7 +14,7 @@ const stamp = Date.now().toString(36);
 let meetSent = false;
 
 const b = await chromium.launch({ channel: 'chrome' });
-const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+const ctx = await seeded(b, { viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 const p = await ctx.newPage();
 p.on('dialog', (d) => d.accept()); // window.confirm when discarding a drafted message
 process.on('unhandledRejection', (e) => { console.error('FAIL (script):', e.message.split('\n')[0]); cleanup().finally(() => process.exit(1)); });

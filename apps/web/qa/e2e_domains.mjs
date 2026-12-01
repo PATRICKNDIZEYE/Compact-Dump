@@ -85,7 +85,7 @@ const api = (method, p, body, extra = {}) => page.evaluate(async ([method, p, bo
   return { status: r.status, json: await r.json().catch(() => null) };
 }, [method, p, body, extra]);
 const jmapAs = async (user, pw, calls, using = ['urn:ietf:params:jmap:mail']) => {
-  const ctx = await browser.newContext();
+  const ctx = await seeded(browser);
   try {
     const login = await ctx.request.post(BASE + '/api/v1/auth/login', { data: { email: user, password: pw } });
     if (!login.ok()) fail(`${user} could not sign in (${login.status()})`);
@@ -127,7 +127,7 @@ const recStatus = async (id) => rec(id).getAttribute('data-status');
 const section = (s) => s;
 
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })));
   page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
@@ -277,6 +277,7 @@ if (await page.locator('[data-first-run]').count()) {
   personId = (await api('GET', '/api/v1/admin/users')).json.find((u) => u.email === personEmail)?.id;
   execFileSync('python3', ['-c', `
 import smtplib
+import { seeded } from './consent_seed.mjs';
 from email.message import EmailMessage
 m = EmailMessage(); m["From"] = "amara@fllare.test"; m["To"] = "${personEmail}"; m["Subject"] = "Hello on the new domain ${stamp}"
 m.set_content("This was delivered over SMTP to a domain added in the wizard.")

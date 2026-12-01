@@ -2,13 +2,14 @@
 // full-screen reply, search, calendar day view create + delete, tab bar, no sideways scroll.
 import { chromium } from '@playwright/test';
 import { BASE, launch, phone, signIn, swipe } from './mobile_lib.mjs';
+import { seeded } from './consent_seed.mjs';
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const subjects = { iphone: `Phone e2e iphone ${Date.now()}`, pixel: `Phone e2e pixel ${Date.now()}` };
 const browser = await launch();
 
 // Amara sends Kwame a message from a desktop browser.
 {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await seeded(browser, { viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   await p.goto(BASE + '/#/mail');
   await p.fill('#email', 'amara@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password');

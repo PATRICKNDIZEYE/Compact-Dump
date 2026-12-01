@@ -1,12 +1,13 @@
 // Shared helpers for the phone tests: device contexts, sign-in, and a real touch swipe (CDP touch events).
 import { chromium, devices } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 export const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 export const launch = () => chromium.launch({ channel: 'chrome' });
 export const DEVICES = { iphone: devices['iPhone 13'], pixel: devices['Pixel 7'] };
 
 export async function phone(browser, device = 'iphone', { theme = 't-light', scale } = {}) {
   const d = DEVICES[device] ?? device;
-  const ctx = await browser.newContext({ ...d, ...(scale ? { deviceScaleFactor: scale } : {}) });
+  const ctx = await seeded(browser, { ...d, ...(scale ? { deviceScaleFactor: scale } : {}) });
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] })); }, theme);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror:', e.message));

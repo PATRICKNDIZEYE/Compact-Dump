@@ -2,6 +2,7 @@
 // real mail into a label (and Mute keeps replies out of the Inbox); a shared inbox shows up for
 // members with assignment, Open/Done status and internal notes.
 import { chromium } from '@playwright/test';
+import { seeded } from './consent_seed.mjs';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({ channel: 'chrome' });
 // Whatever this run created is removed even when it fails (a failing run used to leak shared inboxes and labels).
@@ -14,7 +15,7 @@ const fail = async (m) => {
 const stamp = Date.now();
 
 async function login(user, setup) {
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 960 } });
+  const ctx = await seeded(browser, { viewport: { width: 1600, height: 960 } });
   if (setup) await setup(ctx);
   const page = await ctx.newPage();
   await page.goto(BASE + '/#/mail');
