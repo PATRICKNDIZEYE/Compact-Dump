@@ -82,16 +82,10 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            email?: string;
-                            /** @example 1800 */
-                            idleTimeout?: number;
-                            /** @example 43200 */
-                            expiresIn?: number;
-                        };
+                        "application/json": components["schemas"]["Identity"];
                     };
                 };
-                /** @description invalid_credentials (not an operator, wrong password or code) or two_factor_required (code missing) */
+                /** @description invalid_credentials (not active staff, wrong password or code) or two_factor_required (code missing) */
                 401: components["responses"]["Error"];
                 /** @description two_factor_enrolment_required, csrf_header_required, origin_not_allowed */
                 403: components["responses"]["Error"];
@@ -164,10 +158,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            email?: string;
-                            idleTimeout?: number;
-                        };
+                        "application/json": components["schemas"]["Identity"];
                     };
                 };
                 401: components["responses"]["Error"];
@@ -630,7 +621,10 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        /** Soft-delete (purged after 30 days unless undeleted) */
+        /**
+         * Ask to soft-delete (four eyes; purged after 30 days unless undeleted)
+         * @description Answers 202 with a pending approval. A different staff member with organizations.delete approves it (POST /op/v1/approvals/{id}/approve) within 24 hours; the deletion then happens (checked again) and approval.result is {sessionsEnded, purgeAfter}.
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -644,25 +638,15 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: components["requestBodies"]["ReasonRequired"];
             responses: {
-                /** @description Deleted */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ActionResult"] & {
-                            sessionsEnded?: number;
-                            /** Format: date-time */
-                            purgeAfter?: string;
-                        };
-                    };
-                };
+                202: components["responses"]["ApprovalAccepted"];
                 /** @description confirm_mismatch, own_workspace, bootstrap_workspace */
                 400: components["responses"]["Error"];
-                /** @description workspace_deleted */
+                /** @description workspace_deleted, approval_pending */
                 409: components["responses"]["Error"];
+                /** @description reason_required */
+                422: components["responses"]["Error"];
             };
         };
         options?: never;
@@ -793,7 +777,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Suspend (sessions end, sign-in refused, mail keeps arriving) */
+        /** Suspend (sessions end, sign-in refused, mail keeps arriving); the reason is stored on the organization */
         post: {
             parameters: {
                 query?: never;
@@ -805,13 +789,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        reason?: string;
-                    };
-                };
-            };
+            requestBody: components["requestBodies"]["ReasonRequired"];
             responses: {
                 /** @description Suspended */
                 200: {
@@ -828,6 +806,8 @@ export interface paths {
                 400: components["responses"]["Error"];
                 /** @description workspace_deleted */
                 409: components["responses"]["Error"];
+                /** @description reason_required */
+                422: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -861,7 +841,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: components["requestBodies"]["Reason"];
             responses: {
                 200: components["responses"]["Action"];
                 /** @description claim_expired, workspace_deleted */
@@ -899,7 +879,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: components["requestBodies"]["Reason"];
             responses: {
                 200: components["responses"]["Action"];
                 /** @description not_deleted */
@@ -941,6 +921,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         days: number;
+                        reason?: string;
                     };
                 };
             };
@@ -999,6 +980,7 @@ export interface paths {
                     "application/json": {
                         /** @default false */
                         resetTwoFactor?: boolean;
+                        reason?: string;
                     };
                 };
             };
@@ -1040,7 +1022,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Make an existing person the owner (the previous owner becomes an admin) */
+        /**
+         * Ask to make an existing person the owner (four eyes; the previous owner becomes an admin)
+         * @description Answers 202 with a pending approval; on approval by a different staff member with organizations.transfer, approval.result is {owner, previousOwner}.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1057,23 +1042,13 @@ export interface paths {
                     "application/json": {
                         /** Format: email */
                         email: string;
+                        reason: string;
                     };
                 };
             };
             responses: {
-                /** @description Transferred */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ActionResult"] & {
-                            owner?: string;
-                            previousOwner?: string;
-                        };
-                    };
-                };
-                /** @description already_owner, workspace_deleted */
+                202: components["responses"]["ApprovalAccepted"];
+                /** @description already_owner, workspace_deleted, approval_pending */
                 409: components["responses"]["Error"];
                 /** @description not_a_member */
                 422: components["responses"]["Error"];
@@ -1211,6 +1186,7 @@ export interface paths {
                     "application/json": {
                         /** @enum {string|null} */
                         mode: "open" | "invite" | "closed" | null;
+                        reason?: string;
                     };
                 };
             };
@@ -1391,6 +1367,7 @@ export interface paths {
                     "application/json": {
                         kind: components["schemas"]["BlockKind"];
                         value: string;
+                        /** @description the reason (also accepted as `reason`) */
                         note?: string;
                     };
                 };
@@ -1440,7 +1417,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: components["requestBodies"]["Reason"];
             responses: {
                 /** @description Removed */
                 204: {
@@ -1468,10 +1445,18 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    /** @description ignored for Support, which reads only its own entries */
                     operator?: string;
+                    role?: components["schemas"]["Role"];
                     /** @description prefix, e.g. workspace */
                     action?: string;
-                    /** @description searches target and detail */
+                    /** @description ok, denied, or an error code */
+                    result?: string;
+                    targetType?: "organization" | "signup" | "staff" | "approval" | "settings" | "block" | "invite" | "suppression" | "queued_message" | "abuse_case" | "incident" | "job" | "engine" | "audit" | "error_group" | "request";
+                    /** @description exact target id */
+                    target?: string;
+                    requestId?: string;
+                    /** @description searches target, detail and reason */
                     q?: string;
                     /** @description inclusive, UTC */
                     from?: components["parameters"]["From"];
@@ -1497,6 +1482,9 @@ export interface paths {
                         "application/json": {
                             events?: components["schemas"]["AuditEvent"][];
                             nextBefore?: number | null;
+                            /** @enum {string} */
+                            scope?: "all" | "own";
+                            retentionMonths?: number;
                         };
                     };
                 };
@@ -1536,7 +1524,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description id,at,operator,ip,action,target,result,detail */
+                /** @description id,at,operator,role,ip,action,target_type,target,result,reason,detail,before,after,request_id */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1548,6 +1536,2128 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/workspaces/{id}/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** The organization's sending limits, tier, override and usage */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["WorkspaceId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["OrgLimits"];
+            };
+        };
+        /** Override the organization's sending limits (null = the tier's default) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: components["parameters"]["WorkspaceId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        daily?: number | null;
+                        hourly?: number | null;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["OrgLimits"];
+                /** @description invalid_limit, reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        /** Remove the override (back to the tier's defaults) */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: components["parameters"]["WorkspaceId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Reason"];
+            responses: {
+                200: components["responses"]["OrgLimits"];
+                /** @description no override */
+                404: components["responses"]["Error"];
+                /** @description reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every person's mailbox across organizations */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description email, name, organization name or domain */
+                    q?: string;
+                    status?: "active" | "suspended" | "organization_closed";
+                    twoFactor?: boolean;
+                    role?: "owner" | "admin" | "member";
+                    workspace?: string;
+                    limit?: components["parameters"]["Limit"];
+                    offset?: components["parameters"]["Offset"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total?: number;
+                            limit?: number;
+                            offset?: number;
+                            counts?: {
+                                active?: number;
+                                suspended?: number;
+                                organizationClosed?: number;
+                                withoutTwoFactor?: number;
+                            };
+                            people?: components["schemas"]["Person"][];
+                            lastSignInSource?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every domain of every organization, with proof, DNS records and deliverability */
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    status?: "pending" | "verified" | "records_ready" | "live";
+                    proof?: "email" | "dns" | "operator" | "pending" | "legacy";
+                    /** @description only domains with failing records, regressions or a claim lapsing within 2 days */
+                    problems?: boolean;
+                    workspace?: string;
+                    limit?: components["parameters"]["Limit"];
+                    offset?: components["parameters"]["Offset"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total?: number;
+                            domains?: components["schemas"]["Domain"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Four-eyes requests (default pending; expired ones are marked on read) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "approved" | "rejected" | "expired" | "cancelled" | "failed" | "all";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            approvals?: components["schemas"]["Approval"][];
+                            /** @constant */
+                            ttlSeconds?: 86400;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        /** One request */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["ApprovalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["ApprovalResult"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/approvals/{id}/approve": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve (a different staff member holding the action's permission); the action runs at once, checked again
+         * @description approval.status becomes approved (result holds the action's answer) or failed (result.error holds why).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: components["parameters"]["ApprovalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Note"];
+            responses: {
+                200: components["responses"]["ApprovalResult"];
+                /** @description self_approval, insufficient_role */
+                403: components["responses"]["Error"];
+                /** @description approval_expired, not_pending */
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/approvals/{id}/reject": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject (same rules as approving) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: components["parameters"]["ApprovalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Note"];
+            responses: {
+                200: components["responses"]["ApprovalResult"];
+                /** @description self_approval, insufficient_role */
+                403: components["responses"]["Error"];
+                /** @description approval_expired, not_pending */
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/approvals/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["ApprovalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel your own pending request */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: components["parameters"]["ApprovalId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["ApprovalResult"];
+                /** @description not_requester */
+                403: components["responses"]["Error"];
+                /** @description not_pending */
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The outbound queue now (from the engine) and its history (a sample every minute, kept 30 days) */
+        get: {
+            parameters: {
+                query?: {
+                    hours?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QueueSummary"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/queue/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queued messages (envelope and delivery state only; never content), oldest first */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description recipient domain */
+                    domain?: string;
+                    status?: components["schemas"]["RecipientStatus"];
+                    /** @description part of the envelope sender */
+                    sender?: string;
+                    /** @description the sender's organization */
+                    workspace?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description the engine's exact queue size */
+                            total?: number;
+                            /** @description messages read (at most 2,000) */
+                            read?: number;
+                            matched?: number;
+                            messages?: components["schemas"]["QueuedMessage"][];
+                        };
+                    };
+                };
+                /** @description upstream_error (the engine did not answer) */
+                502: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/queue/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description the engine's queue id */
+                id: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        /** One queued message */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description the engine's queue id */
+                    id: components["parameters"]["QueueId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            message?: components["schemas"]["QueuedMessage"];
+                        };
+                    };
+                };
+                /** @description no longer queued */
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Cancel (no further attempts, no bounce to the sender) */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    /** @description the engine's queue id */
+                    id: components["parameters"]["QueueId"];
+                };
+                cookie?: never;
+            };
+            requestBody: components["requestBodies"]["ReasonRequired"];
+            responses: {
+                /** @description Cancelled */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+                /** @description message_busy (the engine is delivering it right now; try again) */
+                409: components["responses"]["Error"];
+                /** @description reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/queue/messages/{id}/retry": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description the engine's queue id */
+                id: components["parameters"]["QueueId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Try again now (the next attempt moves to now) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    /** @description the engine's queue id */
+                    id: components["parameters"]["QueueId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Reason"];
+            responses: {
+                /** @description Rescheduled (message is null if it was delivered at once) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            message?: components["schemas"]["QueuedMessage"] | null;
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description message_busy */
+                409: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/deliverability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounce and complaint rates, bounce classes, organizations at risk, sending domains, DMARC, blocklists, sources */
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Deliverability"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/deliverability/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Delivered and bounced recipients reported by the engine (newest first, kept 90 days) */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: "delivered" | "bounced";
+                    class?: components["schemas"]["BounceClass"];
+                    workspace?: string;
+                    recipient?: string;
+                    sender?: string;
+                    before?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            events?: components["schemas"]["DeliveryEvent"][];
+                            nextBefore?: number | null;
+                            retentionDays?: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/deliverability/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Feedback-loop reports (ARF) the engine received, newest first */
+        get: {
+            parameters: {
+                query?: {
+                    workspace?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            complaints?: {
+                                /** Format: date-time */
+                                receivedAt?: string;
+                                /** @enum {string} */
+                                feedbackType?: "abuse" | "authFailure" | "fraud" | "notSpam" | "virus" | "other";
+                                workspaceId?: string | null;
+                                sender?: string;
+                                /** @description empty when the provider redacts it */
+                                recipient?: string;
+                                reporter?: string;
+                                sourceIp?: string;
+                                userAgent?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/deliverability/blocklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DNS blocklist results for our sending IPs and domains (cached; checked every 6 hours) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Blocklists"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/deliverability/blocklists/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check now (refused within 15 minutes of the last run, per the lists' terms) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Fresh results */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Blocklists"];
+                    };
+                };
+                /** @description checked_recently */
+                429: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recipients organizations must not send to */
+        get: {
+            parameters: {
+                query?: {
+                    workspace?: string;
+                    reason?: "hard_bounce" | "complaint" | "manual";
+                    /** @description part of the address */
+                    q?: string;
+                    limit?: components["parameters"]["Limit"];
+                    offset?: components["parameters"]["Offset"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            total?: number;
+                            counts?: {
+                                [key: string]: number;
+                            };
+                            suppressions?: components["schemas"]["Suppression"][];
+                            enforcement?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Suppress an address for an organization (reason manual) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        workspaceId: string;
+                        /** Format: email */
+                        address: string;
+                        /** @description why (stored as the suppression's detail) */
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            suppression?: components["schemas"]["Suppression"];
+                        };
+                    };
+                };
+                /** @description no such workspace */
+                404: components["responses"]["Error"];
+                /** @description already_suppressed */
+                409: components["responses"]["Error"];
+                /** @description invalid_address, reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/suppressions/{workspace}/{address}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a suppression (a reason is required) */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    workspace: string;
+                    address: string;
+                };
+                cookie?: never;
+            };
+            requestBody: components["requestBodies"]["ReasonRequired"];
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+                /** @description reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/abuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Abuse cases, newest first */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "open" | "investigating" | "resolved" | "dismissed";
+                    category?: components["schemas"]["AbuseCategory"];
+                    assignee?: string;
+                    workspace?: string;
+                    q?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            cases?: components["schemas"]["AbuseCase"][];
+                            counts?: {
+                                [key: string]: number;
+                            };
+                            intake?: {
+                                mailbox?: string | null;
+                                lastPolledAt?: string | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Open a case by hand */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        subject: string;
+                        summary?: string;
+                        reporter?: string;
+                        workspaceId?: string;
+                        category?: components["schemas"]["AbuseCategory"];
+                    };
+                };
+            };
+            responses: {
+                201: components["responses"]["AbuseCaseResult"];
+                /** @description invalid_subject, invalid_category */
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/abuse/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** A case with its notes */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            case?: components["schemas"]["AbuseCase"];
+                            notes?: components["schemas"]["Note"][];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change status, assignee, organization, category or outcome (closing needs an outcome) */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status?: "open" | "investigating" | "resolved" | "dismissed";
+                        /** @description an active staff member's email */
+                        assignee?: string | null;
+                        workspaceId?: string | null;
+                        category?: components["schemas"]["AbuseCategory"];
+                        outcome?: string;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["AbuseCaseResult"];
+                /** @description invalid_status, outcome_required, not_staff, invalid_category */
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/op/v1/abuse/{id}/notes": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a note to a case */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        text: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            notes?: components["schemas"]["Note"][];
+                        };
+                    };
+                };
+                /** @description invalid_note */
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/restrictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocks and suspensions in one place */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            signupBlocks?: components["schemas"]["BlockEntry"][];
+                            suspendedOrganizations?: {
+                                id?: string;
+                                name?: string;
+                                primaryDomain?: string;
+                                /** @enum {string} */
+                                kind?: "suspended" | "claim_expired";
+                                suspension?: components["schemas"]["Suspension"];
+                            }[];
+                            suspendedPeople?: {
+                                email?: string;
+                                suspendedAt?: string;
+                                suspendedBy?: string;
+                                /** @constant */
+                                source?: "workspace_admin";
+                            }[];
+                            sendingLimitOverrides?: {
+                                id?: string;
+                                name?: string;
+                                primaryDomain?: string;
+                                limits?: components["schemas"]["OrgLimits"];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Default limits per tier and every organization's limits and usage (busiest first) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            defaults?: components["schemas"]["LimitDefaults"];
+                            organizations?: {
+                                id?: string;
+                                name?: string;
+                                primaryDomain?: string;
+                                status?: string;
+                                limits?: components["schemas"]["OrgLimits"];
+                            }[];
+                            enforcement?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/limits/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the default limits (any subset), with a reason */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        unverified?: components["schemas"]["LimitPair"];
+                        new?: components["schemas"]["LimitPair"];
+                        established?: components["schemas"]["LimitPair"];
+                        newDays?: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            defaults?: components["schemas"]["LimitDefaults"];
+                        };
+                    };
+                };
+                /** @description invalid_limit, invalid_days, reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Incidents and maintenance (newest first) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "active" | "closed" | "all";
+                    kind?: "incident" | "maintenance";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            incidents?: components["schemas"]["Incident"][];
+                            components?: {
+                                id?: string;
+                                label?: string;
+                            }[];
+                            statuses?: Record<string, never>;
+                            impacts?: string[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Open an incident or schedule maintenance (with the first timeline update) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default incident
+                         * @enum {string}
+                         */
+                        kind?: "incident" | "maintenance";
+                        /** @description internal title */
+                        title: string;
+                        /** @description what a public status page shows (defaults to title) */
+                        publicTitle?: string;
+                        message: string;
+                        impact?: components["schemas"]["Impact"];
+                        components: components["schemas"]["Component"][];
+                        /** @description incident: investigating|identified|monitoring|resolved; maintenance: scheduled|in_progress|completed|cancelled */
+                        status?: string;
+                        /** @default false */
+                        public?: boolean;
+                        /**
+                         * Format: date-time
+                         * @description maintenance: required
+                         */
+                        scheduledStart?: string;
+                        /**
+                         * Format: date-time
+                         * @description maintenance: required, after scheduledStart
+                         */
+                        scheduledEnd?: string;
+                    };
+                };
+            };
+            responses: {
+                201: components["responses"]["IncidentResult"];
+                /** @description invalid_kind, invalid_text, invalid_impact, invalid_components, invalid_status, invalid_window, invalid_time */
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/incidents/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exactly what a public status page would show (public incidents and updates, no staff names) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        /** An incident with its whole timeline */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["IncidentResult"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change title, impact, components, visibility or the maintenance window */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title?: string;
+                        publicTitle?: string | null;
+                        impact?: components["schemas"]["Impact"];
+                        components?: components["schemas"]["Component"][];
+                        public?: boolean;
+                        /** Format: date-time */
+                        scheduledStart?: string | null;
+                        /** Format: date-time */
+                        scheduledEnd?: string | null;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["IncidentResult"];
+                422: components["responses"]["Error"];
+            };
+        };
+        trace?: never;
+    };
+    "/op/v1/incidents/{id}/updates": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a timeline update; it sets the status (closing statuses set resolvedAt) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        status?: string;
+                        message: string;
+                        /** @description defaults to the incident's visibility */
+                        public?: boolean;
+                    };
+                };
+            };
+            responses: {
+                201: components["responses"]["IncidentResult"];
+                /** @description invalid_status, invalid_text */
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Background jobs with their last 10 runs */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            jobs?: components["schemas"]["JobDetail"][];
+                            historyKept?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        /** One job with its last 100 runs */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["JobId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            job?: components["schemas"]["JobDetail"];
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/jobs/{id}/run": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                id: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a safe job now and wait for it
+         * @description Runnable: queue_monitor, rbl, complaints, abuse_mailbox, dmarc, deliverability, audit_retention. Not: purge, maintenance (they close or delete organizations), mail_scheduler, import, domain_checks (every minute already).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    id: components["parameters"]["JobId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ran */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            job?: components["schemas"]["JobDetail"];
+                            outcome?: string;
+                        };
+                    };
+                };
+                404: components["responses"]["Error"];
+                /** @description not_runnable (with the reason), not_configured */
+                409: components["responses"]["Error"];
+                /** @description checked_recently (rbl) */
+                429: components["responses"]["Error"];
+                /** @description the job failed (upstream_error) */
+                502: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mail engine, its pinned and running versions, contract suite, delivery events connection, capabilities */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Engine"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/engine/delivery-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Connect the engine's delivery events to the gateway (creates or updates a signed webhook, reloads the engine) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uri
+                         * @description how the engine reaches the gateway, ending in /internal/engine/events (e.g. http://gateway:4000/internal/engine/events)
+                         */
+                        url: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Connected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Engine"];
+                    };
+                };
+                /** @description secret_missing (FLLARE_ENGINE_EVENTS_SECRET) */
+                409: components["responses"]["Error"];
+                /** @description invalid_url */
+                422: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        /** Disconnect (removes the webhook from the engine) */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Disconnected */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups from the marker files scripts/backup.sh writes (last run, every run, archives present, restore test) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            last?: components["schemas"]["Backup"];
+                            /** @description newest first, from backup_history.jsonl next to the marker */
+                            history?: {
+                                at?: string;
+                                ok?: boolean;
+                                file?: string;
+                                bytes?: number;
+                                encrypted?: boolean;
+                                verified?: boolean;
+                                error?: string;
+                            }[];
+                            historyCounts?: {
+                                ok?: number;
+                                failed?: number;
+                            };
+                            archives?: {
+                                file?: string;
+                                bytes?: number | null;
+                                modifiedAt?: string | null;
+                                encrypted?: boolean;
+                            }[];
+                            directory?: string | null;
+                            restoreTest?: Record<string, never>;
+                            note?: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff, with role, status, two-step sign-in and last sign-in */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            staff?: components["schemas"]["StaffMember"][];
+                            activeOwners?: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a staff member (an existing Fllare mailbox) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        role: components["schemas"]["Role"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            member?: components["schemas"]["StaffMember"];
+                        };
+                    };
+                };
+                /** @description already_staff */
+                409: components["responses"]["Error"];
+                /** @description invalid_role, invalid_email, no_mailbox */
+                422: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/staff/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles, their permissions, every permission's label, and the four-eyes rules */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            roles?: {
+                                id?: components["schemas"]["Role"];
+                                label?: string;
+                                description?: string;
+                                permissions?: components["schemas"]["Permission"][];
+                            }[];
+                            permissions?: {
+                                id?: components["schemas"]["Permission"];
+                                label?: string;
+                            }[];
+                            fourEyes?: {
+                                kind?: string;
+                                label?: string;
+                                permission?: components["schemas"]["Permission"];
+                                rule?: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/staff/{email}": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-fllare-op": components["parameters"]["Csrf"];
+            };
+            path: {
+                email: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a staff member's role (not your own; never the last Owner's) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    email: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        role: components["schemas"]["Role"];
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Changed (applies to their next request) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            member?: components["schemas"]["StaffMember"];
+                        };
+                    };
+                };
+                /** @description own_role */
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description last_owner */
+                409: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        /** Remove a staff member (their sessions end at once; not yourself; never the last Owner) */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path: {
+                    email: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: components["requestBodies"]["Reason"];
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description own_access */
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description last_owner */
+                409: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/op/v1/settings/audit-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How long audit entries are kept */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["Retention"];
+            };
+        };
+        /** Change the audit retention (6 to 120 months, with a reason) */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-fllare-op": components["parameters"]["Csrf"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        months: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                200: components["responses"]["Retention"];
+                /** @description invalid_months, reason_required */
+                422: components["responses"]["Error"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -1651,6 +3761,7 @@ export interface components {
             /** Format: date-time */
             purgeAfter?: string | null;
             companySize?: string | null;
+            suspension?: components["schemas"]["Suspension"];
         };
         WorkspaceDetail: components["schemas"]["Workspace"] & {
             profile?: {
@@ -1709,6 +3820,20 @@ export interface components {
             };
             signup?: components["schemas"]["Signup"] | null;
             notes?: number;
+            sendingLimit?: components["schemas"]["OrgLimits"];
+            mail?: components["schemas"]["MailStats"] & {
+                days?: number;
+                source?: Record<string, never>;
+            };
+            suppressions?: number;
+            openAbuseCases?: number;
+            pendingApprovals?: {
+                id?: string;
+                kind?: string;
+                label?: string;
+                requestedBy?: string;
+                expiresAt?: string;
+            }[];
         };
         ActionResult: {
             workspace?: {
@@ -1792,11 +3917,11 @@ export interface components {
         };
         Job: {
             /** @enum {string} */
-            id?: "mail_scheduler" | "domain_checks" | "deliverability" | "dmarc" | "import" | "maintenance" | "purge";
+            id?: "mail_scheduler" | "domain_checks" | "deliverability" | "dmarc" | "import" | "maintenance" | "purge" | "queue_monitor" | "complaints" | "abuse_mailbox" | "rbl" | "audit_retention";
             label?: string;
             everySeconds?: number;
             /** @enum {string} */
-            status?: "ok" | "failing" | "stale" | "not_run";
+            status?: "ok" | "failing" | "stale" | "not_run" | "not_configured";
             lastRunAt?: string | null;
             lastOkAt?: string | null;
             lastError?: string | null;
@@ -1899,12 +4024,488 @@ export interface components {
             id?: number;
             /** Format: date-time */
             at?: string;
+            /** @description staff email, system, or - (not signed in) */
             operator?: string;
+            /** @description the actor's role at the time (empty for the system and anonymous requests) */
+            role?: string;
             ip?: string;
             action?: string;
+            targetType?: string;
             target?: string;
+            /** @description ok, denied, no_rule, or an error code */
             result?: string;
             detail?: string;
+            reason?: string;
+            /** @description the changed values before (null when nothing applies) */
+            before?: unknown;
+            /** @description the values after (null when the change failed) */
+            after?: unknown;
+            requestId?: string;
+        };
+        /** @enum {string} */
+        Role: "owner" | "operations" | "support" | "read_only";
+        /** @enum {string} */
+        Permission: "view" | "audit.read" | "notes.write" | "signups.resend" | "abuse.comment" | "signups.approve" | "invites.manage" | "organizations.suspend" | "organizations.claims" | "organizations.reset_access" | "blocks.manage" | "limits.manage" | "suppressions.manage" | "queue.manage" | "jobs.run" | "incidents.manage" | "abuse.manage" | "errors.dismiss" | "organizations.delete" | "organizations.transfer" | "staff.manage" | "settings.manage" | "engine.manage";
+        Identity: {
+            email?: string;
+            role?: components["schemas"]["Role"];
+            /** @example Operations */
+            roleLabel?: string;
+            permissions?: components["schemas"]["Permission"][];
+            /** @example 1800 */
+            idleTimeout?: number;
+            /** @example 43200 */
+            expiresIn?: number;
+        };
+        StaffMember: {
+            email?: string;
+            role?: components["schemas"]["Role"];
+            roleLabel?: string;
+            /** @enum {string} */
+            status?: "active" | "removed";
+            twoFactor?: boolean;
+            /** @description who added them, or bootstrap:FLLARE_OPERATORS */
+            addedBy?: string;
+            /** Format: date-time */
+            addedAt?: string;
+            updatedBy?: string | null;
+            updatedAt?: string | null;
+            removedBy?: string | null;
+            removedAt?: string | null;
+            lastSignInAt?: string | null;
+        };
+        Approval: {
+            id?: string;
+            /** @enum {string} */
+            kind?: "workspace.delete" | "workspace.transfer_ownership";
+            label?: string;
+            permission?: components["schemas"]["Permission"];
+            target?: {
+                /** @constant */
+                type?: "organization";
+                id?: string;
+                name?: string;
+            };
+            /** @description transfer: {newOwner, previousOwner} */
+            params?: Record<string, never>;
+            reason?: string;
+            requestedBy?: string;
+            requestedRole?: components["schemas"]["Role"];
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** @enum {string} */
+            status?: "pending" | "approved" | "rejected" | "expired" | "cancelled" | "failed";
+            decidedBy?: string | null;
+            decidedRole?: string | null;
+            decidedAt?: string | null;
+            decisionNote?: string | null;
+            /** @description the action's answer when approved; {error: {code, message}} when failed */
+            result?: Record<string, never> | null;
+            youCanDecide?: boolean;
+            youCanCancel?: boolean;
+            /** @description other active staff with the permission and two-step sign-in */
+            approversAvailable?: number | null;
+        };
+        Suspension: {
+            /** Format: date-time */
+            at?: string | null;
+            by?: string | null;
+            reason?: string | null;
+        } | null;
+        Person: {
+            email?: string;
+            name?: string | null;
+            /** @enum {string} */
+            role?: "owner" | "admin" | "member";
+            /** @enum {string} */
+            status?: "active" | "suspended" | "organization_closed";
+            twoFactor?: boolean;
+            /** @description web app sign-ins only */
+            lastSignInAt?: string | null;
+            usedBytes?: number | null;
+            quotaBytes?: number | null;
+            createdAt?: string | null;
+            organization?: {
+                id?: string;
+                name?: string;
+                primaryDomain?: string;
+                status?: string;
+            };
+        };
+        Domain: {
+            domain?: string;
+            primary?: boolean;
+            provisioned?: boolean;
+            verified?: boolean;
+            status?: string;
+            /** @enum {string} */
+            proof?: "email" | "dns" | "operator" | "pending" | "legacy";
+            records?: {
+                ok?: number | null;
+                total?: number | null;
+                list?: Record<string, never>[];
+            };
+            mxLiveAt?: string | null;
+            checkedAt?: string | null;
+            deliverability?: {
+                regressions?: Record<string, never>[];
+            };
+            problems?: {
+                recordsFailing?: boolean;
+                regressions?: number;
+                claimLapsingSoon?: boolean;
+            };
+            organization?: {
+                id?: string;
+                name?: string;
+                status?: string;
+            };
+        };
+        /** @enum {string} */
+        RecipientStatus: "scheduled" | "completed" | "temporary_failure" | "permanent_failure";
+        /** @description envelope and delivery state only; never the subject, body or attachments */
+        QueuedMessage: {
+            id?: string;
+            /** Format: date-time */
+            createdAt?: string | null;
+            ageSeconds?: number | null;
+            /** Format: date-time */
+            nextRetry?: string | null;
+            /** @description envelope sender (MAIL FROM) */
+            sender?: string;
+            senderOrganization?: {
+                id?: string;
+                name?: string;
+            } | null;
+            size?: number;
+            flags?: string[];
+            recipients?: {
+                address?: string;
+                domain?: string;
+                status?: components["schemas"]["RecipientStatus"];
+                retryCount?: number;
+                retryDue?: string | null;
+                expiresAt?: string | null;
+                lastError?: {
+                    /** @description dnsError, unexpectedResponse, connectionError, tlsError, daneError, mtaStsError, rateLimited, concurrencyLimited, io, encryptionError */
+                    type?: string | null;
+                    message?: string | null;
+                    remoteHost?: string | null;
+                    code?: number | null;
+                    enhanced?: string | null;
+                    /** @description the remote server's reply */
+                    response?: string | null;
+                } | null;
+            }[];
+        };
+        QueueSummary: {
+            /** Format: date-time */
+            checkedAt?: string;
+            /** @description {available: false, reason} when the engine does not answer */
+            live?: {
+                available?: boolean;
+                reason?: string;
+                messages?: number;
+                read?: number;
+                /** @description false when the queue is longer than the 2,000 messages read (breakdowns cover those read) */
+                complete?: boolean;
+                recipients?: number;
+                deferred?: number;
+                failed?: number;
+                oldestAt?: string | null;
+                oldestAgeSeconds?: number | null;
+                byDestination?: {
+                    domain?: string;
+                    recipients?: number;
+                    deferred?: number;
+                }[];
+                bySender?: {
+                    organization?: Record<string, never>;
+                    messages?: number;
+                }[];
+                reasons?: {
+                    /** @example smtp 4.7.0 */
+                    reason?: string;
+                    recipients?: number;
+                    example?: string;
+                }[];
+            };
+            history?: {
+                at?: string;
+                messages?: number;
+                recipients?: number;
+                deferred?: number;
+                oldestAgeSeconds?: number | null;
+            }[];
+            historySince?: string | null;
+            sampleEverySeconds?: number;
+            content?: string;
+        };
+        /** @enum {string} */
+        BounceClass: "invalid_address" | "invalid_domain" | "mailbox_unavailable" | "reputation" | "content" | "technical" | "unclassified";
+        DeliveryEvent: {
+            id?: number;
+            /** Format: date-time */
+            at?: string;
+            /** @enum {string} */
+            kind?: "delivered" | "bounced";
+            workspaceId?: string | null;
+            sender?: string;
+            recipient?: string;
+            code?: number | null;
+            enhanced?: string | null;
+            class?: components["schemas"]["BounceClass"] | null;
+            remoteHost?: string;
+            remoteReply?: string;
+        };
+        /** @description {available: false, reason, complaints} until the engine's delivery events are connected */
+        MailStats: {
+            available?: boolean;
+            reason?: string;
+            delivered?: number;
+            bounced?: number;
+            hardBounced?: number;
+            complaints?: number;
+            bounceRate?: number | null;
+            hardBounceRate?: number | null;
+            complaintRate?: number | null;
+            /** @enum {string} */
+            bounceLevel?: "ok" | "warning" | "critical" | "low_volume" | "no_data";
+            /** @enum {string} */
+            complaintLevel?: "ok" | "warning" | "critical" | "low_volume" | "no_data";
+        };
+        Deliverability: {
+            days?: number;
+            generatedAt?: string;
+            platform?: components["schemas"]["MailStats"];
+            thresholds?: Record<string, never>;
+            bounceClasses?: {
+                class?: components["schemas"]["BounceClass"];
+                label?: string;
+                count?: number;
+                action?: string;
+            }[];
+            organizations?: (components["schemas"]["MailStats"] & {
+                organization?: Record<string, never>;
+                dnsRegressions?: number;
+            })[];
+            domains?: Record<string, never>[];
+            dmarc?: {
+                domain?: string;
+                organization?: Record<string, never>;
+                reports?: number;
+                lastReportAt?: string | null;
+                messages?: number;
+                passing?: number;
+                passRate?: number | null;
+                quarantinedOrRejected?: number;
+                sources?: number;
+            }[];
+            blocklists?: {
+                lastCheckedAt?: string | null;
+                listedTargets?: number;
+                incompleteTargets?: number;
+            };
+            sources?: Record<string, never>;
+        };
+        Blocklists: {
+            lastCheckedAt?: string | null;
+            everySeconds?: number;
+            listedTargets?: number;
+            incompleteTargets?: number;
+            targets?: {
+                target?: string;
+                /** @enum {string} */
+                kind?: "ip" | "domain";
+                /** @enum {string} */
+                status?: "clean" | "listed" | "incomplete";
+                results?: {
+                    list?: string;
+                    name?: string;
+                    /** @enum {string} */
+                    status?: "clean" | "listed" | "error";
+                    answer?: string;
+                    detail?: string;
+                    checkedAt?: string;
+                    listedSince?: string | null;
+                    lookupUrl?: string;
+                }[];
+            }[];
+            configured?: {
+                sendingIps?: string[];
+                sendingDomains?: string[];
+                spamhausDqs?: boolean;
+            };
+            lists?: Record<string, never>[];
+            notes?: string[];
+        };
+        Suppression: {
+            workspaceId?: string;
+            organization?: Record<string, never>;
+            address?: string;
+            /** @enum {string} */
+            reason?: "hard_bounce" | "complaint" | "manual";
+            detail?: string;
+            /** @description a staff member, or system */
+            createdBy?: string;
+            createdAt?: string;
+        };
+        LimitPair: {
+            daily?: number;
+            hourly?: number;
+        };
+        LimitDefaults: {
+            unverified?: components["schemas"]["LimitPair"];
+            new?: components["schemas"]["LimitPair"];
+            established?: components["schemas"]["LimitPair"];
+            newDays?: number;
+        };
+        OrgLimits: {
+            /** @enum {string} */
+            tier?: "unverified" | "new" | "established";
+            daily?: number;
+            hourly?: number;
+            tierDefault?: components["schemas"]["LimitPair"];
+            override?: {
+                daily?: number | null;
+                hourly?: number | null;
+                reason?: string;
+                setBy?: string;
+                setAt?: string;
+            } | null;
+            usage?: {
+                lastHour?: number;
+                last24h?: number;
+            };
+        };
+        /** @enum {string} */
+        AbuseCategory: "spam" | "phishing" | "malware" | "account_compromise" | "copyright" | "other";
+        AbuseCase: {
+            id?: number;
+            /** @enum {string} */
+            source?: "mailbox" | "manual";
+            /** @enum {string} */
+            status?: "open" | "investigating" | "resolved" | "dismissed";
+            category?: components["schemas"]["AbuseCategory"];
+            reporter?: string;
+            subject?: string;
+            /** @description for mailbox cases, the mail server's 256-character preview */
+            summary?: string;
+            workspaceId?: string | null;
+            organization?: Record<string, never> | null;
+            assignee?: string | null;
+            outcome?: string | null;
+            messageRef?: string | null;
+            createdBy?: string;
+            createdAt?: string;
+            updatedAt?: string;
+            closedAt?: string | null;
+        };
+        Note: {
+            id?: number;
+            author?: string;
+            text?: string;
+            createdAt?: string;
+        };
+        /** @enum {string} */
+        Impact: "none" | "minor" | "major" | "critical";
+        /** @enum {string} */
+        Component: "mail_delivery" | "mail_receiving" | "web_app" | "mail_apps" | "calendar_contacts" | "admin_console" | "signup" | "api";
+        Incident: {
+            id?: number;
+            /** @enum {string} */
+            kind?: "incident" | "maintenance";
+            title?: string;
+            status?: string;
+            impact?: components["schemas"]["Impact"];
+            active?: boolean;
+            components?: {
+                id?: components["schemas"]["Component"];
+                label?: string;
+            }[];
+            public?: boolean;
+            publicTitle?: string | null;
+            startedAt?: string | null;
+            resolvedAt?: string | null;
+            scheduledStart?: string | null;
+            scheduledEnd?: string | null;
+            createdBy?: string;
+            createdAt?: string;
+            updatedAt?: string;
+            latestUpdate?: Record<string, never> | null;
+            updates?: {
+                id?: number;
+                at?: string;
+                status?: string;
+                message?: string;
+                public?: boolean;
+                author?: string;
+            }[];
+        };
+        PublicStatus: {
+            generatedAt?: string;
+            /** @enum {string} */
+            overall?: "operational" | "under_maintenance" | "degraded_performance" | "partial_outage" | "major_outage";
+            components?: {
+                id?: string;
+                label?: string;
+                status?: string;
+            }[];
+            active?: Record<string, never>[];
+            scheduled?: Record<string, never>[];
+            recent?: Record<string, never>[];
+        };
+        JobDetail: components["schemas"]["Job"] & {
+            runnable?: boolean;
+            notRunnableReason?: string | null;
+            failures24h?: number;
+            history?: {
+                at?: string;
+                ok?: boolean;
+                error?: string | null;
+                /** @enum {string} */
+                trigger?: "schedule" | "manual";
+                by?: string;
+                seconds?: number | null;
+            }[];
+        };
+        /** @description from the FLLARE_BACKUP_MARKER file written by scripts/backup.sh */
+        Backup: {
+            configured?: boolean;
+            found?: boolean;
+            ok?: boolean;
+            at?: string | null;
+            ageHours?: number | null;
+            file?: string | null;
+            bytes?: number | null;
+            lastError?: unknown;
+        };
+        Engine: {
+            checkedAt?: string;
+            /** @description as in SystemHealth.engine */
+            engine?: Record<string, never>;
+            contractSuite?: Record<string, never>;
+            queue?: Record<string, never>;
+            deliveryEvents?: {
+                connected?: boolean;
+                secretConfigured?: boolean;
+                lastEventAt?: string | null;
+                webhookId?: string | null;
+                url?: string | null;
+                presentInEngine?: boolean | null;
+                enabledInEngine?: boolean | null;
+                events24h?: number;
+                events?: string[];
+            };
+            capabilities?: {
+                id?: string;
+                label?: string;
+                available?: boolean;
+                how?: string;
+            }[];
+            upgradeProcedure?: string;
         };
     };
     responses: {
@@ -1973,10 +4574,12 @@ export interface components {
                     };
                     operators?: {
                         email?: string;
+                        role?: components["schemas"]["Role"];
                         twoFactor?: boolean;
                     }[];
                     /** @constant */
-                    operatorsSource?: "FLLARE_OPERATORS";
+                    operatorsSource?: "staff";
+                    auditRetentionMonths?: number;
                     operatorApi?: {
                         bind?: string;
                         origin?: string | null;
@@ -1991,6 +4594,87 @@ export interface components {
                 };
             };
         };
+        /** @description insufficient_role (the role lacks the route's permission; the message names it), csrf_header_required, origin_not_allowed */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Accepted: the request waits for a second staff member's approval (24 hours) */
+        ApprovalAccepted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    approval?: components["schemas"]["Approval"];
+                };
+            };
+        };
+        /** @description The approval */
+        ApprovalResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    approval?: components["schemas"]["Approval"];
+                };
+            };
+        };
+        /** @description Limits */
+        OrgLimits: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    limits?: components["schemas"]["OrgLimits"];
+                };
+            };
+        };
+        /** @description The case */
+        AbuseCaseResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    case?: components["schemas"]["AbuseCase"];
+                };
+            };
+        };
+        /** @description The incident with its timeline */
+        IncidentResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    incident?: components["schemas"]["Incident"];
+                };
+            };
+        };
+        /** @description Audit retention */
+        Retention: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    months?: number;
+                    /** @constant */
+                    default?: 18;
+                    min?: number;
+                    max?: number;
+                    oldestEntryAt?: string | null;
+                    purge?: string;
+                };
+            };
+        };
     };
     parameters: {
         Csrf: "1";
@@ -2000,8 +4684,36 @@ export interface components {
         From: string;
         /** @description inclusive, UTC */
         To: string;
+        ApprovalId: string;
+        /** @description the engine's queue id */
+        QueueId: string;
+        JobId: "mail_scheduler" | "domain_checks" | "deliverability" | "dmarc" | "import" | "maintenance" | "purge" | "queue_monitor" | "complaints" | "abuse_mailbox" | "rbl" | "audit_retention";
+        Limit: number;
+        Offset: number;
     };
-    requestBodies: never;
+    requestBodies: {
+        Reason: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        ReasonRequired: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        Note: {
+            content: {
+                "application/json": {
+                    note?: string;
+                };
+            };
+        };
+    };
     headers: never;
     pathItems: never;
 }
