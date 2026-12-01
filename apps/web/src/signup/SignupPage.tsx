@@ -17,7 +17,11 @@ import { CodeInput, QrCode, RecoveryCodes, groupSecret } from "@/settings/TwoSte
 import type { Session } from "@/jmap"
 import { CopyButton, Mono } from "@/admin/ui"
 import { ApiError, signup, signupToken, type Company, type DomainChoice, type Draft, type SignupConfig } from "./api"
-import { AuthLayout, StepBar, StepList } from "./AuthLayout"
+import { AuthHeading, AuthLayout, StepBar, StepList } from "./AuthLayout"
+import { CodeIllustration, DeskIllustration, DomainIllustration, KeyIllustration } from "@/assets/auth/illustrations"
+import { StuckHelper } from "@/help/StuckHelper"
+import { useStuckDetector, type StuckDetector } from "@/help/useStuckDetector"
+import { aboutHelp, companyHelp, noDomainHelp, proveHelp, reviewHelp, secureHelp, verifyHelp } from "@/help/content"
 import { DIAL_CODES, PROVIDER_LABELS, SIGNUP_STEPS, SIZE_LABELS, barStep, cleanDomainInput, fromE164, passwordStrength, toE164, type SignupStep } from "./model"
 
 interface Props { theme: string; onToggleTheme: () => void; onCreated: (s: Session) => void }
@@ -61,27 +65,32 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   const doneUpTo = (id: string) => SIGNUP_STEPS.findIndex((s) => s.id === id) < SIGNUP_STEPS.findIndex((s) => s.id === bar)
   const after = (d: Draft) => { setDraft(d); setStep(d.step) }
 
+  // One detector for the whole flow, so it also notices going back and forth between steps.
+  const stuck = useStuckDetector(`signup-${step}`, { idleMs: step === "prove" ? 180_000 : 50_000, enabled: config?.mode !== "closed" })
+  const art = bar === "company" ? <DomainIllustration /> : bar === "verify" ? <CodeIllustration /> : bar === "secure" ? <KeyIllustration /> : <DeskIllustration />
   const side = (
-    <StepList steps={SIGNUP_STEPS} current={bar} done={doneUpTo} title="Create your Fllare workspace"
-      intro="Business email, calendar and files on your own domain. Setting up takes about five minutes." />
+    <StepList steps={SIGNUP_STEP_HINTS} current={bar} done={doneUpTo} title="Create your Fllare workspace"
+      intro="Business email, calendar and files on your own domain. It takes about five minutes, and you can stop and come back.">
+      <div className={cn("text-foreground", bar === "about" || bar === "review" ? "w-full max-w-[340px]" : "w-[180px]")} aria-hidden="true" data-signup-art={bar}>{art}</div>
+    </StepList>
   )
 
   let body: ReactNode
   if (loading || (!config && !fatal)) body = <div className="flex justify-center py-20"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" /></div>
   else if (fatal || !config) body = <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2.5 text-sm text-destructive">{fatal}</p>
   else if (config.mode === "closed") body = <Closed />
-  else if (step === "about") body = <AboutStep config={config} draft={draft} onDone={after} onStartOver={startOver} />
-  else if (step === "company" && draft) body = <CompanyStep config={config} draft={draft} onBack={() => setStep("about")} onDone={after} />
-  else if (step === "no_domain" && draft) body = <NoDomainStep config={config} draft={draft} onBack={() => setStep("company")} />
-  else if (step === "verify" && draft) body = <VerifyStep key={draft.verified ? "work" : "contact"} draft={draft} onBack={() => setStep("company")} onStartOver={startOver} onDone={after} />
-  else if (step === "prove" && draft) body = <ProveStep draft={draft} onBack={() => setStep("company")} onDone={after} />
-  else if (step === "secure" && draft) body = <SecureStep draft={draft} config={config} password={password} setPassword={setPassword} accepted={accepted} setAccepted={setAccepted} onDraft={setDraft} onBack={() => setStep("company")} onDone={() => setStep("review")} />
-  else if (step === "review" && draft) body = <ReviewStep draft={draft} password={password} onEdit={setStep} onCreated={(s) => { signupToken.clear(); onCreated(s) }} />
-  else body = <AboutStep config={config} draft={null} onDone={(d) => { setDraft(d); setStep("company") }} onStartOver={startOver} />
+  else if (step === "about") body = <AboutStep stuck={stuck} config={config} draft={draft} onDone={after} onStartOver={startOver} />
+  else if (step === "company" && draft) body = <CompanyStep stuck={stuck} config={config} draft={draft} onBack={() => setStep("about")} onDone={after} />
+  else if (step === "no_domain" && draft) body = <NoDomainStep stuck={stuck} config={config} draft={draft} onBack={() => setStep("company")} />
+  else if (step === "verify" && draft) body = <VerifyStep stuck={stuck} key={draft.verified ? "work" : "contact"} draft={draft} onBack={() => setStep("company")} onStartOver={startOver} onDone={after} />
+  else if (step === "prove" && draft) body = <ProveStep stuck={stuck} draft={draft} onBack={() => setStep("company")} onDone={after} />
+  else if (step === "secure" && draft) body = <SecureStep stuck={stuck} draft={draft} config={config} password={password} setPassword={setPassword} accepted={accepted} setAccepted={setAccepted} onDraft={setDraft} onBack={() => setStep("company")} onDone={() => setStep("review")} />
+  else if (step === "review" && draft) body = <ReviewStep stuck={stuck} draft={draft} password={password} onEdit={setStep} onCreated={(s) => { signupToken.clear(); onCreated(s) }} />
+  else body = <AboutStep stuck={stuck} config={config} draft={null} onDone={(d) => { setDraft(d); setStep("company") }} onStartOver={startOver} />
 
   return (
     <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide
-      footer={<a href="/" className="ms-auto underline-offset-4 hover:text-foreground hover:underline">Already have an account? Sign in</a>}>
+      topRight={<span className="text-sm text-muted-foreground" data-signin-link><span className="max-sm:sr-only">Have an account? </span><a href="/" className="font-medium text-brand underline-offset-4 hover:underline">Sign in</a></span>}>
       <div className="flex flex-col gap-8" data-signup data-step={step}>
         {config?.mode !== "closed" && <StepBar steps={SIGNUP_STEPS} current={bar} />}
         {body}
@@ -91,13 +100,17 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
 }
 
 function Heading({ title, text }: { title: string; text?: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-      {text && <p className="text-muted-foreground">{text}</p>}
-    </div>
-  )
+  return <AuthHeading title={title} text={text} />
 }
+
+/** The side panel's step list, with one line on what each step is for. */
+const SIGNUP_STEP_HINTS = SIGNUP_STEPS.map((s) => ({ ...s, hint: {
+  about: "Who’s setting up the workspace.",
+  company: "Your company and its domain.",
+  verify: "A 6-digit code proves the address is yours.",
+  secure: "Your password, and two-step sign-in if you like.",
+  review: "Check everything, then create.",
+}[s.id] }))
 
 function Closed() {
   return (
@@ -123,7 +136,7 @@ function Actions({ busy, label, onBack, disabled }: { busy: boolean; label: stri
 
 const EMAIL_CODES = ["domain_taken", "domain_pending", "invalid_email"]
 
-function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfig; draft: Draft | null; onDone: (d: Draft) => void; onStartOver: () => void }) {
+function AboutStep({ stuck, config, draft, onDone, onStartOver }: { stuck: StuckDetector; config: SignupConfig; draft: Draft | null; onDone: (d: Draft) => void; onStartOver: () => void }) {
   const initialPhone = fromE164(draft?.about.phone ?? "")
   const [name, setName] = useState(draft?.about.name ?? "")
   const [email, setEmail] = useState(draft?.email ?? "")
@@ -142,6 +155,7 @@ function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfi
     if (!title.trim()) local.title = "Enter your job title or role."
     if (config.inviteRequired && !draft && !invite.trim()) local.invite = "Enter the invite code you were given."
     setErrors(local)
+    Object.keys(local).forEach((f) => stuck.reportError(f))
     if (Object.keys(local).length) return
     setBusy(true)
     try {
@@ -156,13 +170,15 @@ function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfi
       const c = codeOf(x)
       const field = EMAIL_CODES.includes(c) ? "email" : c === "name_required" ? "name" : c === "title_required" ? "title" : c === "invalid_phone" ? "phone" : c.startsWith("invite") || c === "invalid_invite" ? "invite" : "form"
       setErrors({ [field]: errText(x) })
+      stuck.reportError(field)
       setBusy(false)
     }
   }
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="about">
-      <Heading title="Tell us about you" text="You’ll be the owner of your company’s workspace." />
+      <StuckHelper detector={stuck} hints={aboutHelp()} />
+      <Heading title="Tell us about you" text="You’ll own your company’s workspace: you can add admins and your team later." />
       <FieldGroup>
         <Field data-invalid={errors.name ? true : undefined}>
           <FieldLabel htmlFor="su-name">Full name</FieldLabel>
@@ -216,7 +232,7 @@ function AboutStep({ config, draft, onDone, onStartOver }: { config: SignupConfi
 
 /* ---------------- 2. Your company ---------------- */
 
-function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; draft: Draft; onBack: () => void; onDone: (d: Draft) => void }) {
+function CompanyStep({ stuck, config, draft, onBack, onDone }: { stuck: StuckDetector; config: SignupConfig; draft: Draft; onBack: () => void; onDone: (d: Draft) => void }) {
   const c = draft.company
   const [form, setForm] = useState<Company>({
     companyName: c?.companyName ?? draft.suggested.workspaceName, website: c?.website ?? draft.suggested.website,
@@ -245,6 +261,7 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
     if (choice === "no_email" && !typedDomain.includes(".")) local.domain = "Enter your domain, like yourcompany.com."
     if (choice === "no_email" && !localPart.trim()) local.localPart = "Choose the name before the @."
     setErrors(local)
+    Object.keys(local).forEach((f) => stuck.reportError(f))
     if (Object.keys(local).length || !choice) return
     setBusy(true)
     try {
@@ -255,7 +272,7 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
       const domainField = choice === "email" ? "workEmail" : "domain"
       const field = code === "company_required" ? "companyName" : code === "invalid_website" ? "website" : code === "size_required" ? "size" : code === "industry_required" ? "industry" : code === "provider_required" ? "currentProvider" : code === "invalid_mailboxes" ? "plannedMailboxes"
         : ["invalid_local_part", "reserved_local_part"].includes(code) ? (choice === "email" ? "workEmail" : "localPart") : ["free_mail", "invalid_work_email", "invalid_domain", "domain_taken"].includes(code) ? domainField : code === "choice_required" ? "choice" : "form"
-      setErrors({ [field]: errText(x) }); setBusy(false)
+      setErrors({ [field]: errText(x) }); stuck.reportError(field); setBusy(false)
     }
   }
   const option = (value: DomainChoice, title: string, text: string) => (
@@ -267,7 +284,8 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="company">
-      <Heading title="About your company" text="This sets up your workspace. You can change it later in Admin." />
+      <StuckHelper detector={stuck} hints={companyHelp({ onPickNoDomain: () => setChoice("none"), onPickNoEmail: () => { setChoice("no_email"); setErrors((x) => ({ ...x, workEmail: "" })) } })} />
+      <Heading title="About your company" text="This shapes your workspace and the setup steps that follow. You can change it later in Admin." />
       <FieldGroup>
         <div className="grid gap-6 sm:grid-cols-2">
           <Field data-invalid={errors.companyName ? true : undefined}>
@@ -364,7 +382,7 @@ function CompanyStep({ config, draft, onBack, onDone }: { config: SignupConfig; 
 
 /* ---------------- 3. Verify your email ---------------- */
 
-function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBack: () => void; onStartOver: () => void; onDone: (d: Draft) => void }) {
+function VerifyStep({ stuck, draft, onBack, onStartOver, onDone }: { stuck: StuckDetector; draft: Draft; onBack: () => void; onStartOver: () => void; onDone: (d: Draft) => void }) {
   // First the contact address; then, for a work address that is not the contact address, the work address.
   const target: "contact" | "work" = draft.verified ? "work" : "contact"
   const to = target === "work" ? draft.workEmail ?? "" : draft.contact
@@ -382,6 +400,7 @@ function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBa
     try {
       const d = await signup.sendCode(target)
       setSent(true); setWait(target === "work" ? d.work.resendIn : d.resendIn); setInfo(d.delivery === "logged" ? "Development server: the code is in the gateway log." : null)
+      stuck.reportProgress()
     } catch (x) { setError(errText(x)) } finally { setSending(false) }
   }
   // The first code goes out as soon as this step opens.
@@ -394,9 +413,9 @@ function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBa
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (code.length !== 6) { setError("Enter the 6-digit code."); return }
+    if (code.length !== 6) { setError("Enter the 6-digit code."); stuck.reportError("code"); return }
     setBusy(true); setError(null)
-    try { onDone(await signup.verify(code, target)) } catch (x) { setError(errText(x)); setBusy(false) }
+    try { onDone(await signup.verify(code, target)) } catch (x) { setError(errText(x)); stuck.reportError("code"); setBusy(false) }
   }
   // Can't get mail at the work address? Prove the domain with a DNS record instead (path b with the same name).
   const useDns = async () => {
@@ -407,6 +426,7 @@ function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBa
 
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="verify" data-verify-target={target}>
+      <StuckHelper detector={stuck} hints={verifyHelp({ to, resendIn: wait, onResend: () => void send(), ...(target === "work" ? { onUseDns: () => void useDns() } : { onStartOver }) })} />
       <Heading title={target === "work" ? "Confirm your work address" : "Check your inbox"} text={target === "work"
         ? <>Your email is confirmed. Now we {sent ? "sent" : "are sending"} a code to <b className="font-medium text-foreground">{to}</b>. It proves {draft.domain} is your company’s domain. Your current email keeps working as it is.</>
         : <>We {sent ? "sent" : "are sending"} a 6-digit code to <b className="font-medium text-foreground">{to}</b>. It proves this address is yours.{draft.mailbox === to ? " It also proves your company’s domain." : ""}</>} />
@@ -435,16 +455,17 @@ function VerifyStep({ draft, onBack, onStartOver, onDone }: { draft: Draft; onBa
 
 /* ---------------- 2b. No domain yet ---------------- */
 
-function NoDomainStep({ config, draft, onBack }: { config: SignupConfig; draft: Draft; onBack: () => void }) {
+function NoDomainStep({ stuck, config, draft, onBack }: { stuck: StuckDetector; config: SignupConfig; draft: Draft; onBack: () => void }) {
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState<{ to: string; logged: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const emailLink = async () => {
     setSending(true); setError(null)
-    try { const r = await signup.resumeLink(); setSent({ to: r.sentTo, logged: r.delivery === "logged" }) } catch (x) { setError(errText(x)) } finally { setSending(false) }
+    try { const r = await signup.resumeLink(); setSent({ to: r.sentTo, logged: r.delivery === "logged" }); stuck.reportProgress() } catch (x) { setError(errText(x)) } finally { setSending(false) }
   }
   return (
     <div className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="no_domain">
+      {!sent && <StuckHelper detector={stuck} hints={noDomainHelp({ onEmailLink: () => void emailLink() })} />}
       <Heading title="First, get a domain" text="Your company’s email will live on its own domain, like yourcompany.com. It takes a few minutes to get one, and your progress here is saved." />
       <section className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
         <h2 className="flex items-center gap-2 font-medium"><Globe className="size-4" aria-hidden="true" /> What a domain is</h2>
@@ -482,7 +503,7 @@ function NoDomainStep({ config, draft, onBack }: { config: SignupConfig; draft: 
 
 /* ---------------- 3b. Prove a contested domain ---------------- */
 
-function ProveStep({ draft, onBack, onDone }: { draft: Draft; onBack: () => void; onDone: (d: Draft) => void }) {
+function ProveStep({ stuck, draft, onBack, onDone }: { stuck: StuckDetector; draft: Draft; onBack: () => void; onDone: (d: Draft) => void }) {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -494,6 +515,7 @@ function ProveStep({ draft, onBack, onDone }: { draft: Draft; onBack: () => void
   const rel = rec ? rec.name.slice(0, -(draft.domain.length + 1)) : ""
   return (
     <div className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="prove">
+      <StuckHelper detector={stuck} hints={proveHelp({ domain: draft.domain, onCheck: () => void check() })} />
       <Heading title={`Prove ${draft.domain} is yours`} text={<>Someone else has started a Fllare workspace on {draft.domain} but hasn’t proven it. Whoever adds their record first gets the domain. Add this record where {draft.domain}’s DNS is managed, then check.</>} />
       {rec && (
         <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm" data-prove-record>
@@ -516,8 +538,8 @@ function ProveStep({ draft, onBack, onDone }: { draft: Draft; onBack: () => void
 
 /* ---------------- 4. Secure your account ---------------- */
 
-function SecureStep({ draft, config, password, setPassword, accepted, setAccepted, onDraft, onBack, onDone }: {
-  draft: Draft; config: SignupConfig; password: string; setPassword: (p: string) => void; accepted: boolean; setAccepted: (a: boolean) => void
+function SecureStep({ stuck, draft, config, password, setPassword, accepted, setAccepted, onDraft, onBack, onDone }: {
+  stuck: StuckDetector; draft: Draft; config: SignupConfig; password: string; setPassword: (p: string) => void; accepted: boolean; setAccepted: (a: boolean) => void
   onDraft: (d: Draft) => void; onBack: () => void; onDone: () => void
 }) {
   const [show, setShow] = useState(false)
@@ -530,6 +552,8 @@ function SecureStep({ draft, config, password, setPassword, accepted, setAccepte
     e.preventDefault()
     setError(strength.ok ? null : strength.hint)
     setTermsError(accepted ? null : "Accept the Terms of Service and Privacy Policy to continue.")
+    if (!strength.ok) stuck.reportError("password")
+    if (!accepted) stuck.reportError("terms")
     if (!strength.ok || !accepted) return
     if (draft.twoFactor === "pending") { setError("Finish setting up two-step sign-in, or skip it."); return }
     onDone()
@@ -537,6 +561,7 @@ function SecureStep({ draft, config, password, setPassword, accepted, setAccepte
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="secure">
+      <StuckHelper detector={stuck} hints={secureHelp({ minLength: draft.minPasswordLength })} />
       <Heading title="Secure your account" text={<>Choose the password for <b className="font-medium text-foreground">{mailbox}</b>, your Fllare address.{mailbox !== draft.contact && <> You can also sign in with {draft.contact}.</>}</>} />
       <FieldGroup>
         <input type="email" name="username" autoComplete="username" value={mailbox} readOnly hidden />
@@ -629,7 +654,7 @@ function TwoStepCard({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => 
 
 /* ---------------- 5. Review & create ---------------- */
 
-function ReviewStep({ draft, password, onEdit, onCreated }: { draft: Draft; password: string; onEdit: (s: SignupStep) => void; onCreated: (s: Session) => void }) {
+function ReviewStep({ stuck, draft, password, onEdit, onCreated }: { stuck: StuckDetector; draft: Draft; password: string; onEdit: (s: SignupStep) => void; onCreated: (s: Session) => void }) {
   const [name, setName] = useState(draft.company?.companyName ?? draft.suggested.workspaceName)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -639,7 +664,7 @@ function ReviewStep({ draft, password, onEdit, onCreated }: { draft: Draft; pass
     if (missingPassword) { onEdit("secure"); return }
     setBusy(true); setError(null)
     try { onCreated(await signup.create(password, draft.termsVersion, name.trim())) } catch (x) {
-      setError(errText(x)); setBusy(false)
+      setError(errText(x)); setBusy(false); stuck.reportError("create")
       if (codeOf(x) === "weak_password") onEdit("secure")
     }
   }
@@ -653,6 +678,7 @@ function ReviewStep({ draft, password, onEdit, onCreated }: { draft: Draft; pass
   const c = draft.company
   return (
     <form onSubmit={(e) => void create(e)} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="review">
+      <StuckHelper detector={stuck} hints={reviewHelp()} />
       <Heading title="Review and create" text="Check the details, then create your workspace. Next, we’ll help you connect your domain." />
       <Field>
         <FieldLabel htmlFor="su-ws">Workspace name</FieldLabel>

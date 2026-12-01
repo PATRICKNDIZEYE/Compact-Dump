@@ -9,7 +9,12 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input"
 import type { Session } from "@/jmap"
 import { join } from "./api"
-import { AuthLayout } from "./AuthLayout"
+import { AuthHeading, AuthLayout } from "./AuthLayout"
+import { BrandPanel, BrandStrip } from "@/auth/BrandPanel"
+import { BrokenLinkIllustration, InviteIllustration, KeyIllustration } from "@/assets/auth/illustrations"
+import { StuckHelper } from "@/help/StuckHelper"
+import { useStuckDetector } from "@/help/useStuckDetector"
+import { joinHelp } from "@/help/content"
 import { passwordStrength } from "./model"
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
@@ -29,40 +34,40 @@ export function JoinPage({ theme, onToggleTheme, onJoined }: { theme: string; on
     join.lookup(token).then(setInfo).catch((e) => setFatal(errText(e)))
   }, [token])
   const strength = passwordStrength(password, info?.email ?? "", info?.minPasswordLength ?? 10)
+  const stuck = useStuckDetector("join", { enabled: Boolean(info) && !signInAs && !fatal })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!strength.ok) { setError(strength.hint); return }
+    if (!strength.ok) { setError(strength.hint); stuck.reportError("password"); return }
     setBusy(true); setError(null)
     try {
       const r = await join.accept(token, password)
       history.replaceState(null, "", "/")
       if ("signIn" in r) setSignInAs(String((r as { email: string }).email))
       else onJoined(r as Session)
-    } catch (x) { setError(errText(x)); setBusy(false) }
+    } catch (x) { setError(errText(x)); stuck.reportError("password"); setBusy(false) }
   }
 
   return (
-    <AuthLayout theme={theme} onToggleTheme={onToggleTheme}>
+    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} strip={<BrandStrip />}
+      side={<BrandPanel theme={theme} shot="calendar" eyebrow="You’re invited" headline={<>Mail, calendar and files your team already&nbsp;shares.</>} />}>
       <div className="flex flex-col gap-8" data-join>
         {fatal ? (
           <>
-            <div className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">This link doesn’t work</h1><p className="text-muted-foreground" role="alert">{fatal}</p></div>
+            <AuthHeading art={<BrokenLinkIllustration />} title="This link doesn’t work" text={<span role="alert">{fatal} Invitations work once and expire after a while; the person who invited you can send a new one.</span>} />
             <Button asChild variant="outline" className="h-10 self-start"><a href="/">Go to sign in</a></Button>
           </>
         ) : signInAs ? (
           <>
-            <div className="flex flex-col gap-2"><h1 className="text-3xl font-semibold tracking-tight">Password saved</h1><p className="text-muted-foreground">Your workspace asks for two-step sign-in. Sign in as {signInAs} to set it up.</p></div>
+            <AuthHeading art={<KeyIllustration />} title="Password saved" text={<>Your workspace asks for two-step sign-in. Sign in as <b className="font-medium text-foreground">{signInAs}</b> to set it up: it takes a minute with an authenticator app.</>} />
             <Button asChild className="h-10 self-start"><a href="/">Sign in</a></Button>
           </>
         ) : !info ? (
           <div className="flex justify-center py-20"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" /></div>
         ) : (
           <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-8">
-            <div className="flex flex-col gap-2">
-              <h1 className="text-3xl font-semibold tracking-tight">Join {info.workspace}</h1>
-              <p className="text-muted-foreground">Choose a password for <b className="font-medium text-foreground">{info.email}</b>.</p>
-            </div>
+            <AuthHeading art={<InviteIllustration />} eyebrow="Invitation" title={<>Join {info.workspace}</>}
+              text={<>Your address is ready: <b className="font-medium text-foreground">{info.email}</b>. Choose a password to finish, and you’re in.</>} />
             <FieldGroup>
               <input type="email" name="username" autoComplete="username" value={info.email} readOnly hidden />
               <Field data-invalid={error ? true : undefined}>
@@ -78,9 +83,11 @@ export function JoinPage({ theme, onToggleTheme, onJoined }: { theme: string; on
                 {error && <FieldError role="alert">{error}</FieldError>}
               </Field>
               <Button type="submit" size="lg" className="h-10 w-full" disabled={busy}>{busy && <Loader2 className="animate-spin" aria-hidden="true" />}Join and sign in</Button>
+              <p className="text-xs leading-5 text-muted-foreground">By joining, you use Fllare under your company’s agreement with us and our <a href="/legal/acceptable-use" className="underline underline-offset-4 hover:text-foreground">Acceptable Use Policy</a>. See how we handle your data in the <a href="/legal/privacy" className="underline underline-offset-4 hover:text-foreground">Privacy Policy</a>.</p>
             </FieldGroup>
           </form>
         )}
+        <StuckHelper detector={stuck} hints={joinHelp({ minLength: info?.minPasswordLength ?? 10 })} />
       </div>
     </AuthLayout>
   )

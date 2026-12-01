@@ -6,6 +6,8 @@ import { Login } from './Login';
 import { JmapClient, logoutSession, restoreSession, type Credentials, type Session } from './jmap';
 // Phase 6: sign-in may need a second step (two-step sign-in); see src/settings/api.ts.
 import { signIn } from './settings/api';
+import { CookieConsent } from './consent/CookieConsent';
+import { installConsentGuard, syncConsentWithAccount } from './consent/consent';
 import type { PendingSignIn } from './settings/TwoStep';
 
 // The workspace (mail, shell, virtual list) loads only after sign-in, so the sign-in screen stays small.
@@ -13,23 +15,24 @@ import type { PendingSignIn } from './settings/TwoStep';
 const loadShell = () => import('./Shell');
 const SignupPage = lazy(() => import('./signup/SignupPage').then((m) => ({ default: m.SignupPage })));
 const JoinPage = lazy(() => import('./signup/JoinPage').then((m) => ({ default: m.JoinPage })));
-const LegalPage = lazy(() => import('./signup/LegalPage').then((m) => ({ default: m.LegalPage })));
+const LegalPage = lazy(() => import('./legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 const OperatorPage = lazy(() => import('./operator/OperatorPage').then((m) => ({ default: m.OperatorPage })));
 
-/** Pages outside the workspace: /signup, /join, /legal/terms|privacy and /operator. */
-type Page = 'app' | 'signup' | 'join' | 'terms' | 'privacy' | 'operator';
+/** Pages outside the workspace: /signup, /join, /legal and /legal/<document>, and /operator. */
+type Page = 'app' | 'signup' | 'join' | 'legal' | 'operator';
 function pageOf(path: string): Page {
   const p = path.replace(/\/+$/, '');
   if (p === '/signup') return 'signup';
   if (p === '/join') return 'join';
-  if (p === '/legal/terms') return 'terms';
-  if (p === '/legal/privacy') return 'privacy';
+  if (p === '/legal' || p.startsWith('/legal/')) return 'legal';
   if (p === '/operator') return 'operator';
   return 'app';
 }
+const legalDocOf = (path: string) => path.replace(/\/+$/, '').split('/')[2] ?? null;
 const Shell = lazy(() => loadShell().then((m) => ({ default: m.Shell })));
 const SIGNED_IN_KEY = 'fllare.signedin';
 if (localStorage.getItem(SIGNED_IN_KEY)) void loadShell();
+installConsentGuard();
 
 type Theme = 't-dark' | 't-light';
 const THEME_KEY = 'fllare.theme';
@@ -52,10 +55,11 @@ export function App() {
   }, [theme]);
 
   const adopt = useCallback((c: JmapClient) => {
-    c.onExpired = () => { localStorage.removeItem(SIGNED_IN_KEY); setClient(null); setNotice('Your session expired. Sign in again to continue.'); };
+    c.onExpired = () => { localStorage.removeItem(SIGNED_IN_KEY); setClient(null); setNotice('For your security, sessions end after 8 hours without activity, after 7 days, or when an admin signs you out. Sign in again to pick up where you left off.'); };
     setNotice(null);
     localStorage.setItem(SIGNED_IN_KEY, '1');
     void loadShell();
+    void syncConsentWithAccount();
     setClient(c);
   }, []);
 
@@ -86,8 +90,8 @@ export function App() {
   return (
     <TooltipProvider delayDuration={300}>
     <div className={`${theme} root`}>
-      {page === 'terms' || page === 'privacy' ? (
-        <Suspense fallback={<div className="boot" aria-label="Loading" />}><LegalPage kind={page} theme={theme} onToggleTheme={toggle} /></Suspense>
+      {page === 'legal' ? (
+        <Suspense fallback={<div className="boot" aria-label="Loading" />}><LegalPage doc={legalDocOf(window.location.pathname)} theme={theme} onToggleTheme={toggle} /></Suspense>
       ) : booting ? (
         <div className="boot" aria-label="Loading" />
       ) : page === 'signup' && !client ? (
@@ -101,6 +105,7 @@ export function App() {
       ) : (
         <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} pending={pending} onVerified={verified} onCancelPending={() => setPending(null)} onSsoPending={setPending} />
       )}
+      <CookieConsent autoOpen={!booting && (!client || page === 'legal')} signedIn={Boolean(client)} />
       <Toaster theme={theme === 't-dark' ? 'dark' : 'light'} position="bottom-center" />
     </div>
     </TooltipProvider>
