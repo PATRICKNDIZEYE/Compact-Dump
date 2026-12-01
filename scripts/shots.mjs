@@ -7,10 +7,11 @@ import { totp } from '../mock/totp.ts';
 const OUT = process.argv[2] || '../Fllare_Design/admin_app';
 const BASE = process.env.ADMIN_URL || 'http://127.0.0.1:5181';
 mkdirSync(OUT, { recursive: true });
-await fetch('http://127.0.0.1:4100/__mock/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+const reset = () => fetch('http://127.0.0.1:4180/__mock/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 
 const browser = await chromium.launch();
 for (const theme of ['light', 'dark']) {
+  await reset(); // fresh data, and a TOTP code may only be used once per 30-second step
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: theme });
   await ctx.addInitScript((t) => localStorage.setItem('fllare-admin.theme', t), theme);
   const page = await ctx.newPage();

@@ -3,28 +3,31 @@ import { readFileSync } from 'node:fs';
 
 test.beforeEach(async ({ page }) => { await signIn(page, '/signups'); await expect(page.locator('tbody tr').first()).toBeVisible(); });
 
-test('lists signups, paginates and sorts', async ({ page }) => {
+const statusChip = (page: import('@playwright/test').Page, name: string) => page.getByRole('group', { name: 'Filter by status' }).getByRole('button', { name: new RegExp(`^${name}`) });
+
+test('lists signups with status counts and paginates', async ({ page }) => {
   await expect(page.locator('tbody tr')).toHaveCount(25);
   await expect(page.getByText(/1–25 of 84 signups/)).toBeVisible();
+  await expect(statusChip(page, 'Completed')).toContainText('28');
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByText(/26–50 of 84/)).toBeVisible();
-  await page.getByRole('button', { name: 'Email', exact: true }).click();
-  await expect(page.getByRole('columnheader', { name: /Email/ })).toHaveAttribute('aria-sort', 'descending');
-  await expect(page).toHaveURL(/sort=email%3Adesc/);
+  await expect(page).toHaveURL(/page=2/);
 });
 
-test('search, status and step filters narrow the list and live in the URL', async ({ page }) => {
+test('status chips, search and the domain-choice filter narrow the list and live in the URL', async ({ page }) => {
+  await statusChip(page, 'Waitlist').click();
+  await expect(page).toHaveURL(/status=waitlist/);
+  await expect(statusChip(page, 'Waitlist')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('tbody tr td:nth-child(4)').first()).toHaveText(/Waitlist/);
+  await expect(page.locator('tbody tr td:nth-child(4):not(:has-text("Waitlist"))')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await page.getByLabel('Search signups').fill('northwind');
   await expect(page).toHaveURL(/q=northwind/);
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
-  await page.getByRole('search').getByRole('button', { name: /^Status/ }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Abandoned' }).click();
-  await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/status=abandoned/);
-  const pills = page.locator('tbody tr td:nth-child(4)');
-  await expect(pills.first()).toHaveText(/Abandoned/);
-  for (const t of await pills.allTextContents()) expect(t).toMatch(/Abandoned/);
+  await page.getByLabel('Domain choice').click();
+  await page.getByRole('option', { name: 'No domain' }).click();
+  await expect(page).toHaveURL(/choice=none/);
 });
 
 test('no matches shows an empty state with a way out', async ({ page }) => {
@@ -52,16 +55,18 @@ test('saved views store a filter set and re-apply it', async ({ page }) => {
   await expect(page.getByText('No saved views yet')).toBeVisible();
 });
 
-test('a row opens the detail drawer with every answer and the step timeline', async ({ page }) => {
+test('a row opens the detail drawer with contact, company, domain and the event timeline', async ({ page }) => {
   await page.getByLabel('Search signups').fill('northwind');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await page.locator('tbody tr').first().click();
   const drawer = page.getByRole('dialog');
   await expect(drawer.getByRole('heading', { name: /@northwind-logistics\.example/ })).toBeVisible();
-  await expect(drawer.getByText('Company name')).toBeVisible();
-  await expect(drawer.getByText('Migrating from')).toBeVisible();
+  for (const h of ['Contact', 'Company', 'Domain', 'Dates', 'Timeline']) await expect(drawer.getByRole('heading', { name: h })).toBeVisible();
+  await expect(drawer.getByText('Current provider')).toBeVisible();
+  await expect(drawer.getByText('Planned mailboxes')).toBeVisible();
   await expect(drawer.getByRole('list', { name: 'Timeline' }).getByRole('listitem').first()).toBeVisible();
   await expect(drawer.getByRole('link', { name: 'Open workspace' })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: /Resend|Approve|Block/ })).toHaveCount(0); // a completed signup has no actions that make sense
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await expect(page).not.toHaveURL(/id=/);
@@ -69,51 +74,53 @@ test('a row opens the detail drawer with every answer and the step timeline', as
 
 test('a deep link opens the drawer directly', async ({ page }) => {
   await page.locator('tbody tr').first().click();
-  const url = page.url(); expect(url).toMatch(/id=sgn_/);
+  expect(page.url()).toMatch(/id=[0-9a-f]{16}/);
   await page.reload();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('resend verification, approve, issue invite code and block all work and are audited', async ({ page }) => {
-  // approve a pending signup
-  await page.getByRole('search').getByRole('button', { name: /^Status/ }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Pending review' }).click();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('tbody tr').first()).toContainText('Pending review');
+test('approving a waitlist request creates a code, shown once, and is audited', async ({ page }) => {
+  await statusChip(page, 'Waitlist').click();
+  await expect(page.locator('tbody tr').first()).toContainText('Waitlist');
   await page.locator('tbody tr').first().click();
   const drawer = page.getByRole('dialog', { name: /@/ });
   await drawer.getByRole('button', { name: 'Approve' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Approve signup' }).click();
-  await expect(page.getByText(/Approved .*@/)).toBeVisible();
-  await expect(drawer.getByText('Signup approved').first()).toBeVisible();
-  // issue an invite code; shown once
-  await drawer.getByRole('button', { name: 'Issue invite code' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Approve and send code' }).click();
   await expect(page.locator('[data-invite-code]')).toHaveText(/^FLR-[0-9A-F]{12}$/);
+  await expect(page.getByRole('dialog', { name: 'Approved' })).toContainText('Emailed to');
   await page.getByRole('button', { name: 'Done' }).click();
-  // block needs a reason
-  await drawer.getByRole('button', { name: 'Block', exact: true }).click();
-  const confirm = page.getByRole('alertdialog').getByRole('button', { name: 'Block signup' });
-  await expect(confirm).toBeDisabled();
-  await page.getByLabel('Reason').fill('Fraud review');
-  await confirm.click();
-  await expect(page.getByText(/Blocked .*@/)).toBeVisible();
-  await expect(drawer.getByText('Signup blocked').first()).toBeVisible();
-  await expect(drawer.getByRole('button', { name: 'Block', exact: true })).toHaveCount(0);
-  // all three are in the audit log
+  await expect(drawer.getByText('Approved').first()).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await page.goto('/settings/audit');
-  await expect(page.locator('[data-audit="signup.block"]').first()).toBeVisible();
   await expect(page.locator('[data-audit="signup.approve"]').first()).toBeVisible();
-  await expect(page.locator('[data-audit="invite.create"]').first()).toBeVisible();
 });
 
-test('resend verification works for unverified signups', async ({ page }) => {
-  await page.getByRole('search').getByRole('button', { name: /^Status/ }).click();
-  await page.getByRole('menuitemcheckbox', { name: 'Abandoned' }).click();
+test('blocking offers the address or the domain and records it on the blocklist', async ({ page }) => {
+  await statusChip(page, 'In progress').click();
+  await expect(page.locator('tbody tr').first()).toContainText('In progress');
+  await page.locator('tbody tr').first().click();
+  const drawer = page.getByRole('dialog', { name: /@/ });
+  await drawer.getByRole('button', { name: 'Block', exact: true }).click();
+  const dlg = page.getByRole('alertdialog');
+  await expect(dlg.getByRole('radio', { name: /contact address/ })).toBeChecked();
+  await dlg.getByRole('radio', { name: /The domain/ }).click();
+  await dlg.getByLabel(/Note/).fill('Abuse report');
+  await dlg.getByRole('button', { name: 'Block', exact: true }).click();
+  await expect(page.getByText(/^Blocked /)).toBeVisible();
+  await page.goto('/settings/blocklist');
+  await expect(page.locator('tbody tr').filter({ hasText: 'Abuse report' })).toBeVisible();
+});
+
+test('resend sends a fresh resume link for a signup in progress and is refused for waitlist', async ({ page }) => {
+  await statusChip(page, 'Abandoned').click();
+  await expect(page.locator('tbody tr').first()).toContainText('Abandoned');
+  await page.locator('tbody tr').first().click();
+  await page.getByRole('button', { name: 'Resend resume link' }).click();
+  await expect(page.getByText(/Resume link emailed to/)).toBeVisible();
   await page.keyboard.press('Escape');
-  const row = page.locator('tbody tr', { hasText: 'Email not verified' }).first();
-  await row.click();
-  await page.getByRole('button', { name: 'Resend verification' }).click();
-  await expect(page.getByText(/Verification email sent to/)).toBeVisible();
+  await statusChip(page, 'Waitlist').click();
+  await page.locator('tbody tr').first().click();
+  await expect(page.getByRole('button', { name: 'Resend resume link' })).toHaveCount(0);
 });
 
 test('export downloads a CSV of the current filter', async ({ page }) => {
@@ -121,10 +128,10 @@ test('export downloads a CSV of the current filter', async ({ page }) => {
   await expect(page).toHaveURL(/q=/);
   await expect(page.getByText(/of \d+ signups/)).toBeVisible();
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
-  expect(dl.suggestedFilename()).toBe('fllare-signups.csv');
+  expect(dl.suggestedFilename()).toBe('signups.csv');
   const csv = readFileSync((await dl.path())!, 'utf8').trim().split('\n');
-  expect(csv[0]).toContain('email,company,domain');
+  expect(csv[0]).toContain('id,status,step,contact');
   expect(csv.length).toBeGreaterThan(1);
   for (const line of csv.slice(1)) expect(line.toLowerCase()).toContain('example.org');
-  await expect(page.getByText(/Exported \d+ signups/)).toBeVisible();
+  await expect(page.getByText('Signups exported to CSV.')).toBeVisible();
 });

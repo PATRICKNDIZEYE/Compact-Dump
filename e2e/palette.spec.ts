@@ -12,7 +12,7 @@ test('Ctrl/Cmd+K jumps to a workspace or a signup', async ({ page }) => {
   await page.keyboard.press('Control+K');
   await dlg.getByRole('combobox').fill('lumenfin.example.com');
   await dlg.getByRole('option', { name: /@lumenfin\.example\.com/ }).first().click();
-  await expect(page).toHaveURL(/\/signups\?id=sgn_/);
+  await expect(page).toHaveURL(/\/signups\?id=[0-9a-f]{16}/);
   await expect(page.getByRole('dialog').getByRole('heading', { name: /@lumenfin\.example\.com/ })).toBeVisible();
 });
 
@@ -29,7 +29,7 @@ test('the palette also navigates pages and works from the search button', async 
 
 test('theme can be switched and is remembered', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: /Morgan Ellis/ }).click();
+  await page.getByRole('button', { name: /ops@fllare.test/ }).click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.reload();

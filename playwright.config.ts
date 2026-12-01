@@ -8,7 +8,7 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:5181', trace: 'retain-on-failure', ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
   webServer: [
-    { command: 'MOCK_LATENCY=30 pnpm mock', url: 'http://127.0.0.1:4100/healthz', reuseExistingServer: !process.env.CI, timeout: 30_000 },
+    { command: 'MOCK_LATENCY=30 pnpm mock', url: 'http://127.0.0.1:4180/health', reuseExistingServer: !process.env.CI, timeout: 30_000 },
     { command: 'pnpm build && pnpm preview --strictPort', url: 'http://127.0.0.1:5181', reuseExistingServer: !process.env.CI, timeout: 120_000 },
   ],
 });

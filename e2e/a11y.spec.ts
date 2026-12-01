@@ -5,6 +5,7 @@ import { test, expect, signIn, mock } from './fixtures';
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 async function axe(page: Page, label: string) {
+  await page.mouse.move(0, 0); await page.waitForTimeout(250); // no hover transition in flight when contrast is measured
   // Content behind an open modal is aria-hidden by Radix and inert; axe's aria-hidden-focus rule is a known false positive there.
   const r = await new AxeBuilder({ page }).withTags(TAGS).exclude('[aria-hidden="true"]').analyze();
   const msg = r.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n   ${v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' :: ' + (n.any[0]?.message ?? n.failureSummary ?? '')).join('\n   ')}`);
@@ -49,12 +50,14 @@ for (const theme of ['light', 'dark'] as const) {
       await signIn(page, '/signups');
       await expect(page.locator('tbody tr').first()).toBeVisible();
       await axe(page, 'signups');
-      await page.getByRole('search').getByRole('button', { name: /^Status/ }).click(); await settle(page);
-      await axe(page, 'signups status menu');
+      await page.getByLabel('Domain choice').click(); await settle(page);
+      await axe(page, 'signups domain-choice menu');
       await page.keyboard.press('Escape');
       await page.getByRole('button', { name: /Saved views/ }).click(); await settle(page);
       await axe(page, 'signups saved views');
       await page.keyboard.press('Escape');
+      await page.getByRole('group', { name: 'Filter by status' }).getByRole('button', { name: /^In progress/ }).click();
+      await expect(page.locator('tbody tr').first()).toContainText('In progress');
       await page.locator('tbody tr').first().click(); await expect(page.getByRole('dialog').getByRole('list', { name: 'Timeline' })).toBeVisible(); await settle(page);
       await axe(page, 'signup drawer');
       const block = page.getByRole('dialog').getByRole('button', { name: 'Block', exact: true });
@@ -68,8 +71,8 @@ for (const theme of ['light', 'dark'] as const) {
       await axe(page, 'workspace detail');
       await page.getByRole('button', { name: 'More actions' }).click(); await settle(page);
       await axe(page, 'workspace more menu');
-      await page.getByRole('menuitem', { name: 'Delete workspace' }).click(); await settle(page);
-      await axe(page, 'delete dialog');
+      await page.getByRole('menuitem', { name: 'Transfer ownership' }).click(); await settle(page);
+      await axe(page, 'transfer dialog');
     });
 
     test('settings tabs, palette', async ({ page }) => {
