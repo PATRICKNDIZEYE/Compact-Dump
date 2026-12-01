@@ -232,9 +232,11 @@ pub async fn sync_credentials(state: &AppState, email: &str) -> Result<(), ApiEr
     };
     let suspended = state.db.suspended(email)?;
     let sso_only = crate::sso::password_rule(state, email)? == crate::sso::PasswordRule::Blocked;
+    // A workspace whose domain is not proven yet sends only through the gateway (which keeps mail inside it).
+    let pending = crate::workspaces::for_email(state, email)?.is_some_and(|w| w.domain_pending());
     let ips: Vec<String> = if suspended {
         vec![BLACKHOLE_IP.to_string()]
-    } else if (sso_only || two_factor_on(state, email)?) && !state.config.gateway_egress.is_empty() {
+    } else if (sso_only || pending || two_factor_on(state, email)?) && !state.config.gateway_egress.is_empty() {
         // Two-step sign-in, or SSO only: the password works only from the
         // gateway. (Not nowhere: Stalwart 1.2.1 applies these addresses to the
         // master-user login too, which SSO sessions depend on. The gateway
@@ -650,6 +652,10 @@ pub async fn create_app_password(State(state): State<AppState>, method: Method, 
     let result = async {
         if name.is_empty() || name.chars().count() > 64 {
             return Err(unprocessable("invalid_name", "name it in 1-64 characters, such as the app it is for"));
+        }
+        if crate::workspaces::for_email(&state, &me.email)?.is_some_and(|w| w.domain_pending()) {
+            // Mail apps reach Stalwart directly, past the gateway's pending-domain rules.
+            return Err(crate::workspaces::domain_unproven("you can connect mail apps"));
         }
         confirm_identity(&state, &me, password.as_ref()).await?;
         let sw = admin::stalwart(&state);

@@ -393,6 +393,10 @@ pub fn spawn_maintenance(state: AppState) {
                 Ok(_) => {}
                 Err(e) => tracing::warn!(error = %e.message, "retention job failed"),
             }
+            let n = crate::signup::expire_claims(&state, db::now()).await;
+            if n > 0 {
+                tracing::info!(closed = n, "closed workspaces whose domain claim lapsed");
+            }
         }
     });
 }

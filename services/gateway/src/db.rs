@@ -123,6 +123,19 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX workspace_sends_ws ON workspace_sends (workspace_id, ts);
      ALTER TABLE audit_events ADD COLUMN workspace TEXT;
      CREATE INDEX audit_ws ON audit_events (workspace, id);",
+    // 6: signup without a business email. A draft can be resumed from an emailed
+    // link; a workspace records how its domain was proven (email code, DNS) or
+    // when its unproven claim lapses; owners keep the contact address they
+    // signed up with (recovery, and a second way to sign in).
+    "ALTER TABLE signup_drafts ADD COLUMN resume_hash TEXT;
+     ALTER TABLE signup_drafts ADD COLUMN resume_expires INTEGER;
+     CREATE INDEX signup_drafts_resume ON signup_drafts (resume_hash);
+     ALTER TABLE workspaces ADD COLUMN domain_proof TEXT;
+     ALTER TABLE workspaces ADD COLUMN claim_expires_at INTEGER;
+     ALTER TABLE workspaces ADD COLUMN contact_email TEXT;
+     CREATE TABLE account_contacts (
+        email TEXT PRIMARY KEY, contact TEXT NOT NULL, workspace_id TEXT, created_at INTEGER NOT NULL);
+     CREATE INDEX account_contacts_contact ON account_contacts (contact);",
 ];
 
 pub struct Db {

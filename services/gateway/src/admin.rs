@@ -104,6 +104,18 @@ pub(crate) fn workspace_suspended() -> ApiError {
     ApiError::new(StatusCode::FORBIDDEN, "workspace_suspended", "this workspace is suspended; contact Fllare support")
 }
 
+/// Why a workspace refuses sign-in: an operator suspended it, or its unproven domain claim lapsed.
+pub(crate) fn workspace_closed(ws: &crate::workspaces::Workspace) -> ApiError {
+    if ws.claim_expired() {
+        return ApiError::new(
+            StatusCode::FORBIDDEN,
+            "claim_expired",
+            format!("this workspace is closed because {} was not proven in time. Publish its ownership record (_fllare-verify.{}) and it reopens on its own, or contact Fllare support", ws.primary_domain, ws.primary_domain),
+        );
+    }
+    workspace_suspended()
+}
+
 /// An owner or admin of the caller's own workspace. The workspace comes from
 /// the caller's address (its domain belongs to exactly one workspace), never
 /// from the request, so an admin can only ever act inside their own.
@@ -326,6 +338,9 @@ pub(crate) async fn create_on(
     local_part: &str,
     name: Option<&str>,
 ) -> Result<(ManagedAccount, Zeroizing<String>), ApiError> {
+    if crate::workspaces::pending_by_primary(&state.db, &admin.domain) {
+        return Err(crate::workspaces::domain_unproven("you can add people"));
+    }
     if !crate::domains_setup::workspace_domains(state, &admin.domain).iter().any(|d| d == domain) {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,

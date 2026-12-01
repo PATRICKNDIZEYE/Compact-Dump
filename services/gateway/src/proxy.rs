@@ -147,7 +147,19 @@ pub async fn handler(
     // A workspace whose domain is not proven yet may send only a few messages a day.
     if parts.method == axum::http::Method::POST && matches!(parts.uri.path(), "/jmap" | "/jmap/") {
         if let Some(ws) = who.as_deref().map(|u| crate::workspaces::for_email(&state, u)).transpose()?.flatten() {
-            if !crate::workspaces::primary_verified(&state, &ws) {
+            if ws.domain_pending() {
+                // The domain is claimed but not proven: mail may only stay inside the workspace.
+                let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
+                    .await
+                    .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
+                if submissions_in(&bytes) > 0 {
+                    let domains = crate::domains_setup::workspace_domains(&state, &ws.primary_domain);
+                    if !only_internal(&bytes, &domains) {
+                        return Err(crate::workspaces::domain_unproven("you can send mail outside your workspace"));
+                    }
+                }
+                body = Body::from(bytes);
+            } else if !crate::workspaces::primary_verified(&state, &ws) {
                 let bytes = axum::body::to_bytes(body, crate::middleware::JMAP_LIMIT)
                     .await
                     .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
@@ -213,6 +225,43 @@ pub fn submissions_in(body: &[u8]) -> i64 {
                 .sum()
         })
         .unwrap_or(0)
+}
+
+/// Does every message this JMAP request submits go only to addresses on
+/// `domains`? Recipients are read from the envelope, or from the `Email/set`
+/// create the submission refers to in the same request; anything the gateway
+/// cannot see (an existing draft, no recipients) counts as outside.
+pub fn only_internal(body: &[u8], domains: &[String]) -> bool {
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else { return false };
+    let Some(calls) = v["methodCalls"].as_array() else { return false };
+    let mut created: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    for c in calls.iter().filter(|c| c[0].as_str() == Some("Email/set")) {
+        for (k, e) in c[1]["create"].as_object().into_iter().flatten() {
+            let mut to = Vec::new();
+            for f in ["to", "cc", "bcc"] {
+                for a in e[f].as_array().into_iter().flatten() {
+                    to.push(a["email"].as_str().unwrap_or("").to_ascii_lowercase());
+                }
+            }
+            created.insert(k.clone(), to);
+        }
+    }
+    let inside = |a: &str| a.rsplit_once('@').is_some_and(|(_, d)| domains.iter().any(|x| x == d));
+    for c in calls.iter().filter(|c| c[0].as_str() == Some("EmailSubmission/set")) {
+        for (_, sub) in c[1]["create"].as_object().into_iter().flatten() {
+            let rcpts: Vec<String> = match sub["envelope"]["rcptTo"].as_array() {
+                Some(r) => r.iter().map(|x| x["email"].as_str().unwrap_or("").to_ascii_lowercase()).collect(),
+                None => match sub["emailId"].as_str().and_then(|id| id.strip_prefix('#')) {
+                    Some(k) => created.get(k).cloned().unwrap_or_default(),
+                    None => return false,
+                },
+            };
+            if rcpts.is_empty() || !rcpts.iter().all(|r| inside(r)) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 #[cfg(test)]

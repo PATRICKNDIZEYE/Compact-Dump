@@ -644,6 +644,17 @@ pub async fn run_check(state: &AppState, row: &Row) -> Result<Value, ApiError> {
         .map_err(internal)?;
     }
     state.domain_cache.invalidate();
+    if c.verified && row.domain == row.workspace {
+        // A signup workspace's own domain: its claim is now proven.
+        if let Ok(Some(ws)) = crate::workspaces::mark_proven(&state.db, &row.domain, "dns") {
+            crate::security::record_in(state, Some(&ws.id), "system", "domain.proven", &row.domain, "ok", "");
+            for a in crate::workspaces::admins_of(state, &row.domain) {
+                if let Err(e) = crate::security::sync_credentials(state, &a).await {
+                    tracing::warn!(error = %e.message, "could not lift the pending-domain restriction");
+                }
+            }
+        }
+    }
     notify_if_ready(state, row, &c).await;
     let fresh = get_row(&state.db, &row.domain)?.unwrap_or_else(|| row.clone());
     Ok(decorate(state, &fresh, &c.report))
@@ -693,6 +704,36 @@ async fn notify_if_ready(state: &AppState, row: &Row, c: &Checked) {
         }
         Err(e) => tracing::warn!(domain = %row.domain, error = %e.message, "could not send the domain setup email"),
     }
+}
+
+/// Is `_fllare-verify.<domain>` = `fllare-verification=<token>` published on
+/// every answering authoritative nameserver? `ok`, `missing` or `unknown`
+/// (no nameservers answered). Used to prove a domain before a workspace
+/// exists for it (a contested signup claim).
+pub async fn txt_proof(state: &AppState, domain: &str, token: &str) -> &'static str {
+    if dev_trusted(state, domain) {
+        return "ok";
+    }
+    let want = format!("{VERIFY_PREFIX}{token}");
+    let d = match state.auth_dns.delegation(domain).await {
+        Answer::Found(d) => d,
+        Answer::Empty => return "missing",
+        Answer::Failed => return "unknown",
+    };
+    match state.auth_dns.query(&d, &format!("{VERIFY_LABEL}.{domain}"), RType::Txt).await {
+        Answer::Found(v) if v.iter().any(|r| r.value.trim() == want) => "ok",
+        Answer::Failed => "unknown",
+        _ => "missing",
+    }
+}
+
+/// The ownership record a contested signup publishes.
+pub fn verify_record(domain: &str, token: &str) -> Value {
+    json!({"type": "TXT", "name": format!("{VERIFY_LABEL}.{domain}"), "value": format!("{VERIFY_PREFIX}{token}")})
+}
+
+pub fn new_verify_token() -> String {
+    new_token()
 }
 
 /* ---------------- sending mail as a person ---------------- */
@@ -884,9 +925,14 @@ async fn add_inner(state: &AppState, admin: &Admin, domain: &str) -> Result<Valu
 /// primary domain is `workspace` with a fresh ownership token, and create its
 /// DMARC report mailbox. Undone if any step fails. No DNS check is taken.
 pub async fn register(state: &AppState, workspace: &str, added_by: &str, domain: &str) -> Result<Row, ApiError> {
+    register_with(state, workspace, added_by, domain, None).await
+}
+
+/// `register` with a given ownership token (one a signup already published and proved).
+pub async fn register_with(state: &AppState, workspace: &str, added_by: &str, domain: &str, token: Option<String>) -> Result<Row, ApiError> {
     let sw = admin::stalwart(state);
     let id = sw.ensure_domain(domain).await?;
-    let token = new_token();
+    let token = token.unwrap_or_else(new_token);
     let now = db::now();
     let row = Row {
         domain: domain.to_string(), workspace: workspace.to_string(), added_by: added_by.to_string(), added_at: now, token,

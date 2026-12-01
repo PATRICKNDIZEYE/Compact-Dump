@@ -196,15 +196,38 @@ pub struct Workspace {
     pub source: String,
     pub profile: Value,
     pub onboarding: Value,
+    /// How the primary domain was proven: `email` (a code to an address on it
+    /// at signup), `dns` (the ownership TXT record), `operator` (bootstrap).
+    /// None for workspaces from before this was recorded, and for unproven claims.
+    pub domain_proof: Option<String>,
+    /// When an unproven domain claim lapses (signup without an email on the domain).
+    pub claim_expires_at: Option<i64>,
+    /// The address the owner signed up with (recovery, and a second way to sign in).
+    pub contact_email: Option<String>,
+    /// Who suspended it (`system:claim_expired` when an unproven claim lapsed).
+    pub suspended_by: Option<String>,
 }
 
 impl Workspace {
     pub fn suspended(&self) -> bool {
         self.status == "suspended"
     }
+    /// The domain is claimed but not proven yet: people can use Fllare inside the
+    /// workspace, but adding people and sending mail outside it stay locked.
+    pub fn domain_pending(&self) -> bool {
+        self.domain_proof.is_none() && self.claim_expires_at.is_some()
+    }
+    pub fn claim_expired(&self) -> bool {
+        self.suspended() && self.suspended_by.as_deref() == Some(CLAIM_EXPIRED_BY)
+    }
 }
 
-const COLS: &str = "id, name, primary_domain, created_at, owner, plan, status, source, profile, onboarding";
+/// `suspended_by` when the expiry job closes a workspace whose claim lapsed.
+pub const CLAIM_EXPIRED_BY: &str = "system:claim_expired";
+/// How long an unproven domain claim lasts.
+pub const CLAIM_DAYS: i64 = 14;
+
+const COLS: &str = "id, name, primary_domain, created_at, owner, plan, status, source, profile, onboarding, domain_proof, claim_expires_at, contact_email, suspended_by";
 
 fn row_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Workspace> {
     let json = |s: String| serde_json::from_str(&s).unwrap_or_else(|_| json!({}));
@@ -219,6 +242,10 @@ fn row_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<Workspace> {
         source: r.get(7)?,
         profile: json(r.get(8)?),
         onboarding: json(r.get(9)?),
+        domain_proof: r.get(10)?,
+        claim_expires_at: r.get(11)?,
+        contact_email: r.get(12)?,
+        suspended_by: r.get(13)?,
     })
 }
 
@@ -363,6 +390,9 @@ pub struct NewWorkspace<'a> {
     pub source: &'a str,
     pub profile: Value,
     pub onboarding: Value,
+    pub domain_proof: Option<&'a str>,
+    pub claim_expires_at: Option<i64>,
+    pub contact_email: Option<&'a str>,
 }
 
 /// Insert a workspace and its owner. 409 `domain_taken` if the domain already has one.
@@ -371,8 +401,9 @@ pub fn create(db: &Db, n: NewWorkspace<'_>, now: i64) -> R<Workspace> {
     {
         let c = db.c();
         let r = c.execute(
-            &format!("INSERT INTO workspaces ({COLS}) VALUES (?1, ?2, ?3, ?4, ?5, NULL, 'active', ?6, ?7, ?8)"),
-            params![id, n.name, n.primary_domain, now, n.owner, n.source, n.profile.to_string(), n.onboarding.to_string()],
+            "INSERT INTO workspaces (id, name, primary_domain, created_at, owner, plan, status, source, profile, onboarding, domain_proof, claim_expires_at, contact_email)
+             VALUES (?1, ?2, ?3, ?4, ?5, NULL, 'active', ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![id, n.name, n.primary_domain, now, n.owner, n.source, n.profile.to_string(), n.onboarding.to_string(), n.domain_proof, n.claim_expires_at, n.contact_email],
         );
         match r {
             Ok(_) => {}
@@ -402,6 +433,90 @@ pub fn set_status(db: &Db, id: &str, status: &str, by: &str, now: i64) -> R<bool
         )
         .map_err(db::internal)?;
     Ok(n > 0)
+}
+
+/// Who holds a domain.
+pub enum Claim {
+    /// Nobody.
+    Free,
+    /// A workspace whose claim is not proven yet: whoever proves it first wins.
+    Pending(Box<Workspace>),
+    /// A workspace with a proven (or operator-provisioned) domain, or an added domain.
+    Taken,
+}
+
+/// Who holds `domain` in the gateway's records (callers also ask Stalwart).
+pub fn claim_of(state: &AppState, domain: &str) -> R<Claim> {
+    if let Some(ws) = by_primary(&state.db, domain)? {
+        return Ok(if ws.domain_pending() { Claim::Pending(Box::new(ws)) } else { Claim::Taken });
+    }
+    if crate::domains_setup::get_row(&state.db, domain)?.is_some() {
+        return Ok(Claim::Taken);
+    }
+    Ok(Claim::Free)
+}
+
+/// The workspace whose primary domain is `primary` proved it (`how`: `dns`).
+/// Lifts the claim's locks and reopens a workspace the expiry job closed.
+/// Returns the workspace as it was when it had been pending (None otherwise).
+pub fn mark_proven(db: &Db, primary: &str, how: &str) -> R<Option<Workspace>> {
+    let Some(ws) = by_primary(db, primary)? else { return Ok(None) };
+    if ws.domain_proof.is_some() {
+        return Ok(None);
+    }
+    db.c()
+        .execute(
+            "UPDATE workspaces SET domain_proof = ?2, claim_expires_at = NULL,
+               status = CASE WHEN suspended_by = ?3 THEN 'active' ELSE status END,
+               suspended_at = CASE WHEN suspended_by = ?3 THEN NULL ELSE suspended_at END,
+               suspended_by = CASE WHEN suspended_by = ?3 THEN NULL ELSE suspended_by END
+             WHERE id = ?1",
+            params![ws.id, how, CLAIM_EXPIRED_BY],
+        )
+        .map_err(db::internal)?;
+    Ok(ws.domain_pending().then_some(ws))
+}
+
+/// Move an unproven claim's deadline (operators). Reopens a workspace the expiry job closed.
+pub fn extend_claim(db: &Db, id: &str, until: i64) -> R<bool> {
+    let n = db
+        .c()
+        .execute(
+            "UPDATE workspaces SET claim_expires_at = ?2,
+               status = CASE WHEN suspended_by = ?3 THEN 'active' ELSE status END,
+               suspended_at = CASE WHEN suspended_by = ?3 THEN NULL ELSE suspended_at END,
+               suspended_by = CASE WHEN suspended_by = ?3 THEN NULL ELSE suspended_by END
+             WHERE id = ?1 AND domain_proof IS NULL AND claim_expires_at IS NOT NULL",
+            params![id, until, CLAIM_EXPIRED_BY],
+        )
+        .map_err(db::internal)?;
+    Ok(n > 0)
+}
+
+/// Is the workspace whose primary domain is `primary` still waiting for its domain proof?
+pub fn pending_by_primary(db: &Db, primary: &str) -> bool {
+    matches!(by_primary(db, primary), Ok(Some(ws)) if ws.domain_pending())
+}
+
+/// 403 `domain_unproven`: what a pending workspace cannot do yet.
+pub fn domain_unproven(what: &str) -> ApiError {
+    ApiError::new(
+        StatusCode::FORBIDDEN,
+        "domain_unproven",
+        format!("{what} once your domain is proven; add the ownership record in Admin › Domains"),
+    )
+}
+
+/// The claim facts the web app shows (deadline and what is locked).
+pub fn claim_json(ws: &Workspace) -> Value {
+    let now = db::now();
+    json!({
+        "pending": ws.domain_pending(),
+        "proof": ws.domain_proof,
+        "expiresAt": ws.claim_expires_at.map(|t| format_utc(t.max(0) as u64)),
+        "daysLeft": ws.claim_expires_at.filter(|_| ws.domain_pending()).map(|t| ((t - now).max(0) + 86_399) / 86_400),
+        "expired": ws.claim_expired(),
+    })
 }
 
 fn update_json(db: &Db, id: &str, column: &str, v: &Value) -> R<()> {
@@ -462,6 +577,9 @@ pub fn bootstrap(state: &AppState) -> R<()> {
                         profile: json!({"companyName": name}),
                         // Workspaces that existed before signup skip the first-run setup.
                         onboarding: json!({"complete": true}),
+                        domain_proof: Some("operator"),
+                        claim_expires_at: None,
+                        contact_email: None,
                     },
                     now,
                 )?;
@@ -542,6 +660,7 @@ pub fn onboarding_json(state: &AppState, ws: &Workspace, role: Role) -> Value {
         "steps": steps,
         "bannerDismissed": ws.onboarding["bannerDismissed"].as_bool().unwrap_or(false),
         "domain": domain_facts(state, ws),
+        "claim": claim_json(ws),
         "currentProvider": ws.profile["currentProvider"].as_str().unwrap_or(""),
     })
 }

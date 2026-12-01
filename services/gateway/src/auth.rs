@@ -67,9 +67,9 @@ pub(crate) fn federated_alive(state: &AppState, id: &str, creds: &Credentials) -
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended"));
     }
     // A workspace the operator suspended: every session of its people ends.
-    if workspace_blocked(state, &email)? {
+    if let Some(ws) = crate::workspaces::for_email(state, &email)?.filter(|w| w.suspended()) {
         state.sessions.remove(id);
-        return Err(crate::admin::workspace_suspended());
+        return Err(crate::admin::workspace_closed(&ws));
     }
     Ok(())
 }
@@ -153,7 +153,8 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
         .map_err(|_| ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", "body too large"))?;
     let LoginBody { email, password } =
         serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {\"email\",\"password\"}"))?;
-    let email = email.trim().to_string();
+    // An owner may sign in with the contact address they signed up with.
+    let email = crate::signup::resolve_sign_in(&state, &email);
     if email.is_empty() {
         return Err(invalid_credentials());
     }
@@ -167,9 +168,9 @@ pub async fn login(State(state): State<AppState>, req: Request) -> Result<Respon
         log("suspended");
         return Err(ApiError::new(StatusCode::FORBIDDEN, "account_suspended", "this account is suspended; contact your workspace admin"));
     }
-    if workspace_blocked(&state, &lower)? {
+    if let Some(ws) = crate::workspaces::for_email(&state, &lower)?.filter(|w| w.suspended()) {
         log("workspace_suspended");
-        return Err(crate::admin::workspace_suspended());
+        return Err(crate::admin::workspace_closed(&ws));
     }
     // "SSO only" workspaces: no password sign-in, except the break-glass
     // owners, who always need a second step. Refused before Stalwart sees

@@ -2,17 +2,26 @@
 //!
 //! Signup is a resumable draft (`signup_drafts`) the browser holds a random
 //! token for (sent as `x-fllare-signup`; only its SHA-256 is stored):
-//! 1. about you (name, work email, role, phone) — the email's domain becomes
-//!    the workspace's domain; free-mail and claimed domains are refused;
-//! 2. about your company (the workspace profile);
-//! 3. a 6-digit code mailed to that address (their mail is still hosted
-//!    elsewhere, so the code proves they own it);
+//! 1. about you (name, contact email, role, phone): any address the person
+//!    can read, Gmail and Outlook included. Codes go there, and it stays the
+//!    owner's recovery address and a second way to sign in;
+//! 2. about your company (the workspace profile) and "your company domain":
+//!    a) a domain with email on it (the work address; a code to it proves the
+//!    domain), b) a domain without email yet (proven later by the DNS TXT
+//!    record; the workspace is created at once but stays *pending*: it can
+//!    be used inside, while adding people and sending outside are locked,
+//!    and the claim lapses after 14 days), c) no domain yet (guidance and a
+//!    resume link; nothing is created). Free-mail domains are never a
+//!    workspace domain; proven domains are never taken twice; when a
+//!    domain has an unproven claim, the first to prove it by DNS wins;
+//! 3. a 6-digit code mailed to the contact address (and, for a), to the work
+//!    address when it differs);
 //! 4. password, optional two-step sign-in, acceptance of the terms;
-//! 5. create: the workspace, its (pending) domain in Stalwart, and the
-//!    owner's mailbox at the same address, then a session.
+//! 5. create: the workspace, its domain in Stalwart, and the owner's mailbox
+//!    (the work address, or the chosen name at the domain), then a session.
 //!
-//! Codes and invitation links come from the `FLLARE_SYSTEM_FROM` mailbox
-//! through Stalwart. In development (never with `FLLARE_ENV=production`)
+//! Codes, resume links and invitation links come from the `FLLARE_SYSTEM_FROM`
+//! mailbox through Stalwart. In development (never with `FLLARE_ENV=production`)
 //! they are also written to the gateway log, and mail to reserved test
 //! domains is not attempted at all.
 
@@ -48,7 +57,9 @@ const CODE_TTL: i64 = 600;
 const CODE_ATTEMPTS: i64 = 5;
 const RESEND_AFTER: i64 = 30;
 const MAX_SENDS: i64 = 5;
-const DRAFT_TTL: i64 = 86_400;
+/// Drafts can be resumed for 30 days (someone without a domain may need a while).
+const DRAFT_TTL: i64 = 30 * 86_400;
+const RESUME_TTL: i64 = 7 * 86_400;
 const INVITE_TTL: i64 = 7 * 86_400;
 const HOUR: i64 = 3600;
 
@@ -181,29 +192,116 @@ fn domain_part(email: &str) -> &str {
     email.rsplit_once('@').map_or("", |(_, d)| d)
 }
 
+/// The domain answers of a draft (`data.domain`).
+fn dom(d: &Draft) -> &Value {
+    &d.data["domain"]
+}
+
+fn choice(d: &Draft) -> Option<&str> {
+    dom(d)["choice"].as_str()
+}
+
+fn chosen_domain(d: &Draft) -> String {
+    dom(d)["domain"].as_str().unwrap_or("").to_string()
+}
+
+/// The owner's Fllare address: the work address (a), or the chosen name at the domain (b).
+fn owner_mailbox(d: &Draft) -> Option<String> {
+    match choice(d)? {
+        "email" => dom(d)["workEmail"].as_str().map(str::to_string),
+        "no_email" => Some(format!("{}@{}", dom(d)["localPart"].as_str()?, dom(d)["domain"].as_str()?)),
+        _ => None,
+    }
+}
+
+fn contested(d: &Draft) -> bool {
+    dom(d)["contested"].as_bool().unwrap_or(false)
+}
+
+/// (a) with a work address other than the contact address needs its own code.
+fn work_needed(d: &Draft) -> bool {
+    choice(d) == Some("email") && dom(d)["workEmail"].as_str() != Some(d.email.as_str()) && !contested(d)
+}
+
+fn work_verified(d: &Draft) -> bool {
+    choice(d) == Some("email")
+        && ((dom(d)["workEmail"].as_str() == Some(d.email.as_str()) && d.verified_at.is_some()) || dom(d)["workVerifiedAt"].is_i64())
+}
+
+fn dns_proven(d: &Draft) -> bool {
+    dom(d)["dnsProvenAt"].is_i64()
+}
+
+/// How the domain is proven before the workspace exists: `email`, `dns` or none.
+fn proof(d: &Draft) -> Option<&'static str> {
+    if dns_proven(d) {
+        Some("dns")
+    } else if work_verified(d) && !contested(d) {
+        Some("email")
+    } else {
+        None
+    }
+}
+
+/// A mailbox name from a person's name: "Grace Uwase" → "grace".
+pub fn local_from_name(name: &str) -> String {
+    let first = name.split_whitespace().next().unwrap_or("");
+    let s: String = first.to_lowercase().chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
+    if s.is_empty() { "owner".into() } else { s }
+}
+
 fn draft_json(state: &AppState, d: &Draft) -> Value {
-    let domain = domain_part(&d.email).to_string();
     let now = db::now();
-    let step = if d.data.get("company").is_none() {
+    let contact_domain = domain_part(&d.email).to_string();
+    let suggested_domain = if is_free_mail(&contact_domain) { String::new() } else { contact_domain };
+    let domain = chosen_domain(d);
+    let name_domain = if domain.is_empty() { suggested_domain.clone() } else { domain.clone() };
+    let step = if d.data.get("company").is_none() || choice(d).is_none() {
         "company"
-    } else if d.verified_at.is_none() {
+    } else if choice(d) == Some("none") {
+        "no_domain"
+    } else if d.verified_at.is_none() || (work_needed(d) && !work_verified(d)) {
         "verify"
+    } else if contested(d) && !dns_proven(d) {
+        "prove"
     } else {
         "secure"
     };
+    let wc = &dom(d)["workCode"];
+    let work_sent = wc["sentAt"].as_i64();
     json!({
         "email": d.email,
+        "contact": d.email,
         "domain": domain,
         "about": d.data.get("about").cloned().unwrap_or(json!({})),
         "company": d.data.get("company").cloned(),
+        "domainChoice": choice(d),
+        "workEmail": dom(d)["workEmail"].as_str(),
+        "localPart": dom(d)["localPart"].as_str(),
+        "mailbox": owner_mailbox(d),
+        "contested": contested(d),
+        "proof": proof(d),
+        "dnsRecord": dom(d)["dnsToken"].as_str().filter(|_| contested(d)).map(|t| domains_setup::verify_record(&domain, t)),
+        "claimDays": workspaces::CLAIM_DAYS,
         "step": step,
         "verified": d.verified_at.is_some(),
         "codeSent": d.code_sent_at.is_some(),
         "resendIn": d.code_sent_at.map_or(0, |t| (t + RESEND_AFTER - now).max(0)),
         "sendsLeft": (MAX_SENDS - d.sends).max(0),
+        "work": {
+            "needed": work_needed(d),
+            "verified": work_verified(d),
+            "codeSent": work_sent.is_some(),
+            "resendIn": work_sent.map_or(0, |t| (t + RESEND_AFTER - now).max(0)),
+        },
         "twoFactor": if d.totp_enabled { "on" } else if d.totp_sealed.is_some() { "pending" } else { "off" },
         "twoFactorAvailable": state.keys.is_some(),
-        "suggested": {"workspaceName": workspaces::name_from_domain(&domain), "website": domain},
+        "suggested": {
+            "workspaceName": if name_domain.is_empty() { String::new() } else { workspaces::name_from_domain(&name_domain) },
+            "website": name_domain,
+            "domain": suggested_domain,
+            "localPart": local_from_name(d.data["about"]["name"].as_str().unwrap_or("")),
+        },
         "termsVersion": TERMS_VERSION,
         "minPasswordLength": security::DEFAULT_MIN_PASSWORD,
     })
@@ -248,28 +346,84 @@ fn clean_about(a: &About) -> Result<Value, ApiError> {
     Ok(json!({"name": name, "title": title, "phone": phone}))
 }
 
-/// Check a work address: shape, free mail, test domains in production, and whether the domain is free.
-pub async fn check_email(state: &AppState, raw: &str) -> Result<(String, String), ApiError> {
+/// A plausible address: a local part without spaces or control characters, and a public-looking domain.
+fn parse_address(raw: &str) -> Option<(String, String, String)> {
     let email = raw.trim().to_ascii_lowercase();
-    let Some((local, domain)) = email.rsplit_once('@') else {
-        return Err(unprocessable("invalid_email", "enter your work email, like you@yourcompany.com"));
-    };
-    if !domains_setup::valid_domain(domain) {
-        return Err(unprocessable("invalid_email", "enter your work email, like you@yourcompany.com"));
+    let (local, domain) = email.rsplit_once('@')?;
+    let ok_local = (1..=64).contains(&local.len())
+        && local.bytes().all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+/=?^_`{|}~.-".contains(&b))
+        && !local.starts_with('.')
+        && !local.ends_with('.');
+    if !ok_local || !domains_setup::valid_domain(domain) {
+        return None;
     }
-    if !admin::valid_local_part(local) {
-        return Err(unprocessable("invalid_local_part", "use the address without + tags or unusual characters (letters, numbers, dots, dashes, underscores)"));
-    }
-    if is_free_mail(domain) {
-        return Err(unprocessable("free_mail", "Use your company email. Fllare runs email on your own domain, so personal addresses like Gmail or Outlook can't be used."));
-    }
-    if state.config.production && reserved_domain(domain) {
+    Some((email.clone(), local.to_string(), domain.to_string()))
+}
+
+fn domain_taken(domain: &str) -> ApiError {
+    err(StatusCode::CONFLICT, "domain_taken", format!("{domain} already has a Fllare workspace. Ask your admin for an invite."))
+}
+
+/// Check the contact address of step 1: any address the person can read
+/// (Gmail and Outlook included), but not one on a domain this server hosts
+/// (mail to it would stay inside Fllare instead of reaching the person).
+pub async fn check_contact(state: &AppState, raw: &str) -> Result<String, ApiError> {
+    let invalid = || unprocessable("invalid_email", "enter an email address you can read now, like you@gmail.com or you@yourcompany.com");
+    let (email, _local, domain) = parse_address(raw).ok_or_else(invalid)?;
+    if state.config.production && reserved_domain(&domain) {
         return Err(unprocessable("invalid_email", "that domain cannot receive email"));
     }
-    if workspaces::domain_claimed(state, domain)? || admin::stalwart(state).find_domain(domain).await?.is_some() {
-        return Err(err(StatusCode::CONFLICT, "domain_taken", format!("{domain} already has a Fllare workspace. Ask your admin for an invite.")));
+    match workspaces::claim_of(state, &domain)? {
+        workspaces::Claim::Taken => return Err(domain_taken(&domain)),
+        workspaces::Claim::Pending(_) => {
+            return Err(err(
+                StatusCode::CONFLICT,
+                "domain_pending",
+                format!("{domain} is waiting for its owner to prove it. Use another email you can read; you can prove the domain is yours with a DNS record."),
+            ))
+        }
+        workspaces::Claim::Free => {}
     }
-    Ok((email.clone(), domain.to_string()))
+    if !is_free_mail(&domain) && admin::stalwart(state).find_domain(&domain).await?.is_some() {
+        return Err(domain_taken(&domain));
+    }
+    Ok(email)
+}
+
+/// Can `domain` become this signup's workspace domain? Ok(true) when another
+/// signup claimed it without proof yet (then only a DNS proof can win it).
+pub async fn check_workspace_domain(state: &AppState, domain: &str) -> Result<bool, ApiError> {
+    if !domains_setup::valid_domain(domain) {
+        return Err(unprocessable("invalid_domain", "enter a domain like yourcompany.com (no https:// or www)"));
+    }
+    if is_free_mail(domain) {
+        return Err(unprocessable(
+            "free_mail",
+            format!("{domain} is a personal email provider, so it can't be your company's domain. Choose \"I don't have a domain yet\" if you don't have one."),
+        ));
+    }
+    if state.config.production && reserved_domain(domain) {
+        return Err(unprocessable("invalid_domain", "that domain cannot receive email"));
+    }
+    match workspaces::claim_of(state, domain)? {
+        workspaces::Claim::Taken => Err(domain_taken(domain)),
+        workspaces::Claim::Pending(_) => Ok(true),
+        workspaces::Claim::Free => {
+            if admin::stalwart(state).find_domain(domain).await?.is_some() {
+                return Err(domain_taken(domain));
+            }
+            Ok(false)
+        }
+    }
+}
+
+/// Mailbox names an owner cannot pick.
+const RESERVED_LOCALS: &[&str] = &["dmarc", "postmaster", "abuse", "hostmaster", "mailer-daemon", "noreply", "no-reply"];
+
+/// Limit key for an address: the domain, or the address itself for shared providers.
+fn limit_key(email: &str) -> String {
+    let d = domain_part(email);
+    if is_free_mail(d) { email.to_string() } else { d.to_string() }
 }
 
 fn invite_valid(state: &AppState, code: &str) -> Result<bool, ApiError> {
@@ -387,14 +541,33 @@ pub async fn config(State(state): State<AppState>) -> Json<Value> {
         "termsVersion": TERMS_VERSION,
         "minPasswordLength": security::DEFAULT_MIN_PASSWORD,
         "twoFactorAvailable": state.keys.is_some(),
+        "claimDays": workspaces::CLAIM_DAYS,
+        // "I don't have a domain yet". Buying a domain through Fllare and a
+        // temporary Fllare address are not offered (pending decisions); when
+        // they are, they appear here and the web app shows them.
+        "noDomain": {"registrars": REGISTRARS.iter().map(|(n, u)| json!({"name": n, "url": u})).collect::<Vec<_>>(), "purchase": null, "temporaryAddress": null},
     }))
 }
+
+/// Well-known domain registrars, alphabetical, for people without a domain
+/// (a neutral list: no affiliate links, no ranking).
+pub const REGISTRARS: &[(&str, &str)] = &[
+    ("Cloudflare Registrar", "https://www.cloudflare.com/products/registrar/"),
+    ("Gandi", "https://www.gandi.net/"),
+    ("GoDaddy", "https://www.godaddy.com/"),
+    ("IONOS", "https://www.ionos.com/"),
+    ("Namecheap", "https://www.namecheap.com/"),
+    ("OVHcloud", "https://www.ovhcloud.com/"),
+    ("Porkbun", "https://porkbun.com/"),
+    ("Squarespace Domains", "https://domains.squarespace.com/"),
+];
 
 fn closed() -> ApiError {
     err(StatusCode::FORBIDDEN, "signup_closed", "new workspaces cannot be created here right now")
 }
 
 /// `POST /api/v1/signup/start {name, email, title, phone?, inviteCode?}` → 201 `{token, draft}`.
+/// `email` is the contact address (any address the person can read).
 pub async fn start(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Response, ApiError> {
     csrf(&method, &headers)?;
     let ip = security::peer(&headers);
@@ -411,7 +584,8 @@ pub async fn start(State(state): State<AppState>, method: Method, headers: Heade
             _ => {}
         }
         let about = clean_about(&a)?;
-        let (email, domain) = check_email(&state, &a.email).await?;
+        let email = check_contact(&state, &a.email).await?;
+        let domain = limit_key(&email);
         let now = db::now();
         let w = &state.tenancy.windows;
         if w.full(&format!("start-ip:{ip}"), 10, HOUR, now) || w.full(&format!("start-domain:{domain}"), 5, HOUR, now) {
@@ -470,11 +644,242 @@ pub async fn put_company(State(state): State<AppState>, method: Method, headers:
     Ok(Json(draft_json(&state, &d)))
 }
 
-/// `POST /api/v1/signup/code`: send (or resend) the 6-digit code.
-pub async fn send_code(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct DomainBody {
+    #[serde(default)]
+    choice: String,
+    #[serde(default)]
+    work_email: Option<String>,
+    #[serde(default)]
+    domain: Option<String>,
+    #[serde(default)]
+    local_part: Option<String>,
+}
+
+/// A typed domain: lower case, without a scheme, `www.`, path or trailing dot.
+pub fn clean_domain_input(raw: &str) -> String {
+    let mut d = raw.trim().to_ascii_lowercase();
+    for p in ["https://", "http://"] {
+        if let Some(r) = d.strip_prefix(p) {
+            d = r.to_string();
+        }
+    }
+    let d = d.split(['/', '?', '#']).next().unwrap_or("").trim_end_matches('.');
+    d.strip_prefix("www.").unwrap_or(d).to_string()
+}
+
+/// `PUT /api/v1/signup/draft/domain {choice: email|no_email|none, workEmail?, domain?, localPart?}`
+pub async fn put_domain(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Json<Value>, ApiError> {
     csrf(&method, &headers)?;
-    let d = load_draft(&state, &headers)?;
+    let mut d = load_draft(&state, &headers)?;
+    let b: DomainBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {choice, workEmail?, domain?, localPart?}"))?;
+    let before = dom(&d).clone();
+    let old_mailbox = owner_mailbox(&d);
+    let mut next = match b.choice.as_str() {
+        "email" => {
+            let raw = b.work_email.as_deref().map(str::trim).filter(|w| !w.is_empty()).unwrap_or(&d.email).to_string();
+            let invalid = || unprocessable("invalid_work_email", "enter your work email at your company's domain, like you@yourcompany.com");
+            let (email, local, domain) = parse_address(&raw).ok_or_else(invalid)?;
+            if !admin::valid_local_part(&local) {
+                return Err(unprocessable("invalid_local_part", "use the address without + tags or unusual characters (letters, numbers, dots, dashes, underscores)"));
+            }
+            if is_free_mail(&domain) {
+                return Err(unprocessable(
+                    "free_mail",
+                    "That's a personal address. Fllare runs email on your company's own domain, so enter your work email, or choose \"I have a domain but no email yet\".",
+                ));
+            }
+            let contested = check_workspace_domain(&state, &domain).await?;
+            json!({"choice": "email", "workEmail": email, "domain": domain, "contested": contested})
+        }
+        "no_email" => {
+            let domain = clean_domain_input(b.domain.as_deref().unwrap_or(""));
+            let contested = check_workspace_domain(&state, &domain).await?;
+            let local = b.local_part.as_deref().map(|l| l.trim().to_ascii_lowercase()).filter(|l| !l.is_empty())
+                .unwrap_or_else(|| local_from_name(d.data["about"]["name"].as_str().unwrap_or("")));
+            if !admin::valid_local_part(&local) {
+                return Err(unprocessable("invalid_local_part", "use letters, numbers, dots, dashes or underscores for your address"));
+            }
+            if RESERVED_LOCALS.contains(&local.as_str()) {
+                return Err(unprocessable("reserved_local_part", format!("{local}@ is kept for the system; choose another name")));
+            }
+            json!({"choice": "no_email", "domain": domain, "localPart": local, "contested": contested})
+        }
+        "none" => json!({"choice": "none"}),
+        _ => return Err(unprocessable("choice_required", "tell us about your company's domain")),
+    };
+    // Keep proofs that still apply to the same address and domain.
+    let same_domain = before["domain"] == next["domain"];
+    if same_domain {
+        if before["workEmail"] == next["workEmail"] {
+            for k in ["workVerifiedAt", "workCode"] {
+                if !before[k].is_null() {
+                    next[k] = before[k].clone();
+                }
+            }
+        }
+        for k in ["dnsToken", "dnsProvenAt"] {
+            if !before[k].is_null() {
+                next[k] = before[k].clone();
+            }
+        }
+    }
+    if next["contested"].as_bool() == Some(true) && next["dnsToken"].is_null() {
+        next["dnsToken"] = json!(domains_setup::new_verify_token());
+    }
+    d.data["domain"] = next;
+    if owner_mailbox(&d) != old_mailbox && d.totp_sealed.is_some() {
+        // Two-step sign-in is tied to the owner's address; set it up again for the new one.
+        state.db.c().execute("UPDATE signup_drafts SET totp_sealed = NULL, totp_enabled = 0, recovery = NULL WHERE id = ?1", params![d.id]).map_err(db::internal)?;
+    }
+    save_data(&state, &d)?;
+    Ok(Json(draft_json(&state, &load_draft(&state, &headers)?)))
+}
+
+/// `POST /api/v1/signup/domain/check`: look for the signup's ownership TXT record
+/// (only for a domain someone else claimed without proof: the first to prove it wins).
+pub async fn domain_check(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    csrf(&method, &headers)?;
+    let mut d = load_draft(&state, &headers)?;
     let ip = security::peer(&headers);
+    let domain = chosen_domain(&d);
+    let result = async {
+        if domain.is_empty() {
+            return Err(unprocessable("domain_required", "choose your company's domain first"));
+        }
+        if !state.tenancy.windows.hit(&format!("dnsproof:{}", d.id), 60, HOUR, db::now()) {
+            return Err(rate_limited());
+        }
+        let contested = check_workspace_domain(&state, &domain).await?;
+        d.data["domain"]["contested"] = json!(contested);
+        if !contested {
+            save_data(&state, &d)?;
+            return Ok("not_needed");
+        }
+        let token = match dom(&d)["dnsToken"].as_str() {
+            Some(t) => t.to_string(),
+            None => {
+                let t = domains_setup::new_verify_token();
+                d.data["domain"]["dnsToken"] = json!(t);
+                t
+            }
+        };
+        let status = domains_setup::txt_proof(&state, &domain, &token).await;
+        if status == "ok" {
+            d.data["domain"]["dnsProvenAt"] = json!(db::now());
+        }
+        save_data(&state, &d)?;
+        Ok(status)
+    }
+    .await;
+    security::record_in(&state, None, &d.email, "signup.domain_check", &domain, result.as_ref().map_or_else(|e| e.code, |s| *s), &ip);
+    let status = result?;
+    let mut v = draft_json(&state, &load_draft(&state, &headers)?);
+    v["dnsStatus"] = json!(status);
+    Ok(Json(v))
+}
+
+#[derive(Deserialize, Default)]
+struct TargetBody {
+    #[serde(default)]
+    target: Option<String>,
+    #[serde(default)]
+    code: Option<String>,
+}
+
+fn target_of(body: &[u8]) -> Result<TargetBody, ApiError> {
+    if body.iter().all(u8::is_ascii_whitespace) {
+        return Ok(TargetBody::default());
+    }
+    serde_json::from_slice(body).map_err(|_| ApiError::bad_request("expected {target?, code?}"))
+}
+
+/// The second code of path a): to the work address when it is not the contact address.
+async fn send_work_code(state: &AppState, d: &mut Draft, ip: &str) -> Result<&'static str, ApiError> {
+    if !work_needed(d) {
+        return Err(unprocessable("no_work_code", "your work address needs no separate code"));
+    }
+    if work_verified(d) {
+        return Err(err(StatusCode::CONFLICT, "already_verified", "this address is already confirmed"));
+    }
+    let to = dom(d)["workEmail"].as_str().unwrap_or("").to_string();
+    let now = db::now();
+    let wc = dom(d)["workCode"].clone();
+    if let Some(t) = wc["sentAt"].as_i64() {
+        if now - t < RESEND_AFTER {
+            return Err(err(StatusCode::TOO_MANY_REQUESTS, "resend_wait", format!("wait {} seconds before asking for another code", RESEND_AFTER - (now - t))));
+        }
+    }
+    let sends = wc["sends"].as_i64().unwrap_or(0);
+    if sends >= MAX_SENDS {
+        return Err(err(StatusCode::TOO_MANY_REQUESTS, "too_many_codes", "too many codes for this signup; start again later"));
+    }
+    let key = limit_key(&to);
+    let w = &state.tenancy.windows;
+    if w.full(&format!("code-ip:{ip}"), 20, HOUR, now) || w.full(&format!("code-domain:{key}"), 10, HOUR, now) {
+        return Err(rate_limited());
+    }
+    w.hit(&format!("code-ip:{ip}"), 20, HOUR, now);
+    w.hit(&format!("code-domain:{key}"), 10, HOUR, now);
+    let code = Zeroizing::new(format!("{:06}", rand::rngs::OsRng.gen_range(0..1_000_000u32)));
+    d.data["domain"]["workCode"] = json!({
+        "hash": sha256_hex(&format!("{}:work:{}", d.id, code.as_str())), "expires": now + CODE_TTL, "attempts": 0, "sentAt": now, "sends": sends + 1,
+    });
+    save_data(state, d)?;
+    let name = d.data["about"]["name"].as_str().unwrap_or("");
+    let text = format!(
+        "Hello {name},\n\nYour Fllare code for {to} is:\n\n    {code}\n\nIt works for 10 minutes. Entering it proves that this work address, and so its domain, is yours.\n\nIf you did not start creating a Fllare workspace, ignore this email; nothing will be created.\n",
+        code = code.as_str(),
+    );
+    system_mail(state, &to, &format!("{} is your Fllare code", code.as_str()), &text, code.as_str()).await
+}
+
+fn verify_work_code(state: &AppState, d: &mut Draft, raw: &str) -> Result<(), ApiError> {
+    if work_verified(d) {
+        return Ok(());
+    }
+    let wc = dom(d)["workCode"].clone();
+    let (Some(hash), Some(expires)) = (wc["hash"].as_str(), wc["expires"].as_i64()) else {
+        return Err(unprocessable("no_code", "ask for a code first"));
+    };
+    let now = db::now();
+    if now > expires {
+        return Err(err(StatusCode::GONE, "code_expired", "that code has expired; send a new one"));
+    }
+    let attempts = wc["attempts"].as_i64().unwrap_or(0);
+    if attempts >= CODE_ATTEMPTS {
+        return Err(err(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts", "too many wrong codes; send a new one"));
+    }
+    let code: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    let want = sha256_hex(&format!("{}:work:{}", d.id, code));
+    if code.len() == 6 && bool::from(want.as_bytes().ct_eq(hash.as_bytes())) {
+        d.data["domain"]["workVerifiedAt"] = json!(now);
+        d.data["domain"]["workCode"] = Value::Null;
+        return save_data(state, d);
+    }
+    d.data["domain"]["workCode"]["attempts"] = json!(attempts + 1);
+    save_data(state, d)?;
+    let left = (CODE_ATTEMPTS - attempts - 1).max(0);
+    Err(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "wrong_code", if left == 0 { "that code is not right; send a new one".to_string() } else { format!("that code is not right; {left} tries left") }))
+}
+
+/// `POST /api/v1/signup/code {target?: contact|work}`: send (or resend) a 6-digit code.
+pub async fn send_code(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Json<Value>, ApiError> {
+    csrf(&method, &headers)?;
+    let mut d = load_draft(&state, &headers)?;
+    let ip = security::peer(&headers);
+    let target = target_of(&body)?.target.unwrap_or_default();
+    if target == "work" {
+        let result = if mode(&state) == SignupMode::Closed { Err(closed()) } else { send_work_code(&state, &mut d, &ip).await };
+        let to = dom(&d)["workEmail"].as_str().unwrap_or("").to_string();
+        security::record_in(&state, None, &d.email, "signup.code_sent", &to, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
+        let delivery = result?;
+        let mut v = draft_json(&state, &load_draft(&state, &headers)?);
+        v["delivery"] = json!(delivery);
+        v["expiresIn"] = json!(CODE_TTL);
+        return Ok(Json(v));
+    }
     let result = async {
         if mode(&state) == SignupMode::Closed {
             return Err(closed());
@@ -494,7 +899,7 @@ pub async fn send_code(State(state): State<AppState>, method: Method, headers: H
         if d.sends >= MAX_SENDS {
             return Err(err(StatusCode::TOO_MANY_REQUESTS, "too_many_codes", "too many codes for this signup; start again later"));
         }
-        let domain = domain_part(&d.email).to_string();
+        let domain = limit_key(&d.email);
         let w = &state.tenancy.windows;
         if w.full(&format!("code-ip:{ip}"), 20, HOUR, now) || w.full(&format!("code-domain:{domain}"), 10, HOUR, now) {
             return Err(rate_limited());
@@ -512,7 +917,7 @@ pub async fn send_code(State(state): State<AppState>, method: Method, headers: H
             .map_err(db::internal)?;
         let name = d.data["about"]["name"].as_str().unwrap_or("");
         let text = format!(
-            "Hello {name},\n\nYour Fllare confirmation code is:\n\n    {code}\n\nIt works for 10 minutes. Enter it on the signup page to confirm that you own {email}.\n\nIf you did not start creating a Fllare workspace, ignore this email; nothing will be created.\n",
+            "Hello {name},\n\nYour Fllare confirmation code is:\n\n    {code}\n\nIt works for 10 minutes. Enter it on the signup page to confirm that {email} is yours.\n\nIf you did not start creating a Fllare workspace, ignore this email; nothing will be created.\n",
             code = code.as_str(),
             email = d.email
         );
@@ -533,12 +938,20 @@ struct CodeBody {
     code: String,
 }
 
-/// `POST /api/v1/signup/verify {code}`
+/// `POST /api/v1/signup/verify {code, target?: contact|work}`
 pub async fn verify(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Json<Value>, ApiError> {
     csrf(&method, &headers)?;
-    let d = load_draft(&state, &headers)?;
-    let b: CodeBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {code}"))?;
+    let mut d = load_draft(&state, &headers)?;
+    let tb = target_of(&body)?;
     let ip = security::peer(&headers);
+    if tb.target.as_deref() == Some("work") {
+        let result = verify_work_code(&state, &mut d, tb.code.as_deref().unwrap_or(""));
+        let to = dom(&d)["workEmail"].as_str().unwrap_or("").to_string();
+        security::record_in(&state, None, &d.email, "signup.verify_work", &to, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
+        result?;
+        return Ok(Json(draft_json(&state, &load_draft(&state, &headers)?)));
+    }
+    let b = CodeBody { code: tb.code.ok_or_else(|| ApiError::bad_request("expected {code}"))? };
     let result = (|| {
         if d.verified_at.is_some() {
             return Ok(());
@@ -589,14 +1002,15 @@ pub async fn twofa_setup(State(state): State<AppState>, method: Method, headers:
     let d = load_draft(&state, &headers)?;
     require_verified(&d)?;
     let k = keys(&state)?;
+    let label = owner_mailbox(&d).ok_or_else(|| unprocessable("domain_required", "choose your company's domain first"))?;
     let secret = crypto::new_secret();
-    let sealed = k.seal(&d.email, &secret);
+    let sealed = k.seal(&label, &secret);
     state
         .db
         .c()
         .execute("UPDATE signup_drafts SET totp_sealed = ?2, totp_enabled = 0, recovery = NULL WHERE id = ?1", params![d.id, sealed])
         .map_err(db::internal)?;
-    Ok(admin::no_store(StatusCode::OK, json!({"secret": crypto::base32(&secret), "otpauth": crypto::otpauth_uri(&d.email, &secret)})))
+    Ok(admin::no_store(StatusCode::OK, json!({"secret": crypto::base32(&secret), "otpauth": crypto::otpauth_uri(&label, &secret)})))
 }
 
 /// `POST /api/v1/signup/2fa/enable {code}` → `{recoveryCodes}` (shown once)
@@ -607,12 +1021,13 @@ pub async fn twofa_enable(State(state): State<AppState>, method: Method, headers
     let k = keys(&state)?;
     let b: CodeBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {code}"))?;
     let sealed = d.totp_sealed.as_deref().ok_or_else(|| unprocessable("no_setup", "start two-step set-up first"))?;
-    let secret = k.open(&d.email, sealed).ok_or_else(|| unprocessable("no_setup", "start two-step set-up again"))?;
+    let label = owner_mailbox(&d).unwrap_or_else(|| d.email.clone());
+    let secret = k.open(&label, sealed).ok_or_else(|| unprocessable("no_setup", "start two-step set-up again"))?;
     if crypto::verify_totp(&secret, b.code.trim(), db::now()).is_none() {
         return Err(unprocessable("invalid_code", "that code is not right; check the time on your phone and try the next one"));
     }
     let codes = crypto::new_recovery_codes();
-    let hashes: Vec<String> = codes.iter().map(|c| k.recovery_hash(&d.email, c)).collect();
+    let hashes: Vec<String> = codes.iter().map(|c| k.recovery_hash(&label, c)).collect();
     state
         .db
         .c()
@@ -687,10 +1102,11 @@ pub async fn create(State(state): State<AppState>, method: Method, headers: Head
     let password = Zeroizing::new(b.password);
     let result = create_inner(&state, &d, &password, b.accept_terms, &b.terms_version, &b.workspace_name, &ip).await;
     let ws_id = result.as_ref().ok().map(|w| w.id.clone());
-    security::record_in(&state, ws_id.as_deref(), &d.email, "signup.create", domain_part(&d.email), result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
+    let domain = chosen_domain(&d);
+    security::record_in(&state, ws_id.as_deref(), &d.email, "signup.create", &domain, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
     let ws = result?;
-    security::record_in(&state, Some(&ws.id), &d.email, "legal.accept", &format!("terms={TERMS_VERSION}; privacy={TERMS_VERSION}"), "ok", &ip);
-    let creds = Credentials::new(d.email.clone(), secrecy::SecretString::from(password.to_string()));
+    security::record_in(&state, Some(&ws.id), &ws.owner, "legal.accept", &format!("terms={TERMS_VERSION}; privacy={TERMS_VERSION}"), "ok", &ip);
+    let creds = Credentials::new(ws.owner.clone(), secrecy::SecretString::from(password.to_string()));
     let mut resp = crate::auth::start_session(&state, creds, security::origin(&headers)).await?;
     *resp.status_mut() = StatusCode::CREATED;
     Ok(resp)
@@ -702,10 +1118,12 @@ async fn create_inner(state: &AppState, d: &Draft, password: &str, accept: bool,
     }
     require_verified(d)?;
     let company = d.data.get("company").cloned().ok_or_else(|| unprocessable("company_required", "tell us about your company first"))?;
+    let email = owner_mailbox(d).ok_or_else(|| unprocessable("domain_required", "your workspace needs a domain; come back when you have one"))?;
+    let domain = chosen_domain(d);
     if !accept || version != TERMS_VERSION {
         return Err(unprocessable("terms_required", "accept the Terms of Service and Privacy Policy to continue"));
     }
-    if let Some(p) = password_problem(password, &d.email, security::DEFAULT_MIN_PASSWORD) {
+    if let Some(p) = password_problem(password, &email, security::DEFAULT_MIN_PASSWORD) {
         return Err(unprocessable(
             "weak_password",
             match p {
@@ -719,32 +1137,66 @@ async fn create_inner(state: &AppState, d: &Draft, password: &str, accept: bool,
     if d.totp_sealed.is_some() && !d.totp_enabled {
         return Err(unprocessable("twofa_unfinished", "finish setting up two-step sign-in, or skip it"));
     }
-    let (email, domain) = check_email(state, &d.email).await?;
+    // Who holds the domain now (another signup may have finished or proven it meanwhile).
+    let rival = match workspaces::claim_of(state, &domain)? {
+        workspaces::Claim::Taken => return Err(domain_taken(&domain)),
+        workspaces::Claim::Pending(w) => Some(w),
+        workspaces::Claim::Free => {
+            check_workspace_domain(state, &domain).await?;
+            None
+        }
+    };
+    if rival.is_some() && !dns_proven(d) {
+        return Err(err(
+            StatusCode::CONFLICT,
+            "domain_contested",
+            format!("someone else has claimed {domain} without proving it; add the DNS record to prove it is yours, and the first to prove it gets it"),
+        ));
+    }
+    let proof = proof(d);
+    if choice(d) == Some("email") && proof.is_none() {
+        return Err(err(StatusCode::FORBIDDEN, "work_not_verified", "confirm your work address with its code, or prove the domain with a DNS record"));
+    }
     if mode(state) == SignupMode::Invite {
         let code = d.data["invite"].as_str().unwrap_or("");
         if !consume_invite(state, code, &email)? {
             return Err(err(StatusCode::FORBIDDEN, "invalid_invite", "that invite code is not valid or was already used"));
         }
     }
+    if let Some(w) = &rival {
+        // The first to prove the domain wins: the unproven claim is released.
+        release_claim(state, w, "claim_lost").await?;
+    }
     let about = &d.data["about"];
     let name = about["name"].as_str().unwrap_or("").to_string();
     let mut profile = company.clone();
     profile["ownerTitle"] = about["title"].clone();
     profile["ownerPhone"] = about["phone"].clone();
+    profile["domainChoice"] = json!(choice(d));
     let ws_name = Some(ws_name.trim()).filter(|n| !n.is_empty() && n.chars().count() <= 80).map(str::to_string).unwrap_or_else(|| company["companyName"].as_str().unwrap_or(&domain).to_string());
     let now = db::now();
+    let claim_until = proof.is_none().then_some(now + workspaces::CLAIM_DAYS * 86_400);
     let ws = workspaces::create(
         &state.db,
-        workspaces::NewWorkspace { name: &ws_name, primary_domain: &domain, owner: &email, source: "signup", profile, onboarding: json!({"steps": {}}) },
+        workspaces::NewWorkspace {
+            name: &ws_name, primary_domain: &domain, owner: &email, source: "signup", profile, onboarding: json!({"steps": {}}),
+            domain_proof: proof, claim_expires_at: claim_until, contact_email: Some(&d.email),
+        },
         now,
     )?;
-    let row = match domains_setup::register(state, &domain, &email, &domain).await {
+    // A DNS proof made before the workspace existed keeps its record valid.
+    let token = dom(d)["dnsToken"].as_str().filter(|_| proof == Some("dns")).map(str::to_string);
+    let row = match domains_setup::register_with(state, &domain, &email, &domain, token).await {
         Ok(r) => r,
         Err(e) => {
             let _ = workspaces::delete(&state.db, &ws.id);
             return Err(e);
         }
     };
+    if proof == Some("dns") {
+        state.db.c().execute("UPDATE workspace_domains SET verified_at = COALESCE(verified_at, ?2) WHERE domain = ?1", params![domain, now]).map_err(db::internal)?;
+        state.domain_cache.invalidate();
+    }
     let sw = admin::stalwart(state);
     let account = match sw.create_account(&email, password, Some(&name)).await {
         Ok(a) => a,
@@ -758,18 +1210,23 @@ async fn create_inner(state: &AppState, d: &Draft, password: &str, accept: bool,
     if let Err(e) = sw.patch_account(&account.id, json!({"quotas/maxDiskQuota": quota})).await {
         tracing::warn!(error = %e.message, "could not set the default quota on the owner's mailbox");
     }
+    set_contact(&state.db, &email, &d.email, &ws.id, now)?;
     if d.totp_enabled {
         if let Some(sealed) = &d.totp_sealed {
             state.db.mfa_begin(&email, sealed, now)?;
             state.db.mfa_accept_step(&email, crypto::step_of(now), true, now)?;
             let hashes: Vec<String> = d.recovery.as_deref().and_then(|r| serde_json::from_str(r).ok()).unwrap_or_default();
             state.db.set_recovery_codes(&email, &hashes)?;
-            if let Err(e) = security::sync_credentials(state, &email).await {
-                tracing::warn!(error = %e.message, "could not restrict the new owner's password to the gateway");
-            }
             security::record_in(state, Some(&ws.id), &email, "account.2fa_enable", &email, "ok", ip);
         }
     }
+    if d.totp_enabled || claim_until.is_some() {
+        // Two-step sign-in, or a pending domain: the password works only through the gateway.
+        if let Err(e) = security::sync_credentials(state, &email).await {
+            tracing::warn!(error = %e.message, "could not restrict the new owner's password to the gateway");
+        }
+    }
+    security::record_in(state, Some(&ws.id), &email, if proof.is_some() { "domain.proven" } else { "domain.claim" }, &domain, proof.unwrap_or("pending"), ip);
     state
         .db
         .c()
@@ -800,6 +1257,192 @@ async fn undo_domain(state: &AppState, domain: &str) {
     state.domain_cache.invalidate();
 }
 
+/* ---------------- contact addresses, claims ---------------- */
+
+/// Remember the address an owner signed up with (recovery, and a second way to sign in).
+pub fn set_contact(db: &db::Db, mailbox: &str, contact: &str, ws: &str, now: i64) -> Result<(), ApiError> {
+    db.c()
+        .execute(
+            "INSERT INTO account_contacts (email, contact, workspace_id, created_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (email) DO UPDATE SET contact = excluded.contact, workspace_id = excluded.workspace_id",
+            params![mailbox, contact.trim().to_ascii_lowercase(), ws, now],
+        )
+        .map(|_| ())
+        .map_err(db::internal)
+}
+
+/// The contact address of a mailbox, if it has one.
+pub fn contact_of(db: &db::Db, mailbox: &str) -> Option<String> {
+    db.c().query_row("SELECT contact FROM account_contacts WHERE email = ?1", params![mailbox], |r| r.get(0)).optional().ok().flatten()
+}
+
+/// Sign-in accepts an owner's contact address in place of their mailbox
+/// address, when it names exactly one mailbox and is not itself on a domain
+/// hosted here (a real mailbox always wins).
+pub fn resolve_sign_in(state: &AppState, raw: &str) -> String {
+    let lower = raw.trim().to_ascii_lowercase();
+    let domain = domain_part(&lower);
+    if domain.is_empty() || matches!(workspaces::by_domain(state, domain), Ok(Some(_))) {
+        return raw.trim().to_string();
+    }
+    let found: Vec<String> = {
+        let c = state.db.c();
+        let Ok(mut st) = c.prepare("SELECT email FROM account_contacts WHERE contact = ?1 LIMIT 2") else { return raw.trim().to_string() };
+        st.query_map(params![lower], |r| r.get::<_, String>(0)).map(|it| it.filter_map(Result::ok).collect()).unwrap_or_default()
+    };
+    match found.as_slice() {
+        [one] => one.clone(),
+        _ => raw.trim().to_string(),
+    }
+}
+
+/// Remove a workspace whose unproven claim lost to someone who proved the
+/// domain (its people, mailboxes, domain and records), and tell its owner.
+pub async fn release_claim(state: &AppState, ws: &workspaces::Workspace, why: &str) -> Result<(), ApiError> {
+    let domain = ws.primary_domain.clone();
+    for s in state.sessions.list(|e| admin::domain_of(e) == domain) {
+        state.sessions.remove_handle(&s.handle, |_| true);
+    }
+    undo_domain(state, &domain).await;
+    {
+        let c = state.db.c();
+        c.execute("DELETE FROM account_contacts WHERE workspace_id = ?1", params![ws.id]).map_err(db::internal)?;
+        c.execute("DELETE FROM team_invites WHERE workspace_id = ?1", params![ws.id]).map_err(db::internal)?;
+    }
+    workspaces::delete(&state.db, &ws.id)?;
+    state.directory.invalidate(&domain);
+    security::record_in(state, Some(&ws.id), "system", &format!("domain.{why}"), &domain, "ok", "");
+    if let Some(to) = &ws.contact_email {
+        let text = format!(
+            "Hello,\n\nSomeone proved that they control {domain} by publishing its Fllare ownership record before your workspace did, so the domain is now theirs.\n\nYour pending workspace \"{name}\" on {domain} has been removed. If {domain} is yours, check who manages its DNS, then sign up again.\n",
+            name = ws.name
+        );
+        if let Err(e) = system_mail(state, to, &format!("Your Fllare claim on {domain} was released"), &text, "").await {
+            tracing::warn!(error = %e.message, "could not tell the owner their claim was released");
+        }
+    }
+    tracing::info!(workspace = %ws.id, %domain, why, "released an unproven domain claim");
+    Ok(())
+}
+
+/// Close workspaces whose unproven domain claim lapsed (hourly). Their data is
+/// kept: if the ownership record shows up later the domain check reopens them,
+/// and operators can extend the claim. Returns how many were closed.
+pub async fn expire_claims(state: &AppState, now: i64) -> usize {
+    let ids: Vec<String> = {
+        let c = state.db.c();
+        let Ok(mut st) = c.prepare("SELECT id FROM workspaces WHERE domain_proof IS NULL AND claim_expires_at IS NOT NULL AND claim_expires_at <= ?1 AND status = 'active'") else {
+            return 0;
+        };
+        st.query_map(params![now], |r| r.get::<_, String>(0)).map(|it| it.filter_map(Result::ok).collect()).unwrap_or_default()
+    };
+    let mut n = 0;
+    for id in ids {
+        let Ok(Some(ws)) = workspaces::get(&state.db, &id) else { continue };
+        if workspaces::set_status(&state.db, &id, "suspended", workspaces::CLAIM_EXPIRED_BY, now).is_err() {
+            continue;
+        }
+        n += 1;
+        let domains = domains_setup::workspace_domains(state, &ws.primary_domain);
+        for s in state.sessions.list(|e| domains.iter().any(|d| d == admin::domain_of(e))) {
+            state.sessions.remove_handle(&s.handle, |_| true);
+        }
+        security::record_in(state, Some(&id), "system", "domain.claim_expired", &ws.primary_domain, "ok", "");
+        if let Some(to) = &ws.contact_email {
+            let text = format!(
+                "Hello,\n\nYour Fllare workspace \"{name}\" was waiting for proof that you control {d}, and the {days} days to add the ownership record have passed, so the workspace is closed for now. Nothing in it has been deleted.\n\nTo reopen it, publish the TXT record shown in your domain step (name _fllare-verify.{d}); Fllare keeps checking and reopens the workspace when it appears. Or reply to Fllare support.\n",
+                name = ws.name,
+                d = ws.primary_domain,
+                days = workspaces::CLAIM_DAYS,
+            );
+            if let Err(e) = system_mail(state, to, &format!("Your Fllare claim on {} has expired", ws.primary_domain), &text, "").await {
+                tracing::warn!(error = %e.message, "could not tell the owner their claim expired");
+            }
+        }
+    }
+    n
+}
+
+/* ---------------- resuming a signup ---------------- */
+
+/// `POST /api/v1/signup/resume-link`: email a link that continues this signup (on any device).
+pub async fn resume_link(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    csrf(&method, &headers)?;
+    let d = load_draft(&state, &headers)?;
+    let ip = security::peer(&headers);
+    let result = async {
+        let now = db::now();
+        let w = &state.tenancy.windows;
+        if w.full(&format!("resume:{}", d.id), 3, HOUR, now) || w.full(&format!("resume-ip:{ip}"), 10, HOUR, now) {
+            return Err(rate_limited());
+        }
+        w.hit(&format!("resume:{}", d.id), 3, HOUR, now);
+        w.hit(&format!("resume-ip:{ip}"), 10, HOUR, now);
+        let token = new_token();
+        state
+            .db
+            .c()
+            .execute("UPDATE signup_drafts SET resume_hash = ?2, resume_expires = ?3 WHERE id = ?1", params![d.id, sha256_hex(&token), now + RESUME_TTL])
+            .map_err(db::internal)?;
+        let link = format!("{}/signup#resume={token}", base_url(&state, &headers));
+        let name = d.data["about"]["name"].as_str().unwrap_or("");
+        let text = format!(
+            "Hello {name},\n\nYour Fllare signup is saved. When you're ready, continue where you left off:\n\n{link}\n\nThe link works for 7 days and only once; you can always ask for a new one. If you didn't start a Fllare signup, ignore this email.\n"
+        );
+        system_mail(&state, &d.email, "Continue setting up Fllare", &text, &link).await
+    }
+    .await;
+    security::record_in(&state, None, &d.email, "signup.resume_link", &d.email, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
+    let delivery = result?;
+    Ok(Json(json!({"delivery": delivery, "sentTo": d.email})))
+}
+
+#[derive(Deserialize)]
+struct ResumeBody {
+    token: String,
+}
+
+/// `POST /api/v1/signup/resume {token}` → `{token, draft}`: a fresh draft token
+/// for this browser (the link works once; the old browser's token stops working).
+pub async fn resume(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Response, ApiError> {
+    csrf(&method, &headers)?;
+    let b: ResumeBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {token}"))?;
+    let ip = security::peer(&headers);
+    let now = db::now();
+    if state.tenancy.windows.full(&format!("resume-try:{ip}"), 20, HOUR, now) {
+        return Err(rate_limited());
+    }
+    let bad = || err(StatusCode::NOT_FOUND, "invalid_resume", "this link has expired or was already used; ask for a new one, or start again");
+    let h = sha256_hex(b.token.trim());
+    let row: Option<(String, i64, Option<i64>, i64)> = state
+        .db
+        .c()
+        .query_row("SELECT id, COALESCE(resume_expires, 0), completed_at, created_at FROM signup_drafts WHERE resume_hash = ?1", params![h], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .optional()
+        .map_err(db::internal)?;
+    let Some((id, expires, completed, created)) = row else {
+        state.tenancy.windows.hit(&format!("resume-try:{ip}"), 20, HOUR, now);
+        return Err(bad());
+    };
+    if completed.is_some() {
+        return Err(err(StatusCode::CONFLICT, "signup_complete", "this workspace has been created; sign in"));
+    }
+    if expires < now || now - created > DRAFT_TTL {
+        return Err(bad());
+    }
+    let token = new_token();
+    state
+        .db
+        .c()
+        .execute("UPDATE signup_drafts SET id = ?2, resume_hash = NULL, resume_expires = NULL, updated_at = ?3 WHERE id = ?1", params![id, sha256_hex(&token), now])
+        .map_err(db::internal)?;
+    let mut hm = HeaderMap::new();
+    hm.insert(TOKEN_HEADER, token.parse().map_err(|_| ApiError::bad_request("token"))?);
+    let d = load_draft(&state, &hm)?;
+    security::record_in(&state, None, &d.email, "signup.resume", &d.email, "ok", &ip);
+    Ok(admin::no_store(StatusCode::OK, json!({"token": token, "draft": draft_json(&state, &d)})))
+}
+
 /* ---------------- team invitations ---------------- */
 
 #[derive(Deserialize)]
@@ -822,6 +1465,11 @@ pub async fn invite_team(State(state): State<AppState>, method: Method, headers:
         return Err(unprocessable("invalid_people", "invite 1 to 50 people at a time"));
     }
     let ws = admin.ws(&state)?;
+    if ws.domain_pending() {
+        let e = workspaces::domain_unproven("you can invite people");
+        admin::audit(&state, &admin, "user.invite", &ws.primary_domain, Err(&e));
+        return Err(e);
+    }
     let domains = domains_setup::workspace_domains(&state, &admin.domain);
     let base = base_url(&state, &headers);
     let mut results = Vec::new();
