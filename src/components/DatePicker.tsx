@@ -35,12 +35,12 @@ export function DatePicker({ value, onChange, label, min, max, placeholder = 'An
           <p className="text-sm font-medium" aria-live="polite">{MONTHS[view.m]} {view.y}</p>
           <Button type="button" variant="ghost" size="icon-sm" onClick={() => step(1)} aria-label="Next month"><ChevronRight /></Button>
         </div>
-        <div role="grid" aria-label={`${label}, ${MONTHS[view.m]} ${view.y}`} className="grid grid-cols-7 gap-0.5 text-center text-xs">
-          {DOW.map((d) => <span key={d} role="columnheader" className="py-1 text-ink-4">{d}</span>)}
+        <div role="group" aria-label={`${label}, ${MONTHS[view.m]} ${view.y}`} className="grid grid-cols-7 gap-0.5 text-center text-xs">
+          {DOW.map((d) => <span key={d} aria-hidden className="py-1 text-ink-4">{d}</span>)}
           {cells.map((d, i) => {
-            if (d === null) return <span key={`e${i}`} role="gridcell" />;
+            if (d === null) return <span key={`e${i}`} />;
             const v = ymd(view.y, view.m, d); const off = (min && v < min) || (max && v > max); const on = v === value;
-            return <button key={v} type="button" role="gridcell" aria-selected={on} disabled={!!off} onClick={() => { onChange(v); setOpen(false); }}
+            return <button key={v} type="button" aria-pressed={on} disabled={!!off} onClick={() => { onChange(v); setOpen(false); }}
               className={cn('tnum h-8 rounded-md hover:bg-muted disabled:opacity-30', on && 'bg-primary text-primary-foreground hover:bg-primary', v === todayYmd && !on && 'font-semibold text-brand')} aria-label={formatYmd(v)}>{d}</button>;
           })}
         </div>

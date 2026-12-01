@@ -55,7 +55,7 @@ export default function SignupPolicy() {
                     : <p className="text-sm text-muted-foreground">Choose a different option to change the policy.</p>}
                 </div>
               )}
-              <p className="mt-4 text-xs text-muted-foreground">Invite codes are managed under <Link className="text-brand hover:underline" to="/settings/invites">Invite codes</Link>.</p>
+              <p className="mt-4 text-xs text-muted-foreground">Invite codes are managed under <Link className="text-brand underline underline-offset-2" to="/settings/invites">Invite codes</Link>.</p>
             </div>
             <ConfirmDialog open={open} onOpenChange={setOpen} spec={spec} />
           </Section>

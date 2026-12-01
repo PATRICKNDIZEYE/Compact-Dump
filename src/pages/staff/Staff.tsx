@@ -4,7 +4,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/Feedback';
 import { Pill, RolePill } from '@/components/Pill';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useSettings } from '@/lib/api/hooks';
-import { useApprovals, useStaff } from '@/lib/api/v2';
+import { useStaff, useV2, type Approval } from '@/lib/api/v2';
 import { useOperator } from '@/lib/auth';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import type { Role } from '@/lib/permissions';
@@ -47,7 +47,7 @@ export default function Staff() {
 }
 
 function Approvals() {
-  const q = useApprovals(undefined);
+  const q = useV2<{ approvals: Approval[] }>(['approvals', 'all'], '/approvals', undefined, { refetchMs: 30_000 });
   if (!q.data || !q.data.available) return null;
   const all = q.data.data.approvals;
   const pending = all.filter((a) => a.status === 'pending'); const decided = all.filter((a) => a.status !== 'pending').slice(0, 5);

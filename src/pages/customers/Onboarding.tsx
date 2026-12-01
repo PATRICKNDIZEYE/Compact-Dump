@@ -134,7 +134,7 @@ export default function Onboarding() {
       <ol className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-4 xl:grid-cols-7" aria-label="Pipeline stages">
         {board.map((s, i) => (
           <li key={s.id} className="bg-card">
-            <button type="button" aria-pressed={stage === s.id} data-stage={s.id} onClick={() => pickStage(s.id)} aria-label={`${s.label}: ${s.n}${s.stuck ? `, ${s.stuck} stuck` : ''}`}
+            <button type="button" aria-pressed={stage === s.id} data-stage={s.id} onClick={() => pickStage(s.id)}
               className={cn('flex h-full w-full flex-col items-start gap-1 px-3.5 py-3 text-start hover:bg-muted/60', stage === s.id && 'bg-brand-tint')}>
               <span className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground"><span>{s.label}</span>{i < 5 && <span aria-hidden className="text-ink-4">›</span>}</span>
               <span className="tnum text-2xl font-semibold leading-none tracking-tight">{run.isPending && s.id !== 'created' && s.id !== 'waitlist' ? '–' : formatNumber(s.n)}</span>
@@ -148,7 +148,7 @@ export default function Onboarding() {
         <div className="flex flex-wrap items-center gap-1.5 border-b p-3" role="group" aria-label="Filter by queue">
           {TABS.map((t) => (
             <Button key={t} size="sm" variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} title={TAB_HELP[t]} onClick={() => set({ tab: t === 'needs' ? null : t, stage: null, page: null })}>
-              {TAB_LABEL[t]}{tabCount[t] !== null && <span className="tnum opacity-70">{formatNumber(tabCount[t])}</span>}
+              {TAB_LABEL[t]}{tabCount[t] !== null && <span className="tnum font-normal">{formatNumber(tabCount[t])}</span>}
             </Button>
           ))}
           {stage && <Pill tone="brand" dot={false} className="ms-2">Stage: {stageLabel(stage)}</Pill>}
