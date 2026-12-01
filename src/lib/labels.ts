@@ -13,7 +13,7 @@ export const PROOF_LABEL: Record<string, string> = { email: 'Email code', dns: '
 // ---- Human labels. Raw enums, codes and env-var names never reach the screen; these do.
 export const PROVIDER_LABEL: Record<string, string> = { google: 'Google Workspace', microsoft: 'Microsoft 365', zoho: 'Zoho Mail', other: 'Another provider', none: 'No email yet' };
 export const DOMAIN_STATUS_LABEL: Record<string, string> = { pending: 'Awaiting proof', verified: 'Proven', records_ready: 'Records in place', live: 'Mail live' };
-export const JOB_STATUS_LABEL: Record<string, string> = { ok: 'Healthy', failing: 'Failing', stale: 'Overdue', unknown: 'Not run yet' };
+export const JOB_STATUS_LABEL: Record<string, string> = { ok: 'Healthy', failing: 'Failing', stale: 'Overdue', not_run: 'Not run yet', not_configured: 'Not configured', unknown: 'Not run yet' };
 export const RECORD_STATUS_LABEL: Record<string, string> = { ok: 'In place', missing: 'Missing', conflict: 'Conflicts', unknown: 'Unknown' };
 export const roleLabel = (r: string) => ({ owner: 'Owner', admin: 'Admin', member: 'Member' } as Record<string, string>)[r] ?? r.charAt(0).toUpperCase() + r.slice(1);
 

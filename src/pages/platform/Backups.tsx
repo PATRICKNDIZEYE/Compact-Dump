@@ -5,6 +5,10 @@ import { HealthPill } from '@/components/Pill';
 import { TechDetails } from '@/components/TechDetails';
 import { Button } from '@/components/ui/button';
 import { useHealth } from '@/lib/api/hooks';
+import { V2State } from '@/components/V2State';
+import { Pill } from '@/components/Pill';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useBackups } from '@/lib/api/v2/platform';
 import { deriveChecks } from '@/lib/health';
 import { formatBytes, formatDateTime, formatDuration, formatRelative } from '@/lib/format';
 
@@ -14,7 +18,7 @@ export default function Backups() {
   const q = useHealth(); const h = q.data;
   const checks = h ? deriveChecks(h) : [];
   const backup = checks.find((c) => c.id === 'backup'); const restore = checks.find((c) => c.id === 'restore');
-  const b = h?.backup; const r = h?.restoreTest;
+  const b = h?.backup; const r = h?.restoreTest; const hist = useBackups();
   return (
     <>
       <PageHeader title="Backups" description="Evidence that the platform can be recovered: the latest backup and the latest restore test."
@@ -51,6 +55,12 @@ export default function Backups() {
                 </div>
               )}
             </Section>
+            <div className="lg:col-span-2"><V2State q={hist} what="Backup history">{(d) => (
+              <Section title="Backup history" description={`${d.historyCounts.ok} succeeded, ${d.historyCounts.failed} failed in the runs recorded.${d.note ? ' ' + d.note : ''}`} id="history">
+                <Table><caption className="sr-only">Backup history</caption><TableHeader><TableRow><TableHead>When</TableHead><TableHead>Result</TableHead><TableHead className="text-end">Size</TableHead><TableHead>Encrypted</TableHead><TableHead>Verified</TableHead></TableRow></TableHeader>
+                  <TableBody>{d.history.map((x) => <TableRow key={x.at}><TableCell className="whitespace-nowrap text-ink-2" title={formatDateTime(x.at)}>{formatRelative(x.at)}</TableCell><TableCell className="whitespace-normal"><Pill tone={x.ok ? 'ok' : 'bad'}>{x.ok ? 'Succeeded' : 'Failed'}</Pill>{x.error && <span className="ms-2 text-xs text-bad">{x.error}</span>}</TableCell><TableCell className="tnum text-end text-ink-2">{formatBytes(x.bytes)}</TableCell><TableCell>{yn(x.encrypted)}</TableCell><TableCell>{yn(x.verified)}</TableCell></TableRow>)}</TableBody></Table>
+                {d.archives.length > 0 && <div className="border-t px-4 py-3"><TechDetails summary={`Archives on disk (${d.archives.length})`} items={d.archives.map((a) => ({ label: a.file, value: a.bytes === null ? '—' : formatBytes(a.bytes) }))} /></div>}
+              </Section>)}</V2State></div>
           </div>
         )}
     </>

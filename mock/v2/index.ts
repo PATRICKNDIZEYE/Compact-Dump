@@ -7,6 +7,7 @@ import { people } from './people';
 import { mail } from './mail';
 import { safety } from './safety';
 import { incidents } from './incidents';
+import { platform } from './platform';
 
 export type V2Ctx = {
   path: string; method: string; q: URLSearchParams; op: string; role: Role;
@@ -22,7 +23,7 @@ export type V2Ctx = {
 };
 export type V2Module = { name: string; handle: (ctx: V2Ctx) => Promise<boolean> | boolean; reset?: () => void };
 
-const modules: V2Module[] = [core, people, mail, safety, incidents];
+const modules: V2Module[] = [core, people, mail, safety, incidents, platform];
 export async function handleV2(ctx: V2Ctx): Promise<boolean> {
   if (!ctx.path.startsWith('/op/v1/')) return false;
   for (const m of modules) if (await m.handle(ctx)) return true;

@@ -35,7 +35,7 @@ export const people: V2Module = {
       }));
       const rows = all.filter((d) => (!wid || d.organization.id === wid) && (!term || [d.domain, d.organization.name].some((v) => v.toLowerCase().includes(term))) && (!st || d.status === st) && (!proof || d.proof === proof) && (!problems || d.problems.recordsFailing || d.problems.regressions > 0 || d.problems.claimLapsingSoon))
         .sort((a, b) => a.domain.localeCompare(b.domain));
-      ctx.send(200, paged(ctx, 'domains', rows)); return true;
+      const { total, domains } = paged(ctx, 'domains', rows); ctx.send(200, { total, domains }); return true;
     }
     return false;
   },

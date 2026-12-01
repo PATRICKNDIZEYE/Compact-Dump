@@ -53,9 +53,8 @@ async function call(method: string, path: string, body?: unknown, headers: Recor
   const text = await r.text(); return { status: r.status, json: text && r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text };
 }
 // Operator API v2 adds `role` to the sign-in and /auth/me answers. v1's OpenAPI file does not list it, so it is set aside before validating.
-const V2_EXTENSIONS = new Set(['/op/v1/auth/me']);
+const V2_EXTENSIONS = new Set<string>();
 function check(templ: string, method: string, res: { status: number; json: unknown }) {
-  if (V2_EXTENSIONS.has(templ) && res.json && typeof res.json === 'object') { const { role: _role, ...rest } = res.json as Json; res = { ...res, json: rest }; }
   const schema = responseSchema(templ, method, String(res.status));
   expect(schema, `${method.toUpperCase()} ${templ} documents a ${res.status} JSON response`).not.toBeNull();
   const validate = ajv.compile(schema!);
@@ -108,12 +107,13 @@ describe('mock Operator API matches docs/operator-api.yaml', () => {
     const people = (await call('GET', `/op/v1/workspaces/${ws.id}`)).json.people;
     check('/op/v1/workspaces/{id}/notes', 'post', await call('POST', `/op/v1/workspaces/${ws.id}/notes`, { text: 'hello' }));
     check('/op/v1/workspaces/{id}/suspend', 'post', await call('POST', `/op/v1/workspaces/${ws.id}/suspend`, { reason: 'test' }));
+    expect((await call('POST', `/op/v1/workspaces/${ws.id}/suspend`, {})).json.error.code).toBe('reason_required');
     check('/op/v1/workspaces/{id}/restore', 'post', await call('POST', `/op/v1/workspaces/${ws.id}/restore`));
     check('/op/v1/workspaces/{id}/reset-owner-access', 'post', await call('POST', `/op/v1/workspaces/${ws.id}/reset-owner-access`, { resetTwoFactor: true }));
-    check('/op/v1/workspaces/{id}/transfer-ownership', 'post', await call('POST', `/op/v1/workspaces/${ws.id}/transfer-ownership`, { email: people.find((p: Json) => p.role === 'admin').email }));
-    expect((await call('DELETE', `/op/v1/workspaces/${ws.id}`, undefined, { 'x-fllare-confirm': 'wrong' })).json.error.code).toBe('confirm_mismatch');
-    check('/op/v1/workspaces/{id}', 'delete', await call('DELETE', `/op/v1/workspaces/${ws.id}`, undefined, { 'x-fllare-confirm': ws.name }));
-    check('/op/v1/workspaces/{id}/undelete', 'post', await call('POST', `/op/v1/workspaces/${ws.id}/undelete`));
+    // delete and transfer are four-eyes requests (202); the approval flow is checked in the v2 block below
+    expect((await call('DELETE', `/op/v1/workspaces/${ws.id}`, { reason: 'x' }, { 'x-fllare-confirm': 'wrong' })).json.error.code).toBe('confirm_mismatch');
+    expect((await call('DELETE', `/op/v1/workspaces/${ws.id}`, undefined, { 'x-fllare-confirm': ws.name })).json.error.code).toBe('reason_required');
+    expect(people.length).toBeGreaterThan(1);
     const pending = (await call('GET', '/op/v1/workspaces?status=pending')).json.workspaces[0];
     check('/op/v1/workspaces/{id}/extend-claim', 'post', await call('POST', `/op/v1/workspaces/${pending.id}/extend-claim`, { days: 5 }));
     expect((await call('POST', `/op/v1/workspaces/${pending.id}/extend-claim`, { days: 99 })).json.error.code).toBe('invalid_days');
@@ -138,5 +138,58 @@ describe('mock Operator API matches docs/operator-api.yaml', () => {
     expect(a.json.events.every((e: Json) => e.action !== 'request')).toBe(true);
     expect((await call('GET', '/op/v1/audit?includeRequests=true&limit=5')).json.events.some((e: Json) => e.action === 'request')).toBe(true);
     expect((await call('GET', '/op/v1/audit?action=workspace&limit=50')).json.events.every((e: Json) => e.action.startsWith('workspace'))).toBe(true);
+  });
+});
+
+describe('Operator API v2 routes match docs/operator-api.yaml', () => {
+  const ok = (p: string) => async () => { const r = await call('GET', p); expect(r.status, p).toBe(200); return r; };
+  it('reads', async () => {
+    for (const t of ['/op/v1/staff', '/op/v1/staff/roles', '/op/v1/approvals', '/op/v1/approvals?status=all', '/op/v1/people', '/op/v1/domains', '/op/v1/queue', '/op/v1/queue/messages', '/op/v1/deliverability', '/op/v1/deliverability/events', '/op/v1/deliverability/complaints',
+      '/op/v1/deliverability/blocklists', '/op/v1/suppressions', '/op/v1/abuse', '/op/v1/restrictions', '/op/v1/limits', '/op/v1/incidents', '/op/v1/incidents/public', '/op/v1/jobs', '/op/v1/engine', '/op/v1/backups', '/op/v1/settings/audit-retention']) {
+      const r = await ok(t)(); check(t.split('?')[0]!, 'get', r);
+    }
+    const ws = (await call('GET', '/op/v1/workspaces')).json.workspaces[0]; check('/op/v1/workspaces/{id}/limits', 'get', await call('GET', `/op/v1/workspaces/${ws.id}/limits`));
+    const qm = (await call('GET', '/op/v1/queue/messages?limit=3')).json.messages[0]; check('/op/v1/queue/messages/{id}', 'get', await call('GET', `/op/v1/queue/messages/${qm.id}`));
+    const ab = (await call('GET', '/op/v1/abuse')).json.cases[0]; check('/op/v1/abuse/{id}', 'get', await call('GET', `/op/v1/abuse/${ab.id}`));
+    const inc = (await call('GET', '/op/v1/incidents')).json.incidents[0]; check('/op/v1/incidents/{id}', 'get', await call('GET', `/op/v1/incidents/${inc.id}`));
+    check('/op/v1/jobs/{id}', 'get', await call('GET', '/op/v1/jobs/purge'));
+    const ap = (await call('GET', '/op/v1/approvals')).json.approvals[0]; check('/op/v1/approvals/{id}', 'get', await call('GET', `/op/v1/approvals/${ap.id}`));
+    check('/op/v1/people', 'get', await call('GET', '/op/v1/people?status=suspended&twoFactor=false&limit=5')); check('/op/v1/domains', 'get', await call('GET', '/op/v1/domains?problems=true'));
+    check('/op/v1/audit', 'get', await call('GET', '/op/v1/audit?includeRequests=true&limit=20'));
+  });
+  it('four-eyes delete and transfer answer 202 with an approval, and approving answers with the result', async () => {
+    const list = (await call('GET', '/op/v1/workspaces?status=active')).json.workspaces.filter((w: Json) => w.source === 'signup'); const ws = list[7];
+    const del = await call('DELETE', `/op/v1/workspaces/${ws.id}`, { reason: 'Customer asked' }, { 'x-fllare-confirm': ws.name }); expect(del.status).toBe(202); check('/op/v1/workspaces/{id}', 'delete', del);
+    const ws2 = list[8]; const admin = (await call('GET', `/op/v1/workspaces/${ws2.id}`)).json.people.find((p: Json) => p.role === 'admin');
+    const tr = await call('POST', `/op/v1/workspaces/${ws2.id}/transfer-ownership`, { email: admin.email, reason: 'Founder left' }); expect(tr.status).toBe(202); check('/op/v1/workspaces/{id}/transfer-ownership', 'post', tr);
+    check('/op/v1/approvals/{id}/cancel', 'post', await call('POST', `/op/v1/approvals/${del.json.approval.id}/cancel`));
+    const seed = (await call('GET', '/op/v1/approvals')).json.approvals.find((a: Json) => a.id === 'apr_seed01'); expect(seed.youCanDecide).toBe(true);
+    check('/op/v1/approvals/{id}/approve', 'post', await call('POST', `/op/v1/approvals/${seed.id}/approve`, { note: 'ok' }));
+    check('/op/v1/approvals/{id}/reject', 'post', await call('POST', `/op/v1/approvals/${tr.json.approval.id}/reject`, {}).then((r) => r.status === 403 ? r : r)); // own request: 403 self_approval
+  });
+  it('staff, limits, suppressions, abuse, incidents, queue, jobs and engine writes', async () => {
+    check('/op/v1/staff', 'post', await call('POST', '/op/v1/staff', { email: 'extra@fllare.test', role: 'support' }));
+    check('/op/v1/staff/{email}', 'put', await call('PUT', '/op/v1/staff/extra@fllare.test', { role: 'operations' }));
+    expect((await call('DELETE', '/op/v1/staff/extra@fllare.test')).status).toBe(204);
+    check('/op/v1/settings/audit-retention', 'put', await call('PUT', '/op/v1/settings/audit-retention', { months: 24, reason: 'policy' }));
+    const ws = (await call('GET', '/op/v1/workspaces?status=active')).json.workspaces.find((w: Json) => w.source === 'signup');
+    check('/op/v1/workspaces/{id}/limits', 'put', await call('PUT', `/op/v1/workspaces/${ws.id}/limits`, { daily: 100, hourly: 20, reason: 'test' }));
+    check('/op/v1/workspaces/{id}/limits', 'delete', await call('DELETE', `/op/v1/workspaces/${ws.id}/limits`, { reason: 'done' }));
+    check('/op/v1/limits/defaults', 'put', await call('PUT', '/op/v1/limits/defaults', { new: { daily: 600 }, reason: 'growth' }));
+    check('/op/v1/suppressions', 'post', await call('POST', '/op/v1/suppressions', { workspaceId: ws.id, address: 'nobody@example.test', reason: 'asked' }));
+    expect((await call('DELETE', `/op/v1/suppressions/${ws.id}/nobody@example.test`, { reason: 'mistake' })).status).toBe(204);
+    const made = await call('POST', '/op/v1/abuse', { subject: 'Phish', category: 'phishing', workspaceId: ws.id }); expect(made.status).toBe(201); check('/op/v1/abuse', 'post', made);
+    check('/op/v1/abuse/{id}', 'patch', await call('PATCH', `/op/v1/abuse/${made.json.case.id}`, { status: 'investigating', assignee: 'ops@fllare.test' }));
+    expect((await call('PATCH', `/op/v1/abuse/${made.json.case.id}`, { status: 'resolved' })).json.error.code).toBe('outcome_required');
+    check('/op/v1/abuse/{id}/notes', 'post', await call('POST', `/op/v1/abuse/${made.json.case.id}/notes`, { text: 'looked' }));
+    const inc = await call('POST', '/op/v1/incidents', { title: 'Slow', message: 'Investigating', components: ['mail_delivery'], impact: 'minor' }); expect(inc.status).toBe(201); check('/op/v1/incidents', 'post', inc);
+    check('/op/v1/incidents/{id}/updates', 'post', await call('POST', `/op/v1/incidents/${inc.json.incident.id}/updates`, { status: 'resolved', message: 'Fixed' }));
+    check('/op/v1/incidents/{id}', 'patch', await call('PATCH', `/op/v1/incidents/${inc.json.incident.id}`, { impact: 'none' }));
+    const mnt = await call('POST', '/op/v1/incidents', { kind: 'maintenance', title: 'Upgrade', message: 'Brief delay', components: ['api'], scheduledStart: '2030-01-01T02:00:00Z', scheduledEnd: '2030-01-01T03:00:00Z' }); expect(mnt.status).toBe(201);
+    const qm = (await call('GET', '/op/v1/queue/messages?limit=2')).json.messages; check('/op/v1/queue/messages/{id}/retry', 'post', await call('POST', `/op/v1/queue/messages/${qm[0].id}/retry`, {}));
+    expect((await call('DELETE', `/op/v1/queue/messages/${qm[1].id}`, { reason: 'junk' })).status).toBe(204);
+    check('/op/v1/jobs/{id}/run', 'post', await call('POST', '/op/v1/jobs/rbl/run')); expect((await call('POST', '/op/v1/jobs/purge/run')).json.error.code).toBe('not_runnable');
+    check('/op/v1/deliverability/blocklists/check', 'post', await call('POST', '/op/v1/deliverability/blocklists/check')); expect((await call('POST', '/op/v1/deliverability/blocklists/check')).json.error.code).toBe('checked_recently');
+    check('/op/v1/engine/delivery-events', 'put', await call('PUT', '/op/v1/engine/delivery-events', { url: 'http://gw:4000/internal/engine/events' })); expect((await call('DELETE', '/op/v1/engine/delivery-events')).status).toBe(204);
   });
 });

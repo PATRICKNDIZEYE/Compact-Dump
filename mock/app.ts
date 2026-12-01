@@ -10,6 +10,7 @@ import { totp, verifyTotp } from './totp';
 import { ROLE_LABEL, ROLE_PERMISSIONS, type Permission, type Role } from '../src/lib/permissions';
 import { handleV2, resetV2, type V2Ctx } from './v2';
 import { createApproval, staff, staffRole } from './v2/core';
+import { makeJobs } from './jobs';
 
 const DAY = 86_400_000;
 const COOKIE = '__Host-fllare_op';
@@ -134,15 +135,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
 
   function system(): T.Health {
     const now = Date.now(); const ago = (m: number) => iso(now - m * 60_000); const down = scenario === 'incident';
-    const jobs: T.Job[] = [
-      { id: 'mail_scheduler', label: 'Snooze and reminders', everySeconds: 30, status: 'ok', lastRunAt: ago(0.3), lastOkAt: ago(0.3), lastError: null, runs: 48211 },
-      { id: 'domain_checks', label: 'Domain checks', everySeconds: 60, status: 'ok', lastRunAt: ago(0.6), lastOkAt: ago(0.6), lastError: null, runs: 24102 },
-      { id: 'deliverability', label: 'Deliverability checks', everySeconds: 60, status: 'ok', lastRunAt: ago(0.7), lastOkAt: ago(0.7), lastError: null, runs: 24101 },
-      { id: 'dmarc', label: 'DMARC reports', everySeconds: 600, status: 'ok', lastRunAt: ago(4), lastOkAt: ago(4), lastError: null, runs: 2410 },
-      { id: 'import', label: 'Mail import', everySeconds: 60, status: 'ok', lastRunAt: ago(0.5), lastOkAt: ago(0.5), lastError: null, runs: 24100 },
-      { id: 'maintenance', label: 'Retention and claim expiry', everySeconds: 3600, status: 'ok', lastRunAt: ago(22), lastOkAt: ago(22), lastError: null, runs: 402 },
-      { id: 'purge', label: 'Purge deleted workspaces', everySeconds: 3600, status: 'failing', lastRunAt: ago(22), lastOkAt: ago(60 * 26), lastError: 'purge ws_8kd: object store timeout (retry scheduled)', runs: 402 },
-    ];
+    const jobs: T.Job[] = makeJobs(now);
     return {
       checkedAt: iso(now),
       engine: { reachable: !down, latencyMs: down ? 0 : 14, pinnedVersion: '0.11.8', pinnedImage: 'stalwartlabs/stalwart:v0.11.8', pinnedDigest: 'sha256:9f1c0d2b7a3e4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5', runningDigest: down ? null : 'sha256:9f1c0d2b7a3e4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5', matchesPin: down ? null : true, pinFile: 'deploy/ENGINE_VERSION' },

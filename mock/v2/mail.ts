@@ -125,7 +125,7 @@ export const mail: V2Module = {
       const reason = q.get('reason'); const term = (q.get('q') ?? '').toLowerCase(); const ws = q.get('workspace');
       const rows = sup.filter((s) => (!reason || s.reason === reason) && (!ws || s.workspaceId === ws) && (!term || s.address.includes(term))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const counts: Record<string, number> = {}; for (const s of sup) counts[s.reason] = (counts[s.reason] ?? 0) + 1;
-      return ctx.send(200, { ...paged(ctx, 'suppressions', rows), counts, enforcement: 'Sending to a suppressed address is refused for that organization (422 recipient_suppressed).' }), true;
+      const pg = paged(ctx, 'suppressions', rows); return ctx.send(200, { total: pg.total, suppressions: pg.suppressions, counts, enforcement: 'Sending to a suppressed address is refused for that organization (422 recipient_suppressed).' }), true;
     }
     if (path === '/op/v1/suppressions' && method === 'POST') {
       if (!ctx.require('suppressions.manage')) return true; const b = await ctx.body(); const address = String(b.address ?? '').trim().toLowerCase();
