@@ -70,7 +70,7 @@ After each run `last_backup.json` is written in the backup directory (temp file,
 ```
 {"at":"2026-11-30T18:17:22Z","file":"fllare-backup-20261130T181720Z.tar.gz","bytes":14942686,"encrypted":false,"verified":true,"ok":true}
 ```
-A failed run keeps the last good fields and adds `"lastError":{"at":...,"error":"..."}` (no secrets). Point the gateway at it with `FLLARE_BACKUP_MARKER=/path/to/last_backup.json` (in Docker, mount the directory read-only into the gateway).
+A failed run keeps the last good fields and adds `"lastError":{"at":...,"error":"..."}` (no secrets). Every run, good or failed, is also appended as one line to `backup_history.jsonl` next to the marker; the Operator API's Backups page (`GET /op/v1/backups`) shows that history and the archives in the directory. Point the gateway at it with `FLLARE_BACKUP_MARKER=/path/to/last_backup.json` (in Docker, mount the directory read-only into the gateway).
 
 ## Schedule it
 The script talks to Docker, so run it on the host, not inside a container (a container that mounts the Docker socket would be root on the host, and its temp paths would not match the host's). Cron example, nightly at 02:30:
