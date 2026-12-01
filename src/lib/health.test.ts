@@ -48,3 +48,16 @@ describe('health rules', () => {
     expect(overallStatus(h)).toBe('degraded');
   });
 });
+
+describe("operator copy", () => {
+  it("the errors headline agrees with its status and the engine card names no image or digest", () => {
+    const ok = base(); ok.errors.server5xx.last24h = 37; const c = deriveChecks(ok).find((x) => x.id === "errors")!;
+    expect(c.status).toBe("ok"); expect(c.summary).toBe("No server errors in the last hour");
+    const bad = base(); bad.errors.server5xx.lastHour = 2; expect(deriveChecks(bad).find((x) => x.id === "errors")!.summary).toMatch(/2 server errors/);
+    const e = deriveChecks(base()).find((x) => x.id === "engine")!;
+    expect(JSON.stringify(e)).not.toMatch(/sha256|image/i);
+  });
+});
+
+import { formatUptime } from "./health";
+describe("formatUptime", () => { it("reads in days, hours and minutes", () => { expect(formatUptime(412 * 3600)).toBe("17 d 4 h"); expect(formatUptime(5 * 3600 + 720)).toBe("5 h 12 min"); expect(formatUptime(90)).toBe("1 min"); }); });
