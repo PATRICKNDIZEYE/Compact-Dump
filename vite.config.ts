@@ -1,12 +1,12 @@
 import { defineConfig, type Plugin } from 'vitest/config';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { buildCsp } from './csp';
+import { buildCsp } from './csp.ts';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 
-const mock = process.env.MOCK_URL || 'http://127.0.0.1:4100';
+const mock = process.env.MOCK_URL || 'http://127.0.0.1:4180';
 
 // Serves the built index.html with a fresh CSP nonce per request, the way the Caddy image does.
 const previewCsp = (): Plugin => ({
