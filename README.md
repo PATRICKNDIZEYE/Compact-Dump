@@ -11,11 +11,14 @@ It is a **separate application**, with its own repo, build and deployment. It is
 | Area | What you can do |
 |---|---|
 | Sign in | Mailbox, password, then a mandatory authenticator code (the same two-step sign-in as the customer app). Sessions end after 30 minutes idle or 12 hours; the app warns five minutes ahead and offers "Stay signed in". |
-| Overview | KPI tiles, signup funnel, 30-day signup and mail trends, open alerts that link to the workspace or the health board. |
-| Signups | Status chips with live counts, search, domain-choice and date filters, saved views, CSV export. A row opens a drawer with contact, company, domain, dates and the event timeline. Resend resume link, approve a waitlist request (creates and emails an invite code, shown once), block the address or the domain. |
-| Workspaces | Search, status filter (including "awaiting domain proof"), CSV export. Detail page: profile, domains with required and optional DNS records and deliverability regressions, people (read-only), usage, timeline, internal notes. Suspend, restore, extend a domain claim, reset owner access (optionally resetting two-step), transfer ownership, soft-delete and restore. Destructive actions need the workspace name typed. |
-| System health | Green, amber, red board for the mail engine (reachable, pinned image versus running digest), gateway, queue, backups, restore test, engine contract suite and errors; every error group with a dismiss action; the seven background jobs. |
-| Settings | Signup mode (open, invite only, closed, or follow the environment), invite codes (create, email, revoke), blocklist (email, domain, consumer-mail overrides), operators and platform configuration (read-only), and the platform audit log with filters, request rows on demand, cursor paging and CSV export. |
+| Home | Needs attention first (alerts, stuck onboarding, approvals waiting for you, incidents, abuse), a platform strip, customer KPIs, the onboarding pipeline and recent activity. |
+| Customers | Organizations (list with status tabs and sorting) and Organization 360 (overview, people, domains, activity, notes, danger zone), People and Domains across organizations, and the Onboarding pipeline with stuck cases and the waitlist. |
+| Support | Requests and Conversations: placeholders for the in-house support assistant. |
+| Mail operations | Delivery & queue (by destination, reasons, queued messages with retry and cancel), Deliverability (rates, bounce classes, organizations at risk, DMARC, blocklists) and Suppressions. |
+| Trust & safety | Abuse reports, Blocks & suspensions, and Sending limits (tiers, overrides, defaults). |
+| Platform | Service health, Incidents & maintenance, Background jobs (run now), Engine & versions (delivery events), Backups. |
+| Staff & access | Staff (add, change role, remove, approvals), Roles & permissions, and the Audit log. |
+| Settings | Signup policy and Invite codes. |
 | Everywhere | Ctrl/Cmd K command palette, light and dark themes, keyboard friendly, axe clean, a page-level error boundary so one bad response never blanks the console. |
 
 Design notes and references are in [docs/DESIGN.md](docs/DESIGN.md).
@@ -116,7 +119,7 @@ Runtime settings: `FLLARE_ENVIRONMENT` (`production`, `staging`, `development`) 
 
 ```
 src/lib/api/      typed client, endpoints, generated schema, hooks
-src/pages/        Login, Overview, Signups (+ drawer), Workspaces (+ detail), Health, Settings
+src/pages/        one folder per sidebar section: home, customers, support, mail, safety, platform, staff, settings (+ Login)
 src/components/   shell, command palette, confirm dialog, charts, shadcn/ui primitives
 mock/             local Operator API on :4180 (real TOTP, __Host- cookie, write header, Origin check, idle expiry, audit trail) and its contract test
 docs/operator-api.yaml   the OpenAPI file from the product repo

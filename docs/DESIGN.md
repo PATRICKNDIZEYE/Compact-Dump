@@ -1,6 +1,6 @@
 # Fllare Admin: design
 
-Fllare Admin is the tool the Fllare team uses to run the platform: watch signups, look after customer workspaces, see whether the system is healthy. Operators use it all day and sometimes during an incident. It has to be dense, calm, hard to misuse, and impossible to confuse with the customer app.
+Fllare Admin is the tool the Fllare team uses to run the platform: look after customer organizations, move people through onboarding, watch mail delivery and trust and safety, and see whether the platform is healthy. Operators use it all day and sometimes during an incident. It has to be dense, calm, hard to misuse, and impossible to confuse with the customer app.
 
 ## What we looked at, and what we took
 
@@ -37,11 +37,11 @@ Three status colours plus neutral, each a flat tint with text on top (`ok`, `war
 
 ## Layout
 
-- **Sidebar** (240 px, collapses to a sheet below 1024 px): Overview, Signups, Workspaces, System health (with a live status dot), Settings. Operator menu at the bottom holds theme and sign out.
-- **Top bar:** one wide search button that opens the command palette (Ctrl/Cmd K). It jumps to any workspace or signup, any page, and runs two actions.
+- **Sidebar** (240 px, collapses to a sheet below 1024 px): the approved information architecture, in grouped, collapsible sections with small-caps labels. Home; Customers (Organizations, People, Domains, Onboarding); Support (Requests, Conversations); Mail operations (Delivery & queue, Deliverability, Suppressions); Trust & safety (Abuse reports, Blocks & suspensions, Sending limits); Platform (Service health with a live status dot, Incidents & maintenance, Background jobs, Engine & versions, Backups); Staff & access (Staff, Roles & permissions, Audit log); Settings (Signup policy, Invite codes). Revenue (Plans, Subscriptions, Invoices) is hidden until billing exists (`billing` runtime config). Badges only on work queues (Onboarding needing action, Abuse reports open). Up/Down, Home/End move between entries, Left/Right collapse and expand a group. The operator menu at the bottom shows the signed-in role.
+- **Top bar:** one wide search button that opens the command palette (Ctrl/Cmd K). It jumps to any organization or signup, any page, and runs two actions.
 - **Content:** max 1280 px, 24 px padding. Page title, one sentence of description, page-level actions on the right.
 - **Lists** (signups, workspaces, audit log): filter bar on top, sortable dense table, pager. All state lives in the URL, so a filtered view is a link. Signups also have saved views (this browser only, and the UI says so).
-- **Detail:** signups open in a right-hand drawer (the list stays visible behind it, `?id=` deep-links). Workspaces get a full page.
+- **Detail:** signups, queued messages, abuse cases, incidents and audit entries open in a right-hand drawer (the list stays visible behind it, `?id=` deep-links). Organizations get a full page (Organization 360) with a summary strip and tabs.
 - **Charts:** one series per chart, brand colour, 2 px line, flat tint under it, no legend needed because the title names the series. Hover shows a crosshair and the exact value; a hidden data table carries the same numbers for screen readers. The funnel is horizontal bars with direct labels: count and the drop from the previous step.
 
 ## Doing things safely
@@ -59,3 +59,10 @@ WCAG 2.2 AA is the bar, checked with axe on every page and dialog in both themes
 ## Not in v1
 
 Mobile layouts beyond a working collapsed sidebar, bulk actions, shared (server-side) saved views, and live-updating tables. They are not needed to run the platform on day one and would each need API support.
+
+## Roles and unavailable pages
+
+- **Role-aware.** `GET /auth/me` returns the staff member's role (Owner, Operations, Support, Read-only) and permission list. A control the role cannot use stays visible but inert (`aria-disabled`) with a tooltip that says why and who can; nothing is hidden silently. The server still enforces every permission (403 `insufficient_role`).
+- **Two people for the dangerous things.** Deleting an organization and transferring its ownership are requests (202): a different Owner approves or rejects them under Staff or on the organization's Danger zone tab, within 24 hours.
+- **Not available on this server yet.** Pages built on an Operator API route the server does not have (404) show a calm explanation, never placeholder numbers. Values the API cannot compute (bounce rates before delivery events are connected) show the API's reason instead of zeros.
+- **No fake data in the app.** All sample data lives in `mock/`; the production build contains none.
