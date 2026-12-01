@@ -23,3 +23,10 @@ export type LimitRow = { workspaceId: string; name: string; dailyLimit: number |
 export type LimitsResponse = { defaults: { unverifiedDaily: number; verifiedDaily: number }; organizations: LimitRow[] };
 export const useSendingLimits = () => useV2<LimitsResponse>(['limits'], '/sending-limits');
 export const setSendingLimit = (workspaceId: string, v: { dailyLimit: number | null; reason: string }) => v2Send<LimitRow>('PUT', `/sending-limits/${encodeURIComponent(workspaceId)}`, v);
+
+/** Parses the limit field: empty means "use the default" (null); anything else must be a whole number from 0 to 1,000,000. */
+export function parseLimit(v: string): { ok: true; value: number | null } | { ok: false } {
+  const t = v.trim(); if (t === '') return { ok: true, value: null };
+  if (!/^\d+$/.test(t)) return { ok: false };
+  const n = Number(t); return n <= 1_000_000 ? { ok: true, value: n } : { ok: false };
+}

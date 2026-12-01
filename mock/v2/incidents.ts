@@ -1,7 +1,7 @@
 // Mock incidents and maintenance. Active incidents are empty by default; the 'incident' scenario adds one about the mail engine.
 import { iso } from '../data';
 import type { Incident, IncidentStatus, Maintenance } from '../../src/lib/api/v2/incidents';
-import { COMPONENTS } from '../../src/lib/api/v2/incidents';
+const COMPONENTS = ['Mail engine', 'Gateway', 'Outbound queue', 'Web app', 'Sign-in', 'DNS checks'] as const; // keep in step with src/lib/api/v2/incidents.ts
 import type { V2Ctx, V2Module } from './index';
 
 const HOUR = 3_600_000, DAY = 86_400_000;
