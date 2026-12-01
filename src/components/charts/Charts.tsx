@@ -19,7 +19,7 @@ export function Sparkline({ values, className }: { values: number[]; className?:
 }
 
 /** Line chart with a crosshair and tooltip. Also exposes a visually hidden data table for screen readers. */
-export function TrendChart({ label, points, height = 150 }: { label: string; points: TrendPoint[]; height?: number }) {
+export function TrendChart({ label, points, height = 150, formatPoint = formatDate, unit = 'days' }: { label: string; points: TrendPoint[]; height?: number; formatPoint?: (date: string) => string; unit?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const tid = useId();
   if (!points.length) return null;
@@ -34,7 +34,7 @@ export function TrendChart({ label, points, height = 150 }: { label: string; poi
     <figure className="m-0">
       <div className="relative" onPointerLeave={() => setHover(null)}
         onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(points.length - 1, Math.round(((e.clientX - r.left) / r.width) * (points.length - 1))))); }}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ height }} preserveAspectRatio="none" role="img" aria-label={`${label}, ${points.length} days, latest ${points.at(-1)!.value}, peak ${max}`} aria-describedby={tid} focusable="false">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" style={{ height }} preserveAspectRatio="none" role="img" aria-label={`${label}, ${points.length} ${unit}, latest ${points.at(-1)!.value}, peak ${max}`} aria-describedby={tid} focusable="false">
           {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={padT + f * (H - padT - padB)} y2={padT + f * (H - padT - padB)} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           <polygon points={area} fill="var(--brand-tint)" opacity="0.7" />
           <polyline points={line} fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
@@ -44,12 +44,12 @@ export function TrendChart({ label, points, height = 150 }: { label: string; poi
           <>
             <span aria-hidden className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-brand" style={{ left: `${(x(i) / W) * 100}%`, top: y(points[i]!.value) * (height / H) }} />
             <div role="status" className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground" style={{ left: `${Math.min(88, Math.max(12, (x(i) / W) * 100))}%` }}>
-              <span className="text-muted-foreground">{formatDate(points[i]!.date)}</span> <span className="tnum font-medium">{formatNumber(points[i]!.value)}</span>
+              <span className="text-muted-foreground">{formatPoint(points[i]!.date)}</span> <span className="tnum font-medium">{formatNumber(points[i]!.value)}</span>
             </div>
           </>
         )}
       </div>
-      <div className="mt-1 flex justify-between text-xs text-ink-4"><span>{formatDate(points[0]!.date)}</span><span>{formatDate(points.at(-1)!.date)}</span></div>
+      <div className="mt-1 flex justify-between text-xs text-ink-4"><span>{formatPoint(points[0]!.date)}</span><span>{formatPoint(points.at(-1)!.date)}</span></div>
       <table id={tid} className="sr-only"><caption>{label}</caption><thead><tr><th>Date</th><th>Value</th></tr></thead><tbody>{points.map((p) => <tr key={p.date}><td>{p.date}</td><td>{p.value}</td></tr>)}</tbody></table>
     </figure>
   );

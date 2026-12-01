@@ -5,33 +5,34 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import type * as T from '../src/lib/api/types';
-import { seed, iso, OPERATORS, type Seed, type WsInternal } from './data';
+import { seed, iso, type Seed, type WsInternal } from './data';
 import { totp, verifyTotp } from './totp';
-import { can, type Permission, type Role } from '../src/lib/permissions';
+import { ROLE_LABEL, ROLE_PERMISSIONS, type Permission, type Role } from '../src/lib/permissions';
 import { handleV2, resetV2, type V2Ctx } from './v2';
+import { createApproval, staff, staffRole } from './v2/core';
 
 const DAY = 86_400_000;
 const COOKIE = '__Host-fllare_op';
 const FREE_MAIL = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'proton.me'];
 
-/** Which permission a write needs (study 5.3). Reads are open to every role. */
+/** Which permission a write needs (x-permission in docs/operator-api.yaml). Reads need only `view`. */
 function requiredPermission(method: string, path: string): Permission | null {
   if (method === 'GET' || method === 'HEAD' || path === '/op/v1/auth/logout') return null;
   const m = (re: RegExp) => re.test(path);
-  if (m(/\/signups\/[^/]+\/resend$/)) return 'signup.resend';
-  if (m(/\/signups\/[^/]+\/approve$/)) return 'signup.approve';
-  if (m(/\/signups\/[^/]+\/block$/) || m(/\/blocklist(\/|$)/)) return 'block.manage';
-  if (m(/\/invites(\/|$)/)) return 'invite.manage';
-  if (m(/\/notes$/)) return 'note.add';
-  if (m(/\/suspend$/)) return 'org.suspend';
-  if (m(/\/(restore|undelete)$/)) return 'org.restore';
-  if (m(/\/extend-claim$/)) return 'org.extend_claim';
-  if (m(/\/reset-owner-access$/)) return 'org.reset_access';
-  if (m(/\/transfer-ownership$/)) return 'org.transfer_request';
-  if (method === 'DELETE' && m(/\/workspaces\/[^/]+$/)) return 'org.delete_request';
-  if (m(/\/settings\/signup-mode$/)) return 'settings.signup_policy';
-  if (m(/\/system\/errors\//)) return 'system.dismiss_error';
-  return null;
+  if (m(/\/approvals\//)) return null; // decided by the approval's own permission
+  if (m(/\/signups\/[^/]+\/resend$/)) return 'signups.resend';
+  if (m(/\/signups\/[^/]+\/approve$/) || m(/\/signups\/[^/]+\/block$/)) return 'signups.approve';
+  if (m(/\/blocklist(\/|$)/)) return 'blocks.manage';
+  if (m(/\/invites(\/|$)/)) return 'invites.manage';
+  if (m(/\/workspaces\/[^/]+\/notes$/)) return 'notes.write';
+  if (m(/\/workspaces\/[^/]+\/(suspend|restore|undelete)$/)) return 'organizations.suspend';
+  if (m(/\/extend-claim$/)) return 'organizations.claims';
+  if (m(/\/reset-owner-access$/)) return 'organizations.reset_access';
+  if (m(/\/transfer-ownership$/)) return 'organizations.transfer';
+  if (method === 'DELETE' && m(/\/workspaces\/[^/]+$/)) return 'organizations.delete';
+  if (m(/\/settings\/(signup-mode|audit-retention)$/)) return 'settings.manage';
+  if (m(/\/system\/errors\//)) return 'errors.dismiss';
+  return null; // v2 modules check their own permissions with ctx.require
 }
 
 export type MockOptions = { port?: number; latency?: number; idleSeconds?: number; origins?: string[] };
@@ -45,18 +46,19 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
   let db: Seed = seed();
   let signupMode: { override: T.SignupMode | null } = { override: 'invite' };
   const ENV_MODE: T.SignupMode = 'open';
-  let scenario: 'normal' | 'incident' = 'normal';
+  let scenario: 'normal' | 'incident' | 'no_events' = 'normal';
   let nextAuditId = 1000;
   const requests: T.AuditEvent[] = [];
   const sessions = new Map<string, { email: string; created: number; seen: number }>();
   const usedCodes = new Set<string>();
   let failRule: { prefix: string; status: number; left: number } | null = null;
   const fails = new Map<string, number>();
-  let created = 0;
+  let created = 0; let retentionMonths = 18;
 
   const uid = () => randomBytes(4).toString('hex');
+  let reqId = 'req_none';
   function send(res: ServerResponse, status: number, body?: unknown, headers: Record<string, string> = {}) {
-    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'X-Request-Id': `req_${uid()}`, ...headers });
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'X-Request-Id': reqId, ...headers });
     res.end(body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body));
   }
   const err = (res: ServerResponse, status: number, code: string, message: string, headers: Record<string, string> = {}) => send(res, status, { error: { code, message } }, headers);
@@ -68,8 +70,11 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
   const cookieOf = (req: IncomingMessage) => (req.headers.cookie ?? '').split(/;\s*/).map((c) => c.split('=')).find(([k]) => k === COOKIE)?.[1];
   const setCookie = (id: string, maxAge: number) => `${COOKIE}=${id}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
-  function audit(operator: string, action: string, target: string, result = 'ok', detail = '') {
-    db.audit.push({ id: ++nextAuditId, at: iso(Date.now()), operator, ip: '10.8.0.14', action, target, result, detail });
+  type AuditExtra = { reason?: string; before?: unknown; after?: unknown; targetType?: string };
+  const TARGET_TYPE: [RegExp, string][] = [[/^(workspace|workspaces)\./, 'organization'], [/^signup/, 'signup'], [/^(blocklist)/, 'block'], [/^invite/, 'invite'], [/^settings/, 'settings'], [/^staff/, 'staff'], [/^approval/, 'approval'], [/^suppression/, 'suppression'], [/^queue/, 'queued_message'], [/^abuse/, 'abuse_case'], [/^incident/, 'incident'], [/^job|^rbl/, 'job'], [/^engine/, 'engine'], [/^audit/, 'audit'], [/^system/, 'error_group'], [/^limits/, 'organization'], [/^request$/, 'request']];
+  function audit(operator: string, action: string, target: string, result = 'ok', detail = '', extra: AuditExtra = {}) {
+    const role = staffRole(operator) ?? '';
+    db.audit.push({ id: ++nextAuditId, at: iso(Date.now()), operator, role, ip: '10.8.0.14', action, targetType: extra.targetType ?? TARGET_TYPE.find(([re]) => re.test(action))?.[1] ?? '', target, result, detail, reason: extra.reason ?? '', before: extra.before ?? null, after: extra.after ?? null, requestId: reqId });
   }
   const csvCell = (v: unknown) => { const s = String(v ?? ''); const t = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
   const toCsv = (cols: string[], rows: Record<string, unknown>[]) => [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n') + '\n';
@@ -89,9 +94,10 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
   }
   function filterAudit(q: URLSearchParams) {
     const term = (q.get('q') ?? '').toLowerCase(); const op = q.get('operator'); const action = q.get('action'); const from = q.get('from'); const to = q.get('to');
+    const role = q.get('role'); const result = q.get('result'); const tt = q.get('targetType'); const target = q.get('target'); const rid = q.get('requestId');
     const withReq = q.get('includeRequests') === 'true' || action === 'request';
     const pool = withReq ? [...db.audit, ...requests] : db.audit;
-    return pool.filter((a) => (!term || [a.target, a.detail].some((v) => v.toLowerCase().includes(term))) && (!op || a.operator === op) && (!action || a.action === action || a.action.startsWith(action + '.') || a.action.startsWith(action)) && (!from || dayOnly(a.at) >= from) && (!to || dayOnly(a.at) <= to)).sort((a, b) => b.id - a.id);
+    return pool.filter((a) => (!term || [a.target, a.detail, a.reason].some((v) => v.toLowerCase().includes(term))) && (!op || a.operator === op) && (!role || a.role === role) && (!result || a.result === result) && (!tt || a.targetType === tt) && (!target || a.target === target) && (!rid || a.requestId === rid) && (!action || a.action === action || a.action.startsWith(action)) && (!from || dayOnly(a.at) >= from) && (!to || dayOnly(a.at) <= to)).sort((a, b) => b.id - a.id);
   }
   const wsById = (id: string): WsInternal | undefined => db.workspaces.find((w) => w.ws.id === id);
   const result = (w: WsInternal) => ({ workspace: { id: w.ws.id, name: w.ws.name, primaryDomain: w.ws.primaryDomain, status: w.ws.status } });
@@ -153,12 +159,13 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
   function settings(): T.Settings {
     return {
       signupMode: { effective: signupMode.override ?? ENV_MODE, environment: ENV_MODE, override: signupMode.override },
-      operators: OPERATORS.map((o) => ({ email: o.email, twoFactor: o.twoFactor })), operatorsSource: 'FLLARE_OPERATORS',
+      operators: staff().filter((o) => o.active).map((o) => ({ email: o.email, role: o.role, twoFactor: o.twoFactor })), operatorsSource: 'staff', auditRetentionMonths: retentionMonths,
       operatorApi: { bind: '127.0.0.1:4100', origin: ORIGINS[0] ?? null, idleTimeout: 1800, maxSession: 43200 }, systemFrom: 'noreply@fllare.example', publicUrl: 'https://mail.fllare.example', unverifiedDailySends: 20, claimDays: 7, production: false,
-    } as T.Settings;
+    } as unknown as T.Settings;
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
+    reqId = `req_${uid()}`;
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname; const q = url.searchParams; const method = req.method ?? 'GET';
     const m = (re: RegExp) => path.match(re);
@@ -169,7 +176,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       if (path === '/__mock/reset') { reset(); return send(res, 204); }
       if (path === '/__mock/expire') { sessions.clear(); return send(res, 204); }
       if (path === '/__mock/idle') { for (const s of sessions.values()) s.seen = Date.now() - IDLE + (Number(b.leftSeconds ?? 0) * 1000); return send(res, 204); }
-      if (path === '/__mock/scenario') { scenario = b.name === 'incident' ? 'incident' : 'normal'; return send(res, 204); }
+      if (path === '/__mock/scenario') { scenario = b.name === 'incident' || b.name === 'no_events' ? b.name : 'normal'; return send(res, 204); }
       if (path === '/__mock/fail') { failRule = { prefix: b.prefix, status: b.status ?? 500, left: b.count ?? 1 }; return send(res, 204); }
       return err(res, 404, 'not_found', 'Unknown mock hook');
     }
@@ -187,7 +194,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       const b = await readBody(req); const email = String(b.email ?? '').toLowerCase(); const code = String(b.code ?? '');
       const ip = 'local';
       if ((fails.get(ip) ?? 0) >= 5) { audit(email || '-', 'auth.login', email, 'locked_out'); return err(res, 429, 'locked_out', 'Too many failed attempts. Try again later.', { 'Retry-After': '900' }); }
-      const op = OPERATORS.find((o) => o.email === email);
+      const op = staff().find((o) => o.email === email);
       if (!op || op.password !== b.password) { fails.set(ip, (fails.get(ip) ?? 0) + 1); audit('-', 'auth.login', email, op ? 'invalid_credentials' : 'not_operator'); return err(res, 401, 'invalid_credentials', 'The email, password or code is not right.'); }
       if (!op.twoFactor) { audit(email, 'auth.login', email, 'two_factor_enrolment_required'); return err(res, 403, 'two_factor_enrolment_required', 'Turn on two-step sign-in in the Fllare app first.'); }
       if (!code) { audit(email, 'auth.login', email, 'two_factor_required'); return err(res, 401, 'two_factor_required', 'Enter the code from your authenticator app.'); }
@@ -195,7 +202,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       usedCodes.add(`${email}:${code}`); fails.delete(ip);
       const sid = randomBytes(24).toString('hex'); sessions.set(sid, { email, created: Date.now(), seen: Date.now() });
       audit(email, 'auth.login', email);
-      return send(res, 200, { email, idleTimeout: 1800, expiresIn: 43200, role: op.role }, { 'Set-Cookie': setCookie(sid, 43200) });
+      return send(res, 200, { email, role: op.role, roleLabel: ROLE_LABEL[op.role], permissions: ROLE_PERMISSIONS[op.role], idleTimeout: 1800, expiresIn: 43200 }, { 'Set-Cookie': setCookie(sid, 43200) });
     }
 
     const sid = cookieOf(req); const sess = sid ? sessions.get(sid) : undefined;
@@ -203,13 +210,13 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
     const nowMs = Date.now();
     if (nowMs - sess.seen > IDLE || nowMs - sess.created > MAX) { sessions.delete(sid!); return err(res, 401, 'session_expired', 'Your session has ended. Sign in again.'); }
     sess.seen = nowMs;
-    const op = sess.email; const role: Role = OPERATORS.find((o) => o.email === op)?.role ?? 'readonly';
-    requests.push({ id: ++nextAuditId, at: iso(nowMs), operator: op, ip: '10.8.0.14', action: 'request', target: `${method} ${path}`, result: '200', detail: '' });
+    const op = sess.email; const role: Role = staffRole(op) ?? 'read_only';
+    requests.push({ id: ++nextAuditId, at: iso(nowMs), operator: op, role: staffRole(op) ?? '', ip: '10.8.0.14', action: 'request', targetType: 'request', target: `${method} ${path}`, result: '200', detail: '', reason: '', before: null, after: null, requestId: reqId });
     if (requests.length > 1500) requests.splice(0, 500);
 
     const need = requiredPermission(method, path);
-    if (need && !can(role, need)) { audit(op, 'access.denied', `${method} ${path}`, 'denied', need); return err(res, 403, 'forbidden', 'Your role does not allow this action.'); }
-    if (path === '/op/v1/auth/me') return send(res, 200, { email: op, idleTimeout: 1800, role });
+    if (need && !ROLE_PERMISSIONS[role].includes(need)) { audit(op, 'access.denied', `${method} ${path}`, 'denied', need); return err(res, 403, 'insufficient_role', `Your role (${ROLE_LABEL[role]}) does not have the permission ${need}.`); }
+    if (path === '/op/v1/auth/me') return send(res, 200, { email: op, role, roleLabel: ROLE_LABEL[role], permissions: ROLE_PERMISSIONS[role], idleTimeout: 1800, expiresIn: 43200 });
     if (path === '/op/v1/auth/logout') { sessions.delete(sid!); audit(op, 'auth.logout', op); return send(res, 204, undefined, { 'Set-Cookie': setCookie('', 0) }); }
     if (path === '/op/v1/overview') return send(res, 200, overview());
     if (path === '/op/v1/system') return send(res, 200, system());
@@ -272,8 +279,9 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       if (w.ws.source === 'bootstrap') return err(res, 400, 'bootstrap_workspace', 'The server’s own workspace cannot be deleted.');
       if (w.ws.status === 'deleted') return err(res, 409, 'workspace_deleted', 'This workspace is already deleted.');
       if (req.headers['x-fllare-confirm'] !== Buffer.from(w.ws.name, 'utf8').toString('latin1')) return err(res, 400, 'confirm_mismatch', 'The confirmation does not match the workspace name.');
-      w.ws.status = 'deleted'; w.ws.deletedAt = iso(Date.now()); w.ws.purgeAfter = iso(Date.now() + 30 * DAY); wsEvent(w, op, 'workspace.delete', 'Purge in 30 days'); audit(op, 'workspace.delete', w.ws.name);
-      return send(res, 200, { ...result(w), sessionsEnded: w.ws.users, purgeAfter: w.ws.purgeAfter });
+      const b = await readBody(req); if (!String(b.reason ?? '').trim()) return err(res, 422, 'reason_required', 'A reason is required.');
+      const r = createApproval({ kind: 'workspace.delete', w, by: op, reason: String(b.reason).trim(), params: {}, db: () => db, now: () => Date.now(), audit });
+      return 'error' in r ? err(res, r.error.status, r.error.code, r.error.message) : send(res, 202, { approval: r.approval });
     }
     mm = m(/^\/op\/v1\/workspaces\/([^/]+)\/(timeline|notes|suspend|restore|undelete|extend-claim|reset-owner-access|transfer-ownership)$/);
     if (mm) {
@@ -289,12 +297,13 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       if (act === 'suspend') {
         if (w.ws.source === 'bootstrap') return err(res, 400, 'own_workspace', 'You cannot suspend the workspace you operate from.');
         if (w.ws.status === 'deleted') return err(res, 409, 'workspace_deleted', 'This workspace is deleted.');
-        w.ws.status = 'suspended'; wsEvent(w, op, 'workspace.suspend', String(b.reason ?? '')); audit(op, 'workspace.suspend', w.ws.name, 'ok', b.reason ? `Reason: ${b.reason}` : ''); return send(res, 200, { ...result(w), sessionsEnded: w.ws.users });
+        if (!String(b.reason ?? '').trim()) return err(res, 422, 'reason_required', 'A reason is required.');
+        w.ws.suspension = { at: iso(Date.now()), by: op, reason: String(b.reason).trim() }; w.ws.status = 'suspended'; wsEvent(w, op, 'workspace.suspend', String(b.reason ?? '')); audit(op, 'workspace.suspend', w.ws.name, 'ok', '', { reason: String(b.reason), after: { status: 'suspended' }, before: { status: 'active' } }); return send(res, 200, { ...result(w), sessionsEnded: w.ws.users });
       }
       if (act === 'restore') {
         if (w.ws.status === 'claim_expired') return err(res, 409, 'claim_expired', 'The domain claim expired. Extend the claim instead.');
         if (w.ws.status === 'deleted') return err(res, 409, 'workspace_deleted', 'This workspace is deleted. Undelete it instead.');
-        w.ws.status = 'active'; wsEvent(w, op, 'workspace.restore'); audit(op, 'workspace.restore', w.ws.name); return send(res, 200, result(w));
+        w.ws.status = 'active'; w.ws.suspension = null; wsEvent(w, op, 'workspace.restore'); audit(op, 'workspace.restore', w.ws.name); return send(res, 200, result(w));
       }
       if (act === 'undelete') {
         if (w.ws.status !== 'deleted') return err(res, 409, 'not_deleted', 'This workspace is not deleted.');
@@ -316,8 +325,9 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
         if (w.ws.status === 'deleted') return err(res, 409, 'workspace_deleted', 'This workspace is deleted.');
         const next = w.people.find((p) => p.email === b.email); if (!next) return err(res, 422, 'not_a_member', 'That person is not in this workspace.');
         if (next.role === 'owner') return err(res, 409, 'already_owner', 'That person is already the owner.');
-        const prev = w.ws.owner; w.people.forEach((p) => { if (p.role === 'owner') p.role = 'admin'; }); next.role = 'owner'; w.ws.owner = next.email;
-        wsEvent(w, op, 'workspace.transfer_ownership', `to ${next.email}`); audit(op, 'workspace.transfer_ownership', w.ws.name, 'ok', next.email); return send(res, 200, { ...result(w), owner: next.email, previousOwner: prev });
+        if (!String(b.reason ?? '').trim()) return err(res, 422, 'reason_required', 'A reason is required.');
+        const r = createApproval({ kind: 'workspace.transfer_ownership', w, by: op, reason: String(b.reason).trim(), params: { newOwner: next.email, previousOwner: w.ws.owner }, db: () => db, now: () => Date.now(), audit });
+        return 'error' in r ? err(res, r.error.status, r.error.code, r.error.message) : send(res, 202, { approval: r.approval });
       }
     }
 
@@ -325,7 +335,16 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
     if (path === '/op/v1/settings') return send(res, 200, settings());
     if (path === '/op/v1/settings/signup-mode' && method === 'PUT') {
       const b = await readBody(req); if (!['open', 'invite', 'closed', null].includes(b.mode)) return err(res, 422, 'invalid_mode', 'Mode must be open, invite, closed or null.');
-      signupMode = { override: b.mode }; audit(op, 'settings.signup_mode', '', 'ok', `mode=${b.mode}`); return send(res, 200, settings());
+      const beforeMode = signupMode.override ?? ENV_MODE; signupMode = { override: b.mode }; audit(op, 'settings.signup_mode', '', 'ok', `mode=${b.mode}`, { before: { mode: beforeMode }, after: { mode: b.mode ?? ENV_MODE } }); return send(res, 200, settings());
+    }
+    if (path === '/op/v1/settings/audit-retention') {
+      if (method === 'PUT') {
+        const b = await readBody(req); const n = Number(b.months);
+        if (!Number.isInteger(n) || n < 6 || n > 120) return err(res, 422, 'invalid_months', 'Months must be 6 to 120.');
+        if (!String(b.reason ?? '').trim()) return err(res, 422, 'reason_required', 'A reason is required.');
+        audit(op, 'settings.audit_retention', '', 'ok', '', { reason: String(b.reason), before: { months: retentionMonths }, after: { months: n } }); retentionMonths = n;
+      }
+      return send(res, 200, { months: retentionMonths, default: 18, min: 6, max: 120, oldestEntryAt: db.audit[0]?.at ?? null, purge: 'Entries older than the retention period are removed hourly.' });
     }
     if (path === '/op/v1/invites') {
       if (method === 'GET') { const now = Date.now(); for (const i of db.invites) if (i.status === 'active' && Date.parse(i.expiresAt) < now) i.status = 'expired'; return send(res, 200, { invites: db.invites, signupMode: signupMode.override ?? ENV_MODE }); }
@@ -363,22 +382,22 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
     if (path === '/op/v1/audit' && method === 'GET') {
       const all = filterAudit(q); const before = q.get('before'); const limit = Math.min(1000, Math.max(1, Number(q.get('limit') || 100)));
       const pool = before ? all.filter((a) => a.id < Number(before)) : all; const events = pool.slice(0, limit);
-      return send(res, 200, { events, nextBefore: pool.length > limit ? events.at(-1)!.id : null });
+      return send(res, 200, { events, nextBefore: pool.length > limit ? events.at(-1)!.id : null, scope: role === 'support' ? 'own' : 'all', retentionMonths });
     }
     if (path === '/op/v1/audit.csv') {
       const rows = filterAudit(q).slice(0, 50_000); audit(op, 'audit.export', '', 'ok', `${rows.length} rows`);
-      return send(res, 200, toCsv(['id', 'at', 'operator', 'ip', 'action', 'target', 'result', 'detail'], rows as unknown as Record<string, unknown>[]), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="audit.csv"' });
+      return send(res, 200, toCsv(['id', 'at', 'operator', 'role', 'ip', 'action', 'target_type', 'target', 'result', 'reason', 'detail', 'before', 'after', 'request_id'], rows.map((r) => ({ ...r, target_type: r.targetType, before: r.before === null ? '' : JSON.stringify(r.before), after: r.after === null ? '' : JSON.stringify(r.after), request_id: r.requestId })) as unknown as Record<string, unknown>[]), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="audit.csv"' });
     }
     // ---- Operator API v2 (mock only; the real gateway answers 404 until it ships these)
     const v2Ctx: V2Ctx = { path, method, q, op, role, db: () => db, send: (s, b) => send(res, s, b), err: (s, c, m) => err(res, s, c, m), body: () => readBody(req), audit, wsById, now: () => Date.now(), scenario: () => scenario,
-      require: (p) => { if (can(role, p)) return true; audit(op, 'access.denied', `${method} ${path}`, 'denied', p); err(res, 403, 'forbidden', 'Your role does not allow this action.'); return false; },
+      require: (p) => { if (ROLE_PERMISSIONS[role].includes(p)) return true; audit(op, 'access.denied', `${method} ${path}`, 'denied', p); err(res, 403, 'insufficient_role', `Your role (${ROLE_LABEL[role]}) does not have the permission ${p}.`); return false; },
       actions: { deleteWorkspace: (w, by) => { w.ws.status = 'deleted'; w.ws.deletedAt = iso(Date.now()); w.ws.purgeAfter = iso(Date.now() + 30 * DAY); wsEvent(w, by, 'workspace.delete', 'Purge in 30 days'); audit(by, 'workspace.delete', w.ws.name); },
         transferOwnership: (w, by, email) => { const next = w.people.find((p) => p.email === email); if (!next) return false; w.people.forEach((p) => { if (p.role === 'owner') p.role = 'admin'; }); next.role = 'owner'; w.ws.owner = next.email; wsEvent(w, by, 'workspace.transfer_ownership', `to ${next.email}`); audit(by, 'workspace.transfer_ownership', w.ws.name, 'ok', next.email); return true; } } };
     if (await handleV2(v2Ctx)) return;
     return err(res, 404, 'not_found', `No route for ${method} ${path}`);
   }
 
-  function reset() { db = seed(); sessions.clear(); usedCodes.clear(); fails.clear(); requests.length = 0; failRule = null; scenario = 'normal'; signupMode = { override: 'invite' }; nextAuditId = 1000; created = 0; resetV2(); }
+  function reset() { db = seed(); sessions.clear(); usedCodes.clear(); fails.clear(); requests.length = 0; failRule = null; scenario = 'normal'; signupMode = { override: 'invite' }; nextAuditId = 1000; created = 0; retentionMonths = 18; resetV2(); }
   const server = createServer((req, res) => { handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) err(res, 500, 'internal', 'Internal error'); }); });
   return { server, reset, listen: () => new Promise((resolve) => server.listen(opts.port ?? 0, '127.0.0.1', () => resolve((server.address() as { port: number }).port))) };
 }

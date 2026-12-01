@@ -1,79 +1,75 @@
-// Mock incidents and maintenance. Active incidents are empty by default; the 'incident' scenario adds one about the mail engine.
+// Mock Operator API: incidents and maintenance (docs/operator-api.yaml: /incidents).
 import { iso } from '../data';
-import type { Incident, IncidentStatus, Maintenance } from '../../src/lib/api/v2/incidents';
-const COMPONENTS = ['Mail engine', 'Gateway', 'Outbound queue', 'Web app', 'Sign-in', 'DNS checks'] as const; // keep in step with src/lib/api/v2/incidents.ts
-import type { V2Ctx, V2Module } from './index';
+import type { V2Module } from './index';
 
 const HOUR = 3_600_000, DAY = 86_400_000;
-let incidents: Incident[] | null = null;
-let maintenance: Maintenance[] = [];
-let nextId = 1060;
-const SCENARIO_ID = 'INC-1050';
+const COMPONENTS = [['mail_delivery', 'Mail delivery'], ['mail_receiving', 'Mail receiving'], ['web_app', 'Web app'], ['mail_apps', 'Mail apps (IMAP, SMTP)'], ['calendar_contacts', 'Calendar and contacts'], ['admin_console', 'Admin console'], ['signup', 'Sign-up'], ['api', 'API']] as const;
+const label = (id: string) => COMPONENTS.find(([k]) => k === id)?.[1] ?? id;
+type Upd = { id: number; at: string; status: string; message: string; public: boolean; author: string };
+type Inc = { id: number; kind: 'incident' | 'maintenance'; title: string; status: string; impact: string; components: string[]; public: boolean; publicTitle: string | null; startedAt: string | null; resolvedAt: string | null; scheduledStart: string | null; scheduledEnd: string | null; createdBy: string; createdAt: string; updatedAt: string; updates: Upd[] };
+let items: Inc[] = []; let seeded = false; let nextId = 1; let nextUpd = 1; let scenarioApplied = false;
+const CLOSED = new Set(['resolved', 'completed', 'cancelled']);
 
-function seed(ctx: V2Ctx) {
-  const now = ctx.now();
-  incidents = [{
-    id: 'INC-1041', title: 'Delayed delivery of outbound mail', status: 'resolved', severity: 'incident', components: ['Outbound queue'],
-    startedAt: iso(now - 4 * DAY - 2 * HOUR), updatedAt: iso(now - 4 * DAY), resolvedAt: iso(now - 4 * DAY),
-    updates: [
-      { at: iso(now - 4 * DAY), status: 'resolved', message: 'The queue has drained and delivery times are back to normal.', by: 'ops@fllare.test' },
-      { at: iso(now - 4 * DAY - HOUR), status: 'monitoring', message: 'A fix is in place. We are watching the queue drain.', by: 'operations@fllare.test' },
-      { at: iso(now - 4 * DAY - 2 * HOUR), status: 'investigating', message: 'Outbound mail to one large provider is being deferred. We are looking into it.', by: 'ops@fllare.test' },
-    ],
-  }];
-  maintenance = [{ id: 'MNT-310', title: 'Mail engine upgrade', components: ['Mail engine'], startsAt: iso(now + 3 * DAY), endsAt: iso(now + 3 * DAY + 2 * HOUR), status: 'scheduled', note: 'Sending and receiving continue; web sessions may reconnect once.' }];
+function view(i: Inc) {
+  const ups = [...i.updates].sort((a, b) => b.id - a.id);
+  return { id: i.id, kind: i.kind, title: i.title, status: i.status, impact: i.impact, active: !CLOSED.has(i.status), components: i.components.map((c) => ({ id: c, label: label(c) })), public: i.public, publicTitle: i.publicTitle, startedAt: i.startedAt, resolvedAt: i.resolvedAt,
+    scheduledStart: i.scheduledStart, scheduledEnd: i.scheduledEnd, createdBy: i.createdBy, createdAt: i.createdAt, updatedAt: i.updatedAt, latestUpdate: ups[0] ?? null, updates: ups };
 }
-const mStatus = (m: Maintenance, now: number): Maintenance['status'] => (now >= Date.parse(m.endsAt) ? 'completed' : now >= Date.parse(m.startsAt) ? 'in_progress' : 'scheduled');
+const upd = (status: string, message: string, at: number, author: string, pub = false): Upd => ({ id: nextUpd++, at: iso(at), status, message, public: pub, author });
 
-export const incidentsModule: V2Module = {
+export const incidents: V2Module = {
   name: 'incidents',
-  reset() { incidents = null; maintenance = []; nextId = 1060; },
+  reset() { items = []; seeded = false; nextId = 1; nextUpd = 1; scenarioApplied = false; },
   async handle(ctx) {
-    const { path, method } = ctx; const now = ctx.now();
-    if (!path.startsWith('/op/v1/incidents') && path !== '/op/v1/maintenance') return false;
-    if (!incidents) seed(ctx);
-    const list = incidents!;
-    const has = list.some((i) => i.id === SCENARIO_ID);
-    if (ctx.scenario() === 'incident' && !has) list.unshift({ id: SCENARIO_ID, title: 'Mail engine is unreachable', status: 'investigating', severity: 'incident', components: ['Mail engine'], startedAt: iso(now - 4 * 60_000), updatedAt: iso(now - 4 * 60_000), resolvedAt: null, updates: [{ at: iso(now - 4 * 60_000), status: 'investigating', message: 'Health checks to the mail engine are failing. We are investigating.', by: 'ops@fllare.test' }] });
-    if (ctx.scenario() !== 'incident' && has) list.splice(list.findIndex((i) => i.id === SCENARIO_ID), 1);
+    const { path, method, q } = ctx; const now = ctx.now();
+    if (!path.startsWith('/op/v1/incidents')) return false;
+    if (!seeded) {
+      seeded = true; const op = 'ops@fllare.test';
+      items.push({ id: nextId++, kind: 'incident', title: 'Delayed delivery to one large provider', status: 'resolved', impact: 'minor', components: ['mail_delivery'], public: true, publicTitle: 'Delayed delivery to some recipients', startedAt: iso(now - 6 * DAY), resolvedAt: iso(now - 6 * DAY + 5 * HOUR), scheduledStart: null, scheduledEnd: null, createdBy: op, createdAt: iso(now - 6 * DAY), updatedAt: iso(now - 6 * DAY + 5 * HOUR),
+        updates: [upd('investigating', 'Messages to one provider are being deferred.', now - 6 * DAY, op, true), upd('identified', 'The provider is rate limiting our sending addresses.', now - 6 * DAY + 2 * HOUR, op, true), upd('resolved', 'Delivery is back to normal.', now - 6 * DAY + 5 * HOUR, op, true)] });
+      items.push({ id: nextId++, kind: 'maintenance', title: 'Mail engine upgrade', status: 'scheduled', impact: 'none', components: ['mail_delivery', 'mail_receiving'], public: true, publicTitle: null, startedAt: null, resolvedAt: null, scheduledStart: iso(now + 5 * DAY), scheduledEnd: iso(now + 5 * DAY + 2 * HOUR), createdBy: op, createdAt: iso(now - DAY), updatedAt: iso(now - DAY),
+        updates: [upd('scheduled', 'Mail may be briefly delayed while the engine restarts.', now - DAY, op, true)] });
+    }
+    if (ctx.scenario() === 'incident' && !scenarioApplied) { scenarioApplied = true; items.unshift({ id: nextId++, kind: 'incident', title: 'Mail engine is not responding', status: 'investigating', impact: 'major', components: ['mail_delivery', 'mail_receiving'], public: false, publicTitle: null, startedAt: iso(now - 20 * 60_000), resolvedAt: null, scheduledStart: null, scheduledEnd: null, createdBy: 'system', createdAt: iso(now - 20 * 60_000), updatedAt: iso(now - 5 * 60_000), updates: [upd('investigating', 'The engine health probe has been failing for 20 minutes.', now - 20 * 60_000, 'system')] }); }
+    if (ctx.scenario() === 'normal' && scenarioApplied) { scenarioApplied = false; items = items.filter((i) => i.createdBy !== 'system'); }
 
+    if (path === '/op/v1/incidents/public' && method === 'GET') {
+      const pub = items.filter((i) => i.public); const active = pub.filter((i) => !CLOSED.has(i.status) && i.kind === 'incident');
+      return ctx.send(200, { generatedAt: iso(now), overall: active.length ? 'degraded_performance' : 'operational', components: COMPONENTS.map(([id, l]) => ({ id, label: l, status: active.some((i) => i.components.includes(id)) ? 'degraded_performance' : 'operational' })), active: active.map((i) => ({ id: i.id, title: i.publicTitle ?? i.title, status: i.status })), scheduled: pub.filter((i) => i.kind === 'maintenance' && i.status === 'scheduled').map((i) => ({ id: i.id, title: i.publicTitle ?? i.title, scheduledStart: i.scheduledStart, scheduledEnd: i.scheduledEnd })), recent: pub.filter((i) => i.kind === 'incident' && CLOSED.has(i.status)).map((i) => ({ id: i.id, title: i.publicTitle ?? i.title, resolvedAt: i.resolvedAt })) }), true;
+    }
     if (path === '/op/v1/incidents' && method === 'GET') {
-      return ctx.send(200, { incidents: [...list].sort((a, b) => b.startedAt.localeCompare(a.startedAt)), maintenance: maintenance.map((m) => ({ ...m, status: mStatus(m, now) })) }), true;
+      const st = q.get('status') ?? 'all'; const kind = q.get('kind');
+      const rows = items.filter((i) => (!kind || i.kind === kind) && (st === 'all' || (st === 'active') === !CLOSED.has(i.status))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return ctx.send(200, { incidents: rows.map(view), components: COMPONENTS.map(([id, l]) => ({ id, label: l })), statuses: { incident: ['investigating', 'identified', 'monitoring', 'resolved'], maintenance: ['scheduled', 'in_progress', 'completed', 'cancelled'] }, impacts: ['none', 'minor', 'major', 'critical'] }), true;
     }
     if (path === '/op/v1/incidents' && method === 'POST') {
-      if (!ctx.require('incident.manage')) return true;
-      const b = await ctx.body(); const title = String(b.title ?? '').trim(); const message = String(b.message ?? '').trim();
-      if (!title || !message) return ctx.err(422, 'invalid_incident', 'A title and a first update are required.'), true;
-      if (!['incident', 'advisory'].includes(b.severity)) return ctx.err(422, 'invalid_severity', 'Severity must be incident or advisory.'), true;
-      const components = (Array.isArray(b.components) ? b.components : []).filter((c: unknown) => (COMPONENTS as readonly string[]).includes(String(c)));
-      if (!components.length) return ctx.err(422, 'components_required', 'Choose at least one affected component.'), true;
-      const inc: Incident = { id: `INC-${nextId++}`, title, status: 'investigating', severity: b.severity, components, startedAt: iso(now), updatedAt: iso(now), resolvedAt: null, updates: [{ at: iso(now), status: 'investigating', message, by: ctx.op }] };
-      list.unshift(inc); ctx.audit(ctx.op, 'incident.create', inc.id, 'ok', title);
-      return ctx.send(201, inc), true;
+      if (!ctx.require('incidents.manage')) return true; const b = await ctx.body(); const kind = b.kind === 'maintenance' ? 'maintenance' : b.kind === undefined || b.kind === 'incident' ? 'incident' : null;
+      if (!kind) return ctx.err(422, 'invalid_kind', 'kind must be incident or maintenance'), true;
+      if (!String(b.title ?? '').trim() || !String(b.message ?? '').trim()) return ctx.err(422, 'invalid_text', 'A title and a message are needed.'), true;
+      const comps: string[] = Array.isArray(b.components) ? b.components : []; if (!comps.length || comps.some((c) => !COMPONENTS.some(([k]) => k === c))) return ctx.err(422, 'invalid_components', 'Choose at least one known component.'), true;
+      const impact = String(b.impact ?? (kind === 'incident' ? 'minor' : 'none')); if (!['none', 'minor', 'major', 'critical'].includes(impact)) return ctx.err(422, 'invalid_impact', 'Unknown impact.'), true;
+      const status = String(b.status ?? (kind === 'incident' ? 'investigating' : 'scheduled')); const ok = kind === 'incident' ? ['investigating', 'identified', 'monitoring', 'resolved'] : ['scheduled', 'in_progress', 'completed', 'cancelled']; if (!ok.includes(status)) return ctx.err(422, 'invalid_status', 'Unknown status.'), true;
+      if (kind === 'maintenance') { const a = Date.parse(b.scheduledStart), z = Date.parse(b.scheduledEnd); if (!Number.isFinite(a) || !Number.isFinite(z)) return ctx.err(422, 'invalid_time', 'Give a start and an end time.'), true; if (z <= a) return ctx.err(422, 'invalid_window', 'The end must be after the start.'), true; }
+      const i: Inc = { id: nextId++, kind, title: String(b.title).trim(), status, impact, components: comps, public: b.public === true, publicTitle: b.publicTitle ? String(b.publicTitle) : null, startedAt: kind === 'incident' ? iso(now) : null, resolvedAt: CLOSED.has(status) ? iso(now) : null, scheduledStart: kind === 'maintenance' ? iso(Date.parse(b.scheduledStart)) : null, scheduledEnd: kind === 'maintenance' ? iso(Date.parse(b.scheduledEnd)) : null, createdBy: ctx.op, createdAt: iso(now), updatedAt: iso(now), updates: [] };
+      i.updates.push(upd(status, String(b.message), now, ctx.op, i.public)); items.unshift(i); ctx.audit(ctx.op, 'incident.create', String(i.id), 'ok', i.title); return ctx.send(201, { incident: view(i) }), true;
     }
-    const m = path.match(/^\/op\/v1\/incidents\/([^/]+)\/updates$/);
-    if (m && method === 'POST') {
-      if (!ctx.require('incident.manage')) return true;
-      const inc = list.find((i) => i.id === m[1]); if (!inc) return ctx.err(404, 'not_found', 'Incident not found.'), true;
-      const b = await ctx.body(); const message = String(b.message ?? '').trim(); const status = b.status as IncidentStatus;
-      if (!['investigating', 'identified', 'monitoring', 'resolved'].includes(status) || !message) return ctx.err(422, 'invalid_update', 'A status and a message are required.'), true;
-      if (inc.status === 'resolved') return ctx.err(409, 'already_resolved', 'This incident is resolved.'), true;
-      inc.status = status; inc.updatedAt = iso(now); inc.resolvedAt = status === 'resolved' ? iso(now) : null; inc.updates.unshift({ at: iso(now), status, message, by: ctx.op });
-      ctx.audit(ctx.op, 'incident.update', inc.id, 'ok', status);
-      return ctx.send(200, inc), true;
-    }
-    if (path === '/op/v1/maintenance' && method === 'POST') {
-      if (!ctx.require('incident.manage')) return true;
-      const b = await ctx.body(); const title = String(b.title ?? '').trim();
-      const s = Date.parse(b.startsAt), e = Date.parse(b.endsAt);
-      if (!title || Number.isNaN(s) || Number.isNaN(e) || e <= s) return ctx.err(422, 'invalid_maintenance', 'A title and a start before the end are required.'), true;
-      const components = (Array.isArray(b.components) ? b.components : []).filter((c: unknown) => (COMPONENTS as readonly string[]).includes(String(c)));
-      if (!components.length) return ctx.err(422, 'components_required', 'Choose at least one affected component.'), true;
-      const mt: Maintenance = { id: `MNT-${nextId++}`, title, components, startsAt: iso(s), endsAt: iso(e), status: 'scheduled', note: String(b.note ?? '') };
-      maintenance.push(mt); ctx.audit(ctx.op, 'maintenance.schedule', mt.id, 'ok', title);
-      return ctx.send(201, mt), true;
+    const m = path.match(/^\/op\/v1\/incidents\/(\d+)(\/updates)?$/);
+    if (m) {
+      const i = items.find((x) => x.id === Number(m[1])); if (!i) return ctx.err(404, 'not_found', 'No such incident.'), true;
+      if (method === 'GET' && !m[2]) return ctx.send(200, { incident: view(i) }), true;
+      if (method === 'POST' && m[2]) {
+        if (!ctx.require('incidents.manage')) return true; const b = await ctx.body();
+        if (!String(b.message ?? '').trim()) return ctx.err(422, 'invalid_text', 'A message is needed.'), true;
+        const status = String(b.status ?? i.status); if (!(i.kind === 'incident' ? ['investigating', 'identified', 'monitoring', 'resolved'] : ['scheduled', 'in_progress', 'completed', 'cancelled']).includes(status)) return ctx.err(422, 'invalid_status', 'Unknown status.'), true;
+        i.status = status; i.updatedAt = iso(now); if (CLOSED.has(status)) i.resolvedAt = iso(now); i.updates.push(upd(status, String(b.message), now, ctx.op, b.public ?? i.public)); ctx.audit(ctx.op, 'incident.update', String(i.id), 'ok', status); return ctx.send(201, { incident: view(i) }), true;
+      }
+      if (method === 'PATCH' && !m[2]) {
+        if (!ctx.require('incidents.manage')) return true; const b = await ctx.body();
+        if (b.impact !== undefined && !['none', 'minor', 'major', 'critical'].includes(b.impact)) return ctx.err(422, 'invalid_impact', 'Unknown impact.'), true;
+        for (const k of ['title', 'impact', 'public', 'publicTitle'] as const) if (b[k] !== undefined) (i as Record<string, unknown>)[k] = b[k];
+        i.updatedAt = iso(now); ctx.audit(ctx.op, 'incident.update', String(i.id), 'ok', 'details'); return ctx.send(200, { incident: view(i) }), true;
+      }
     }
     return false;
   },
 };
-export { incidentsModule as incidents };

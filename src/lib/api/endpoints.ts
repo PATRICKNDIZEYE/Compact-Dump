@@ -28,13 +28,14 @@ export const api = {
     notes: (wid: string) => request<{ notes: T.Note[] }>(p(`/workspaces/${id(wid)}/notes`)),
     addNote: (wid: string, text: string) => post<{ notes: T.Note[] }>(`/workspaces/${id(wid)}/notes`, { text }),
     exportCsv: (q: T.WorkspaceQuery) => download(p('/workspaces.csv'), { ...q }, 'fllare-workspaces.csv'),
-    suspend: (wid: string, reason?: string) => post<T.ActionResult & { sessionsEnded: number }>(`/workspaces/${id(wid)}/suspend`, { reason: reason || undefined }),
+    suspend: (wid: string, reason: string) => post<T.ActionResult & { sessionsEnded: number }>(`/workspaces/${id(wid)}/suspend`, { reason }),
     restore: (wid: string) => post<T.ActionResult>(`/workspaces/${id(wid)}/restore`),
     extendClaim: (wid: string, days: number) => post<T.ActionResult & { claimExpiresAt: string }>(`/workspaces/${id(wid)}/extend-claim`, { days }),
     resetOwnerAccess: (wid: string, resetTwoFactor: boolean) => post<T.ActionResult & { sentTo: string; delivery: string; twoFactorReset: boolean }>(`/workspaces/${id(wid)}/reset-owner-access`, { resetTwoFactor }),
-    transferOwnership: (wid: string, email: string) => post<T.ActionResult & { owner: string; previousOwner: string }>(`/workspaces/${id(wid)}/transfer-ownership`, { email }),
+    /** Four eyes: answers 202 with a pending approval; a second Owner approves it under Staff. */
+    transferOwnership: (wid: string, email: string, reason: string) => post<{ approval: T.Approval }>(`/workspaces/${id(wid)}/transfer-ownership`, { email, reason }),
     /** Soft-delete. The gateway wants the exact workspace name in a header on top of the click. */
-    softDelete: (wid: string, name: string) => request<T.ActionResult & { sessionsEnded: number; purgeAfter: string }>(p(`/workspaces/${id(wid)}`), { method: 'DELETE', headers: { 'x-fllare-confirm': encodeHeader(name) } }),
+    softDelete: (wid: string, name: string, reason: string) => request<{ approval: T.Approval }>(p(`/workspaces/${id(wid)}`), { method: 'DELETE', headers: { 'x-fllare-confirm': encodeHeader(name) }, body: { reason } }),
     undelete: (wid: string) => post<T.ActionResult>(`/workspaces/${id(wid)}/undelete`),
   },
   health: (signal?: AbortSignal) => request<T.Health>(p('/system'), { signal }),

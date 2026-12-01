@@ -28,7 +28,7 @@ export function OrgOverview({ ws, actions }: { ws: WorkspaceDetail; actions: Org
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_25rem]">
       <div className="grid content-start gap-5">
         <Section title="Open flags" description="Things worth a look on this organization" id="flags"
-          actions={canExtend ? <GatedButton perm="org.extend_claim" size="sm" variant="outline" onClick={() => actions.open('extend')}>Extend claim</GatedButton> : undefined}>
+          actions={canExtend ? <GatedButton perm="organizations.claims" size="sm" variant="outline" onClick={() => actions.open('extend')}>Extend claim</GatedButton> : undefined}>
           {flags.length === 0 ? <p className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><CheckCircle2 className="size-4 text-ok" aria-hidden />Nothing flagged. All DNS records match.</p> : (
             <ul className="divide-y" aria-label="Open flags">{flags.map((f) => <li key={f.id} className="flex items-start gap-3 px-4 py-3 text-sm"><Flag className={f.tone === 'bad' ? 'mt-0.5 size-4 text-bad' : f.tone === 'warn' ? 'mt-0.5 size-4 text-warn' : 'mt-0.5 size-4 text-brand'} aria-hidden /><span>{f.text}</span></li>)}</ul>
           )}

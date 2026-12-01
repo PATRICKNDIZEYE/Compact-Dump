@@ -37,7 +37,7 @@ describe('buildAttention', () => {
     expect(r.items).toHaveLength(8); expect(r.total).toBe(9); expect(r.items[0]!.title).toBe('a8');
   });
   it('adds derived work: stuck signups, approvals, abuse, open incidents (not resolved ones)', () => {
-    const r = buildAttention({ ...base, stuck: 2, waitlist: 1, approvalsForMe: 1, abuseOpen: 3, incidents: [{ id: 'i1', title: 'Delays', status: 'monitoring', severity: 'incident', components: ['Outbound mail'], startedAt: '', updatedAt: '', resolvedAt: null }, { id: 'i2', title: 'Old', status: 'resolved', severity: 'incident', components: [], startedAt: '', updatedAt: '', resolvedAt: 'x' }] });
+    const r = buildAttention({ ...base, stuck: 2, waitlist: 1, approvalsForMe: 1, abuseOpen: 3, incidents: [{ id: 1, title: 'Delays', status: 'monitoring', impact: 'major', kind: 'incident', active: true, components: [{ id: 'mail_delivery', label: 'Mail delivery' }] }, { id: 2, title: 'Old', status: 'resolved', impact: 'minor', kind: 'incident', active: false, components: [] }] });
     expect(r.items.map((x) => x.href)).toEqual(['/platform/incidents', '/staff', '/safety/abuse', '/onboarding']);
   });
 });

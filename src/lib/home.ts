@@ -1,4 +1,6 @@
 // Pure helpers behind Home: where each alert leads, how the funnel is read, and what lands in "Needs attention".
+import type { Incident } from '@/lib/api/v2/incidents';
+import { STATUS_LABEL } from '@/lib/api/v2/incidents';
 import type { Alert, FunnelStep } from '@/lib/api/types';
 
 export type Severity = Alert['level'];
@@ -21,8 +23,7 @@ export function alertHref(a: Pick<Alert, 'kind' | 'target'>): string {
 const ACTION: Record<string, string> = { engine: 'Open engine', backup: 'Open backups', queue: 'Open queue', errors: 'Open health', job: 'Open jobs', deliverability: 'Investigate', claim: 'Open organization' };
 export const alertAction = (a: Pick<Alert, 'kind'>) => ACTION[a.kind] ?? 'Open';
 
-export type ActiveIncident = { id: string; title: string; status: 'investigating' | 'identified' | 'monitoring' | 'resolved'; severity: 'incident' | 'advisory'; components: string[]; startedAt: string; updatedAt: string; resolvedAt: string | null };
-export type IncidentsResponse = { incidents: ActiveIncident[]; maintenance: { id: string; title: string; components: string[]; startsAt: string; endsAt: string; status: 'scheduled' | 'in_progress' | 'completed' }[] };
+export type ActiveIncident = Pick<Incident, 'id' | 'title' | 'status' | 'impact' | 'kind' | 'components' | 'active'>;
 
 const RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 
@@ -33,7 +34,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export function buildAttention(i: AttentionInput): { items: AttentionItem[]; total: number } {
   const all: AttentionItem[] = [];
-  for (const inc of i.incidents.filter((x) => x.status !== 'resolved')) all.push({ key: `inc-${inc.id}`, level: inc.severity === 'incident' ? 'critical' : 'warning', title: inc.title, detail: `Incident, ${inc.status}. Affects ${inc.components.join(', ') || 'the platform'}.`, href: '/platform/incidents', action: 'Open incident' });
+  for (const inc of i.incidents.filter((x) => x.active && x.kind === 'incident')) all.push({ key: `inc-${inc.id}`, level: inc.impact === 'critical' || inc.impact === 'major' ? 'critical' : inc.impact === 'minor' ? 'warning' : 'info', title: inc.title, detail: `Incident, ${STATUS_LABEL[inc.status] ?? inc.status}. Affects ${inc.components.map((c) => c.label).join(', ') || 'the platform'}.`, href: '/platform/incidents', action: 'Open incident' });
   i.alerts.forEach((a, n) => all.push({ key: `alert-${a.kind}-${a.target ?? ''}-${n}`, level: a.level, title: a.title, detail: a.detail, href: alertHref(a), action: alertAction(a) }));
   if (i.approvalsForMe > 0) all.push({ key: 'approvals', level: 'warning', title: `${plural(i.approvalsForMe, 'request is', 'requests are')} waiting for your approval`, detail: 'Deleting an organization or moving its ownership needs a second staff member.', href: '/staff', action: 'Review' });
   if (i.abuseOpen) all.push({ key: 'abuse', level: 'warning', title: `${plural(i.abuseOpen, 'abuse report is', 'abuse reports are')} open`, detail: 'Reports of spam or phishing waiting for a decision.', href: '/safety/abuse', action: 'Open reports' });

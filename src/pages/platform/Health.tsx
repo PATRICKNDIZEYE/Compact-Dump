@@ -11,10 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api/endpoints';
 import { qk, useAction, useHealth } from '@/lib/api/hooks';
-import { useV2 } from '@/lib/api/v2';
 import type { ErrorGroup } from '@/lib/api/types';
 import { deriveChecks, overallStatus, type Check, type Status } from '@/lib/health';
-import type { IncidentsResponse } from '@/lib/home';
+import { useIncidents } from '@/lib/api/v2/incidents';
 import { formatDateTime, formatNumber, formatRelative, humanize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -45,17 +44,17 @@ function CheckCard({ c, checkedAt }: { c: Check; checkedAt: string }) {
 }
 
 function IncidentStrip() {
-  const q = useV2<IncidentsResponse>(['incidents'], '/incidents');
+  const q = useIncidents('active');
   if (!q.data?.available) return null;
-  const open = q.data.data.incidents.filter((i) => i.status !== 'resolved');
+  const open = q.data.data.incidents.filter((i) => i.active && i.kind === 'incident');
   return (
     <Section title="Active incidents" id="incidents" actions={<Link to="/platform/incidents" className="text-xs text-brand hover:underline">Incidents & maintenance</Link>}>
       {open.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">No active incidents.</p> : (
         <ul className="divide-y">{open.map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3" data-incident={i.id}>
-            <Pill tone={i.severity === 'incident' ? 'bad' : 'warn'}>{humanize(i.status)}</Pill>
+            <Pill tone={i.impact === 'critical' || i.impact === 'major' ? 'bad' : 'warn'}>{humanize(i.status)}</Pill>
             <span className="text-sm font-medium">{i.title}</span>
-            <span className="text-xs text-muted-foreground">{i.components.join(', ')}</span>
+            <span className="text-xs text-muted-foreground">{i.components.map((c) => c.label).join(', ')}</span>
             <span className="ms-auto text-xs text-ink-4" title={formatDateTime(i.updatedAt)}>Updated {formatRelative(i.updatedAt)}</span>
           </li>))}</ul>
       )}
@@ -74,7 +73,7 @@ function ErrorRow({ e, onDismiss }: { e: ErrorGroup; onDismiss: () => void }) {
       <TableCell><Pill tone={e.source === 'server' ? 'bad' : 'neutral'} dot={false}>{e.source === 'server' ? 'Server' : 'App'}</Pill></TableCell>
       <TableCell className="tnum text-end">{formatNumber(e.count)}</TableCell>
       <TableCell className="whitespace-nowrap text-ink-2" title={formatDateTime(e.lastSeen)}>{formatRelative(e.lastSeen)}</TableCell>
-      <TableCell className="text-end"><GatedButton perm="system.dismiss_error" variant="ghost" size="sm" onClick={onDismiss} aria-label={`Dismiss error group: ${e.message}`}><X />Dismiss</GatedButton></TableCell>
+      <TableCell className="text-end"><GatedButton perm="errors.dismiss" variant="ghost" size="sm" onClick={onDismiss} aria-label={`Dismiss error group: ${e.message}`}><X />Dismiss</GatedButton></TableCell>
     </TableRow>
   );
 }

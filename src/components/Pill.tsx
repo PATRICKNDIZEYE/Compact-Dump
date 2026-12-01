@@ -37,4 +37,4 @@ export const SignupStatusPill = ({ status }: { status: SignupStatus }) => <Pill 
 export const WorkspaceStatusPill = ({ status }: { status: WorkspaceStatus }) => <Pill tone={workspaceTone[status]}>{humanize(status)}</Pill>;
 export const HealthPill = ({ status }: { status: HealthStatus }) => <Pill tone={healthTone[status]}>{healthLabel[status]}</Pill>;
 
-export const RolePill = ({ role }: { role: Role }) => <Pill tone={role === 'owner' ? 'brand' : 'neutral'} dot={false} className={role === 'readonly' ? 'text-ink-2' : undefined}>{ROLE_LABEL[role]}</Pill>;
+export const RolePill = ({ role }: { role: Role }) => <Pill tone={role === 'owner' ? 'brand' : 'neutral'} dot={false} className={role === 'read_only' ? 'text-ink-2' : undefined}>{ROLE_LABEL[role]}</Pill>;

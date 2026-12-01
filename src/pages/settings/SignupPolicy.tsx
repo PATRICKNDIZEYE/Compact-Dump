@@ -19,7 +19,7 @@ type Pick = SignupMode | 'default';
 export const policyName = (m: SignupMode) => POLICIES.find((x) => x.value === m)!.label;
 
 export default function SignupPolicy() {
-  const q = useSettings(); const can = useCan('settings.signup_policy');
+  const q = useSettings(); const can = useCan('settings.manage');
   const [pick, setPick] = useState<Pick | null>(null); const [open, setOpen] = useState(false);
   const save = useAction((m: SignupMode | null) => api.settings.setSignupMode(m), { success: (r) => `Signups are now ${policyName(r.signupMode.effective as SignupMode).toLowerCase()}.`, invalidate: [qk.settings, qk.invites, ['audit']], toastError: false });
   return (

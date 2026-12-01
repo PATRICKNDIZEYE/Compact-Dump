@@ -11,13 +11,13 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api/endpoints';
 import { useHealth, useOverview } from '@/lib/api/hooks';
 import { useApprovals, useV2 } from '@/lib/api/v2';
-import { useOperator } from '@/lib/auth';
-import { buildAttention, readFunnel, type AttentionItem, type IncidentsResponse, type Severity } from '@/lib/home';
+import { useIncidents } from '@/lib/api/v2/incidents';
+import { useDeliverability } from '@/lib/api/v2/mail';
+import { buildAttention, readFunnel, type AttentionItem, type Severity } from '@/lib/home';
 import { formatBytes, formatDateTime, formatNumber, formatPercent, formatRelative } from '@/lib/format';
 import { actionLabel } from '@/lib/labels';
 import { overallStatus } from '@/lib/health';
 import { isStuck } from '@/lib/onboarding';
-import { can } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
 const ICON = { critical: AlertOctagon, warning: AlertTriangle, info: Info } as const;
@@ -74,16 +74,16 @@ function Cell({ to, label, children, sub, tone }: { to: string; label: string; c
 }
 
 function PlatformStrip() {
-  const h = useHealth(false); const d = useV2<{ complaintRate?: number | null }>(['home', 'deliverability'], '/deliverability');
+  const h = useHealth(false); const d = useDeliverability(30);
   const hd = h.data;
   const status = hd ? overallStatus(hd) : null;
   const failing = hd?.jobs.filter((j) => j.status === 'failing' || j.status === 'stale').length;
-  const rate = d.data?.available ? d.data.data.complaintRate : undefined;
+  const rate = d.data?.available && d.data.data.platform.available !== false ? d.data.data.platform.complaintRate : undefined;
   return (
     <section aria-label="Platform" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border md:grid-cols-5">
       <Cell to="/platform/health" label="Service health" tone={status ? ({ ok: 'ok', degraded: 'warn', down: 'bad', unknown: 'neutral' } as const)[status] : 'neutral'}>{status ? healthLabel[status] : '—'}</Cell>
       <Cell to="/mail/queue" label="Outbound queue" sub={hd?.queue.available === false ? 'Not reporting' : 'waiting to be delivered'}><span className="tnum">{hd?.queue.available === false ? '—' : formatNumber(hd?.queue.messages ?? null)}</span> {hd?.queue.available !== false && 'messages'}</Cell>
-      <Cell to="/mail/deliverability" label="Deliverability" sub={typeof rate === 'number' ? 'spam complaint rate' : undefined}>{typeof rate === 'number' ? <span className="tnum">{formatPercent(rate, 2)}</span> : <span className="font-normal text-muted-foreground">Not connected yet</span>}</Cell>
+      <Cell to="/mail/deliverability" label="Deliverability" sub={typeof rate === 'number' ? 'spam complaint rate' : undefined}>{typeof rate === 'number' ? <span className="tnum">{formatPercent(rate, 2)}</span> : <span className="font-normal text-muted-foreground">{d.data?.available ? 'No data yet' : 'Not connected yet'}</span>}</Cell>
       <Cell to="/platform/backups" label="Backups" tone={hd ? (hd.backup.configured && hd.backup.found && hd.backup.ok !== false && (hd.backup.ageHours ?? 0) <= 26 ? 'ok' : hd.backup.configured ? 'warn' : 'neutral') : 'neutral'} sub={hd?.backup.configured ? 'since the last backup' : undefined}>{hd?.backup.configured ? <span className="tnum">{hd.backup.ageHours === null ? '—' : `${Math.round(hd.backup.ageHours ?? 0)} h`}</span> : <span className="font-normal text-muted-foreground">Not configured</span>}</Cell>
       <Cell to="/platform/jobs" label="Background jobs" tone={failing === undefined ? 'neutral' : failing ? 'warn' : 'ok'} sub={hd ? `${hd.jobs.length} scheduled` : undefined}>{failing === undefined ? '—' : failing ? `${failing} failing` : 'All healthy'}</Cell>
     </section>
@@ -107,14 +107,13 @@ function RecentActivity() {
 }
 
 export default function Home() {
-  const me = useOperator();
   const q = useOverview(); const o = q.data;
   const signups = useQuery({ queryKey: ['home', 'onboarding'], staleTime: 30_000, queryFn: async () => { const [run, wl] = await Promise.all([api.signups.list({ status: 'in_progress', limit: 500 }), api.signups.list({ status: 'waitlist', limit: 1 })]); return { stuck: run.signups.filter((s) => isStuck(s)).length, waitlist: wl.total }; } });
   const approvals = useApprovals('pending');
-  const incidents = useV2<IncidentsResponse>(['incidents'], '/incidents');
-  const abuse = useV2<{ total: number }>(['home', 'abuse'], '/abuse-reports', { status: 'open', limit: 1 });
-  const mine = approvals.data?.available ? approvals.data.data.approvals.filter((a) => a.requestedBy !== me.email && can(me.role, 'approval.decide')).length : 0;
-  const attention = o ? buildAttention({ alerts: o.alerts, stuck: signups.data?.stuck ?? 0, waitlist: signups.data?.waitlist ?? 0, abuseOpen: abuse.data?.available ? abuse.data.data.total : null, incidents: incidents.data?.available ? incidents.data.data.incidents : [], approvalsForMe: mine }) : null;
+  const incidents = useIncidents('active');
+  const abuse = useV2<{ counts: Record<string, number> }>(['abuse', 'open-count'], '/abuse', { status: 'open', limit: 1 });
+  const mine = approvals.data?.available ? approvals.data.data.approvals.filter((a) => a.youCanDecide).length : 0;
+  const attention = o ? buildAttention({ alerts: o.alerts, stuck: signups.data?.stuck ?? 0, waitlist: signups.data?.waitlist ?? 0, abuseOpen: abuse.data?.available ? (abuse.data.data.counts.open ?? 0) : null, incidents: incidents.data?.available ? incidents.data.data.incidents : [], approvalsForMe: mine }) : null;
   const pipeline = o ? readFunnel(o.funnel) : null;
   const stuck = signups.data?.stuck ?? 0;
   const usedPct = o && o.storage.quotaBytes ? (o.storage.usedBytes / o.storage.quotaBytes) * 100 : 0;

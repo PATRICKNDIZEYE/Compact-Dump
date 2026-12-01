@@ -4,18 +4,17 @@ import type { Role, Permission } from '../../src/lib/permissions';
 import type { Seed, WsInternal } from '../data';
 import { core } from './core';
 import { people } from './people';
-import { support } from './support';
 import { mail } from './mail';
 import { safety } from './safety';
 import { incidents } from './incidents';
 
 export type V2Ctx = {
   path: string; method: string; q: URLSearchParams; op: string; role: Role;
-  db: () => Seed; now: () => number; scenario: () => 'normal' | 'incident';
+  db: () => Seed; now: () => number; scenario: () => 'normal' | 'incident' | 'no_events';
   send: (status: number, body?: unknown) => void;
   err: (status: number, code: string, message: string) => void;
   body: () => Promise<any>;
-  audit: (operator: string, action: string, target: string, result?: string, detail?: string) => void;
+  audit: (operator: string, action: string, target: string, result?: string, detail?: string, extra?: { reason?: string; before?: unknown; after?: unknown; targetType?: string }) => void;
   wsById: (id: string) => WsInternal | undefined;
   /** Sends 403 and returns false when the signed-in role lacks the permission. Use as `if (!ctx.require('x')) return true;`. */
   require: (p: Permission) => boolean;
@@ -23,7 +22,7 @@ export type V2Ctx = {
 };
 export type V2Module = { name: string; handle: (ctx: V2Ctx) => Promise<boolean> | boolean; reset?: () => void };
 
-const modules: V2Module[] = [core, people, support, mail, safety, incidents];
+const modules: V2Module[] = [core, people, mail, safety, incidents];
 export async function handleV2(ctx: V2Ctx): Promise<boolean> {
   if (!ctx.path.startsWith('/op/v1/')) return false;
   for (const m of modules) if (await m.handle(ctx)) return true;

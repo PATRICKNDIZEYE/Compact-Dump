@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { V2State } from '@/components/V2State';
+import { useRestrictions } from '@/lib/api/v2/safety';
 import { Plus, Trash2 } from 'lucide-react';
 import { PageHeader, Section } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { GatedButton, useCan } from '@/components/Gate';
 import { EmptyState, ErrorState, Spinner, TableSkeleton } from '@/components/Feedback';
-import { Pill, WorkspaceStatusPill } from '@/components/Pill';
+import { Pill } from '@/components/Pill';
 import { TechDetails } from '@/components/TechDetails';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/client';
 import { errorMessage, qk, useAction } from '@/lib/api/hooks';
-import type { BlockKind, TimelineEvent } from '@/lib/api/types';
+import type { BlockKind } from '@/lib/api/types';
 import { formatDate, formatDateTime, formatNumber, formatRelative } from '@/lib/format';
 import { useToast } from '@/lib/toast';
 import { useUrlState } from '@/lib/use-url-state';
@@ -43,7 +45,7 @@ export default function Blocks() {
 }
 
 function BlocksTab() {
-  const toast = useToast(); const can = useCan('block.manage');
+  const toast = useToast(); const can = useCan('blocks.manage');
   const q = useQuery({ queryKey: qk.blocklist, queryFn: api.settings.blocklist });
   const [kind, setKind] = useState<BlockKind>('domain'); const [value, setValue] = useState(''); const [note, setNote] = useState(''); const [fieldErr, setFieldErr] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ kind: BlockKind; value: string } | null>(null);
@@ -71,7 +73,7 @@ function BlocksTab() {
             <TableBody>{q.data.entries.map((b) => (
               <TableRow key={`${b.kind}/${b.value}`} data-block={b.value}><TableCell className="font-mono text-xs">{b.value}</TableCell><TableCell>{KIND_LABEL[b.kind]}</TableCell><TableCell className="max-w-72 truncate text-ink-2">{b.note || '—'}</TableCell>
                 <TableCell className="text-ink-2" title={formatDateTime(b.createdAt)}>{formatDate(b.createdAt)}<span className="block text-xs text-ink-4">{b.createdBy}</span></TableCell>
-                <TableCell className="text-end"><GatedButton perm="block.manage" variant="ghost" size="sm" onClick={() => setRemoving({ kind: b.kind, value: b.value })} aria-label={`Remove ${b.value} from the blocklist`}><Trash2 />Remove</GatedButton></TableCell></TableRow>))}</TableBody>
+                <TableCell className="text-end"><GatedButton perm="blocks.manage" variant="ghost" size="sm" onClick={() => setRemoving({ kind: b.kind, value: b.value })} aria-label={`Remove ${b.value} from the blocklist`}><Trash2 />Remove</GatedButton></TableCell></TableRow>))}</TableBody>
           </Table>
         )}
         {q.data && q.data.freeMailDefaults.length > 0 && (
@@ -86,33 +88,35 @@ function BlocksTab() {
   );
 }
 
-function suspension(events: TimelineEvent[] | undefined) {
-  return events?.find((e) => e.action === 'workspace.suspend') ?? null;
-}
-
 function SuspendedTab() {
-  const suspended = useQuery({ queryKey: ['workspaces', { status: 'suspended' }], queryFn: ({ signal }) => api.workspaces.list({ status: 'suspended' }, signal) });
-  const expired = useQuery({ queryKey: ['workspaces', { status: 'claim_expired' }], queryFn: ({ signal }) => api.workspaces.list({ status: 'claim_expired' }, signal) });
-  const rows = [...(suspended.data?.workspaces ?? []), ...(expired.data?.workspaces ?? [])];
-  const tl = useQueries({ queries: (suspended.data?.workspaces ?? []).slice(0, 25).map((w) => ({ queryKey: qk.timeline(w.id), queryFn: () => api.workspaces.timeline(w.id) })) });
-  const byId = new Map((suspended.data?.workspaces ?? []).slice(0, 25).map((w, i) => [w.id, suspension(tl[i]?.data?.events)]));
-  const pending = suspended.isPending || expired.isPending; const failed = suspended.isError || expired.isError;
+  const q = useRestrictions();
   return (
-    <Section title="Suspended and closed organizations" description="Suspended organizations cannot sign in; mail keeps arriving. Closed ones lost their domain claim." id="suspended">
-      {pending ? <TableSkeleton rows={4} cols={5} /> : failed ? <ErrorState error={suspended.error ?? expired.error} onRetry={() => { void suspended.refetch(); void expired.refetch(); }} className="m-4" /> : rows.length === 0 ? <EmptyState title="No suspended organizations" body="Suspensions appear here with who did it and why." /> : (
-        <Table><caption className="sr-only">Suspended and closed organizations</caption>
-          <TableHeader><TableRow><TableHead>Organization</TableHead><TableHead>Status</TableHead><TableHead>Suspended</TableHead><TableHead>Reason</TableHead><TableHead className="text-end">People</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
-          <TableBody>{rows.map((w) => { const ev = byId.get(w.id); return (
-            <TableRow key={w.id} data-row={w.id}>
-              <TableCell className="max-w-64"><Link to={`/organizations/${w.id}`} className="block truncate font-medium hover:underline">{w.name}</Link><span className="block truncate font-mono text-xs text-ink-4">{w.primaryDomain}</span></TableCell>
-              <TableCell><WorkspaceStatusPill status={w.status} /></TableCell>
-              <TableCell className="whitespace-nowrap text-ink-2">{ev ? <span title={formatDateTime(ev.at)}>{formatRelative(ev.at)}<span className="block text-xs text-ink-4">by {ev.actor}</span></span> : w.status === 'claim_expired' ? <Pill tone="neutral" dot={false}>Claim expired</Pill> : '—'}</TableCell>
-              <TableCell className="max-w-72 whitespace-normal text-ink-2">{ev?.detail || <span className="text-ink-4">No reason recorded</span>}</TableCell>
-              <TableCell className="tnum text-end">{formatNumber(w.users)}</TableCell>
-              <TableCell className="text-end"><Button variant="ghost" size="sm" asChild><Link to={`/organizations/${w.id}`}>Open</Link></Button></TableCell>
-            </TableRow>); })}</TableBody>
-        </Table>
-      )}
-    </Section>
+    <V2State q={q} what="Suspensions and restrictions">{(d) => (
+      <div className="grid gap-5">
+        <Section title="Suspended and closed organizations" description="Suspended organizations cannot sign in; mail keeps arriving. Closed ones lost their domain claim." id="suspended">
+          {d.suspendedOrganizations.length === 0 ? <EmptyState title="No suspended organizations" body="Suspensions appear here with who made them and why." /> : (
+            <Table><caption className="sr-only">Suspended and closed organizations</caption>
+              <TableHeader><TableRow><TableHead>Organization</TableHead><TableHead>Status</TableHead><TableHead>Suspended</TableHead><TableHead>Reason</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
+              <TableBody>{d.suspendedOrganizations.map((w) => (
+                <TableRow key={w.id} data-row={w.id}>
+                  <TableCell className="max-w-64"><Link to={`/organizations/${w.id}`} className="block truncate font-medium hover:underline">{w.name}</Link><span className="block truncate font-mono text-xs text-ink-4">{w.primaryDomain}</span></TableCell>
+                  <TableCell><Pill tone="warn">{w.kind === 'suspended' ? 'Suspended' : 'Claim expired'}</Pill></TableCell>
+                  <TableCell className="whitespace-nowrap text-ink-2">{w.suspension?.at ? <span title={formatDateTime(w.suspension.at)}>{formatRelative(w.suspension.at)}<span className="block text-xs text-ink-4">by {w.suspension.by}</span></span> : '—'}</TableCell>
+                  <TableCell className="max-w-72 whitespace-normal text-ink-2">{w.kind === 'claim_expired' ? 'The domain was not proven in time.' : w.suspension?.reason || <span className="text-ink-4">No reason recorded</span>}</TableCell>
+                  <TableCell className="text-end"><Button variant="ghost" size="sm" asChild><Link to={`/organizations/${w.id}`}>Open</Link></Button></TableCell>
+                </TableRow>))}</TableBody></Table>)}
+        </Section>
+        <Section title="Suspended people" description="People an organization's own admins suspended. Staff do not suspend individual people." id="suspended-people">
+          {d.suspendedPeople.length === 0 ? <EmptyState title="No suspended people" className="py-8" /> : (
+            <Table><caption className="sr-only">Suspended people</caption><TableHeader><TableRow><TableHead>Person</TableHead><TableHead>Suspended</TableHead><TableHead>By</TableHead></TableRow></TableHeader>
+              <TableBody>{d.suspendedPeople.map((p) => <TableRow key={p.email}><TableCell className="font-mono text-xs">{p.email}</TableCell><TableCell className="text-ink-2" title={formatDateTime(p.suspendedAt)}>{formatRelative(p.suspendedAt)}</TableCell><TableCell className="text-ink-2">{p.suspendedBy}</TableCell></TableRow>)}</TableBody></Table>)}
+        </Section>
+        <Section title="Sending limit overrides" description="Organizations on a custom limit. Change them under Sending limits." id="overrides">
+          {d.sendingLimitOverrides.length === 0 ? <EmptyState title="No overrides" className="py-8" /> : (
+            <Table><caption className="sr-only">Sending limit overrides</caption><TableHeader><TableRow><TableHead>Organization</TableHead><TableHead className="text-end">Per day</TableHead><TableHead className="text-end">Per hour</TableHead><TableHead>Why</TableHead></TableRow></TableHeader>
+              <TableBody>{d.sendingLimitOverrides.map((o) => <TableRow key={o.id}><TableCell><Link to={`/organizations/${o.id}`} className="font-medium hover:underline">{o.name}</Link></TableCell><TableCell className="tnum text-end">{formatNumber(o.limits.daily)}</TableCell><TableCell className="tnum text-end">{formatNumber(o.limits.hourly)}</TableCell><TableCell className="max-w-64 whitespace-normal text-xs text-ink-2">{o.limits.override?.reason}</TableCell></TableRow>)}</TableBody></Table>)}
+          <p className="border-t px-4 py-2 text-xs"><Link to="/safety/limits" className="text-brand hover:underline">Open sending limits</Link></p>
+        </Section>
+      </div>)}</V2State>
   );
 }

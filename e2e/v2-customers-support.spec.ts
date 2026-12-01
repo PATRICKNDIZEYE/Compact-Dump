@@ -76,7 +76,7 @@ test('roles: cards, matrix, own role highlighted, works for read-only staff', as
   await signIn(page, '/staff/roles', 'readonly');
   await expect(page.locator('[data-role-card]')).toHaveCount(4);
   await expect(page.locator('[data-role-card="readonly"]')).toContainText('Your role');
-  const row = page.locator('[data-perm="settings.signup_policy"]');
+  const row = page.locator('[data-perm="settings.manage"]');
   await expect(row.getByText('Owner can', { exact: true })).toBeAttached();
   await expect(row.getByText('Support cannot', { exact: true })).toBeAttached();
   await expect(page.getByText(/denied attempts are recorded in the audit log/)).toBeVisible();

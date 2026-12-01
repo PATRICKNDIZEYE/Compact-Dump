@@ -70,9 +70,9 @@ function DrawerBody({ s }: { s: SignupDetail }) {
         <SheetTitle className="break-all text-base">{s.contact}</SheetTitle>
         <SheetDescription asChild><div className="flex flex-wrap items-center gap-2"><SignupStatusPill status={s.status} /><span className="text-xs">{stageLabel(s.step)}</span>{stuck && <Pill tone="warn" dot={false}>Stuck for {idleFor(s.lastActivityAt)}</Pill>}</div></SheetDescription>
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Signup actions">
-          {canResend && <GatedButton perm="signup.resend" variant="outline" size="sm" onClick={() => resend.mutate()} disabled={resend.isPending}>{resend.isPending ? <Spinner /> : <MailCheck />}Resend resume link</GatedButton>}
-          {canApprove && <GatedButton perm="signup.approve" size="sm" onClick={() => setConfirm('approve')}><CheckCheck />Approve</GatedButton>}
-          {!done && <GatedButton perm="block.manage" variant="destructive" size="sm" onClick={() => { setBlockKind('email'); setConfirm('block'); }}><Ban />Block</GatedButton>}
+          {canResend && <GatedButton perm="signups.resend" variant="outline" size="sm" onClick={() => resend.mutate()} disabled={resend.isPending}>{resend.isPending ? <Spinner /> : <MailCheck />}Resend resume link</GatedButton>}
+          {canApprove && <GatedButton perm="signups.approve" size="sm" onClick={() => setConfirm('approve')}><CheckCheck />Approve</GatedButton>}
+          {!done && <GatedButton perm="blocks.manage" variant="destructive" size="sm" onClick={() => { setBlockKind('email'); setConfirm('block'); }}><Ban />Block</GatedButton>}
           {s.workspaceId && <Button variant="outline" size="sm" asChild><Link to={`/organizations/${s.workspaceId}`}><ExternalLink />Open organization</Link></Button>}
         </div>
       </SheetHeader>

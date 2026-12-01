@@ -39,7 +39,7 @@ export const OPERATORS: Operator[] = [
   { email: 'support@fllare.test', password: 'fllare-ops-2', twoFactor: true, role: 'support' },
   { email: 'newhire@fllare.test', password: 'fllare-ops-3', twoFactor: false, role: 'support' }, // right password, two-step still off: cannot sign in
   { email: 'operations@fllare.test', password: 'fllare-ops-4', twoFactor: true, role: 'operations' },
-  { email: 'auditor@fllare.test', password: 'fllare-ops-5', twoFactor: true, role: 'readonly' },
+  { email: 'auditor@fllare.test', password: 'fllare-ops-5', twoFactor: true, role: 'read_only' },
   { email: 'cofounder@fllare.test', password: 'fllare-ops-6', twoFactor: true, role: 'owner' }, // the second Owner who approves requests from ops@
 ];
 
@@ -96,6 +96,7 @@ export function seed(now = Date.now()) {
       domain: { domain, status: domains[0]!.status as T.Workspace['domain']['status'], verified: proven, recordsReady: proven && okCount >= 3, live, registrar: domains[0]!.registrar, proof: proof as T.Workspace['domain']['proof'] },
       claim, contact: boot ? null : ownerEmail, users, storageBytes: people.reduce((a, p) => a + (p.usedBytes ?? 0), 0), lastActivityAt: status === 'deleted' ? null : iso(now - Math.floor(r() * 2 * DAY)),
       deletedAt: status === 'deleted' ? iso(now - 5 * DAY) : null, purgeAfter: status === 'deleted' ? iso(now + 25 * DAY) : null, companySize: boot ? null : pick(SIZES),
+      suspension: status === 'suspended' ? { at: iso(now - 3 * DAY), by: OP, reason: i === 5 ? 'Outbound spam complaints above threshold' : 'Payment dispute under review' } : null,
     };
     const timeline: T.TimelineEvent[] = [
       { at: iso(created + 2 * DAY), kind: 'workspace', actor: ownerEmail, action: 'message.first_sent', target: domain, result: 'ok', detail: '' },
@@ -181,7 +182,9 @@ export function seed(now = Date.now()) {
   const ops = ['ops@fllare.test', 'support@fllare.test'];
   for (let i = 0; i < 90; i++) {
     const [action, detail] = pick(actions); const w = pick(workspaces);
-    audit.push({ id: i + 1, at: iso(now - Math.floor((89 - i) * 0.45 * DAY + r() * 0.2 * DAY)), operator: action.startsWith('settings') || action.startsWith('workspace.suspend') ? OP : pick(ops), ip: `10.8.${Math.floor(r() * 4)}.${10 + Math.floor(r() * 80)}`, action, target: action.startsWith('workspace.') ? w.ws.name : action.startsWith('signup.') ? pick(signups).contact : '', result: 'ok', detail });
+    const operator = action.startsWith('settings') || action.startsWith('workspace.suspend') ? OP : pick(ops);
+    const targetType = action.startsWith('workspace') ? 'organization' : action.startsWith('signup') ? 'signup' : action.startsWith('blocklist') ? 'block' : action.startsWith('invite') ? 'invite' : action.startsWith('settings') ? 'settings' : action.startsWith('auth') ? 'staff' : 'organization';
+    audit.push({ id: i + 1, at: iso(now - Math.floor((89 - i) * 0.45 * DAY + r() * 0.2 * DAY)), operator, role: OPERATORS.find((o) => o.email === operator)?.role ?? '', ip: `10.8.${Math.floor(r() * 4)}.${10 + Math.floor(r() * 80)}`, action, targetType, target: action.startsWith('workspace.') ? w.ws.name : action.startsWith('signup.') ? pick(signups).contact : '', result: 'ok', detail, reason: detail.startsWith('Reason: ') ? detail.slice(8) : '', before: action === 'settings.signup_mode' ? { mode: 'open' } : null, after: action === 'settings.signup_mode' ? { mode: 'invite' } : null, requestId: `req_${hex(r, 8)}` });
   }
   audit.sort((a, b) => a.id - b.id);
 

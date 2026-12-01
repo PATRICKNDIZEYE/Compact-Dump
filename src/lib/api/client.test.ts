@@ -78,11 +78,11 @@ describe('endpoints', () => {
     expect(JSON.parse(fetchMock.mock.calls[3]![1].body)).toEqual({ kind: 'domain', note: 'abuse' });
   });
   it('soft-delete is a DELETE carrying the exact name in x-fllare-confirm', async () => {
-    fetchMock.mockResolvedValue(json(200, {}));
-    await api.workspaces.softDelete('w1', 'Northwind Logistics');
+    fetchMock.mockResolvedValue(json(202, { approval: {} }));
+    await api.workspaces.softDelete('w1', 'Northwind Logistics', 'Customer asked');
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('/operator-api/op/v1/workspaces/w1'); expect(init.method).toBe('DELETE');
-    expect(init.headers['x-fllare-confirm']).toBe('Northwind Logistics'); expect(init.headers['x-fllare-op']).toBe('1');
+    expect(JSON.parse(init.body)).toEqual({ reason: 'Customer asked' }); expect(init.headers['x-fllare-confirm']).toBe('Northwind Logistics'); expect(init.headers['x-fllare-op']).toBe('1');
   });
   it('sends non-ASCII workspace names as UTF-8 bytes in a Latin-1 safe header', () => {
     expect(encodeHeader('Halden & Co')).toBe('Halden & Co');

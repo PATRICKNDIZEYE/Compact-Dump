@@ -3,13 +3,13 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useOperator } from '@/lib/auth';
-import { can, whyNot, type Permission } from '@/lib/permissions';
+import { whyNot, type Permission } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
 /** `{ allowed, reason }` for the signed-in role. `reason` is the sentence shown on a disabled control. */
 export function useCan(p: Permission): { allowed: boolean; reason: string | null } {
-  const { role } = useOperator();
-  return can(role, p) ? { allowed: true, reason: null } : { allowed: false, reason: whyNot(role, p) };
+  const { role, permissions } = useOperator();
+  return permissions.includes(p) ? { allowed: true, reason: null } : { allowed: false, reason: whyNot(role, p) };
 }
 
 /**

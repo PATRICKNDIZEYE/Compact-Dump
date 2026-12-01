@@ -3,12 +3,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/endpoints';
 import { onApiActivity, onUnauthorized } from '@/lib/api/client';
 import type { Session } from '@/lib/api/types';
-import { isRole, type Role } from '@/lib/permissions';
+import { ALL_PERMISSIONS, ROLE_PERMISSIONS, isRole, type Permission, type Role } from '@/lib/permissions';
 
 type State =
   | { status: 'loading' }
   | { status: 'anon'; reason: 'signed_out' | 'expired' | null }
-  | { status: 'authed'; email: string; role: Role; roleReported: boolean; idleMs: number; hardExpiresAt: number | null };
+  | { status: 'authed'; email: string; role: Role; roleReported: boolean; permissions: Permission[]; idleMs: number; hardExpiresAt: number | null };
 
 type AuthApi = {
   state: State;
@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const establish = useCallback((s: Session) => {
     const t = Date.now();
     setLastActivity(t);
-    setState({ status: 'authed', email: s.email, role: isRole(s.role) ? s.role : DEFAULT_ROLE, roleReported: isRole(s.role), idleMs: s.idleTimeout * 1000, hardExpiresAt: s.expiresIn ? t + s.expiresIn * 1000 : null });
+    setState({ status: 'authed', email: s.email, role: isRole(s.role) ? s.role : DEFAULT_ROLE, roleReported: isRole(s.role), permissions: s.permissions ?? (isRole(s.role) ? ROLE_PERMISSIONS[s.role] : ALL_PERMISSIONS), idleMs: s.idleTimeout * 1000, hardExpiresAt: s.expiresIn ? t + s.expiresIn * 1000 : null });
   }, []);
   const drop = useCallback((reason: 'signed_out' | 'expired') => { qc.clear(); setState({ status: 'anon', reason }); }, [qc]);
 
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 export function useAuth() { const c = useContext(Ctx); if (!c) throw new Error('useAuth outside AuthProvider'); return c; }
 /** The signed-in operator. The API identifies operators by mailbox address only. */
-export function useOperator(): { email: string; role: Role; roleReported: boolean } {
+export function useOperator(): { email: string; role: Role; roleReported: boolean; permissions: Permission[] } {
   const { state } = useAuth(); if (state.status !== 'authed') throw new Error('useOperator outside an authenticated route');
-  return { email: state.email, role: state.role, roleReported: state.roleReported };
+  return { email: state.email, role: state.role, roleReported: state.roleReported, permissions: state.permissions };
 }

@@ -71,18 +71,18 @@ function Detail({ ws, tab, onTab }: { ws: WS; tab: TabId; onTab: (t: TabId) => v
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"><span className="font-mono">{ws.primaryDomain}</span><span aria-hidden>·</span><span>Owner {ws.owner}</span><span aria-hidden>·</span><span className="font-mono text-xs">{ws.id}</span><CopyButton value={ws.id} label="Copy ID" /></p>
         </div>
         <div className="flex items-center gap-2">
-          {ws.status === 'active' && <GatedButton perm="org.suspend" variant="outline" size="sm" onClick={() => actions.open('suspend')}><PauseCircle />Suspend</GatedButton>}
-          {ws.status === 'suspended' && <GatedButton perm="org.restore" size="sm" onClick={() => actions.open('restore')}><PlayCircle />Restore</GatedButton>}
-          {ws.status === 'deleted' && <GatedButton perm="org.restore" size="sm" onClick={() => actions.open('undelete')}><Undo2 />Restore from deletion</GatedButton>}
+          {ws.status === 'active' && <GatedButton perm="organizations.suspend" variant="outline" size="sm" onClick={() => actions.open('suspend')}><PauseCircle />Suspend</GatedButton>}
+          {ws.status === 'suspended' && <GatedButton perm="organizations.suspend" size="sm" onClick={() => actions.open('restore')}><PlayCircle />Restore</GatedButton>}
+          {ws.status === 'deleted' && <GatedButton perm="organizations.suspend" size="sm" onClick={() => actions.open('undelete')}><Undo2 />Restore from deletion</GatedButton>}
           {ws.status !== 'deleted' && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="sm" aria-label="Actions"><MoreHorizontal />Actions</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuGroup><DropdownMenuLabel>Access</DropdownMenuLabel>
-                  <GatedMenuItem perm="org.reset_access" onSelect={() => actions.open('reset')}><KeyRound />Reset owner access</GatedMenuItem></DropdownMenuGroup>
+                  <GatedMenuItem perm="organizations.reset_access" onSelect={() => actions.open('reset')}><KeyRound />Reset owner access</GatedMenuItem></DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup><DropdownMenuLabel>Lifecycle</DropdownMenuLabel>
-                  {canExtend ? <GatedMenuItem perm="org.extend_claim" onSelect={() => actions.open('extend')}><CalendarPlus />Extend domain claim</GatedMenuItem> : <DropdownMenuItem disabled><CalendarPlus />Extend domain claim</DropdownMenuItem>}
+                  {canExtend ? <GatedMenuItem perm="organizations.claims" onSelect={() => actions.open('extend')}><CalendarPlus />Extend domain claim</GatedMenuItem> : <DropdownMenuItem disabled><CalendarPlus />Extend domain claim</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => onTab('danger')}>Transfer ownership…</DropdownMenuItem>
                   {!bootstrap && <DropdownMenuItem variant="destructive" onSelect={() => onTab('danger')}>Delete…</DropdownMenuItem>}</DropdownMenuGroup>
               </DropdownMenuContent>

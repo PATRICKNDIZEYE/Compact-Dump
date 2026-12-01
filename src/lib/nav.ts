@@ -1,7 +1,7 @@
 import { Activity, Boxes, Building2, ClipboardList, DatabaseBackup, Flag, Gauge, Globe, House, KeyRound, LifeBuoy, MailMinus, MessagesSquare, Receipt, ReceiptText, ScrollText, Send, ShieldBan, ShieldCheck, Siren, SlidersHorizontal, Ticket, Timer, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { config } from '@/lib/config';
 
-export type NavBadge = 'onboarding' | 'abuse' | 'requests';
+export type NavBadge = 'onboarding' | 'abuse';
 export type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; badge?: NavBadge; dot?: 'health'; words?: string };
 export type NavSection = { id: string; label: string | null; items: NavItem[]; /** Hidden until the backend exists (feature flag). */ flag?: 'billing' };
 
@@ -15,7 +15,7 @@ export const NAV_SECTIONS: NavSection[] = [
     { to: '/onboarding', label: 'Onboarding', icon: ClipboardList, badge: 'onboarding', words: 'signups funnel stuck waitlist pipeline' },
   ] },
   { id: 'support', label: 'Support', items: [
-    { to: '/support/requests', label: 'Requests', icon: LifeBuoy, badge: 'requests', words: 'tickets help' },
+    { to: '/support/requests', label: 'Requests', icon: LifeBuoy, words: 'tickets help' },
     { to: '/support/conversations', label: 'Conversations', icon: MessagesSquare, words: 'assistant chat handoff' },
   ] },
   { id: 'mail', label: 'Mail operations', items: [

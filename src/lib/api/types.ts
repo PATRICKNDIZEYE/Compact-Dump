@@ -8,9 +8,9 @@ export type Strict<T> =
   : T extends object ? { [K in keyof T]-?: Strict<Exclude<T[K], undefined>> }
   : T;
 
-type Schemas = components['schemas'];
+export type Schemas = components['schemas'];
 type JsonOf<R> = R extends { content: { 'application/json': infer J } } ? J : never;
-type Get<P extends keyof paths> = paths[P] extends { get: { responses: { 200: infer R } } } ? Strict<JsonOf<R>> : never;
+export type Get<P extends keyof paths> = paths[P] extends { get: { responses: { 200: infer R } } } ? Strict<JsonOf<R>> : never;
 
 export type SignupStatus = Schemas['SignupStatus'];
 export type Signup = Strict<Schemas['Signup']>;
@@ -57,4 +57,7 @@ export type AuditEvent = Strict<Schemas['AuditEvent']>;
 export type AuditQuery = { operator?: string; action?: string; q?: string; from?: string; to?: string; includeRequests?: boolean };
 export type AuditPage = { events: AuditEvent[]; nextBefore: number | null };
 
-export type Session = { email: string; idleTimeout: number; expiresIn?: number; /** Operator API v2: owner | operations | support | readonly. */ role?: string };
+export type Session = { email: string; idleTimeout: number; expiresIn?: number; /** Operator API v2: owner | operations | support | read_only. */ role?: string; roleLabel?: string; permissions?: import('@/lib/permissions').Permission[] };
+
+export type StrictOf<T> = Strict<T>;
+export type Approval = Strict<Schemas['Approval']>;

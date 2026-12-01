@@ -26,7 +26,7 @@ export default function Invites() {
   return (
     <>
       <PageHeader title="Invite codes" description="One-time codes for signing up while the policy is invite only. Codes are stored hashed and shown once, when created."
-        actions={<GatedButton perm="invite.manage" size="sm" onClick={() => setCreating(true)}><Plus />Create code</GatedButton>} />
+        actions={<GatedButton perm="invites.manage" size="sm" onClick={() => setCreating(true)}><Plus />Create code</GatedButton>} />
       <Section title="All codes" description={q.data ? `Signup policy is currently ${humanize(q.data.signupMode)}.` : undefined} id="invites">
         {q.isPending ? <TableSkeleton rows={4} cols={5} /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} className="m-4" /> : q.data.invites.length === 0 ? <EmptyState title="No invite codes" body="Create one to let a specific person sign up." /> : (
           <Table><caption className="sr-only">Invite codes</caption>
@@ -35,7 +35,7 @@ export default function Invites() {
               <TableRow key={i.id} data-invite={i.hint}><TableCell className="font-mono text-xs">…{i.hint}</TableCell><TableCell className="max-w-64 truncate">{i.note || '—'}{i.usedBy && <span className="block text-xs text-ink-4">Used by {i.usedBy}</span>}{i.sentTo && <span className="block text-xs text-ink-4">Sent to {i.sentTo}</span>}</TableCell>
                 <TableCell><Pill tone={TONE[i.status]}>{humanize(i.status)}</Pill></TableCell><TableCell className="text-ink-2" title={formatDateTime(i.createdAt)}>{formatDate(i.createdAt)}<span className="block text-xs text-ink-4">{i.createdBy}</span></TableCell>
                 <TableCell className="text-ink-2">{formatDate(i.expiresAt)}</TableCell>
-                <TableCell className="text-end">{i.status === 'active' && <GatedButton perm="invite.manage" variant="ghost" size="sm" onClick={() => setRevoking(i)} aria-label={`Revoke invite code ending ${i.hint}`}><Ban />Revoke</GatedButton>}</TableCell></TableRow>))}</TableBody>
+                <TableCell className="text-end">{i.status === 'active' && <GatedButton perm="invites.manage" variant="ghost" size="sm" onClick={() => setRevoking(i)} aria-label={`Revoke invite code ending ${i.hint}`}><Ban />Revoke</GatedButton>}</TableCell></TableRow>))}</TableBody>
           </Table>
         )}
       </Section>

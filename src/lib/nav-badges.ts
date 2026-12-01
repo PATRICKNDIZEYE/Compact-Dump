@@ -14,12 +14,9 @@ export function useNavBadges(): Partial<Record<NavBadge, number>> {
       return run.signups.filter((s) => isStuck(s)).length + wait.total;
     },
   });
-  const count = (key: string, path: string) => ({ queryKey: ['nav-badge', key], staleTime: 60_000, refetchInterval: pollWhileActive(120_000), queryFn: async () => { const r = await v2Get<{ total: number }>(path, { status: 'open', limit: 1 }); return r.available ? r.data.total : null; } });
-  const abuse = useQuery(count('abuse', '/abuse-reports'));
-  const requests = useQuery(count('requests', '/support/requests'));
+  const abuse = useQuery({ queryKey: ['nav-badge', 'abuse'], staleTime: 60_000, refetchInterval: pollWhileActive(120_000), queryFn: async () => { const r = await v2Get<{ counts: Record<string, number> }>('/abuse', { status: 'open', limit: 1 }); return r.available ? (r.data.counts.open ?? 0) : null; } });
   const out: Partial<Record<NavBadge, number>> = {};
   if (onboarding.data) out.onboarding = onboarding.data;
   if (abuse.data) out.abuse = abuse.data;
-  if (requests.data) out.requests = requests.data;
   return out;
 }
