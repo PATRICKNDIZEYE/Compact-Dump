@@ -12,7 +12,7 @@ Requirements: Docker Desktop, Rust (stable), Node 20+ and pnpm.
 2. Builds the web app.
 3. Runs the gateway on http://127.0.0.1:4000.
 
-Dev accounts are `amara@fllare.test` (owner of the "Fllare dev" workspace, and operator) and `kwame@fllare.test`, both with the password `fllare-dev-1`. New companies sign up at `/signup` (in dev the confirmation code is printed in the gateway log; see CONTRACT.md › Workspaces). Secrets live in `dev/.env`, which is never committed.
+Dev accounts are `amara@fllare.test` (owner of the "Fllare dev" workspace, and operator) and `kwame@fllare.test`, both with the password `fllare-dev-1`. New companies sign up at `/signup` with any email they read, with or without a business email on their domain (in dev the confirmation code is printed in the gateway log; see CONTRACT.md › Workspaces). Secrets live in `dev/.env`, which is never committed.
 
 ## How it fits together
 ```

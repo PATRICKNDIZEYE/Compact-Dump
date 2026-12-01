@@ -9,7 +9,8 @@ Nothing here deploys anything. It is what to have in place before real people us
 - [ ] `FLLARE_ORG_ADMINS` the admins of the server's own workspace (created at start-up). Required (*) only when signup is closed.
 - [ ] `FLLARE_SIGNUP_MODE` `invite` unless set (`open` lets any company with its own domain sign up; `closed` stops signup). Invite codes: `/operator` or `fllare-gateway invite-code`.
 - [ ] `FLLARE_SYSTEM_FROM` * (unless signup is closed) the `noreply@` address signup codes and invitations come from, on a domain this Stalwart sends for with SPF/DKIM in place. The gateway creates the mailbox if missing.
-- [ ] `FLLARE_PUBLIC_URL` * (unless signup is closed) the public `https://` address, used in invitation links.
+- [ ] `FLLARE_PUBLIC_URL` * (unless signup is closed) the public `https://` address, used in invitation and signup resume links.
+- [ ] Signup without a business email: owners may sign up with any address they read (Gmail, Outlook…). Companies with a domain but no email get a **pending** workspace: usable inside, but adding people, app passwords and mail outside the workspace stay locked until the `_fllare-verify` TXT record is found, and the claim lapses after 14 days (the hourly maintenance job closes the workspace; publishing the record reopens it). The lock on direct IMAP/SMTP relies on `FLLARE_GATEWAY_EGRESS` (the mailbox password works only through the gateway while pending). The system mailbox must be able to deliver to consumer providers (SPF/DKIM/DMARC aligned for `FLLARE_SYSTEM_FROM`), since codes now go to Gmail and Outlook addresses.
 - [ ] `FLLARE_OPERATORS` the people who may open `/operator` (all workspaces, suspend, invite codes).
 - [ ] `FLLARE_UNVERIFIED_DAILY_SENDS` (default 50) messages a day a workspace may send before its domain is proven.
 - [ ] Replace the draft `/legal/terms` and `/legal/privacy` texts (`apps/web/src/signup/LegalPage.tsx`) and bump `signup::TERMS_VERSION` before real signups.
