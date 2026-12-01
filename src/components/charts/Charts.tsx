@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { formatDate, formatNumber } from '@/lib/format';
-import type { FunnelStep, TrendPoint } from '@/lib/api/types';
+import type { FunnelStep } from '@/lib/api/types';
+
+export type TrendPoint = { date: string; value: number };
 
 // Flat SVG charts: one series, brand colour, 2px line, no gradients. Axis text lives in HTML so it stays crisp and themeable.
 
@@ -62,7 +64,7 @@ export function FunnelChart({ steps }: { steps: FunnelStep[] }) {
         const prev = i === 0 ? null : steps[i - 1]!.count;
         const drop = prev ? Math.round(((prev - s.count) / prev) * 100) : null;
         return (
-          <li key={s.step} className="grid grid-cols-[8.5rem_1fr_7rem] items-center gap-3 text-sm" data-funnel-step={s.step}>
+          <li key={s.id} className="grid grid-cols-[8.5rem_1fr_7rem] items-center gap-3 text-sm" data-funnel-step={s.id}>
             <span className="truncate text-ink-2">{s.label}</span>
             <span className="h-5 rounded-sm bg-muted" aria-hidden><span className="block h-full rounded-sm bg-brand" style={{ width: `${Math.max(1.5, (s.count / top) * 100)}%` }} /></span>
             <span className="tnum text-end"><span className="font-medium">{formatNumber(s.count)}</span> <span className="text-xs text-ink-4">{drop !== null && drop > 0 ? `−${drop}%` : i === 0 ? '100%' : '0%'}</span></span>

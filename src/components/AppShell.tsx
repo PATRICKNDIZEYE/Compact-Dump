@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Activity, Building2, ChevronsUpDown, LayoutDashboard, LogOut, Menu, Monitor, Moon, Search, Settings, Sun, UserPlus } from 'lucide-react';
 import { LogoMark } from '@/components/Logo';
 import { CommandPalette } from '@/components/CommandPalette';
@@ -8,9 +9,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Kbd } from '@/components/ui/kbd';
 import { useHealth } from '@/lib/api/hooks';
+import { overallStatus } from '@/lib/health';
 import { useAuth, useOperator } from '@/lib/auth';
 import { config } from '@/lib/config';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
+import { useToast } from '@/lib/toast';
 import { formatCountdown, initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -40,8 +43,8 @@ export function EnvBand() {
 
 function HealthDot() {
   const h = useHealth();
-  const s = h.data?.overall;
-  if (!s) return null;
+  if (!h.data) return null;
+  const s = overallStatus(h.data);
   const color = s === 'ok' ? 'bg-[#5CC785]' : s === 'degraded' ? 'bg-[#E8B04A]' : s === 'down' ? 'bg-[#F97066]' : 'bg-chrome-muted';
   return <span className="ms-auto flex items-center"><span className={cn('size-2 rounded-full', color)} aria-hidden /><span className="sr-only">Status: {s}</span></span>;
 }
@@ -74,8 +77,8 @@ function OperatorMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="flex w-full items-center gap-2.5 rounded-md p-2 text-start hover:bg-chrome-active">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-chrome-active text-[11px] font-semibold text-chrome-fg ring-1 ring-chrome-line" aria-hidden>{initials(op.name)}</span>
-          <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-medium text-chrome-fg">{op.name}</span><span className="block truncate text-xs text-chrome-muted">{op.email}</span></span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-chrome-active text-[11px] font-semibold text-chrome-fg ring-1 ring-chrome-line" aria-hidden>{initials(op.email.split('@')[0]!.replace(/[._-]+/g, ' '))}</span>
+          <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-medium text-chrome-fg">{op.email}</span><span className="block truncate text-xs text-chrome-muted">Operator</span></span>
           <ChevronsUpDown className="size-3.5 text-chrome-muted" aria-hidden />
         </button>
       </DropdownMenuTrigger>
@@ -94,8 +97,9 @@ function OperatorMenu() {
 }
 
 export function AppShell() {
+  const loc = useLocation();
   const [palette, setPalette] = useState(false); const [menu, setMenu] = useState(false);
-  const { msLeft } = useAuth();
+  const { msLeft, stayActive } = useAuth(); const toast = useToast(); const [staying, setStaying] = useState(false);
   useEffect(() => {
     const fn = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((o) => !o); } };
     window.addEventListener('keydown', fn); return () => window.removeEventListener('keydown', fn);
@@ -107,7 +111,7 @@ export function AppShell() {
     <div className="flex h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[70] focus:m-2 focus:rounded focus:bg-card focus:px-3 focus:py-2">Skip to content</a>
       <EnvBand />
-      {expiring && <div role="status" data-session-warning className="flex h-8 shrink-0 items-center justify-center bg-warn-tint px-4 text-sm text-warn">Your session ends in {formatCountdown(msLeft!)}. After that you will need to sign in again.</div>}
+      {expiring && <div role="status" data-session-warning className="flex h-9 shrink-0 items-center justify-center bg-warn-tint px-4 text-sm text-warn">Signed out in {formatCountdown(msLeft!)} for inactivity.<Button size="xs" variant="outline" className="ms-3 border-warn bg-transparent text-warn hover:bg-transparent" disabled={staying} onClick={async () => { setStaying(true); try { await stayActive(); } catch { toast.error('Could not extend the session.'); } finally { setStaying(false); } }}>Stay signed in</Button></div>}
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-60 shrink-0 flex-col border-e border-chrome-line bg-chrome lg:flex">
           <Identity />
@@ -129,7 +133,7 @@ export function AppShell() {
               <Search className="size-3.5" aria-hidden /><span className="flex-1 truncate text-start">Jump to a workspace or signup</span><Kbd>{isMac ? '⌘' : 'Ctrl'} K</Kbd>
             </button>
           </header>
-          <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none"><div className="mx-auto max-w-[1280px] px-6 py-6"><Outlet /></div></main>
+          <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none"><div className="mx-auto max-w-[1280px] px-6 py-6"><ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary></div></main>
         </div>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />

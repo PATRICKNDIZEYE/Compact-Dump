@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { formatDate } from '@/lib/format';
-import type { CreatedInviteCode } from '@/lib/api/types';
 
 export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -14,20 +12,26 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
   );
 }
 
-/** Invite codes are stored hashed: this is the only time the plain code exists. */
-export function CodeReveal({ code, onClose }: { code: CreatedInviteCode | null; onClose: () => void }) {
+export type RevealedCode = { code: string; delivery: string | null; sentTo: string | null };
+
+/** Invite codes are never stored in clear: this is the only time the plain code exists. */
+export function CodeReveal({ reveal, onClose, title = 'Invite code created' }: { reveal: RevealedCode | null; onClose: () => void; title?: string }) {
+  const mailed = reveal?.sentTo && reveal.delivery === 'sent';
   return (
-    <Dialog open={!!code} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open={!!reveal} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Invite code created</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription>Copy it now. For security it is stored hashed and will not be shown again.</DialogDescription>
         </DialogHeader>
-        {code && <>
-          <p data-invite-code className="select-all rounded-md border bg-muted px-3 py-3 text-center font-mono text-lg tracking-wider">{code.code}</p>
-          <p className="text-sm text-muted-foreground">{code.expires_at ? `Expires ${formatDate(code.expires_at)}.` : 'Does not expire.'} One use.</p>
+        {reveal && <>
+          <p data-invite-code className="select-all rounded-md border bg-muted px-3 py-3 text-center font-mono text-lg tracking-wider">{reveal.code}</p>
+          <p className="text-sm text-muted-foreground">
+            One use.{' '}
+            {mailed ? `Emailed to ${reveal.sentTo}.` : reveal.sentTo ? `Addressed to ${reveal.sentTo}, but the email was only logged: this environment does not send mail.` : 'Not emailed to anyone.'}
+          </p>
         </>}
-        <DialogFooter>{code && <CopyButton value={code.code} label="Copy code" />}<Button onClick={onClose}>Done</Button></DialogFooter>
+        <DialogFooter>{reveal && <CopyButton value={reveal.code} label="Copy code" />}<Button onClick={onClose}>Done</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

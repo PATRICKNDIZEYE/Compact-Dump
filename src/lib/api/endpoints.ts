@@ -1,55 +1,62 @@
-import { request, download } from './client';
+import { API, download, request } from './client';
 import type * as T from './types';
 
 const id = encodeURIComponent;
-const post = <R = void>(path: string, body?: unknown) => request<R>(path, { method: 'POST', body: body ?? {} });
-
-const signupQuery = (q: T.SignupQuery) => ({ ...q, status: q.status });
+const p = (path: string) => `${API}${path}`;
+const post = <R = void>(path: string, body?: unknown) => request<R>(p(path), { method: 'POST', body: body ?? {} });
 
 export const api = {
   auth: {
-    login: (email: string, password: string) => post<T.LoginChallenge>('/auth/login', { email, password }),
-    totp: (challenge_id: string, code: string) => post<T.Session>('/auth/totp', { challenge_id, code }),
-    session: () => request<T.Session>('/auth/session'),
+    /** `code` may be empty: a correct password then answers 401 two_factor_required, which tells the UI to ask for the code. */
+    login: (email: string, password: string, code: string) => request<T.Session>(p('/auth/login'), { method: 'POST', body: { email, password, code } }),
+    me: () => request<T.Session>(p('/auth/me')),
     logout: () => post('/auth/logout'),
   },
-  overview: (signal?: AbortSignal) => request<T.Overview>('/overview', { signal }),
-  search: (q: string, signal?: AbortSignal) => request<{ hits: T.SearchHit[] }>('/search', { query: { q }, signal }),
+  overview: (signal?: AbortSignal) => request<T.Overview>(p('/overview'), { signal }),
   signups: {
-    list: (q: T.SignupQuery, signal?: AbortSignal) => request<T.Page<T.Signup>>('/signups', { query: signupQuery(q), signal }),
-    get: (sid: string) => request<T.SignupDetail>(`/signups/${id(sid)}`),
-    exportCsv: (q: T.SignupQuery) => download('/signups/export.csv', signupQuery({ ...q, page: undefined, page_size: undefined }), 'fllare-signups.csv'),
-    resend: (sid: string) => post(`/signups/${id(sid)}/resend-verification`),
-    block: (sid: string, reason: string) => post(`/signups/${id(sid)}/block`, { reason }),
-    approve: (sid: string) => post(`/signups/${id(sid)}/approve`),
-    inviteCode: (sid: string, note?: string) => post<T.CreatedInviteCode>(`/signups/${id(sid)}/invite-code`, { note }),
+    list: (q: T.SignupQuery, signal?: AbortSignal) => request<T.SignupList>(p('/signups'), { query: q, signal }),
+    get: (sid: string) => request<T.SignupDetail>(p(`/signups/${id(sid)}`)),
+    exportCsv: (q: T.SignupQuery) => download(p('/signups.csv'), { ...q, limit: undefined, offset: undefined }, 'fllare-signups.csv'),
+    resend: (sid: string) => post<T.Delivery>(`/signups/${id(sid)}/resend`),
+    block: (sid: string, kind: 'email' | 'domain', note?: string) => post<{ kind: string; value: string }>(`/signups/${id(sid)}/block`, { kind, note: note || undefined }),
+    approve: (sid: string) => post<T.ApproveResult>(`/signups/${id(sid)}/approve`),
   },
   workspaces: {
-    list: (q: T.WorkspaceQuery, signal?: AbortSignal) => request<T.Page<T.Workspace>>('/workspaces', { query: q, signal }),
-    get: (wid: string) => request<T.WorkspaceDetail>(`/workspaces/${id(wid)}`),
-    addNote: (wid: string, body: string) => post<T.Note>(`/workspaces/${id(wid)}/notes`, { body }),
-    suspend: (wid: string, reason: string) => post(`/workspaces/${id(wid)}/suspend`, { reason }),
-    restore: (wid: string) => post(`/workspaces/${id(wid)}/restore`),
-    extendDomainClaim: (wid: string, domain: string, days: number) => post(`/workspaces/${id(wid)}/domains/${id(domain)}/extend-claim`, { days }),
-    resetOwnerAccess: (wid: string) => post(`/workspaces/${id(wid)}/reset-owner-access`),
-    transferOwnership: (wid: string, new_owner_id: string) => post(`/workspaces/${id(wid)}/transfer-ownership`, { new_owner_id }),
-    softDelete: (wid: string, confirm_name: string) => post(`/workspaces/${id(wid)}/delete`, { confirm_name }),
-    undelete: (wid: string) => post(`/workspaces/${id(wid)}/undelete`),
+    list: (q: T.WorkspaceQuery, signal?: AbortSignal) => request<T.WorkspaceList>(p('/workspaces'), { query: q, signal }),
+    get: (wid: string) => request<T.WorkspaceDetail>(p(`/workspaces/${id(wid)}`)),
+    timeline: (wid: string) => request<{ events: T.TimelineEvent[] }>(p(`/workspaces/${id(wid)}/timeline`), { query: { limit: 200 } }),
+    notes: (wid: string) => request<{ notes: T.Note[] }>(p(`/workspaces/${id(wid)}/notes`)),
+    addNote: (wid: string, text: string) => post<{ notes: T.Note[] }>(`/workspaces/${id(wid)}/notes`, { text }),
+    exportCsv: (q: T.WorkspaceQuery) => download(p('/workspaces.csv'), { ...q }, 'fllare-workspaces.csv'),
+    suspend: (wid: string, reason?: string) => post<T.ActionResult & { sessionsEnded: number }>(`/workspaces/${id(wid)}/suspend`, { reason: reason || undefined }),
+    restore: (wid: string) => post<T.ActionResult>(`/workspaces/${id(wid)}/restore`),
+    extendClaim: (wid: string, days: number) => post<T.ActionResult & { claimExpiresAt: string }>(`/workspaces/${id(wid)}/extend-claim`, { days }),
+    resetOwnerAccess: (wid: string, resetTwoFactor: boolean) => post<T.ActionResult & { sentTo: string; delivery: string; twoFactorReset: boolean }>(`/workspaces/${id(wid)}/reset-owner-access`, { resetTwoFactor }),
+    transferOwnership: (wid: string, email: string) => post<T.ActionResult & { owner: string; previousOwner: string }>(`/workspaces/${id(wid)}/transfer-ownership`, { email }),
+    /** Soft-delete. The gateway wants the exact workspace name in a header on top of the click. */
+    softDelete: (wid: string, name: string) => request<T.ActionResult & { sessionsEnded: number; purgeAfter: string }>(p(`/workspaces/${id(wid)}`), { method: 'DELETE', headers: { 'x-fllare-confirm': encodeHeader(name) } }),
+    undelete: (wid: string) => post<T.ActionResult>(`/workspaces/${id(wid)}/undelete`),
   },
-  health: (signal?: AbortSignal) => request<T.Health>('/system/health', { signal }),
+  health: (signal?: AbortSignal) => request<T.Health>(p('/system'), { signal }),
+  dismissError: (fingerprint: string) => request<void>(p(`/system/errors/${id(fingerprint)}`), { method: 'DELETE' }),
   settings: {
-    signup: () => request<T.SignupSettings>('/settings/signup'),
-    setSignupMode: (mode: T.SignupMode) => request<T.SignupSettings>('/settings/signup', { method: 'PUT', body: { mode } }),
-    invites: () => request<{ items: T.InviteCode[] }>('/settings/invite-codes'),
-    createInvite: (note: string, days: number | null) => post<T.CreatedInviteCode>('/settings/invite-codes', { note, days }),
-    revokeInvite: (cid: string) => post(`/settings/invite-codes/${id(cid)}/revoke`),
-    blocklist: () => request<{ items: T.BlockEntry[] }>('/settings/blocklist'),
-    addBlock: (kind: T.BlockKind, value: string, reason: string) => post<T.BlockEntry>('/settings/blocklist', { kind, value, reason }),
-    removeBlock: (bid: string) => request<void>(`/settings/blocklist/${id(bid)}`, { method: 'DELETE' }),
-    operators: () => request<{ items: T.Operator[] }>('/settings/operators'),
+    get: () => request<T.Settings>(p('/settings')),
+    setSignupMode: (mode: T.SignupMode | null) => request<T.Settings>(p('/settings/signup-mode'), { method: 'PUT', body: { mode } }),
+    invites: () => request<{ invites: T.Invite[]; signupMode: string }>(p('/invites')),
+    createInvite: (v: { note?: string; days?: number; email?: string }) => post<T.CreatedInvite>('/invites', v),
+    revokeInvite: (iid: string) => request<void>(p(`/invites/${id(iid)}`), { method: 'DELETE' }),
+    blocklist: () => request<T.BlocklistResponse>(p('/blocklist')),
+    addBlock: (kind: T.BlockKind, value: string, note?: string) => post<{ entries: T.BlockEntry[] }>('/blocklist', { kind, value, note: note || undefined }),
+    removeBlock: (kind: T.BlockKind, value: string) => request<void>(p(`/blocklist/${id(kind)}/${id(value)}`), { method: 'DELETE' }),
   },
   audit: {
-    list: (q: T.AuditQuery, signal?: AbortSignal) => request<T.Page<T.AuditEntry>>('/audit', { query: q, signal }),
-    exportCsv: (q: T.AuditQuery) => download('/audit/export.csv', { ...q, page: undefined, page_size: undefined }, 'fllare-audit-log.csv'),
+    list: (q: T.AuditQuery & { before?: number }, signal?: AbortSignal) => request<T.AuditPage>(p('/audit'), { query: { ...q, limit: 50 }, signal }),
+    exportCsv: (q: T.AuditQuery) => download(p('/audit.csv'), { ...q }, 'fllare-audit-log.csv'),
   },
 };
+
+/** HTTP header values must be Latin-1: workspace names with other characters are sent percent-encoded only when needed. */
+export function encodeHeader(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  return /^[\x20-\x7e]*$/.test(name) ? name : unescape(encodeURIComponent(name));
+}

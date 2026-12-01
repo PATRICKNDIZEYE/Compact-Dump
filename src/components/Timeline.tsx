@@ -1,10 +1,10 @@
 import { Cog, Mail, Shield, CircleDot } from 'lucide-react';
 import { formatDateTime, formatRelative } from '@/lib/format';
-import type { TimelineEvent } from '@/lib/api/types';
+export type TimelineItem = { id: string; at: string; title: string; detail: string | null; actor: string | null; kind?: 'step' | 'system' | 'operator' | 'email' };
 
 const ICON = { step: CircleDot, system: Cog, operator: Shield, email: Mail } as const;
 
-export function Timeline({ events, empty = 'Nothing recorded yet.' }: { events: TimelineEvent[]; empty?: string }) {
+export function Timeline({ events, empty = 'Nothing recorded yet.' }: { events: TimelineItem[]; empty?: string }) {
   if (!events.length) return <p className="px-4 py-6 text-sm text-muted-foreground">{empty}</p>;
   return (
     <ol className="relative px-4 py-3" aria-label="Timeline">

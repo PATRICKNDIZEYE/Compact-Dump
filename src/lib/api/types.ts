@@ -1,73 +1,60 @@
-// Wire types for the Operator API. They mirror what the gateway's operator listener returns.
-// Everything here is provisional until `docs/operator-api.yaml` lands in the product repo; see README "Aligning with the real contract".
+// Types for the Operator API, derived from docs/operator-api.yaml (generated into schema.d.ts by `pnpm gen:api`).
+// The generated types mark every property optional (the OpenAPI file has no `required` lists), so `Strict` makes them
+// required while keeping `null` where the API allows it.
+import type { components, paths } from './schema';
 
-export type Page<T> = { items: T[]; total: number; page: number; page_size: number };
+export type Strict<T> =
+  T extends readonly (infer U)[] ? Strict<U>[]
+  : T extends object ? { [K in keyof T]-?: Strict<Exclude<T[K], undefined>> }
+  : T;
 
-export type OperatorRole = 'admin' | 'support' | 'read_only';
-export type Operator = { id: string; email: string; name: string; role: OperatorRole; last_login_at: string | null; totp_enrolled: boolean };
+type Schemas = components['schemas'];
+type JsonOf<R> = R extends { content: { 'application/json': infer J } } ? J : never;
+type Get<P extends keyof paths> = paths[P] extends { get: { responses: { 200: infer R } } } ? Strict<JsonOf<R>> : never;
 
-export type LoginChallenge = { challenge_id: string; mfa_required: true };
-export type Session = { operator: Operator; csrf_token: string; expires_at: string };
+export type SignupStatus = Schemas['SignupStatus'];
+export type Signup = Strict<Schemas['Signup']>;
+export type SignupStep = Signup['step'];
+export type SignupEvent = { at: string; action: string; target: string; result: string };
+export type SignupDetail = Strict<Get<'/op/v1/signups/{id}'>>;
+export type SignupList = Get<'/op/v1/signups'>;
+export type SignupChoice = 'email' | 'no_email' | 'none';
+export type Delivery = { delivery: 'sent' | 'logged'; sentTo: string };
+export type ApproveResult = Delivery & { code: string };
+export type SignupQuery = { q?: string; status?: SignupStatus; choice?: SignupChoice; from?: string; to?: string; limit?: number; offset?: number };
 
-// ---- Overview
-export type Kpi = { id: string; label: string; value: number; unit?: 'count' | 'percent' | 'bytes' | 'seconds'; delta_pct: number | null; period: string; series: number[] };
-export type FunnelStep = { step: string; label: string; count: number };
-export type TrendPoint = { date: string; value: number };
-export type Trend = { id: string; label: string; points: TrendPoint[] };
-export type AlertSeverity = 'critical' | 'warning' | 'info';
-export type Alert = { id: string; severity: AlertSeverity; title: string; body: string; href: string | null; raised_at: string };
-export type Overview = { generated_at: string; kpis: Kpi[]; funnel: FunnelStep[]; trends: Trend[]; alerts: Alert[] };
+export type Workspace = Strict<Schemas['Workspace']>;
+export type WorkspaceStatus = Workspace['status'];
+export type WorkspaceDetail = Strict<Get<'/op/v1/workspaces/{id}'>>;
+// An operator-provisioned or legacy primary domain comes without DNS tracking: no records, check times or deliverability section.
+type FullDomain = WorkspaceDetail['domains'][number];
+export type WorkspaceDomain = Omit<FullDomain, 'records' | 'verifiedAt' | 'addedAt' | 'checkedAt' | 'mxLiveAt' | 'registrar' | 'provisioned' | 'deliverability'> & Partial<Pick<FullDomain, 'records' | 'verifiedAt' | 'addedAt' | 'checkedAt' | 'mxLiveAt' | 'registrar' | 'provisioned' | 'deliverability'>>;
+export type Person = WorkspaceDetail['people'][number];
+export type WorkspaceList = Get<'/op/v1/workspaces'>;
+export type WorkspaceQuery = { q?: string; status?: WorkspaceStatus | 'pending' };
+export type TimelineEvent = Get<'/op/v1/workspaces/{id}/timeline'>['events'][number];
+export type Note = Get<'/op/v1/workspaces/{id}/notes'>['notes'][number];
+export type ActionResult = Strict<Schemas['ActionResult']>;
 
-// ---- Signups
-export const SIGNUP_STATUSES = ['in_progress', 'abandoned', 'pending_review', 'approved', 'completed', 'blocked'] as const;
-export type SignupStatus = (typeof SIGNUP_STATUSES)[number];
-export const SIGNUP_STEPS = ['email', 'verify', 'company', 'workspace', 'domain', 'live'] as const;
-export type SignupStep = (typeof SIGNUP_STEPS)[number];
+export type Overview = Strict<Schemas['Overview']>;
+export type Alert = Strict<Schemas['Alert']>;
+export type FunnelStep = Overview['funnel'][number];
 
-export type Signup = {
-  id: string; email: string; company_name: string | null; domain: string | null;
-  started_at: string; last_activity_at: string; last_step: SignupStep; status: SignupStatus;
-  source: string | null; email_verified: boolean; workspace_id: string | null;
-};
-export type SignupAnswer = { key: string; label: string; value: string };
-export type TimelineEvent = { id: string; at: string; title: string; detail: string | null; actor: string | null; kind?: 'step' | 'system' | 'operator' | 'email' };
-export type SignupDetail = Signup & { answers: SignupAnswer[]; timeline: TimelineEvent[]; flags: string[]; ip: string | null; user_agent: string | null; resend_count: number };
-export type SignupQuery = { q?: string; status?: SignupStatus[]; step?: SignupStep; from?: string; to?: string; page?: number; page_size?: number; sort?: string };
+// System health has several "available or not" shapes, so these stay close to the documented fields but allow absence.
+// Some sections answer `{available: false, reason}` instead of their usual fields; the code reading them checks `available` first.
+export type Health = Strict<Schemas["SystemHealth"]>;
+export type ErrorGroup = Strict<Schemas['ErrorGroup']>;
+export type Job = Strict<Schemas['Job']>;
 
-// ---- Workspaces
-export type WorkspaceStatus = 'active' | 'suspended' | 'deleted';
-export type Workspace = {
-  id: string; name: string; slug: string; primary_domain: string; status: WorkspaceStatus;
-  people_count: number; created_at: string; last_active_at: string | null; owner: { id: string; name: string; email: string };
-};
-export type DnsCheck = 'pass' | 'fail' | 'missing';
-export type Domain = {
-  name: string; primary: boolean; status: 'verified' | 'pending' | 'failed'; claim_expires_at: string | null; last_checked_at: string | null;
-  dns: { mx: DnsCheck; spf: DnsCheck; dkim: DnsCheck; dmarc: DnsCheck }; deliverability: { bounce_rate_pct: number; spam_rate_pct: number; sent_7d: number } | null;
-};
-export type Person = { id: string; name: string; email: string; role: 'owner' | 'admin' | 'member'; status: 'active' | 'invited' | 'disabled'; mfa: boolean; last_seen_at: string | null };
-export type Usage = { messages_sent_30d: number; messages_received_30d: number; storage_used_bytes: number; storage_quota_bytes: number; seats_used: number; seats_total: number; files_count: number; calendar_events_30d: number };
-export type Note = { id: string; at: string; author: string; body: string };
-export type WorkspaceDetail = Workspace & { domains: Domain[]; people: Person[]; usage: Usage; timeline: TimelineEvent[]; notes: Note[]; suspended_reason: string | null; deleted_at: string | null; purge_at: string | null };
-export type WorkspaceQuery = { q?: string; status?: WorkspaceStatus; page?: number; page_size?: number };
+export type Settings = Get<'/op/v1/settings'>;
+export type SignupMode = 'open' | 'invite' | 'closed';
+export type Invite = Strict<Schemas['Invite']>;
+export type CreatedInvite = { code: string; delivery: string | null; sentTo: string | null };
+export type BlockKind = Schemas['BlockKind'];
+export type BlockEntry = Strict<Schemas['BlockEntry']>;
+export type BlocklistResponse = Get<'/op/v1/blocklist'>;
+export type AuditEvent = Strict<Schemas['AuditEvent']>;
+export type AuditQuery = { operator?: string; action?: string; q?: string; from?: string; to?: string; includeRequests?: boolean };
+export type AuditPage = { events: AuditEvent[]; nextBefore: number | null };
 
-// ---- System health
-export type HealthStatus = 'ok' | 'degraded' | 'down' | 'unknown';
-export type HealthCheck = { id: string; name: string; status: HealthStatus; summary: string; last_checked_at: string; latency_ms: number | null; detail: Record<string, string | number | boolean | null> };
-export type ErrorGroup = { id: string; kind: 'client' | 'server_5xx'; title: string; count_24h: number; first_seen_at: string; last_seen_at: string; sample: string };
-export type JobRun = { name: string; schedule: string; last_run_at: string | null; last_status: 'ok' | 'failed' | 'running' | 'never'; duration_ms: number | null; next_run_at: string | null; last_error: string | null };
-export type ContractSuite = { status: 'pass' | 'fail' | 'unknown'; passed: number; failed: number; total: number; run_at: string | null; engine_version: string | null; failures: string[] };
-export type Health = { generated_at: string; overall: HealthStatus; checks: HealthCheck[]; error_groups: ErrorGroup[]; jobs: JobRun[]; contract_suite: ContractSuite };
-
-// ---- Settings
-export type SignupMode = 'open' | 'invite_only' | 'approval' | 'closed';
-export type SignupSettings = { mode: SignupMode; updated_at: string; updated_by: string };
-export type InviteCode = { id: string; hint: string; note: string | null; created_at: string; created_by: string; expires_at: string | null; used_at: string | null; used_by: string | null; revoked_at: string | null; status: 'active' | 'used' | 'expired' | 'revoked' };
-export type CreatedInviteCode = InviteCode & { code: string };
-export type BlockKind = 'email' | 'domain';
-export type BlockEntry = { id: string; kind: BlockKind; value: string; reason: string; created_at: string; created_by: string };
-export type AuditEntry = { id: string; at: string; actor: string; action: string; target_type: string; target_id: string | null; target_label: string | null; ip: string; detail: string | null };
-export type AuditQuery = { q?: string; actor?: string; action?: string; from?: string; to?: string; page?: number; page_size?: number };
-
-// ---- Global search (command palette)
-export type SearchHit = { type: 'workspace' | 'signup'; id: string; title: string; subtitle: string };
+export type Session = { email: string; idleTimeout: number; expiresIn?: number };
