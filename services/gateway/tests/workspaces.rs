@@ -237,17 +237,39 @@ async fn mock_stalwart() -> (String, Shared) {
     (serve(app).await, world)
 }
 
-/* ---------------- scripted DNS (nothing delegated) ---------------- */
+/* ---------------- scripted DNS (only TXT records tests publish) ---------------- */
 
 #[derive(Default)]
-struct Dns;
+struct Dns {
+    /// Published TXT records: name → values. A domain is delegated once anything under it is published.
+    txt: Mutex<std::collections::HashMap<String, Vec<String>>>,
+}
+
+impl Dns {
+    fn publish(&self, name: &str, value: &str) {
+        self.txt.lock().unwrap().entry(name.to_string()).or_default().push(value.to_string());
+    }
+}
 
 impl AuthDns for Dns {
-    fn delegation<'a>(&'a self, _: &'a str) -> BoxFut<'a, Answer<Delegation>> {
-        Box::pin(async { Answer::Empty })
+    fn delegation<'a>(&'a self, domain: &'a str) -> BoxFut<'a, Answer<Delegation>> {
+        let known = self.txt.lock().unwrap().keys().any(|k| k.ends_with(domain));
+        Box::pin(async move {
+            if known {
+                Answer::Found(Delegation { zone: domain.to_string(), hosts: vec!["ns1.example.net".into()], ips: vec![] })
+            } else {
+                Answer::Empty
+            }
+        })
     }
-    fn query<'a>(&'a self, _d: &'a Delegation, _: &'a str, _: RType) -> BoxFut<'a, Answer<Vec<Rr>>> {
-        Box::pin(async { Answer::Empty })
+    fn query<'a>(&'a self, _d: &'a Delegation, name: &'a str, t: RType) -> BoxFut<'a, Answer<Vec<Rr>>> {
+        let v = if t == RType::Txt { self.txt.lock().unwrap().get(name).cloned() } else { None };
+        Box::pin(async move {
+            match v {
+                Some(v) => Answer::Found(v.into_iter().map(|value| Rr { value, ttl: 300 }).collect()),
+                None => Answer::Empty,
+            }
+        })
     }
 }
 
@@ -273,6 +295,7 @@ struct T {
     world: Shared,
     state: AppState,
     http: reqwest::Client,
+    dns: Arc<Dns>,
 }
 
 fn settings(mode: SignupMode) -> Settings {
@@ -309,10 +332,11 @@ fn config(upstream: String, db: &str) -> Config {
 async fn setup_mode(mode: SignupMode) -> T {
     let (upstream, world) = mock_stalwart().await;
     let mut state = AppState::new(config(upstream, ":memory:")).unwrap();
-    state.auth_dns = Arc::new(Dns);
-    state.dns = Arc::new(Dns);
+    let dns = Arc::new(Dns::default());
+    state.auth_dns = dns.clone();
+    state.dns = Arc::new(Dns::default());
     state.tenancy = Arc::new(Runtime::new(settings(mode)));
-    T { gw: serve(build_router(state.clone())).await, world, state, http: reqwest::Client::new() }
+    T { gw: serve(build_router(state.clone())).await, world, state, http: reqwest::Client::new(), dns }
 }
 
 async fn setup() -> T {
@@ -382,13 +406,15 @@ fn company() -> Value {
     json!({"companyName": "Acme Corp", "website": "acmecorp.co", "size": "10-49", "industry": "Technology", "currentProvider": "google", "plannedMailboxes": 12})
 }
 
-/// Steps 1–3 for `email`; returns the draft token.
+/// Steps 1–3 for `email` (path a, the work address is the contact address); returns the draft token.
 async fn verified_draft(t: &T, email: &str) -> String {
     let (s, v, _) = t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(about(email))).await;
     assert_eq!(s, 201, "{v}");
     let token = v["token"].as_str().unwrap().to_string();
     let (s, v, _) = t.s(reqwest::Method::PUT, "/api/v1/signup/draft/company", &token, Some(company())).await;
     assert_eq!(s, 200, "{v}");
+    let (s, v, _) = t.s(reqwest::Method::PUT, "/api/v1/signup/draft/domain", &token, Some(json!({"choice": "email"}))).await;
+    assert_eq!((s, v["step"].as_str()), (200, Some("verify")), "{v}");
     let (s, v, _) = t.s(reqwest::Method::POST, "/api/v1/signup/code", &token, None).await;
     assert_eq!((s, v["delivery"].as_str()), (200, Some("sent")), "{v}");
     let code = t.last_code(email);
@@ -427,7 +453,7 @@ async fn existing_dev_data_becomes_the_fllare_dev_workspace() {
     }
     let mut state = AppState::new(config(upstream, &p)).unwrap();
     state.tenancy = Arc::new(Runtime::new(settings(SignupMode::Open)));
-    let t = T { gw: serve(build_router(state.clone())).await, world: _world, state, http: reqwest::Client::new() };
+    let t = T { gw: serve(build_router(state.clone())).await, world: _world, state, http: reqwest::Client::new(), dns: Arc::new(Dns::default()) };
     let amara = t.cookie("amara@fllare.test").await;
     let (_, me) = t.get("/api/v1/admin/me", &amara).await;
     assert_eq!((me["role"].as_str(), me["workspace"]["name"].as_str()), (Some("owner"), Some("Fllare dev")));
@@ -447,9 +473,8 @@ async fn signup_happy_path_creates_workspace_domain_mailbox_and_session() {
     assert_eq!((s, cfg["mode"].as_str()), (200, Some("open")));
 
     // Step 1 validation.
-    let (s, v, _) = t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(about("grace@gmail.com"))).await;
-    assert_eq!((s, code_of(&v)), (422, "free_mail"));
-    assert!(v["error"]["message"].as_str().unwrap().contains("Use your company email"));
+    let a = about("not-an-address");
+    assert_eq!(code_of(&t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(a)).await.1), "invalid_email");
     let mut a = about("grace@acmecorp.co");
     a["title"] = json!("");
     assert_eq!(code_of(&t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(a)).await.1), "title_required");
@@ -462,7 +487,7 @@ async fn signup_happy_path_creates_workspace_domain_mailbox_and_session() {
     let (s, v, _) = t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(about("Grace@AcmeCorp.co"))).await;
     assert_eq!(s, 201, "{v}");
     let token = v["token"].as_str().unwrap().to_string();
-    assert_eq!((v["draft"]["step"].as_str(), v["draft"]["domain"].as_str()), (Some("company"), Some("acmecorp.co")));
+    assert_eq!((v["draft"]["step"].as_str(), v["draft"]["suggested"]["domain"].as_str()), (Some("company"), Some("acmecorp.co")));
     assert_eq!(v["draft"]["suggested"]["workspaceName"], "Acmecorp");
     let (s, v, _) = t.s(reqwest::Method::POST, "/api/v1/signup/code", &token, None).await;
     assert_eq!((s, code_of(&v)), (422, "company_required"));
@@ -470,7 +495,11 @@ async fn signup_happy_path_creates_workspace_domain_mailbox_and_session() {
     bad["size"] = json!("lots");
     assert_eq!(code_of(&t.s(reqwest::Method::PUT, "/api/v1/signup/draft/company", &token, Some(bad)).await.1), "size_required");
     let (s, v, _) = t.s(reqwest::Method::PUT, "/api/v1/signup/draft/company", &token, Some(company())).await;
-    assert_eq!((s, v["step"].as_str()), (200, Some("verify")));
+    assert_eq!((s, v["step"].as_str()), (200, Some("company")), "the domain question is still open");
+    let (s, v, _) = t.s(reqwest::Method::PUT, "/api/v1/signup/draft/domain", &token, Some(json!({"choice": "email", "workEmail": "grace@gmail.com"}))).await;
+    assert_eq!((s, code_of(&v)), (422, "free_mail"), "a personal address is never a workspace domain");
+    let (s, v, _) = t.s(reqwest::Method::PUT, "/api/v1/signup/draft/domain", &token, Some(json!({"choice": "email"}))).await;
+    assert_eq!((s, v["step"].as_str(), v["mailbox"].as_str(), v["work"]["needed"].as_bool()), (200, Some("verify"), Some("grace@acmecorp.co"), Some(false)), "{v}");
     // Resumable: the draft comes back from its token.
     let (s, v, _) = t.s(reqwest::Method::GET, "/api/v1/signup/draft", &token, None).await;
     assert_eq!((s, v["company"]["companyName"].as_str(), v["about"]["phone"].as_str()), (200, Some("Acme Corp"), Some("+442079460958")));
@@ -626,6 +655,7 @@ async fn invite_mode_needs_a_one_time_code_from_an_operator() {
     assert_eq!(s, 201, "{v}");
     let token = v["token"].as_str().unwrap().to_string();
     t.s(reqwest::Method::PUT, "/api/v1/signup/draft/company", &token, Some(company())).await;
+    t.s(reqwest::Method::PUT, "/api/v1/signup/draft/domain", &token, Some(json!({"choice": "email"}))).await;
     t.s(reqwest::Method::POST, "/api/v1/signup/code", &token, None).await;
     let c = t.last_code("grace@acmecorp.co");
     t.s(reqwest::Method::POST, "/api/v1/signup/verify", &token, Some(json!({"code": c}))).await;
@@ -822,6 +852,229 @@ async fn discovery_resolves_the_workspace_by_domain() {
     let ws = fllare_gateway::workspaces::by_domain(&t.state, "acmecorp.co").unwrap().unwrap();
     assert_eq!(ws.name, "Acme Corp");
     assert!(fllare_gateway::workspaces::by_domain(&t.state, "unknown.co").unwrap().is_none());
+}
+
+/* ---------------- signup without a business email ---------------- */
+
+fn create_body() -> Value {
+    json!({"password": OWNER_PW, "acceptTerms": true, "termsVersion": fllare_gateway::signup::TERMS_VERSION})
+}
+
+/// Start with `contact`, answer the company step and the domain question, confirm the contact code.
+async fn draft_with(t: &T, contact: &str, domain: Value) -> (String, Value) {
+    let (s, v, _) = t.req(reqwest::Method::POST, "/api/v1/signup/start", None, None, Some(about(contact))).await;
+    assert_eq!(s, 201, "{v}");
+    let token = v["token"].as_str().unwrap().to_string();
+    assert_eq!(t.s(reqwest::Method::PUT, "/api/v1/signup/draft/company", &token, Some(company())).await.0, 200);
+    let (s, v, _) = t.s(reqwest::Method::PUT, "/api/v1/signup/draft/domain", &token, Some(domain)).await;
+    assert_eq!(s, 200, "{v}");
+    if v["step"] == "no_domain" {
+        return (token, v);
+    }
+    assert_eq!(t.s(reqwest::Method::POST, "/api/v1/signup/code", &token, None).await.0, 200);
+    let code = t.last_code(contact);
+    let (s, v, _) = t.s(reqwest::Method::POST, "/api/v1/signup/verify", &token, Some(json!({"code": code}))).await;
+    assert_eq!(s, 200, "{v}");
+    (token, v)
+}
+
+/// A path-b workspace (domain without email): returns the owner's cookie.
+async fn pending_workspace(t: &T, contact: &str, domain: &str, local: &str) -> String {
+    let (token, v) = draft_with(t, contact, json!({"choice": "no_email", "domain": domain, "localPart": local})).await;
+    assert_eq!(v["step"], "secure", "{v}");
+    let (s, v, c) = t.s(reqwest::Method::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert_eq!(s, 201, "{v}");
+    assert_eq!(v["username"].as_str(), Some(format!("{local}@{domain}").as_str()));
+    c.unwrap()
+}
+
+fn row_token(t: &T, domain: &str) -> String {
+    fllare_gateway::domains_setup::get_row(&t.state.db, domain).unwrap().unwrap().token
+}
+
+#[tokio::test]
+async fn personal_contact_and_a_domain_without_email_make_a_pending_workspace() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    // Gmail is fine as the contact address, never as the workspace domain.
+    let (token, _) = draft_with(&t, "grace.u@gmail.com", json!({"choice": "none"})).await;
+    for (body, code) in [
+        (json!({"choice": "no_email", "domain": "gmail.com"}), "free_mail"),
+        (json!({"choice": "no_email", "domain": "not a domain"}), "invalid_domain"),
+        (json!({"choice": "no_email", "domain": "fllare.test"}), "domain_taken"),
+        (json!({"choice": "no_email", "domain": "acme-b.co", "localPart": "postmaster"}), "reserved_local_part"),
+        (json!({"choice": "maybe"}), "choice_required"),
+    ] {
+        assert_eq!(code_of(&t.s(M::PUT, "/api/v1/signup/draft/domain", &token, Some(body.clone())).await.1), code, "{body}");
+    }
+    let (_, v, _) = t.s(M::PUT, "/api/v1/signup/draft/domain", &token, Some(json!({"choice": "no_email", "domain": "https://www.Acme-B.co/"}))).await;
+    assert_eq!((v["domain"].as_str(), v["localPart"].as_str(), v["mailbox"].as_str()), (Some("acme-b.co"), Some("grace"), Some("grace@acme-b.co")), "the name defaults from the person's name");
+
+    let owner = pending_workspace(&t, "ama@outlook.com", "acme-c.co", "ama").await;
+    let (_, ob) = t.get("/api/v1/onboarding", &owner).await;
+    assert_eq!((ob["claim"]["pending"].as_bool(), ob["claim"]["daysLeft"].as_i64()), (Some(true), Some(14)), "{ob}");
+    // Locked until proven: adding people, mail apps, mail outside the workspace.
+    let (s, v) = t.send(M::POST, "/api/v1/admin/invites", &owner, json!({"people": [{"email": "ben@acme-c.co"}]})).await;
+    assert_eq!((s, code_of(&v)), (403, "domain_unproven"));
+    let (s, v) = t.send(M::POST, "/api/v1/admin/users", &owner, json!({"localPart": "ben"})).await;
+    assert_eq!((s, code_of(&v)), (403, "domain_unproven"));
+    assert!(!t.exists("ben@acme-c.co"));
+    let (s, v) = t.send(M::POST, "/api/v1/account/app-passwords", &owner, json!({"name": "Phone", "password": OWNER_PW})).await;
+    assert_eq!((s, code_of(&v)), (403, "domain_unproven"));
+    let mail = |to: &str| json!({"using": [], "methodCalls": [
+        ["Email/set", {"create": {"m": {"to": [{"email": to}], "subject": "hi"}}}, "0"],
+        ["EmailSubmission/set", {"create": {"s": {"identityId": "x", "emailId": "#m"}}}, "1"]]});
+    let (s, v) = t.send(M::POST, "/jmap/", &owner, mail("someone@elsewhere.com")).await;
+    assert_eq!((s, code_of(&v)), (403, "domain_unproven"));
+    let (s, v) = t.send(M::POST, "/jmap/", &owner, mail("ama@acme-c.co")).await;
+    assert_eq!(s, 200, "mail inside the workspace works: {v}");
+    let opaque = json!({"using": [], "methodCalls": [["EmailSubmission/set", {"create": {"s": {"identityId": "x", "emailId": "existing"}}}, "0"]]});
+    assert_eq!(t.send(M::POST, "/jmap/", &owner, opaque).await.0, 403, "unknown recipients count as outside");
+    // Both addresses sign in.
+    let (s, v, _) = t.login("AMA@outlook.com", OWNER_PW).await;
+    assert_eq!((s, v["username"].as_str()), (200, Some("ama@acme-c.co")), "{v}");
+    assert_eq!(t.login("ama@acme-c.co", OWNER_PW).await.0, 200);
+    assert_eq!(fllare_gateway::signup::contact_of(&t.state.db, "ama@acme-c.co").as_deref(), Some("ama@outlook.com"));
+
+    // The DNS record proves it: everything unlocks.
+    t.dns.publish("_fllare-verify.acme-c.co", &format!("fllare-verification={}", row_token(&t, "acme-c.co")));
+    let (s, v) = t.send(M::POST, "/api/v1/admin/domains/acme-c.co/check", &owner, json!({})).await;
+    assert_eq!((s, v["verified"].as_bool()), (200, Some(true)), "{v}");
+    let ws = fllare_gateway::workspaces::by_primary(&t.state.db, "acme-c.co").unwrap().unwrap();
+    assert_eq!((ws.domain_proof.as_deref(), ws.claim_expires_at), (Some("dns"), None));
+    let (s, v) = t.send(M::POST, "/api/v1/admin/invites", &owner, json!({"people": [{"email": "ben@acme-c.co"}]})).await;
+    assert_eq!((s, v["results"][0]["status"].as_str()), (200, Some("invited")), "{v}");
+    assert_eq!(t.send(M::POST, "/jmap/", &owner, mail("someone@elsewhere.com")).await.0, 200);
+}
+
+#[tokio::test]
+async fn a_work_address_other_than_the_contact_needs_its_own_code() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let (token, v) = draft_with(&t, "grace.u@gmail.com", json!({"choice": "email", "workEmail": "grace@work-a.co"})).await;
+    assert_eq!((v["step"].as_str(), v["work"]["needed"].as_bool(), v["work"]["verified"].as_bool()), (Some("verify"), Some(true), Some(false)), "{v}");
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert_eq!((s, code_of(&v)), (403, "work_not_verified"));
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/code", &token, Some(json!({"target": "work"}))).await;
+    assert_eq!(s, 200, "{v}");
+    let code = t.last_code("grace@work-a.co");
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/verify", &token, Some(json!({"target": "work", "code": code}))).await;
+    assert_eq!((s, v["step"].as_str(), v["proof"].as_str()), (200, Some("secure"), Some("email")), "{v}");
+    let (s, v, c) = t.s(M::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert_eq!((s, v["username"].as_str()), (201, Some("grace@work-a.co")), "{v}");
+    let ws = fllare_gateway::workspaces::by_primary(&t.state.db, "work-a.co").unwrap().unwrap();
+    assert_eq!((ws.domain_proof.as_deref(), ws.contact_email.as_deref()), (Some("email"), Some("grace.u@gmail.com")));
+    // Proven by email: nothing is locked.
+    let (s, _) = t.send(M::POST, "/api/v1/admin/invites", &c.unwrap(), json!({"people": [{"email": "ben@work-a.co"}]})).await;
+    assert_eq!(s, 200);
+}
+
+#[tokio::test]
+async fn the_first_to_prove_an_unproven_domain_wins() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let squatter = pending_workspace(&t, "first@outlook.com", "contested.co", "boss").await;
+    // A contact address on a pending domain cannot receive codes from here.
+    let (s, v, _) = t.req(M::POST, "/api/v1/signup/start", None, None, Some(about("x@contested.co"))).await;
+    assert_eq!((s, code_of(&v)), (409, "domain_pending"));
+    // The real owner signs up for the same domain: they must prove it by DNS before creating.
+    let (token, v) = draft_with(&t, "real.owner@gmail.com", json!({"choice": "no_email", "domain": "contested.co", "localPart": "owner"})).await;
+    assert_eq!((v["step"].as_str(), v["contested"].as_bool()), (Some("prove"), Some(true)), "{v}");
+    let rec = v["dnsRecord"].clone();
+    assert_eq!(rec["name"], "_fllare-verify.contested.co");
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert_eq!((s, code_of(&v)), (409, "domain_contested"));
+    let (_, v, _) = t.s(M::POST, "/api/v1/signup/domain/check", &token, None).await;
+    assert_eq!(v["dnsStatus"], "missing");
+    t.dns.publish("_fllare-verify.contested.co", rec["value"].as_str().unwrap());
+    let (_, v, _) = t.s(M::POST, "/api/v1/signup/domain/check", &token, None).await;
+    assert_eq!((v["dnsStatus"].as_str(), v["step"].as_str(), v["proof"].as_str()), (Some("ok"), Some("secure"), Some("dns")), "{v}");
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert_eq!(s, 201, "{v}");
+    // The unproven claim is gone, with its mailbox; its owner was told.
+    assert!(!t.exists("boss@contested.co"));
+    assert!(t.exists("owner@contested.co"));
+    let ws = fllare_gateway::workspaces::by_primary(&t.state.db, "contested.co").unwrap().unwrap();
+    assert_eq!((ws.owner.as_str(), ws.domain_proof.as_deref()), ("owner@contested.co", Some("dns")));
+    assert!(fllare_gateway::domains_setup::get_row(&t.state.db, "contested.co").unwrap().unwrap().verified_at.is_some());
+    assert_eq!(t.get("/api/v1/onboarding", &squatter).await.0, 401, "the loser's sessions ended");
+    assert!(t.world.lock().unwrap().sent.iter().any(|(_, m)| m["to"][0]["email"] == "first@outlook.com" && m["subject"].as_str().unwrap_or("").contains("released")));
+
+    // The other way round: the first claimant proves first, the challenger's check then fails.
+    let first = pending_workspace(&t, "a1@outlook.com", "race.co", "a1").await;
+    let (token, _) = draft_with(&t, "b1@gmail.com", json!({"choice": "no_email", "domain": "race.co"})).await;
+    t.dns.publish("_fllare-verify.race.co", &format!("fllare-verification={}", row_token(&t, "race.co")));
+    assert_eq!(t.send(M::POST, "/api/v1/admin/domains/race.co/check", &first, json!({})).await.0, 200);
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/domain/check", &token, None).await;
+    assert_eq!((s, code_of(&v)), (409, "domain_taken"));
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert_eq!((s, code_of(&v)), (409, "domain_taken"));
+}
+
+#[tokio::test]
+async fn unproven_claims_expire_after_fourteen_days_and_reopen_when_proven() {
+    let t = setup().await;
+    let owner = pending_workspace(&t, "late@outlook.com", "slow.co", "late").await;
+    let now = fllare_gateway::db::now();
+    assert_eq!(fllare_gateway::signup::expire_claims(&t.state, now + 13 * 86_400).await, 0, "not yet");
+    assert_eq!(fllare_gateway::signup::expire_claims(&t.state, now + 15 * 86_400).await, 1);
+    assert_eq!(fllare_gateway::signup::expire_claims(&t.state, now + 16 * 86_400).await, 0, "only once");
+    assert_eq!(t.get("/api/v1/onboarding", &owner).await.0, 401, "sessions ended");
+    let (s, v, _) = t.login("late@slow.co", OWNER_PW).await;
+    assert_eq!((s, code_of(&v)), (403, "claim_expired"));
+    assert!(t.exists("late@slow.co"), "nothing is deleted");
+    // Publishing the record later reopens it (the domain worker keeps checking).
+    t.dns.publish("_fllare-verify.slow.co", &format!("fllare-verification={}", row_token(&t, "slow.co")));
+    let row = fllare_gateway::domains_setup::get_row(&t.state.db, "slow.co").unwrap().unwrap();
+    fllare_gateway::domains_setup::run_check(&t.state, &row).await.unwrap();
+    let (s, v, _) = t.login("late@slow.co", OWNER_PW).await;
+    assert_eq!(s, 200, "{v}");
+    // Operators can extend a claim instead.
+    pending_workspace(&t, "x@outlook.com", "ext.co", "x").await;
+    fllare_gateway::signup::expire_claims(&t.state, now + 15 * 86_400).await;
+    let ws = fllare_gateway::workspaces::by_primary(&t.state.db, "ext.co").unwrap().unwrap();
+    assert!(ws.claim_expired());
+    assert!(fllare_gateway::workspaces::extend_claim(&t.state.db, &ws.id, now + 30 * 86_400).unwrap());
+    assert_eq!(t.login("x@ext.co", OWNER_PW).await.0, 200);
+}
+
+#[tokio::test]
+async fn a_signup_without_a_domain_is_saved_and_resumed_from_an_emailed_link() {
+    use reqwest::Method as M;
+    let t = setup().await;
+    let (token, v) = draft_with(&t, "nodomain@gmail.com", json!({"choice": "none"})).await;
+    assert_eq!(v["step"], "no_domain");
+    let (_, cfg, _) = t.req(M::GET, "/api/v1/signup/config", None, None, None).await;
+    assert!(cfg["noDomain"]["registrars"].as_array().unwrap().len() >= 5);
+    assert_eq!((cfg["noDomain"]["purchase"].clone(), cfg["noDomain"]["temporaryAddress"].clone()), (Value::Null, Value::Null));
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &token, Some(create_body())).await;
+    assert!(matches!((s, code_of(&v)), (403, "not_verified") | (422, "domain_required")), "{s} {v}");
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/resume-link", &token, None).await;
+    assert_eq!((s, v["sentTo"].as_str()), (200, Some("nodomain@gmail.com")), "{v}");
+    let link = {
+        let w = t.world.lock().unwrap();
+        let (_, m) = w.sent.iter().rev().find(|(_, m)| m["to"][0]["email"] == "nodomain@gmail.com").unwrap();
+        let text = m["bodyValues"]["1"]["value"].as_str().unwrap().to_string();
+        text.split_whitespace().find(|x| x.contains("#resume=")).unwrap().to_string()
+    };
+    assert!(link.starts_with("https://app.fllare.example/signup#resume="), "{link}");
+    let rt = link.split("#resume=").nth(1).unwrap();
+    let (s, v, _) = t.req(M::POST, "/api/v1/signup/resume", None, None, Some(json!({"token": rt}))).await;
+    assert_eq!(s, 200, "{v}");
+    let fresh = v["token"].as_str().unwrap().to_string();
+    assert_eq!(v["draft"]["company"]["companyName"], "Acme Corp", "progress kept");
+    assert_eq!(t.s(M::GET, "/api/v1/signup/draft", &token, None).await.0, 404, "the old token stops working");
+    let (s, v, _) = t.req(M::POST, "/api/v1/signup/resume", None, None, Some(json!({"token": rt}))).await;
+    assert_eq!((s, code_of(&v)), (404, "invalid_resume"), "the link works once");
+    // They come back with a domain and finish.
+    let (_, v, _) = t.s(M::PUT, "/api/v1/signup/draft/domain", &fresh, Some(json!({"choice": "no_email", "domain": "fresh-co.co"}))).await;
+    assert_eq!(v["step"], "verify", "{v}");
+    assert_eq!(t.s(M::POST, "/api/v1/signup/code", &fresh, None).await.0, 200);
+    let code = t.last_code("nodomain@gmail.com");
+    let (_, v, _) = t.s(M::POST, "/api/v1/signup/verify", &fresh, Some(json!({"code": code}))).await;
+    assert_eq!(v["step"], "secure", "{v}");
+    let (s, v, _) = t.s(M::POST, "/api/v1/signup/create", &fresh, Some(create_body())).await;
+    assert_eq!((s, v["username"].as_str()), (201, Some("grace@fresh-co.co")), "{v}");
 }
 
 fn b32decode(s: &str) -> Vec<u8> {
