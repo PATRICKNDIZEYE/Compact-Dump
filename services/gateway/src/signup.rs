@@ -413,6 +413,9 @@ pub async fn check_contact(state: &AppState, raw: &str) -> Result<String, ApiErr
 /// signup claimed it without proof yet (then only a DNS proof can win it).
 pub async fn check_workspace_domain(state: &AppState, domain: &str) -> Result<bool, ApiError> {
     if !domains_setup::valid_domain(domain) {
+        if let Some(s) = domains_setup::suggest_domain(domain) {
+            return Err(unprocessable("invalid_domain", format!("{domain} isn't a real domain ending. Did you mean {s}?")));
+        }
         return Err(unprocessable("invalid_domain", "enter a domain like yourcompany.com (no https:// or www)"));
     }
     if crate::operator_api::settings::has_entry(state, "domain", domain) {
