@@ -40,6 +40,7 @@ step "e2e: deliverability + DMARC"    node apps/web/qa/e2e_deliverability.mjs
 step "e2e: bring your domain"         node apps/web/qa/e2e_domains.mjs
 step "e2e: mail import"               node apps/web/qa/e2e_import.mjs
 step "e2e: signup, setup, workspaces" node apps/web/qa/e2e_signup.mjs
+step "e2e: signup without work email" node apps/web/qa/e2e_signup_nomail.mjs
 step "e2e: calendar"                  node apps/web/qa/e2e_calendar.mjs
 step "e2e: contacts"                  node apps/web/qa/e2e_contacts.mjs
 step "e2e: files"                     node apps/web/qa/e2e_files.mjs

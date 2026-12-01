@@ -5,7 +5,7 @@
 
 For each domain: every Stalwart account on it, its DKIM keys and the domain itself (with the Stalwart
 admin credentials from dev/.env), then the gateway's rows for it in dev/fllare.db (the workspace, its
-roles, domain row, settings, signup drafts and invitations). Refuses anything but reserved `.test`
+roles, domain row, settings, signup drafts, contact addresses and invitations). Refuses anything but reserved `.test`
 names so it can never touch a real customer.
 """
 import base64
@@ -67,6 +67,8 @@ def clean(domain):
         db.execute("DELETE FROM workspace_domains WHERE domain = ? OR workspace = ?", (domain, domain))
         db.execute("DELETE FROM org_settings WHERE domain = ?", (domain,))
         db.execute("DELETE FROM signup_drafts WHERE email LIKE ?", ("%@" + domain,))
+        db.execute("DELETE FROM mfa WHERE email LIKE ?", ("%@" + domain,))
+        db.execute("DELETE FROM account_contacts WHERE email LIKE ? OR contact LIKE ?", ("%@" + domain, "%@" + domain))
         db.execute("DELETE FROM workspace_members WHERE email LIKE ?", ("%@" + domain,))
         db.commit()
     finally:

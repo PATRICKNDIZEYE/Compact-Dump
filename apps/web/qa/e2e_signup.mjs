@@ -1,5 +1,6 @@
 // Self-serve signup e2e, on a fresh throwaway domain signup-<ts>.test (reserved, never real DNS, never mailed):
-//   1. Sign-in page → "Create a workspace"; free mail refused; about you, company, the 6-digit code (read from the
+//   1. Sign-in page → "Create a workspace"; about you, company with "I have a domain and email on it" (a personal
+//      address refused as the work address), the 6-digit code (read from the
 //      gateway log: the development-only path), password with strength meter, two-step sign-in, terms, review, create.
 //   2. The owner lands in the setup flow: the domain is honestly pending, the DNS host is detected (scripted
 //      through dev/dns.json as GoDaddy), the records are published by the script, "Check now" turns it green.
@@ -97,11 +98,7 @@ try {
   await page.click('[data-create-workspace] a');
   await page.waitForSelector('[data-step-form=about]');
   await shot(page, 'about');
-  await fillAbout(page, `grace@gmail.com`);
-  await page.click('button[type=submit]');
-  const freeMail = await (await page.waitForSelector('[data-email-error]')).textContent();
-  if (!freeMail.includes('Use your company email')) fail(`free mail message: ${freeMail}`);
-  await page.fill('#su-email', OWNER);
+  await fillAbout(page, OWNER);
   await page.click('button[type=submit]');
   await page.waitForSelector('[data-step-form=company]');
   if ((await page.inputValue('#co-name')) !== `Signup ${ts}`) fail(`company name not prefilled: ${await page.inputValue('#co-name')}`);
@@ -111,6 +108,13 @@ try {
   await page.click('#co-industry'); await page.click('[role=option]:has-text("Professional services")');
   await page.fill('#co-boxes', '12');
   await page.click('label:has-text("Google Workspace")');
+  await page.click('[data-domain-choice=email]');
+  if ((await page.inputValue('#co-work')) !== OWNER) fail('work email not prefilled from the contact address');
+  await page.fill('#co-work', 'grace@gmail.com');
+  await page.click('button[type=submit]');
+  const freeMail = await (await page.waitForSelector('[data-domain-error]')).textContent();
+  if (!freeMail.includes('personal address')) fail(`free mail message: ${freeMail}`);
+  await page.fill('#co-work', OWNER);
   await shot(page, 'company');
   await page.click('button[type=submit]');
   await page.waitForSelector('[data-step-form=verify]');
