@@ -1,0 +1,146 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --color-brand: var(--brand);
+  --color-brand-tint: var(--brand-tint);
+  --color-panel: var(--panel);
+  --color-line-strong: var(--line-strong);
+  --color-ink-2: var(--ink-2);
+  --color-ink-4: var(--ink-4);
+  --color-ok: var(--ok);
+  --color-ok-tint: var(--ok-tint);
+  --color-warn: var(--warn);
+  --color-warn-tint: var(--warn-tint);
+  --color-bad: var(--bad);
+  --color-bad-tint: var(--bad-tint);
+  --color-chrome: var(--chrome);
+  --color-chrome-2: var(--chrome-2);
+  --color-chrome-fg: var(--chrome-fg);
+  --color-chrome-muted: var(--chrome-muted);
+  --color-chrome-line: var(--chrome-line);
+  --color-chrome-active: var(--chrome-active);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Paper + ink + deep ink blue: the same tokens as the customer app. Status colours and the always-dark chrome are admin-only. */
+:root {
+  --brand: #0007CB;
+  --brand-tint: #E6E6F3;
+  --panel: #F1EEE9;
+  --line-strong: #CFCBC4;
+  --ink-2: #4A4744;
+  --ink-4: #6B665F;
+  --background: #FAF9F6;
+  --foreground: #111111;
+  --card: #FFFFFF;
+  --card-foreground: #111111;
+  --popover: #FFFFFF;
+  --popover-foreground: #111111;
+  --primary: #0007CB;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EDEAE4;
+  --secondary-foreground: #111111;
+  --muted: #F1EEE9;
+  --muted-foreground: #65605A;
+  --accent: #EDEAE4;
+  --accent-foreground: #111111;
+  --destructive: #B42318;
+  --border: #DEDBD6;
+  --input: #D3CEC6;
+  --ring: #0007CB;
+  --radius: 0.375rem;
+  --ok: #1B6B3A;      --ok-tint: #E4F0E7;
+  --warn: #8A5300;    --warn-tint: #F8EBD2;
+  --bad: #B42318;     --bad-tint: #F8E3E0;
+  /* Chrome: the sidebar and the environment band stay dark in both themes, so operators always know where they are. */
+  --chrome: #0F0F10;
+  --chrome-2: #18181A;
+  --chrome-fg: #ECEAE5;
+  --chrome-muted: #A8A39A;
+  --chrome-line: #2A2A2C;
+  --chrome-active: #232326;
+}
+
+.dark {
+  --brand: #8C91FF;
+  --brand-tint: #1F2040;
+  --panel: #1E1D1B;
+  --line-strong: #44413C;
+  --ink-2: #C9C4BB;
+  --ink-4: #9A958D;
+  --background: #141413;
+  --foreground: #EDEBE6;
+  --card: #1A1918;
+  --card-foreground: #EDEBE6;
+  --popover: #1A1918;
+  --popover-foreground: #EDEBE6;
+  --primary: #8C91FF;
+  --primary-foreground: #0B0B2E;
+  --secondary: #262523;
+  --secondary-foreground: #EDEBE6;
+  --muted: #1E1D1B;
+  --muted-foreground: #A39E95;
+  --accent: #262523;
+  --accent-foreground: #EDEBE6;
+  --destructive: #F97066;
+  --border: #2E2C29;
+  --input: #3A3834;
+  --ring: #8C91FF;
+  --ok: #5CC785;      --ok-tint: #17261D;
+  --warn: #E8B04A;    --warn-tint: #2B2212;
+  --bad: #F97066;     --bad-tint: #2D1815;
+  --chrome: #09090A;
+  --chrome-2: #121213;
+  --chrome-line: #232325;
+  --chrome-active: #1D1D20;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { @apply font-sans; font-size: 14px; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
