@@ -7,7 +7,7 @@
 //! |---|---|
 //! | `owner` | Everything, including staff, signup policy, audit retention, and requesting or approving the deletion or ownership transfer of an organization |
 //! | `operations` | Platform and mail operations: suspend and restore, claims, blocks, sending limits, suppressions, the queue, incidents, jobs, abuse cases |
-//! | `support` | Customer views, internal notes, resend resume links, notes on abuse cases; sees only its own entries in the audit log |
+//! | `support` | Customer views, internal notes, resend resume links, notes on abuse cases, the Support queue; sees only its own entries in the audit log |
 //! | `read_only` | Every read, nothing else |
 //!
 //! The `staff` table is the source of truth. `FLLARE_OPERATORS` is only a
@@ -71,7 +71,7 @@ impl Role {
         match self {
             Self::Owner => "Everything, including staff, signup policy, audit retention, and deleting or transferring an organization (with a second Owner's approval).",
             Self::Operations => "Platform and mail operations: suspend and restore organizations, domain claims, blocks, sending limits, suppressions, the outbound queue, incidents, background jobs and abuse cases.",
-            Self::Support => "Customer views, internal notes, resume links for stuck signups, and notes on abuse cases. Sees only its own entries in the audit log.",
+            Self::Support => "Customer views, internal notes, resume links for stuck signups, notes on abuse cases, and the Support queue (reply, notes, assign, status). Sees only its own entries in the audit log.",
             Self::ReadOnly => "Every page and export, no changes.",
         }
     }
@@ -110,14 +110,16 @@ pub enum Perm {
     StaffManage,
     SettingsManage,
     EngineManage,
+    /// Reply to support conversations, add internal notes, assign and change their status.
+    SupportReply,
 }
 
 impl Perm {
-    pub const ALL: [Perm; 23] = [
+    pub const ALL: [Perm; 24] = [
         Perm::View, Perm::AuditRead, Perm::NotesWrite, Perm::SignupsResend, Perm::AbuseComment, Perm::SignupsApprove, Perm::InvitesManage,
         Perm::OrgsSuspend, Perm::OrgsClaims, Perm::OrgsResetAccess, Perm::BlocksManage, Perm::LimitsManage, Perm::SuppressionsManage,
         Perm::QueueManage, Perm::JobsRun, Perm::IncidentsManage, Perm::AbuseManage, Perm::ErrorsDismiss, Perm::OrgsDelete, Perm::OrgsTransfer,
-        Perm::StaffManage, Perm::SettingsManage, Perm::EngineManage,
+        Perm::StaffManage, Perm::SettingsManage, Perm::EngineManage, Perm::SupportReply,
     ];
     pub fn as_str(self) -> &'static str {
         match self {
@@ -144,6 +146,7 @@ impl Perm {
             Self::StaffManage => "staff.manage",
             Self::SettingsManage => "settings.manage",
             Self::EngineManage => "engine.manage",
+            Self::SupportReply => "support.reply",
         }
     }
     pub fn label(self) -> &'static str {
@@ -171,15 +174,16 @@ impl Perm {
             Self::StaffManage => "Add, remove and change staff",
             Self::SettingsManage => "Signup policy and audit retention",
             Self::EngineManage => "Connect the mail engine's delivery events",
+            Self::SupportReply => "Reply to support conversations, add internal notes, assign them and change their status",
         }
     }
 }
 
-const SUPPORT: &[Perm] = &[Perm::View, Perm::NotesWrite, Perm::SignupsResend, Perm::AbuseComment];
+const SUPPORT: &[Perm] = &[Perm::View, Perm::NotesWrite, Perm::SignupsResend, Perm::AbuseComment, Perm::SupportReply];
 const OPERATIONS: &[Perm] = &[
     Perm::View, Perm::AuditRead, Perm::NotesWrite, Perm::SignupsResend, Perm::AbuseComment, Perm::SignupsApprove, Perm::InvitesManage,
     Perm::OrgsSuspend, Perm::OrgsClaims, Perm::OrgsResetAccess, Perm::BlocksManage, Perm::LimitsManage, Perm::SuppressionsManage,
-    Perm::QueueManage, Perm::JobsRun, Perm::IncidentsManage, Perm::AbuseManage, Perm::ErrorsDismiss,
+    Perm::QueueManage, Perm::JobsRun, Perm::IncidentsManage, Perm::AbuseManage, Perm::ErrorsDismiss, Perm::SupportReply,
 ];
 const READ_ONLY: &[Perm] = &[Perm::View, Perm::AuditRead];
 

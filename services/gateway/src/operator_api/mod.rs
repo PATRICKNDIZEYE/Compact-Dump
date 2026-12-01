@@ -36,6 +36,7 @@ pub mod settings;
 pub mod signups;
 pub mod staff;
 pub mod suppressions;
+pub mod support;
 pub mod system;
 pub mod tenants;
 
@@ -209,6 +210,7 @@ pub fn target_type(action: &str) -> &'static str {
         "auth" | "access" => "staff",
         "audit" => "audit",
         "system" => "error_group",
+        "support" => "support_conversation",
         _ => "",
     }
 }
@@ -362,6 +364,14 @@ pub const RULES: &[(&str, &str, Perm)] = &[
     ("GET", "/op/v1/invites", Perm::View),
     ("POST", "/op/v1/invites", Perm::InvitesManage),
     ("DELETE", "/op/v1/invites/{id}", Perm::InvitesManage),
+    // Support (conversations handed off by the "Need a hand?" assistant)
+    ("GET", "/op/v1/support/conversations", Perm::View),
+    ("GET", "/op/v1/support/conversations/{id}", Perm::View),
+    ("PATCH", "/op/v1/support/conversations/{id}", Perm::SupportReply),
+    ("POST", "/op/v1/support/conversations/{id}/assign", Perm::SupportReply),
+    ("POST", "/op/v1/support/conversations/{id}/reply", Perm::SupportReply),
+    ("POST", "/op/v1/support/conversations/{id}/notes", Perm::SupportReply),
+    ("GET", "/op/v1/support/settings", Perm::View),
 ];
 
 /// Routes anyone may call (sign-in and sign-out check their own conditions).
@@ -503,6 +513,13 @@ pub fn router(state: AppState) -> Router {
         .route(&p("/settings/audit-retention"), get(audit_log::retention_get).put(audit_log::retention_put))
         .route(&p("/invites"), get(settings::invites).post(settings::create_invite))
         .route(&p("/invites/{id}"), delete(settings::revoke_invite))
+        // Support
+        .route(&p("/support/conversations"), get(support::list))
+        .route(&p("/support/conversations/{id}"), get(support::detail).patch(support::update))
+        .route(&p("/support/conversations/{id}/assign"), post(support::assign))
+        .route(&p("/support/conversations/{id}/reply"), post(support::reply))
+        .route(&p("/support/conversations/{id}/notes"), post(support::add_note))
+        .route(&p("/support/settings"), get(support::settings))
         .route_layer(from_fn_with_state(state.clone(), enforce));
     let mut r = Router::new()
         .route("/health", get(health))

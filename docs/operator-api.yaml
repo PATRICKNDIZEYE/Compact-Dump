@@ -55,6 +55,8 @@ tags:
   - name: trust
   - name: platform
   - name: staff
+  - name: support
+    description: Conversations handed off by the customer app's "Need a hand?" assistant (CONTRACT.md › Support assistant).
 
 paths:
   /health:
@@ -1468,6 +1470,145 @@ paths:
         "200": {$ref: "#/components/responses/Retention"}
         "422": {$ref: "#/components/responses/Error", description: "invalid_months, reason_required"}
 
+  /op/v1/support/conversations:
+    get:
+      x-permission: view
+      tags: [support]
+      summary: The Support queue (newest activity first)
+      description: |
+        Defaults to handed-off conversations (`mode=human`). `assignee=me` is the caller; `none` is unassigned.
+        `q` matches the customer's address or name, the subject, or a conversation id.
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, pending, solved, all], default: all}}
+        - {name: mode, in: query, schema: {type: string, enum: [human, assistant, all], default: human}}
+        - {name: assignee, in: query, schema: {type: string}, description: "me, none, or a staff address"}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: workspace, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  counts: {$ref: "#/components/schemas/SupportCounts"}
+                  conversations: {type: array, items: {$ref: "#/components/schemas/SupportConversation"}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_status, invalid_mode"}
+
+  /op/v1/support/conversations/{id}:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}]
+    get:
+      x-permission: view
+      tags: [support]
+      summary: A conversation with its transcript, AI traces, internal notes, shared messages and the customer context panel (marks it read)
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      x-permission: support.reply
+      tags: [support]
+      summary: Change the status (audited with before and after)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [open, pending, solved]}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_status"}
+
+  /op/v1/support/conversations/{id}/assign:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: support.reply
+      tags: [support]
+      summary: Assign to an active staff member who holds support.reply, or to nobody (null)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [assignee], properties: {assignee: {type: [string, "null"], format: email}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_assignee"}
+
+  /op/v1/support/conversations/{id}/reply:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: support.reply
+      tags: [support]
+      summary: Reply to the customer, in the app and by email
+      description: |
+        The customer sees it in the "Need a hand?" panel (unread badge) as "Fllare support", and gets an email from the
+        support address (`FLLARE_SUPPORT_FROM`, else `FLLARE_SYSTEM_FROM`) with `Message-ID`
+        `support.<conversation>.<n>.<reply token>@<support domain>`, `In-Reply-To` and `References` to the earlier
+        emails, and a link back to the conversation. Replies to that email are not read back yet (phase 2); the email says
+        so. The outcome is on the message (`email.status`: `sent` or `failed`). The conversation becomes `pending`
+        (waiting on the customer) unless `status` says otherwise, the AI stops for it (`mode: human`), and it is assigned to
+        the replier when nobody had it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, maxLength: 10000}, status: {type: string, enum: [open, pending, solved], default: pending}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_body, invalid_status"}
+
+  /op/v1/support/conversations/{id}/notes:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: support.reply
+      tags: [support]
+      summary: Add an internal note (never shown to the customer or the assistant)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, maxLength: 5000}}}}}
+      responses:
+        "201": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_body"}
+
+  /op/v1/support/settings:
+    get:
+      x-permission: view
+      tags: [support]
+      summary: The assistant's state, token use, support hours and the email channel (set by environment, read-only here)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assistant:
+                    type: object
+                    properties:
+                      enabled: {type: boolean, description: "FLLARE_ASSISTANT_ENABLED (kill switch)"}
+                      provider: {type: [string, "null"], enum: [claude, test, null]}
+                      model: {type: [string, "null"]}
+                      available: {type: boolean}
+                      tokensToday: {type: integer}
+                      dailyTokenCap: {type: integer}
+                      conversationTokenBudget: {type: integer}
+                  hours:
+                    type: object
+                    properties:
+                      configured: {type: boolean}
+                      replyWithinHours: {type: integer}
+                      status: {$ref: "#/components/schemas/SupportHours"}
+                  email:
+                    type: object
+                    properties:
+                      from: {type: [string, "null"], format: email}
+                      inboundReplies: {type: boolean, const: false, description: "phase 2"}
+                  replyStaff: {type: array, items: {type: object, properties: {email: {type: string}, role: {type: string}}}}
+
 components:
   securitySchemes:
     operatorCookie:
@@ -1512,6 +1653,11 @@ components:
       required: true
       schema: {type: string}
       description: the engine's queue id
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, example: cv_0123456789abcdefghij}
     JobId:
       name: id
       in: path
@@ -1536,6 +1682,9 @@ components:
       content: {application/json: {schema: {type: object, properties: {note: {type: string, maxLength: 1000}}}}}
 
   responses:
+    SupportDetail:
+      description: The conversation
+      content: {application/json: {schema: {$ref: "#/components/schemas/SupportConversationDetail"}}}
     Error:
       description: Error
       content:
@@ -1611,6 +1760,80 @@ components:
           schema: {type: object, properties: {months: {type: integer}, default: {type: integer, const: 18}, min: {type: integer}, max: {type: integer}, oldestEntryAt: {type: [string, "null"]}, purge: {type: string}}}
 
   schemas:
+    SupportCounts:
+      type: object
+      properties:
+        open: {type: integer}
+        pending: {type: integer}
+        solved: {type: integer}
+        unassigned: {type: integer}
+        mine: {type: integer}
+        assistantOnly: {type: integer}
+    SupportHours:
+      type: object
+      description: What customers are shown (no time zone or place; the browser formats nextOpenAt locally)
+      properties:
+        configured: {type: boolean}
+        open: {type: [boolean, "null"]}
+        nextOpenAt: {type: [string, "null"], format: date-time}
+        replyWithinHours: {type: integer}
+    SupportConversation:
+      type: object
+      properties:
+        id: {type: string}
+        subject: {type: string, description: "the customer's first message, shortened"}
+        status: {type: string, enum: [open, pending, solved], description: "open needs the team; pending waits on the customer"}
+        mode: {type: string, enum: [assistant, human]}
+        assignee: {type: [string, "null"]}
+        customer: {type: object, properties: {email: {type: string}, name: {type: string}, kind: {type: string, enum: [member, visitor]}}}
+        workspace: {type: [object, "null"], properties: {id: {type: string}, name: {type: string}, plan: {type: [string, "null"]}, status: {type: string}, primaryDomain: {type: string}}}
+        surface: {type: string}
+        step: {type: string}
+        handoffReason: {type: [string, "null"]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        handedOffAt: {type: [string, "null"], format: date-time}
+        firstResponseAt: {type: [string, "null"], format: date-time}
+        lastCustomerAt: {type: [string, "null"], format: date-time}
+        unread: {type: integer, description: "customer messages since staff last opened it"}
+        rating: {type: [string, "null"], enum: [up, down, null]}
+        tokens: {type: integer, description: "model tokens used (cache reads at a tenth)"}
+    SupportMessage:
+      type: object
+      properties:
+        id: {type: integer}
+        author: {type: string, enum: [customer, assistant, staff, system]}
+        staffEmail: {type: [string, "null"]}
+        kind: {type: string, enum: [text, note, event, share]}
+        internal: {type: boolean}
+        body: {type: string}
+        createdAt: {type: string, format: date-time}
+        sources: {type: [array, "null"], items: {type: object, properties: {id: {type: string}, title: {type: string}}}}
+        links: {type: [array, "null"], items: {type: object}}
+        actions: {type: array, items: {type: object, properties: {id: {type: string}, kind: {type: string}, title: {type: string}, detail: {type: string}, status: {type: string, enum: [proposed, running, done, failed, cancelled, expired]}, result: {type: [string, "null"]}}}}
+        share: {type: [object, "null"], properties: {subject: {type: string}, snippet: {type: string}, sharedAt: {type: string}}, description: "a message the customer chose to share: subject and first line only"}
+        event: {type: [string, "null"]}
+        email: {type: [object, "null"], properties: {status: {type: string, enum: [sent, failed]}, error: {type: string}, at: {type: string}}}
+        ai: {type: [object, "null"], description: "assistant messages: provider, model, tool trace (redacted inputs), token use, whether it offered a person"}
+    SupportConversationDetail:
+      allOf:
+        - {$ref: "#/components/schemas/SupportConversation"}
+        - type: object
+          properties:
+            messages: {type: array, items: {$ref: "#/components/schemas/SupportMessage"}}
+            shares: {type: array, items: {type: object}}
+            ratingComment: {type: [string, "null"]}
+            email: {type: object, properties: {from: {type: [string, "null"]}, threadLength: {type: integer}}}
+            context:
+              type: object
+              description: "The customer context panel (read-only): the allow-listed snapshot taken when the conversation started, the workspace with setup progress and each domain's DNS state, recent app errors of this person, earlier conversations; for a visitor, the signup step."
+              properties:
+                snapshot: {type: object}
+                person: {type: object}
+                workspace: {type: object}
+                recentErrors: {type: array, items: {type: object}}
+                signup: {type: object}
+                previousConversations: {type: array, items: {type: object}}
     Error:
       type: object
       required: [error]
