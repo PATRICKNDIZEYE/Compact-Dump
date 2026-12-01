@@ -61,13 +61,21 @@ services:
       FLLARE_DB: /app/data/fllare.db
       FLLARE_AUDIT_LOG: /app/data/audit.log
       FLLARE_BACKUP_MARKER: /backups/last_backup.json   # written by scripts/backup.sh on the host
+      FLLARE_OPERATOR_BIND: 0.0.0.0:4100                # the Operator API (published on loopback only, below)
+      FLLARE_ENGINE_PIN_FILE: /app/ENGINE_VERSION
+      FLLARE_STATUS_DIR: /backups/status                # restore-test and contract-suite results (scripts write them)
+      # FLLARE_ENGINE_RUNNING_DIGEST: set by the deploy step from `docker inspect` of the running engine (see PRODUCTION.md)
     volumes:
       - gateway-data:/app/data   # SQLite database + audit log
-      - ../backups:/backups:ro   # System health reads the backup marker from here
+      - ../backups:/backups:ro   # System health reads the backup marker and status results from here
+      - ./ENGINE_VERSION:/app/ENGINE_VERSION:ro
     ports:
       # Loopback only: the reverse proxy on the host terminates TLS and
       # forwards to 127.0.0.1:4000.
       - "127.0.0.1:4000:4000"
+      # The Operator API: never public. Reach it over a VPN or an SSH tunnel, or put the admin application's
+      # own reverse proxy (with its access control) in front of it.
+      - "127.0.0.1:4100:4100"
 
 # A fixed subnet, so FLLARE_GATEWAY_EGRESS can name the address Stalwart sees the gateway connect from
 # (see deploy/PRODUCTION.md). Change it if it collides with your network, and change the .env value with it.

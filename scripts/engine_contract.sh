@@ -79,6 +79,9 @@ log "backup export test (pauses the engine, so it runs last)"
 FLLARE_ENGINE_CONTRACT_EXPORT=1 cargo test -q -p fllare-gateway --test engine_contract -- d3_export
 rc2=$?
 
+# The last result, for System health in the Operator API (FLLARE_STATUS_DIR).
+STATUS_DIR="${FLLARE_STATUS_DIR:-$ROOT/dev/status}"
+mkdir -p "$STATUS_DIR" && printf '{"ok":%s,"at":"%s","image":"%s"}\n' "$([ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && echo true || echo false)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$IMAGE" > "$STATUS_DIR/contract_suite.json" || true
 if [ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ]; then
   log "engine contract: ALL GREEN for $IMAGE"
   exit 0

@@ -157,7 +157,7 @@ curl -s -o /dev/null "http://127.0.0.1:$SW_PORT/.well-known/jmap" || { log "rest
 cp "$ROOT/target/debug/fllare-gateway" "$WORK/gw"
 (
   set -a; . "$ROOT/dev/.env"; set +a
-  export STALWART_URL="http://127.0.0.1:$SW_PORT" FLLARE_DB="$R/fllare.db" FLLARE_AUDIT_LOG="$R/audit.log" FLLARE_GATEWAY_BIND="127.0.0.1:4190"
+  export STALWART_URL="http://127.0.0.1:$SW_PORT" FLLARE_DB="$R/fllare.db" FLLARE_AUDIT_LOG="$R/audit.log" FLLARE_GATEWAY_BIND="127.0.0.1:4190" FLLARE_OPERATOR_BIND="127.0.0.1:4191"
   exec "$WORK/gw" >"$WORK/gw.log" 2>&1
 ) &
 GW_PID=$!
@@ -172,3 +172,6 @@ LIVE_AUDIT=$(sqlite3 "$ROOT/dev/fllare.db" 'SELECT COUNT(*) FROM audit_events')
 [ "$(rows 'SELECT COUNT(*) FROM audit_events')" -gt 0 ] && SQLOK=0 || SQLOK=1
 log "   (live database has $LIVE_AUDIT audit events now)"
 if [ $CHECK = 0 ] && [ $SQLOK = 0 ]; then RESULT=0; log "RESULT: PASS ($(( ($(ms) - T_START) / 1000 )) s)"; else log "RESULT: FAIL"; fi
+# The last result, for System health in the Operator API (FLLARE_STATUS_DIR).
+STATUS_DIR="${FLLARE_STATUS_DIR:-$ROOT/dev/status}"
+mkdir -p "$STATUS_DIR" && printf '{"ok":%s,"at":"%s","seconds":%s}\n' "$([ $RESULT = 0 ] && echo true || echo false)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(( ($(ms) - T_START) / 1000 ))" > "$STATUS_DIR/restore_test.json" || true
