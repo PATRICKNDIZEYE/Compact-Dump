@@ -15,6 +15,12 @@ const worst = (a: Status, b: Status): Status => {
   return rank[b] > rank[a] ? b : a;
 };
 
+/** "17 d 4 h", "5 h 12 min" */
+export function formatUptime(seconds: number): string {
+  const m = Math.floor(seconds / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d > 0 ? `${d} d ${h % 24} h` : h > 0 ? `${h} h ${m % 60} min` : `${m} min`;
+}
+
 export function deriveChecks(h: Health, now = Date.now()): Check[] {
   const out: Check[] = [];
 
@@ -34,7 +40,7 @@ export function deriveChecks(h: Health, now = Date.now()): Check[] {
 
   const g = h.gateway ?? {};
   out.push({
-    id: 'gateway', name: 'Gateway', status: 'ok', summary: `Serving requests, up ${formatDuration((g.uptimeSeconds ?? 0) * 1000)}`,
+    id: 'gateway', name: 'Gateway', status: 'ok', summary: `Serving requests, up ${formatUptime(g.uptimeSeconds ?? 0)}`,
     rule: 'Shown as operational whenever this console can reach it.',
     details: [{ label: 'Version', value: g.version ?? '—' }, { label: 'Build', value: g.build ?? '—' }, { label: 'Started', value: formatRelative(g.startedAt) }, { label: 'Mode', value: g.production ? 'Production' : 'Development' }],
   });

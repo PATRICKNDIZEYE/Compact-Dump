@@ -101,7 +101,7 @@ export default function Health() {
             </div>
             <IncidentStrip />
             <section aria-label="Services" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{checks.map((c) => <CheckCard key={c.id} c={c} checkedAt={h.checkedAt ?? ''} />)}</section>
-            <p className="text-xs text-muted-foreground">Backups are on <Link to="/platform/backups" className="text-brand hover:underline">Backups</Link>, scheduled work on <Link to="/platform/jobs" className="text-brand hover:underline">Background jobs</Link>, and versions on <Link to="/platform/engine" className="text-brand hover:underline">Engine & versions</Link>.</p>
+            <p className="text-xs text-muted-foreground">Backups are on <Link to="/platform/backups" className="text-brand underline">Backups</Link>, scheduled work on <Link to="/platform/jobs" className="text-brand underline">Background jobs</Link>, and versions on <Link to="/platform/engine" className="text-brand underline">Engine & versions</Link>.</p>
             <Section title="Error groups" description={`Grouped by cause, kept ${h.errors?.retentionDays ?? 0} days. Dismiss a group once it is understood.`} id="errors">
               {groups.length === 0 ? <EmptyState title="No errors recorded" body="Server and app errors appear here, grouped." /> : (
                 <Table>

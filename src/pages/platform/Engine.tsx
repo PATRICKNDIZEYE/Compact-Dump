@@ -5,7 +5,7 @@ import { HealthPill } from '@/components/Pill';
 import { TechDetails } from '@/components/TechDetails';
 import { Button } from '@/components/ui/button';
 import { useHealth, useSettings } from '@/lib/api/hooks';
-import { deriveChecks } from '@/lib/health';
+import { deriveChecks, formatUptime } from '@/lib/health';
 import { formatDateTime, formatDuration, formatRelative } from '@/lib/format';
 
 const mono = (v: string | null | undefined) => <span className="font-mono text-xs">{v || '—'}</span>;
@@ -45,7 +45,7 @@ export default function Engine() {
             <Section title="Gateway" description="The service this console talks to" id="gateway">
               <div className="p-4"><DefList className="grid-cols-[11rem_1fr]" items={[
                 { label: 'Version', value: g.version ?? '—' }, { label: 'Build', value: mono(g.build) },
-                { label: 'Started', value: <span title={formatDateTime(g.startedAt)}>{formatRelative(g.startedAt)}</span> }, { label: 'Up for', value: formatDuration((g.uptimeSeconds ?? 0) * 1000) },
+                { label: 'Started', value: <span title={formatDateTime(g.startedAt)}>{formatRelative(g.startedAt)}</span> }, { label: 'Up for', value: formatUptime(g.uptimeSeconds ?? 0) },
                 { label: 'Mode', value: g.production ? 'Production' : 'Development' },
               ]} /></div>
             </Section>

@@ -58,3 +58,6 @@ describe("operator copy", () => {
     expect(JSON.stringify(e)).not.toMatch(/sha256|image/i);
   });
 });
+
+import { formatUptime } from "./health";
+describe("formatUptime", () => { it("reads in days, hours and minutes", () => { expect(formatUptime(412 * 3600)).toBe("17 d 4 h"); expect(formatUptime(5 * 3600 + 720)).toBe("5 h 12 min"); expect(formatUptime(90)).toBe("1 min"); }); });
