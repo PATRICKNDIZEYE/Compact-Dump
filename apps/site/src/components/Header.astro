@@ -1,73 +1,216 @@
 ---
+// The site header: wordmark, five mega-menus, utility (theme, Sign in, Talk to us, primary CTA) and a full-screen
+// phone menu. Menus follow the disclosure pattern (button + aria-expanded + aria-controls): click or Enter/Space
+// opens, hover opens after a short intent delay on mouse, ArrowDown moves into the panel, Escape closes and
+// returns focus, Tab out closes. Panels are flat: a hairline under the header and a panel-coloured spotlight
+// column, no shadow. The header compacts from 64 to 52 px once the page scrolls.
 import { brand } from "../brand.ts"
-import { app, cta, nav } from "../site.ts"
+import { app, cta } from "../site.ts"
+import { menus } from "../nav.ts"
 import Logo from "./Logo.astro"
 import Icon from "./Icon.astro"
-const { tone } = Astro.props as { tone?: "dark" }
+const { tone, bgHost = false } = Astro.props as { tone?: "dark"; bgHost?: boolean }
 const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
-const current = (href: string) => (!href.includes("#") && href === path ? "page" : undefined)
+const inMenu = (id: string) => menus.find((m) => m.id === id)!.groups.some((g) => g.items.some((i) => path === i.href || (i.href !== "/" && path.startsWith(i.href + "/"))))
 ---
-<header data-site-header class:list={["sticky top-0 z-40 border-b bg-background text-foreground", tone === "dark" && "dark"]}>
-  <div class="wrap flex h-16 items-center gap-6">
+<header data-site-header data-bg-host={bgHost ? "" : undefined} class:list={["group/header sticky top-0 z-50 border-b bg-background text-foreground", tone === "dark" && "dark"]}>
+  <div class="wrap flex h-16 items-center gap-8 transition-[height] duration-200 group-data-[scrolled]/header:h-[52px]">
     <a href="/" class="flex shrink-0 items-center rounded-sm py-2" aria-label={`${brand.name} home`}>
       <Logo class="h-[19px] w-auto" />
     </a>
-    <nav aria-label="Main" class="hidden md:block">
-      <ul class="flex items-center gap-1 text-sm">
-        {nav.map((n) => (
-          <li><a href={n.href} aria-current={current(n.href)} class="inline-flex h-9 items-center rounded-md px-3 text-ink-2 hover:bg-muted hover:text-foreground aria-[current=page]:text-foreground">{n.label}</a></li>
+
+    <nav aria-label="Main" class="hidden h-full lg:block">
+      <ul class="flex h-full items-center gap-0.5 text-[14px]">
+        {menus.map((m) => (
+          <li class="flex h-full items-center">
+            <button type="button" data-menu-trigger={m.id} aria-expanded="false" aria-controls={`menu-${m.id}`}
+              class:list={["group/t inline-flex h-9 items-center gap-1 rounded-md px-3 text-ink-2 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground", inMenu(m.id) && "text-foreground"]}>
+              {m.label}
+              <Icon name="chevron" class="size-3.5 opacity-60 transition-transform duration-200 group-aria-expanded/t:rotate-180" />
+            </button>
+          </li>
         ))}
+        <li class="flex h-full items-center"><a href="/changelog" class="inline-flex h-9 items-center rounded-md px-3 text-ink-2 hover:text-foreground" aria-current={path === "/changelog" ? "page" : undefined}>Changelog</a></li>
       </ul>
     </nav>
-    <div class="ms-auto flex items-center gap-1.5">
+
+    <div class="ms-auto flex items-center gap-1">
       <button type="button" data-theme-toggle class="btn btn-ghost btn-sm size-9 px-0" aria-label="Dark mode" aria-pressed="false">
         <Icon name="moon" class="size-[18px] [html.dark_&]:hidden" />
         <Icon name="sun" class="hidden size-[18px] [html.dark_&]:block" />
       </button>
-      <a href={app.signIn} class="btn btn-ghost btn-sm hidden sm:inline-flex">Sign in</a>
+      <a href={app.signIn} class="btn btn-ghost btn-sm hidden md:inline-flex">Sign in</a>
+      <a href="/contact" class="btn btn-outline btn-sm hidden xl:inline-flex">Talk to us</a>
       <a href={cta.primary.href} class="btn btn-primary btn-sm hidden sm:inline-flex">{cta.primary.label}</a>
-      <button type="button" data-menu-button class="btn btn-ghost btn-sm size-9 px-0 md:hidden" aria-expanded="false" aria-controls="site-menu" aria-label="Menu">
-        <Icon name="menu" class="size-5" />
+      <button type="button" data-mobile-button class="btn btn-ghost btn-sm size-9 px-0 lg:hidden" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+        <Icon name="menu" class="size-5 group-data-[mobile]/header:hidden" />
+        <Icon name="x" class="hidden size-5 group-data-[mobile]/header:block" />
       </button>
     </div>
   </div>
-  <div id="site-menu" hidden class="border-t md:hidden">
-    <nav aria-label="Main" class="wrap flex flex-col py-3">
-      {nav.map((n) => <a href={n.href} data-menu-link class="flex h-12 items-center border-b text-[17px] tracking-[-0.01em] last:border-b-0">{n.label}</a>)}
-      <div class="grid grid-cols-2 gap-2 pt-4 pb-2">
-        <a href={app.signIn} class="btn btn-outline">Sign in</a>
-        <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}</a>
+
+  <!-- Mega-menu panels -->
+  {menus.map((m) => (
+    <div id={`menu-${m.id}`} data-menu-panel={m.id} hidden class="mega absolute inset-x-0 top-full border-b bg-background">
+      <div class="wrap grid gap-0 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div class:list={["grid gap-x-8 gap-y-6 py-7 pe-8", m.groups.length > 1 ? "grid-cols-2" : ""]}>
+          {m.groups.map((g) => (
+            <div class="flex flex-col gap-2">
+              {g.title && <p class="t-eyebrow px-3">{g.title}</p>}
+              <ul class:list={["grid gap-0.5", m.groups.length === 1 && g.items.length > 3 ? "grid-cols-2" : ""]}>
+                {g.items.map((i) => (
+                  <li>
+                    <a href={i.href} data-menu-link aria-current={path === i.href ? "page" : undefined}
+                      class="group/i flex gap-3.5 rounded-lg p-3 hover:bg-muted focus-visible:bg-muted aria-[current=page]:bg-muted">
+                      <span class="flex size-9 shrink-0 items-center justify-center rounded-md border border-line-strong bg-background text-foreground group-hover/i:border-foreground/40">
+                        <Icon name={i.icon} class="size-[18px]" />
+                      </span>
+                      <span class="flex min-w-0 flex-col gap-0.5">
+                        <span class="flex items-center gap-2 text-[14px] font-medium tracking-[-0.01em]">{i.label}{i.coming && <span class="rounded-sm border border-brand/40 px-1 font-mono text-[9.5px] tracking-[0.08em] text-brand uppercase">Coming</span>}</span>
+                        <span class="text-[13px] leading-[1.15rem] text-muted-foreground">{i.desc}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {m.footer && <a href={m.footer.href} data-menu-link class="link-quiet col-span-full flex w-fit items-center gap-1.5 px-3 text-[13px] text-muted-foreground">{m.footer.label}<Icon name="arrow" class="size-3.5" /></a>}
+        </div>
+        <div class="flex flex-col border-s bg-panel">
+          {m.spotlight.map((s) => (
+            <a href={s.href} data-menu-link class="group/s flex flex-1 flex-col gap-2 border-b p-6 last:border-b-0 hover:bg-panel-2 focus-visible:bg-panel-2">
+              <span class="t-eyebrow flex items-center gap-2"><span class="slot slot-accent" aria-hidden="true"></span>{s.eyebrow}</span>
+              <span class="text-[17px] leading-snug tracking-[-0.02em] text-foreground">{s.title}</span>
+              <span class="text-[13px] leading-5 text-muted-foreground">{s.text}</span>
+              <span class="mt-auto flex items-center gap-1 pt-2 text-[13px] text-brand">{s.cta}<Icon name="arrow" class="size-3.5 transition-transform group-hover/s:translate-x-0.5" /></span>
+            </a>
+          ))}
+        </div>
       </div>
+    </div>
+  ))}
+
+  <!-- Phone menu: full screen under the header, one accordion per menu, actions pinned at the bottom. -->
+  <div id="mobile-menu" hidden class="fixed inset-x-0 top-[var(--header-h,64px)] bottom-0 z-50 flex flex-col overflow-y-auto border-t bg-background lg:hidden">
+    <nav aria-label="Main" class="wrap flex flex-1 flex-col py-2">
+      {menus.map((m) => (
+        <div class="border-b">
+          <button type="button" data-acc-trigger aria-expanded="false" aria-controls={`m-${m.id}`} class="group/a flex h-14 w-full items-center justify-between text-[19px] tracking-[-0.02em]">
+            {m.label}<Icon name="chevron" class="size-4 text-muted-foreground transition-transform group-aria-expanded/a:rotate-180" />
+          </button>
+          <ul id={`m-${m.id}`} hidden class="flex flex-col gap-0.5 pb-4">
+            {m.groups.flatMap((g) => g.items).map((i) => (
+              <li><a href={i.href} class="flex items-start gap-3 rounded-md px-1 py-2.5">
+                <Icon name={i.icon} class="mt-0.5 size-[18px] shrink-0 text-muted-foreground" />
+                <span class="flex flex-col"><span class="flex items-center gap-2 text-[15px]">{i.label}{i.coming && <span class="font-mono text-[9.5px] tracking-[0.08em] text-brand uppercase">Coming</span>}</span><span class="text-[13px] leading-5 text-muted-foreground">{i.desc}</span></span>
+              </a></li>
+            ))}
+            {m.spotlight.map((s) => <li><a href={s.href} class="mt-1 flex items-center gap-2 px-1 py-2 text-[14px] text-brand">{s.title}<Icon name="arrow" class="size-3.5" /></a></li>)}
+          </ul>
+        </div>
+      ))}
+      <a href="/changelog" class="flex h-14 items-center border-b text-[19px] tracking-[-0.02em]">Changelog</a>
     </nav>
+    <div class="wrap sticky bottom-0 grid grid-cols-2 gap-2 border-t bg-background py-4">
+      <a href={app.signIn} class="btn btn-outline">Sign in</a>
+      <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}</a>
+      <a href="/contact" class="btn btn-ghost col-span-2">Talk to us</a>
+    </div>
   </div>
 </header>
 
+<style>
+  .mega { opacity: 0; transform: translateY(-4px); transition: opacity 160ms ease, transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .mega[data-open] { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .mega { transition: none; transform: none; } }
+</style>
+
 <script>
-  const k = document.documentElement.dataset.brand || "site"
+  const header = document.querySelector<HTMLElement>("[data-site-header]")!
   const root = document.documentElement
-  const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]")
-  const sync = () => toggle?.setAttribute("aria-pressed", String(root.classList.contains("dark")))
+  const k = root.dataset.brand || "site"
+
+  /* ---------- Theme ---------- */
+  const toggle = header.querySelector<HTMLButtonElement>("[data-theme-toggle]")
+  const syncTheme = () => toggle?.setAttribute("aria-pressed", String(root.classList.contains("dark")))
   const prefsAllowed = () => { try { return JSON.parse(localStorage.getItem(k + ".consent") || "null")?.preferences === true } catch { return false } }
-  sync()
+  syncTheme()
   toggle?.addEventListener("click", () => {
     const dark = !root.classList.contains("dark")
-    root.classList.toggle("dark", dark)
-    sync()
+    root.classList.toggle("dark", dark); syncTheme()
     if (prefsAllowed()) { try { localStorage.setItem(k + ".theme", dark ? "dark" : "light") } catch {} }
-    // Not allowed yet: ask once, in place, whether to remember it (see Consent.astro).
     else window.dispatchEvent(new CustomEvent("site:theme-chosen", { detail: dark ? "dark" : "light" }))
   })
-  // Follow the system while nothing is remembered.
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
-    let stored = null
-    try { stored = prefsAllowed() ? localStorage.getItem(k + ".theme") : null } catch {}
-    if (!stored) { root.classList.toggle("dark", e.matches); sync() }
+    let stored = null; try { stored = prefsAllowed() ? localStorage.getItem(k + ".theme") : null } catch {}
+    if (!stored) { root.classList.toggle("dark", e.matches); syncTheme() }
   })
 
-  const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-button]")
-  const menu = document.getElementById("site-menu")
-  const setMenu = (open: boolean) => { if (!menu || !menuBtn) return; menu.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open)); menuBtn.setAttribute("aria-label", open ? "Close menu" : "Menu") }
-  menuBtn?.addEventListener("click", () => setMenu(Boolean(menu?.hidden)))
-  menu?.querySelectorAll("[data-menu-link]").forEach((a) => a.addEventListener("click", () => setMenu(false)))
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu && !menu.hidden) { setMenu(false); menuBtn?.focus() } })
+  /* ---------- Compact on scroll ---------- */
+  const onScroll = () => { if (scrollY > 8) header.dataset.scrolled = ""; else delete header.dataset.scrolled }
+  addEventListener("scroll", onScroll, { passive: true }); onScroll()
+
+  /* ---------- Mega-menus ---------- */
+  const triggers = [...header.querySelectorAll<HTMLButtonElement>("[data-menu-trigger]")]
+  const panel = (id: string) => header.querySelector<HTMLElement>(`[data-menu-panel="${id}"]`)!
+  let openId: string | null = null
+  let hoverTimer = 0, leaveTimer = 0
+  const close = (focusTrigger = false) => {
+    if (!openId) return
+    const id = openId, p = panel(id), t = triggers.find((x) => x.dataset.menuTrigger === id)!
+    t.setAttribute("aria-expanded", "false"); delete p.dataset.open
+    setTimeout(() => { if (openId !== id) p.hidden = true }, 180)
+    openId = null
+    if (focusTrigger) t.focus()
+  }
+  const open = (id: string) => {
+    if (openId === id) return
+    if (openId) { const prev = panel(openId); prev.hidden = true; delete prev.dataset.open; triggers.find((x) => x.dataset.menuTrigger === openId)!.setAttribute("aria-expanded", "false") }
+    openId = id
+    const p = panel(id); p.hidden = false
+    triggers.find((x) => x.dataset.menuTrigger === id)!.setAttribute("aria-expanded", "true")
+    requestAnimationFrame(() => { p.dataset.open = "" })
+  }
+  triggers.forEach((t) => {
+    const id = t.dataset.menuTrigger!
+    t.addEventListener("click", () => { clearTimeout(hoverTimer); openId === id ? close() : open(id) })
+    t.addEventListener("pointerenter", (e) => { if (e.pointerType !== "mouse") return; clearTimeout(leaveTimer); clearTimeout(hoverTimer); hoverTimer = window.setTimeout(() => open(id), openId ? 0 : 120) })
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); open(id); panel(id).querySelector<HTMLElement>("[data-menu-link]")?.focus() }
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const n = triggers[(triggers.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1) + triggers.length) % triggers.length]; n.focus(); if (openId) open(n.dataset.menuTrigger!) }
+    })
+  })
+  header.addEventListener("pointerleave", (e) => { if (e.pointerType !== "mouse") return; clearTimeout(hoverTimer); leaveTimer = window.setTimeout(() => close(), 220) })
+  header.addEventListener("pointerenter", () => clearTimeout(leaveTimer))
+  header.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && openId) { e.preventDefault(); close(true) }
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && openId && (e.target as HTMLElement).matches("[data-menu-link]")) {
+      e.preventDefault()
+      const links = [...panel(openId).querySelectorAll<HTMLElement>("[data-menu-link]")]
+      const i = links.indexOf(e.target as HTMLElement)
+      links[(i + (e.key === "ArrowDown" ? 1 : -1) + links.length) % links.length]?.focus()
+    }
+  })
+  header.addEventListener("focusout", (e) => { if (openId && !header.contains(e.relatedTarget as Node)) close() })
+  document.addEventListener("pointerdown", (e) => { if (openId && !header.contains(e.target as Node)) close() })
+
+  /* ---------- Phone menu ---------- */
+  const mBtn = header.querySelector<HTMLButtonElement>("[data-mobile-button]")!
+  const mMenu = document.getElementById("mobile-menu")!
+  const setMobile = (on: boolean) => {
+    header.style.setProperty("--header-h", header.getBoundingClientRect().height + "px")
+    mMenu.hidden = !on; mBtn.setAttribute("aria-expanded", String(on)); mBtn.setAttribute("aria-label", on ? "Close menu" : "Open menu")
+    if (on) header.dataset.mobile = ""; else delete header.dataset.mobile
+    document.body.style.overflow = on ? "hidden" : ""
+  }
+  mBtn.addEventListener("click", () => setMobile(Boolean(mMenu.hidden)))
+  mMenu.querySelectorAll<HTMLButtonElement>("[data-acc-trigger]").forEach((b) => b.addEventListener("click", () => {
+    const list = document.getElementById(b.getAttribute("aria-controls")!)!
+    const on = b.getAttribute("aria-expanded") !== "true"
+    b.setAttribute("aria-expanded", String(on)); list.hidden = !on
+  }))
+  mMenu.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => setMobile(false)))
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !mMenu.hidden) { setMobile(false); mBtn.focus() } })
+  matchMedia("(min-width: 1024px)").addEventListener("change", (e) => { if (e.matches) setMobile(false) })
 </script>
