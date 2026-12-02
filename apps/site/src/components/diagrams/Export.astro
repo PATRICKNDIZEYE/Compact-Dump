@@ -1,0 +1,21 @@
+---
+// What leaves with you, and how.
+const rows = [
+  { k: "Mail", v: "IMAP", d: "Every folder, flag and date, readable by any provider’s import." },
+  { k: "Contacts", v: "vCard (.vcf)", d: "Exported from the Contacts app." },
+  { k: "Your domain", v: "DNS", d: "Yours throughout. Point MX elsewhere and mail follows." },
+  { k: "Identity", v: "Your IdP", d: "With SSO, people and their sign-in never lived only with us." },
+]
+---
+<figure class="flex flex-col gap-3">
+  <dl class="frame text-[13px]">
+    {rows.map((r) => (
+      <div class="grid grid-cols-[7rem_8.5rem_minmax(0,1fr)] items-baseline gap-3 border-b px-5 py-3.5 last:border-b-0">
+        <dt class="text-[15px]">{r.k}</dt>
+        <dd class="font-mono text-xs text-brand">{r.v}</dd>
+        <dd class="text-muted-foreground">{r.d}</dd>
+      </div>
+    ))}
+  </dl>
+  <figcaption class="t-num">What you can take with you today.</figcaption>
+</figure>

@@ -1,0 +1,176 @@
+---
+// One template for every product, solution and security page: hero → facts → deep sections → how it works →
+// grid → FAQ → related → close. Same rhythm everywhere, so the site reads as one publication.
+import Base from "../../layouts/Base.astro"
+import Visual from "../Visual.astro"
+import Icon from "../Icon.astro"
+import Letterbox from "../Letterbox.astro"
+import Backdrop from "../Backdrop.astro"
+import type { ContentPageData } from "../../content/pages/types.ts"
+import { rich, tokens, plain } from "../../lib/text.ts"
+import { cta } from "../../site.ts"
+
+interface Props { page: ContentPageData }
+const { page: p } = Astro.props
+const meta = { title: tokens(p.meta.title), description: plain(p.meta.description), path: p.path, og: p.meta.og ?? "home" }
+const crumbs = [{ name: p.crumb.label, path: p.path }]
+const ld = p.faq?.length ? [{ "@type": "FAQPage", mainEntity: p.faq.map((q) => ({ "@type": "Question", name: plain(q.q), acceptedAnswer: { "@type": "Answer", text: plain(q.a) } })) }] : []
+const n = (i: number) => String(i + 1).padStart(2, "0")
+const heroCta = p.hero.cta ?? [{ label: cta.primary.label, href: cta.primary.href }]
+---
+<Base meta={meta} crumbs={crumbs} ld={ld}>
+  <!-- Hero -->
+  <section class="relative overflow-hidden border-b" aria-labelledby="page-title">
+    <Backdrop variant="grid" />
+    <div class="wrap relative flex flex-col gap-8 pt-14 pb-14 md:pt-24 md:pb-20">
+      <nav aria-label="Breadcrumb" class="t-eyebrow flex items-center gap-2">
+        <span>{p.crumb.group}</span><span aria-hidden="true">/</span><span class="text-foreground" aria-current="page">{p.crumb.label}</span>
+      </nav>
+      <div class="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-end">
+        <div class="flex flex-col gap-6">
+          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>{tokens(p.hero.eyebrow)}{p.hero.coming && <span class="rounded-sm border border-brand/50 px-1.5 py-px text-brand">Coming</span>}</p>
+          <h1 id="page-title" class="t-display max-w-[16ch]">{tokens(p.hero.title)}</h1>
+        </div>
+        <div class="flex flex-col gap-6">
+          <p class="t-lede" set:html={rich(p.hero.lede)} />
+          <div class="flex flex-wrap gap-2">
+            {heroCta.map((c, i) => <a href={c.href} class:list={["btn", i === 0 ? "btn-primary" : "btn-outline"]}>{tokens(c.label)}{i === 0 && <Icon name="arrow" class="size-4" />}</a>)}
+          </div>
+        </div>
+      </div>
+      {p.hero.visual && <div class="pt-4" data-unroll><Visual v={p.hero.visual} priority /></div>}
+    </div>
+  </section>
+
+  <!-- Facts -->
+  {p.facts?.length && (
+    <section aria-label="At a glance" class="border-b">
+      <dl class="wrap grid grid-cols-2 lg:grid-cols-4">
+        {p.facts.map((f) => (
+          <div class="flex flex-col gap-2 border-b py-8 odd:pe-6 even:border-s even:ps-6 lg:border-b-0 lg:border-s lg:ps-6 lg:first:border-s-0 lg:first:ps-0">
+            <dt class="order-2 text-sm leading-5 text-muted-foreground">{tokens(f.label)}</dt>
+            <dd class="order-1 text-[32px] leading-none tracking-[-0.04em] md:text-[40px]">{tokens(f.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )}
+
+  <!-- Deep sections -->
+  {p.sections.map((s, i) => (
+    <section id={s.id} aria-labelledby={`${s.id}-h`} class:list={["scroll-mt-20 border-b", s.dark && "dark bg-background text-foreground"]}>
+      <div class:list={["wrap grid gap-10 py-20 md:py-28", s.visual ? (s.flip ? "lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-center lg:gap-16" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] lg:items-center lg:gap-16") : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]"]}>
+        <div class:list={["flex flex-col gap-5", s.flip && s.visual && "lg:order-2"]} data-reveal>
+          <p class="t-eyebrow flex items-center gap-3"><span class="text-foreground">{n(i)}</span>{tokens(s.eyebrow)}{s.coming && <span class="rounded-sm border border-brand/50 px-1.5 py-px text-brand">Coming</span>}</p>
+          <h2 id={`${s.id}-h`} class="t-h2 max-w-[18ch]">{tokens(s.title)}</h2>
+          {s.body.map((b) => <p class="t-body max-w-[34rem]" set:html={rich(b)} />)}
+          {s.bullets && (
+            <ul class="flex flex-col gap-2.5 pt-1 text-[15px] text-ink-2">
+              {s.bullets.map((b) => <li class="flex gap-3"><Icon name="check" class="mt-1 size-4 shrink-0 text-foreground" /><span set:html={rich(b)} /></li>)}
+            </ul>
+          )}
+        </div>
+        {s.visual && <div class:list={[s.flip && "lg:order-1"]} data-unroll><Visual v={s.visual} sizes="(min-width: 1024px) 680px, 100vw" /></div>}
+      </div>
+    </section>
+  ))}
+
+  <!-- How it works -->
+  {p.steps && (
+    <section aria-labelledby="steps-h" class="relative overflow-hidden border-b">
+      <Backdrop variant="section" />
+      <div class="wrap relative flex flex-col gap-12 py-20 md:py-28">
+        <div class="flex flex-col gap-5" data-reveal>
+          <p class="t-eyebrow">{tokens(p.steps.eyebrow)}</p>
+          <h2 id="steps-h" class="t-h2 max-w-[20ch]">{tokens(p.steps.title)}</h2>
+        </div>
+        <ol class:list={["grid border-t border-line-strong", p.steps.items.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"]}>
+          {p.steps.items.map((st, i) => (
+            <li class="flex flex-col gap-3 border-b border-line-strong py-7 md:pe-8" data-reveal>
+              <span class="flex items-center gap-3"><span class:list={["slot", i === p.steps!.items.length - 1 ? "slot-accent" : "text-foreground/70"]} aria-hidden="true"></span><span class="t-num">{n(i)}</span></span>
+              <h3 class="text-lg tracking-[-0.015em]">{tokens(st.title)}</h3>
+              <p class="t-body" set:html={rich(st.text)} />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )}
+
+  <!-- Grid -->
+  {p.grid && (
+    <section aria-labelledby="grid-h" class="border-b">
+      <div class="wrap flex flex-col gap-12 py-20 md:py-28">
+        <div class="flex flex-col gap-5" data-reveal>
+          <p class="t-eyebrow">{tokens(p.grid.eyebrow)}</p>
+          <h2 id="grid-h" class="t-h2 max-w-[20ch]">{tokens(p.grid.title)}</h2>
+        </div>
+        <ul class="grid border-s border-t sm:grid-cols-2 lg:grid-cols-4 [&>li]:border-e [&>li]:border-b">
+          {p.grid.items.map((g) => (
+            <li class="flex flex-col gap-2.5 p-6">
+              <Icon name={g.icon} class="size-5" />
+              <h3 class="mt-2 flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em]">{tokens(g.title)}{g.coming && <span class="font-mono text-[10px] tracking-[0.08em] text-brand uppercase">Coming</span>}</h3>
+              <p class="text-sm leading-6 text-muted-foreground" set:html={rich(g.text)} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- FAQ -->
+  {p.faq?.length && (
+    <section aria-labelledby="faq-h" class="border-b">
+      <div class="wrap grid gap-12 py-20 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:py-28">
+        <div class="flex flex-col gap-5">
+          <p class="t-eyebrow">Questions</p>
+          <h2 id="faq-h" class="t-h2">Straight answers.</h2>
+        </div>
+        <div class="border-t">
+          {p.faq.map((q) => (
+            <details class="group border-b" name="faq">
+              <summary class="flex cursor-pointer list-none items-start justify-between gap-6 py-5 text-[17px] tracking-[-0.015em] [&::-webkit-details-marker]:hidden">
+                <span>{tokens(q.q)}</span><Icon name="plus" class="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-45" />
+              </summary>
+              <p class="t-body max-w-[40rem] pb-6" set:html={rich(q.a)} />
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Related -->
+  {p.related?.length && (
+    <section aria-labelledby="rel-h" class="border-b">
+      <div class="wrap flex flex-col gap-8 py-16 md:py-20">
+        <h2 id="rel-h" class="t-eyebrow">Keep reading</h2>
+        <ul class="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-3">
+          {p.related.map((r) => (
+            <li class="bg-background"><a href={r.href} class="group flex h-full flex-col gap-2 p-6 hover:bg-muted">
+              <span class="text-[17px] tracking-[-0.015em]">{tokens(r.label)}</span>
+              <span class="text-sm leading-6 text-muted-foreground" set:html={rich(r.text)} />
+              <span class="mt-auto flex items-center gap-1 pt-3 text-[13px] text-brand">Read<Icon name="arrow" class="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+            </a></li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- Close -->
+  <section aria-labelledby="close-h" class="dark relative overflow-hidden bg-background text-foreground">
+    <Backdrop variant="dark" />
+    <div class="wrap relative grid gap-12 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:items-center md:py-32">
+      <div class="flex flex-col gap-7">
+        <h2 id="close-h" class="t-display max-w-[16ch]">{tokens(p.close?.title ?? "Own your company’s communication.")}</h2>
+        <p class="t-lede max-w-[34rem]" set:html={rich(p.close?.text ?? "We’re opening {{brand}} to companies by invitation. Tell us about your domain and your team.")} />
+        <div class="flex flex-wrap gap-2">
+          <a href={p.close?.cta.href ?? cta.primary.href} class="btn btn-primary">{tokens(p.close?.cta.label ?? cta.primary.label)}<Icon name="arrow" class="size-4" /></a>
+          <a href="/contact" class="btn btn-outline">Talk to us</a>
+        </div>
+      </div>
+      <div class="hidden md:block"><Letterbox onView class="w-full text-foreground" /></div>
+    </div>
+  </section>
+</Base>

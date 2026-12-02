@@ -1,0 +1,10 @@
+---
+import ContentPage from "../components/page/ContentPage.astro"
+import { contentPages } from "../content/pages/index.ts"
+import type { ContentPageData } from "../content/pages/types.ts"
+export function getStaticPaths() {
+  return contentPages.map((page) => ({ params: { slug: page.path.slice(1) }, props: { page } }))
+}
+const { page } = Astro.props as { page: ContentPageData }
+---
+<ContentPage page={page} />
