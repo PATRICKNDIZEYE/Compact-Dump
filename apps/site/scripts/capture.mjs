@@ -17,7 +17,7 @@ import { brand } from '../src/brand.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const BASE = process.env.APP_URL || 'http://127.0.0.1:4000'
-const out = path.join(here, '../src/assets/product')
+const out = process.env.OUT || path.join(here, '../src/assets/product')
 mkdirSync(out, { recursive: true })
 const candidates = [process.env.DEMO_ACCOUNTS, path.join(here, '../../../dev/demo_accounts.json'), path.join(here, '../../../../fllare/dev/demo_accounts.json')].filter(Boolean)
 const file = candidates.find((p) => existsSync(p))
@@ -32,6 +32,9 @@ const symbolSvg = (fill) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg 
 function rebrand({ name, demoName, demoDomain, symLight, symDark, siteDomain }) {
   const rules = [
     [/Fllare dev/g, demoName],
+    // Dev test accounts and test domains are renamed to neutral demo people and reserved names.
+    [/NDIZEYE Patrick/gi, 'Nadia Petrova'], [/patrickndizeye/gi, 'nadia'], [/qa-import-\d+/g, 'sam.lee'], [/kyndro\.app/g, 'meridian-labs.example'],
+    [/checkmymoat\.com/g, 'meridian.studio.example'], [/fllare\//g, 'meridian/'],
     [/mail\.fllare\.com/g, `mail.${siteDomain}`],
     [/fllare\.test/g, demoDomain],
     [/Fllare/g, name],
@@ -56,7 +59,7 @@ const only = process.argv.slice(2)
 const want = (k) => !only.length || only.includes(k)
 
 async function session(user, theme, viewport, scale = 2, mobile = false) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' })
+  const ctx = await browser.newContext({ timezoneId: 'UTC', locale: 'en-GB', viewport, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' })
   await ctx.addInitScript((t) => {
     localStorage.setItem('fllare.theme', t)
     localStorage.setItem('fllare.consent', JSON.stringify({ v: 1, necessary: true, preferences: true, analytics: false, at: new Date().toISOString(), policy: 'x' }))
@@ -127,6 +130,52 @@ for (const theme of ['t-light', 't-dark']) {
     await shot(page, 'phone-inbox', tag)
     const item = page.locator('.mail-item', { hasText: 'Q1 budget' }).first()
     if (await item.count()) { await item.locator('button').first().click(); await settle(page, 1200); await shot(page, 'phone-thread', tag) }
+    await ctx.close()
+  }
+}
+
+// ── Feature close-ups for the product pages. Each scenario: who signs in, what to open, what to capture. ──
+const desk = { width: 1440, height: 900 }
+const openThread = async (page, subject) => {
+  const t = page.locator('.mail-item', { hasText: subject }).first()
+  await (await t.count() ? t : page.locator('.mail-item').nth(2)).locator('button').first().click()
+  await page.waitForSelector('.mail-subject'); await settle(page)
+}
+const scenarios = [
+  ['mail-snooze', 'elena@fllare.test', async (page) => { await openThread(page, 'Q1 budget'); await page.keyboard.press('h'); await settle(page, 700) }],
+  ['mail-label', 'elena@fllare.test', async (page) => { await openThread(page, 'Northwind renewal'); await page.keyboard.press('l'); await settle(page, 700) }],
+  ['mail-reply', 'elena@fllare.test', async (page) => { await openThread(page, 'Q1 budget'); await page.keyboard.press('r'); await settle(page, 900) }],
+  ['mail-rules', 'elena@fllare.test', async (page) => { await page.getByRole('button', { name: 'Rules' }).first().click(); await settle(page, 900) }],
+  ['mail-attachments', 'elena@fllare.test', async (page) => { await page.locator('.nav-item, a, button', { hasText: 'Has attachment' }).first().click(); await settle(page, 1200); await page.locator('.mail-item').first().locator('button').first().click(); await settle(page, 1500) }],
+  ['mail-templates', 'elena@fllare.test', async (page) => { await page.keyboard.press('c'); await settle(page, 900); await page.getByRole('button', { name: 'Templates' }).first().click(); await settle(page, 700) }],
+  ['mail-commands', 'elena@fllare.test', async (page) => { await page.keyboard.press('Meta+k'); await settle(page, 700) }],
+  ['calendar-event', 'elena@fllare.test', async (page) => {
+    await page.goto(BASE + '/#/calendar'); await page.waitForSelector('[data-cal=grid] [data-cal=event]', { timeout: 15000 })
+    await page.evaluate(() => { const ev = document.querySelector('[data-cal=grid] [data-cal=event]'); let el = ev?.parentElement; while (el && !(el.scrollHeight > el.clientHeight + 4 && getComputedStyle(el).overflowY !== 'visible')) el = el.parentElement; if (el && ev) el.scrollTop += ev.getBoundingClientRect().top - el.getBoundingClientRect().top - 80 })
+    await page.locator('[data-cal=grid] [data-cal=event]').nth(1).click(); await settle(page, 900)
+  }],
+  ['calendar-new', 'elena@fllare.test', async (page) => { await page.goto(BASE + '/#/calendar'); await settle(page, 1500); await page.keyboard.press('c'); await settle(page, 900) }],
+  ['calendar-month', 'elena@fllare.test', async (page) => { await page.goto(BASE + '/#/calendar'); await settle(page, 1500); await page.keyboard.press('m'); await settle(page, 1200) }],
+  ['contacts-detail', 'elena@fllare.test', async (page) => { await page.goto(BASE + '/#/contacts'); await settle(page, 1500); await page.locator('text=Ingrid Larsen').first().click(); await settle(page, 1000) }],
+  ['files-folder', 'elena@fllare.test', async (page) => { await page.goto(BASE + '/#/files'); await settle(page, 1500); await page.locator('text=Finance').first().dblclick(); await settle(page, 1200) }],
+  ['home', 'elena@fllare.test', async (page) => { await page.goto(BASE + '/#/home'); await settle(page, 1800) }],
+  ['admin-overview', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin'); await settle(page, 9000) }],
+  ['admin-people', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/people'); await settle(page, 2000) }],
+  ['admin-groups', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/groups'); await settle(page, 2000) }],
+  ['admin-shared', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/shared'); await settle(page, 2000) }],
+  ['admin-import', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/import'); await settle(page, 2000) }],
+  ['admin-audit', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/audit'); await settle(page, 2000) }],
+  ['admin-reports', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/reports'); await settle(page, 2500) }],
+  ['admin-workspace', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/workspace'); await settle(page, 2000) }],
+  ['admin-sso', 'amara@fllare.test', async (page) => { await page.goto(BASE + '/#/admin/security'); await settle(page, 1500); await page.getByText('Single sign-on', { exact: true }).first().click(); await settle(page, 1200) }],
+  ['settings', 'elena@fllare.test', async (page) => { await page.getByRole('button', { name: /settings/i }).first().click(); await settle(page, 1200) }],
+]
+const extrasWanted = scenarios.filter(([k]) => only.includes(k) || only.includes('extras'))
+for (const theme of extrasWanted.length ? ['t-light', 't-dark'] : []) {
+  const tag = theme === 't-light' ? 'light' : 'dark'
+  for (const [name, user, act] of extrasWanted) {
+    const { ctx, page } = await session(user, theme, desk)
+    try { await act(page); await shot(page, name, tag) } catch (e) { console.log('skipped', name, String(e).split('\n')[0]) }
     await ctx.close()
   }
 }
