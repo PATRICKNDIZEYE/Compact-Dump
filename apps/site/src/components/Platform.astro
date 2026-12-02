@@ -3,12 +3,12 @@
 // open standards → your domain. Every block is built, except where it says "Coming".
 import { brand } from "../brand.ts"
 const layers: { k: string; note?: string; cells: { t: string; s?: string; coming?: boolean }[] }[] = [
-  { k: "Where people work", cells: [{ t: "Web app", s: "Desktop and real phone layouts" }, { t: "Mail apps", s: "Apple Mail, Outlook, Thunderbird over IMAP and SMTP" }, { t: "Calendar and contacts apps", s: "CalDAV and CardDAV" }] },
+  { k: "Where people work", cells: [{ t: "Web app", s: "Desktop and real phone layouts" }, { t: "Mail apps", s: "Apple Mail, Outlook, Thunderbird over IMAP and SMTP" }, { t: "Every other calendar", s: "Invitations as standard iCalendar email" }] },
   { k: "Apps", cells: [{ t: "Mail" }, { t: "Calendar" }, { t: "Contacts" }, { t: "Files" }, { t: "Admin console" }, { t: "Assistant", s: "Coming", coming: true }] },
   { k: "Identity and policy", cells: [{ t: "Sessions", s: "No password in the browser" }, { t: "Two-step sign-in" }, { t: "SSO", s: "Entra ID · Google · OIDC" }, { t: "SCIM 2.0" }, { t: "App passwords" }, { t: "Audit log", s: "Append-only" }] },
   { k: "Gateway", note: "Written in Rust", cells: [{ t: `One front door for every request`, s: "Workspace isolation, CSRF, rate limits, security headers, import and DNS workers" }] },
   { k: "Mail engine", note: "Open source", cells: [{ t: "Pinned to an exact build", s: "Upgrades pass a contract test suite first" }, { t: "Spoken to over standard protocols only", s: "Engine adapter: coming" }] },
-  { k: "Open standards", cells: ["JMAP", "IMAP", "SMTP", "CalDAV", "CardDAV", "Sieve", "DKIM", "SPF", "DMARC", "MTA-STS"].map((t) => ({ t })) },
+  { k: "Open standards", cells: ["JMAP", "IMAP", "SMTP", "iCalendar", "vCard", "Sieve", "DKIM", "SPF", "DMARC", "MTA-STS"].map((t) => ({ t })) },
 ]
 ---
 <figure class="flex flex-col gap-4" aria-labelledby="platform-cap">

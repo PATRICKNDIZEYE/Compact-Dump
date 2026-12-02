@@ -17,7 +17,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: "Can we keep using Outlook or Apple Mail?",
-    a: "Yes. Any app that speaks IMAP and SMTP works with an app password, and calendars and contacts sync over CalDAV and CardDAV. With two-step sign-in on, your main password no longer works in mail apps, which is the point.",
+    a: "Yes. Any app that speaks IMAP and SMTP works with an app password. Calendar and contacts live in the web app; syncing them to other apps isn’t available today. With two-step sign-in on, your main password no longer works in mail apps, which is the point.",
   },
   {
     q: "How do we move our old mail?",
@@ -29,7 +29,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: "Can we leave?",
-    a: "Whenever you like. Your mail, calendars and contacts are reachable over IMAP, CalDAV and CardDAV, so any other provider can import them, and the product has export tools of its own.",
+    a: "Whenever you like. Your mail is reachable over IMAP, so any other provider can import it; contacts export as vCard files from the Contacts app. Ask us about anything else you need to take with you.",
   },
   {
     q: "Are you certified (ISO 27001, SOC 2)?",
