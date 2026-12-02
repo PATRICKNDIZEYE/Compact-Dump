@@ -166,14 +166,24 @@ const theses = [
           <a href="/security" class="link w-fit text-sm">The full security page</a>
         </div>
       </div>
-      <FeatureGrid cols={3}>
-        <Feature icon="lock" title="No password in the browser">Server-side sessions; the browser holds a random identifier in an HttpOnly cookie, nothing else.</Feature>
-        <Feature icon="key" title="Two-step, enforced">Authenticator apps and recovery codes, required for admins or everyone at the flick of a setting.</Feature>
-        <Feature icon="shield" title="Sealed secrets">Secrets encrypted at rest with ChaCha20-Poly1305 under a key kept out of the code.</Feature>
-        <Feature icon="mail" title="Signed mail">DKIM, SPF and DMARC from day one, MTA-STS and TLS reporting, checked at your nameservers on a schedule.</Feature>
-        <Feature icon="eyeOff" title="Nothing watching">Tracking images blocked by default. No ads, no trackers, no analytics on this site or in the product.</Feature>
-        <Feature icon="history" title="Append-only audit log">Who, what, when and from where, for every admin and security action. Exportable.</Feature>
-      </FeatureGrid>
+      <!-- A datasheet, not a feature grid: mono key, plain statement. -->
+      <dl class="grid border-t border-line-strong md:grid-cols-2" data-reveal>
+        {[
+          ["SESSIONS", "Server-side. The browser holds a random identifier in an HttpOnly cookie, never your password."],
+          ["TWO-STEP", "Authenticator apps and recovery codes, required for admins or everyone with one setting."],
+          ["MAIL APPS", "Their own revocable app passwords. With two-step on, the main password stops working there."],
+          ["SECRETS", "Sealed at rest with ChaCha20-Poly1305 under a key kept out of the code. Tokens stored as hashes."],
+          ["SIGNED MAIL", "DKIM, SPF and DMARC from day one; MTA-STS and TLS reporting; rechecked at your nameservers."],
+          ["TRACKING", "Tracking images blocked by default. No ads, no trackers, no analytics, here or in the product."],
+          ["AUDIT", "Append-only: who, what, when and from where. The database refuses to edit or delete an entry."],
+          ["NOT CLAIMED", "No ISO 27001 or SOC 2 yet, no passkeys yet, not end-to-end encrypted. We say so."],
+        ].map(([k, v]) => (
+          <div class="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-b border-line-strong py-5 md:odd:pe-10 md:even:border-s md:even:ps-10">
+            <dt class="pt-0.5 font-mono text-[11px] tracking-[0.08em] text-muted-foreground">{k}</dt>
+            <dd class="text-[15px] leading-6 text-ink-2">{v}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   </section>
 
