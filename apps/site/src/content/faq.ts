@@ -21,7 +21,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: "How do we move our old mail?",
-    a: `Admins can import every mailbox from Gmail, Google Workspace, Outlook.com, Microsoft 365, Yahoo, iCloud, Zoho, Fastmail or any IMAP server; people can also import their own. Contacts (.vcf) and calendars (.ics) come across too. <a href="/switch">How a switch works</a>.`,
+    a: `Admins can import every mailbox over IMAP, or people import their own, from Gmail, Outlook.com, Yahoo, iCloud, Zoho, Fastmail or any IMAP server that accepts an app password. Contacts (.vcf) and calendars (.ics) come across too. Google Workspace and Microsoft 365 work accounts increasingly require OAuth instead of passwords, so for those we plan the move with you. <a href="/switch">How a switch works</a>.`,
   },
   {
     q: "Do you read our mail or train AI on it?",

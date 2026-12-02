@@ -23,7 +23,7 @@ const ld = [
 const theses = [
   { t: "Your domain is your identity.", d: "A company’s address is how the world reaches it, signs its contracts and trusts its invoices. It belongs on infrastructure the company controls, not inside a suite it can’t leave." },
   { t: "Open standards are ready.", d: "JMAP brought email to the modern web in 2019 (RFC 8620). IMAP, SMTP, CalDAV and CardDAV connect every client people already use. A fast workspace no longer needs a walled garden." },
-  { t: "Switching stopped being the hard part.", d: "Guided DNS, server-side import and sign-in through the identity provider you already have turn a migration into a checklist, not a project." },
+  { t: "Leaving no longer means starting over.", d: "Guided DNS, server-side import and single sign-on with the identity provider you already have make a move a checklist. Where a provider makes import harder, we say so and plan it with you." },
   { t: "AI raises the stakes.", d: "A company’s mail is the most complete record of how it works. As software learns to read it, who holds it matters more than ever. Your mail is not training data." },
 ]
 ---
@@ -63,7 +63,7 @@ const theses = [
     <div class="wrap flex flex-col gap-14 py-20 md:py-32">
       <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
         <SectionHead num="01" eyebrow="The problem" title="Every company runs on communication it doesn’t control." id="problem-title" />
-        <p class="t-lede max-w-[34rem]">For twenty years, a company’s email has come bundled with someone else’s platform: their prices, their roadmap, their terms for your data. The address is yours. The house it lives in isn’t.</p>
+        <p class="t-lede max-w-[34rem]">For twenty years, a company’s email has come bundled with someone else’s platform: their prices, their bundles, their roadmap. The address is yours. The house it lives in isn’t.</p>
       </div>
       {incumbentFacts.length > 0 && (
         <ol class="grid border-t md:grid-cols-3">
@@ -192,7 +192,7 @@ const theses = [
         </div>
         <div id="import" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
           <h3 class="t-h3 flex items-center gap-3"><span class="t-num">B</span>Your mail, brought across</h3>
-          <p class="t-body">Import runs on our servers over IMAP and only reads the old account. Folders map to folders, read and starred stay as they were, dates are kept, and a Gmail message with several labels arrives once. Contacts and calendars too.</p>
+          <p class="t-body">Import runs on our servers over IMAP and only reads the old account. Folders map to folders, read and starred stay as they were, dates are kept, and a Gmail message with several labels arrives once. Contacts and calendars too. Microsoft 365 work accounts no longer allow password sign-in over IMAP; <a class="link" href="/switch#notes-title">we plan those moves with you</a>.</p>
           <ImportDiagram />
         </div>
       </div>

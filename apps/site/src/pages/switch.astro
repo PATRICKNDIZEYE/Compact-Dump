@@ -1,0 +1,136 @@
+---
+// Switching from Google Workspace or Microsoft 365. What it takes, what comes across, and an honest table of what
+// is built in {brand} today. Competitor statements are limited to the facts in src/content/incumbents.ts and the
+// notes below, each with its public source.
+import Base from "../layouts/Base.astro"
+import Icon from "../components/Icon.astro"
+import { brand } from "../brand.ts"
+import { cta, mailto, pages } from "../site.ts"
+import { switchNotes } from "../content/incumbents.ts"
+
+const steps = [
+  { t: "Create the workspace and prove the domain", d: "With an invitation code, sign up and prove the domain: by a code sent to an address on it, or by a DNS record. Your current provider keeps running; nothing changes for anyone yet." },
+  { t: "Add your people", d: "Invite them by email, add up to 100 at a time from a list, or let your identity provider create them with SCIM. Keep sign-in through Microsoft Entra ID or Google with single sign-on." },
+  { t: "Bring the mail across", d: "Admins import every mailbox over IMAP, or people import their own. Folders, read and starred state and dates come across; contacts and calendars from .vcf and .ics files. Check your provider’s rules below first: Microsoft 365 and many Google Workspace accounts no longer allow it with a password." },
+  { t: "Switch the MX record", d: "When the records are ready, the domain page explains your existing MX and what changes. On Cloudflare, one click does it. New mail starts arriving here; you get an email when the first message lands." },
+  { t: "Sync again, then tidy up", d: "Run “Sync again” to bring anything that arrived during the switch, connect mail apps with app passwords, and require two-step sign-in or SSO for everyone." },
+]
+
+type Row = { area: string; state: "now" | "coming" | "no"; note: string }
+const rows: Row[] = [
+  { area: "Email on your domain", state: "now", note: "Aliases, groups, shared inboxes, rules, templates, send later" },
+  { area: "Calendar with invitations", state: "now", note: "Standard iCalendar invitations that Gmail, Outlook and Apple Calendar accept" },
+  { area: "Contacts and directory", state: "now", note: "Grouped by company, colleagues from the workspace, CardDAV" },
+  { area: "Personal files", state: "now", note: "15 GB per person by default; previews; save attachments" },
+  { area: "Sharing files with colleagues", state: "coming", note: "Today, “Send by email” attaches the file" },
+  { area: "Single sign-on and SCIM", state: "now", note: "Microsoft Entra ID, Google, any OpenID Connect provider" },
+  { area: "Audit log and sign-in history", state: "now", note: "Append-only, filterable, CSV export" },
+  { area: "Passkeys and security keys", state: "coming", note: "Authenticator apps and recovery codes today" },
+  { area: "Mail apps (Outlook, Apple Mail)", state: "now", note: "IMAP and SMTP with app passwords; CalDAV and CardDAV" },
+  { area: "Import over IMAP", state: "now", note: "From any account that accepts a password or app password; see the provider rules below" },
+  { area: "Import with Google or Microsoft sign-in (OAuth)", state: "no", note: "Not built. For accounts that require it, we plan the move with you" },
+  { area: "Phone", state: "now", note: "The web app has phone layouts; no native app" },
+  { area: "Video meetings", state: "no", note: "Not part of the product. Keep the meeting tool you use and paste its link into an event" },
+  { area: "Document editing and spreadsheets", state: "no", note: "Not part of the product. Files previews Word, Excel and PDF but doesn’t edit them" },
+  { area: "Team chat", state: "no", note: "Not part of the product" },
+]
+const label = { now: "Available now", coming: "Coming", no: "Not offered" }
+---
+<Base meta={pages.switch} crumbs={[{ name: "Switch", path: "/switch" }]} headerTone="dark">
+  <section class="dark border-b bg-background text-foreground">
+    <div class="wrap flex flex-col gap-8 pt-16 pb-20 md:pt-28 md:pb-28">
+      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Switch from Google Workspace or Microsoft 365</p>
+      <h1 class="t-mega max-w-[13ch]">Take your address with you.</h1>
+      <p class="t-lede max-w-[40rem]">Your domain is yours, so your email can move. Here is how a switch to {brand.name} works, what comes across, and a plain table of what {brand.name} does and doesn’t do today, so nothing surprises you after the move.</p>
+      <div class="flex flex-wrap gap-2">
+        <a href={mailto(`Planning a switch to ${brand.name}`, "We use: (Google Workspace / Microsoft 365)\nPeople:\nDomain:\nWhen we'd like to move:\n")} class="btn btn-primary">Plan a switch with us<Icon name="arrow" class="size-4" /></a>
+        <a href={cta.primary.href} class="btn btn-outline">{cta.primary.label}</a>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="steps-title" class="border-b">
+    <div class="wrap grid gap-12 py-20 md:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <div class="flex flex-col gap-5">
+        <p class="t-eyebrow"><span class="text-foreground">01</span>&ensp;How it works</p>
+        <h2 id="steps-title" class="t-h2 max-w-[12ch]">Five steps, no gap in your mail.</h2>
+        <p class="t-body max-w-[26rem]">Your old provider keeps delivering until step 4. Before that, nobody outside your company sees a difference.</p>
+      </div>
+      <ol class="flex flex-col border-t">
+        {steps.map((s, i) => (
+          <li class="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 border-b py-6" data-reveal>
+            <span class="t-num pt-1">{String(i + 1).padStart(2, "0")}</span>
+            <div class="flex flex-col gap-2"><h3 class="text-lg tracking-[-0.015em]">{s.t}</h3><p class="t-body">{s.d}</p></div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="table-title" class="border-b">
+    <div class="wrap flex flex-col gap-10 py-20 md:py-28">
+      <div class="grid gap-6 md:grid-cols-2 md:items-end">
+        <div class="flex flex-col gap-5">
+          <p class="t-eyebrow"><span class="text-foreground">02</span>&ensp;What {brand.name} does today</p>
+          <h2 id="table-title" class="t-h2 max-w-[14ch]">The honest table.</h2>
+        </div>
+        <p class="t-body max-w-[34rem]">Google Workspace and Microsoft 365 are suites with meetings, documents and chat. {brand.name} is the communication core: mail, calendar, contacts, files and identity. Here is exactly where the line is today.</p>
+      </div>
+      <div class="overflow-x-auto rounded-xl border" role="region" aria-label="What is built today" tabindex="0">
+        <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
+          <caption class="sr-only">What {brand.name} offers today, what is coming and what it doesn’t offer</caption>
+          <thead class="bg-panel">
+            <tr class="border-b">
+              <th scope="col" class="px-5 py-3 font-mono text-[11px] font-normal tracking-[0.06em] text-muted-foreground uppercase">Area</th>
+              <th scope="col" class="px-5 py-3 font-mono text-[11px] font-normal tracking-[0.06em] text-muted-foreground uppercase">In {brand.name}</th>
+              <th scope="col" class="px-5 py-3 font-mono text-[11px] font-normal tracking-[0.06em] text-muted-foreground uppercase">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr class="border-b last:border-b-0">
+                <th scope="row" class="px-5 py-3.5 text-[15px] font-normal text-foreground">{r.area}</th>
+                <td class="px-5 py-3.5 whitespace-nowrap">
+                  <span class:list={["inline-flex items-center gap-2", r.state === "now" ? "text-foreground" : r.state === "coming" ? "text-brand" : "text-muted-foreground"]}>
+                    <Icon name={r.state === "now" ? "checkCircle" : r.state === "coming" ? "circleDashed" : "minus"} class="size-4" />{label[r.state]}
+                  </span>
+                </td>
+                <td class="px-5 py-3.5 text-muted-foreground">{r.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  {switchNotes.length > 0 && (
+    <section aria-labelledby="notes-title" class="border-b bg-panel">
+      <div class="wrap grid gap-12 py-20 md:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div class="flex flex-col gap-5">
+          <p class="t-eyebrow"><span class="text-foreground">03</span>&ensp;Before you start</p>
+          <h2 id="notes-title" class="t-h2 max-w-[12ch]">What your current provider requires.</h2>
+          <p class="t-body max-w-[26rem]">Import reads your old mailbox over IMAP. Each provider has its own rules for that; these are theirs, quoted from their own documentation.</p>
+        </div>
+        <ul class="flex flex-col border-t">
+          {switchNotes.map((n) => (
+            <li class="flex flex-col gap-3 border-b py-6">
+              <p class="t-eyebrow">{n.theme}</p>
+              <p class="text-[17px] leading-snug tracking-[-0.015em]">{n.claim}</p>
+              <blockquote class="border-s-2 border-line-strong ps-4 text-sm leading-6 text-muted-foreground" cite={n.url}>“{n.quote}”</blockquote>
+              <p class="text-xs text-muted-foreground"><a class="link-quiet underline" href={n.url} rel="noopener">{n.source}</a>, read {n.read}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <section aria-labelledby="switch-end" class="dark bg-background text-foreground">
+    <div class="wrap flex flex-col gap-8 py-24 md:py-32">
+      <h2 id="switch-end" class="t-display max-w-[16ch]">Moving more than a few mailboxes? Plan it with us.</h2>
+      <p class="t-lede max-w-[36rem]">Tell us what you use today, how many people and when you’d like to move. We’ll reply with a plan and an invitation code.</p>
+      <div><a href={mailto(`Planning a switch to ${brand.name}`)} class="btn btn-primary">Write to {brand.email.sales}<Icon name="arrow" class="size-4" /></a></div>
+    </div>
+  </section>
+</Base>
