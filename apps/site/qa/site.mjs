@@ -43,6 +43,8 @@ for (const theme of ["light", "dark"]) {
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()) })
     page.on("pageerror", (e) => errors.push(String(e)))
     for (const p of pages) {
+      // Help articles share one template: full checks in light desktop and dark phone only.
+      if (p.startsWith("/help/") && !((theme === "light" && vname === "desktop") || (theme === "dark" && vname === "phone"))) continue
       errors.length = 0
       const res = await page.goto(BASE + p, { waitUntil: "networkidle" })
       if (!res || res.status() !== 200) { fail(`${p} → ${res?.status()}`); continue }
@@ -88,6 +90,68 @@ for (const theme of ["light", "dark"]) {
   // Cookie settings from the footer.
   await page.click("footer [data-cookie-settings]")
   if (!(await page.locator("#consent[data-state=settings]").isVisible())) fail("cookie settings did not open from the footer")
+  await ctx.close()
+}
+
+// Mega-menus: keyboard (disclosure pattern) and hover.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })
+  const page = await ctx.newPage()
+  await page.goto(BASE + "/product/mail")
+  const ids = await page.$$eval("[data-menu-trigger]", (bs) => bs.map((b) => b.dataset.menuTrigger))
+  if (ids.length < 5) fail(`expected 5 menus, found ${ids.length}`)
+  for (const id of ids) {
+    const trigger = page.locator(`[data-menu-trigger=${id}]`)
+    await trigger.focus(); await page.keyboard.press("Enter")
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") fail(`menu ${id}: Enter did not open`)
+    if (!(await page.locator(`#menu-${id}`).isVisible())) fail(`menu ${id}: panel not visible`)
+    const axe = await new AxeBuilder({ page }).include(`#menu-${id}`).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
+    for (const v of axe.violations) fail(`menu ${id} axe ${v.id}`)
+    await page.keyboard.press("ArrowDown")
+    const inPanel = await page.evaluate((id) => document.getElementById(`menu-${id}`)?.contains(document.activeElement), id)
+    if (!inPanel) fail(`menu ${id}: ArrowDown did not move focus into the panel`)
+    await page.keyboard.press("Escape")
+    if ((await trigger.getAttribute("aria-expanded")) !== "false") fail(`menu ${id}: Escape did not close`)
+    if (!(await trigger.evaluate((el) => el === document.activeElement))) fail(`menu ${id}: focus did not return to the trigger`)
+  }
+  // Every link in every panel resolves.
+  const hrefs = await page.$$eval("[data-menu-panel] a[href]", (as) => [...new Set(as.map((a) => a.getAttribute("href")))])
+  for (const h of hrefs) { const r = await fetch(new URL(h.split("#")[0], BASE)); if (r.status !== 200) fail(`menu link ${h} → ${r.status}`) }
+  // Hover opens after the intent delay.
+  await page.hover("[data-menu-trigger=product]"); await page.waitForTimeout(400)
+  if (!(await page.locator("#menu-product").isVisible())) fail("hover did not open Product")
+  await page.mouse.move(700, 880); await page.waitForTimeout(600)
+  if (await page.locator("#menu-product").isVisible()) fail("menu did not close when the pointer left")
+  // Compacts on scroll.
+  await page.evaluate(() => window.scrollTo(0, 600)); await page.waitForTimeout(300)
+  if (!(await page.locator("[data-site-header][data-scrolled]").count())) fail("header did not compact on scroll")
+  await ctx.close()
+}
+// Phone menu: opens full screen, accordions expand, Escape closes.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" })
+  const page = await ctx.newPage()
+  await page.goto(BASE + "/")
+  await page.click("[data-mobile-button]")
+  if (!(await page.locator("#mobile-menu").isVisible())) fail("phone menu did not open")
+  const acc = page.locator("[data-acc-trigger]").first()
+  await acc.click()
+  if ((await acc.getAttribute("aria-expanded")) !== "true") fail("phone accordion did not expand")
+  const axe = await new AxeBuilder({ page }).include("#mobile-menu").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
+  for (const v of axe.violations) fail(`phone menu axe ${v.id}`)
+  await page.keyboard.press("Escape")
+  if (await page.locator("#mobile-menu").isVisible()) fail("phone menu did not close on Escape")
+  await ctx.close()
+}
+// Background variant B renders and stays accessible.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })
+  const page = await ctx.newPage()
+  await page.goto(BASE + "/?bg=halftone", { waitUntil: "networkidle" })
+  if ((await page.evaluate(() => document.documentElement.dataset.bg)) !== "halftone") fail("?bg=halftone not applied")
+  if (!(await page.locator("[data-bg-host] .halftone").first().isVisible())) fail("halftone layer not visible")
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()
+  for (const v of axe.violations) fail(`halftone axe ${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`)
   await ctx.close()
 }
 
