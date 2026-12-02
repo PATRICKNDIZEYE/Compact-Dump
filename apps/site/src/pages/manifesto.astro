@@ -1,0 +1,91 @@
+---
+// The manifesto: the company's point of view, versioned and dated like a document that intends to last.
+// No team, funding or customer claims: there is nothing to claim yet, so we don't.
+import Base from "../layouts/Base.astro"
+import Letterbox from "../components/Letterbox.astro"
+import Backdrop from "../components/Backdrop.astro"
+import Icon from "../components/Icon.astro"
+import { brand } from "../brand.ts"
+import { incumbentFacts } from "../content/incumbents.ts"
+const meta = { title: `Manifesto · ${brand.name}`, description: `Why ${brand.name} exists: a company’s communication should belong to the company. Open standards, honest software, and leaving as a right, not a project.`, path: "/manifesto", og: "home" }
+const parts = [
+  {
+    n: "1", t: "An address is not a feature.",
+    p: [
+      "A company’s email address is how the world reaches it. Customers write to it, contracts are signed through it, invoices are trusted because of it. It is the front door.",
+      "For twenty years that door has come bundled inside someone else’s suite: their prices, their bundles, their roadmap. The address belongs to the company. The house it lives in doesn’t.",
+    ],
+  },
+  {
+    n: "2", t: "Communication is infrastructure.",
+    p: [
+      "Nobody thinks of their mail server until it fails, the way nobody thinks of water pressure. That is exactly why it should be boring, open and owned: built on protocols any client can speak, run so that leaving is possible on any day.",
+      "We build {brand} on IMAP, SMTP, JMAP, Sieve, iCalendar and vCard, and check every domain at its own nameservers with DKIM, SPF, DMARC and MTA-STS. Nothing proprietary sits between a company and its mail.",
+    ],
+  },
+  {
+    n: "3", t: "Leaving is a right, not a project.",
+    p: [
+      "Lock-in is the business model the industry won’t name. We name it so we can refuse it: your mail stays reachable over IMAP, contacts export as vCard, and the domain was always yours. A provider that is easy to leave has to keep earning the right to stay.",
+    ],
+  },
+  {
+    n: "4", t: "Your mail is not training data.",
+    p: [
+      "A company’s mail is the most complete record of how it works: its deals, its people, its mistakes. As software learns to read text, who holds that record matters more than it ever has.",
+      "We don’t sell it, we don’t advertise with it, and we don’t use its content to train models. When we build an assistant, it will answer from our documentation, cite its sources and leave your mail alone.",
+    ],
+  },
+  {
+    n: "5", t: "Honesty is a feature you can check.",
+    p: [
+      "Every screenshot on this site is the running product. Every claim about a competitor is quoted from their own pages, with a link and a date. What isn’t built is labelled Coming. What we don’t have, such as certifications, passkeys and end-to-end encryption, is listed on our security page, not left for you to discover.",
+    ],
+  },
+  {
+    n: "6", t: "Calm is a design decision.",
+    p: [
+      "Software that runs a company’s communication should be quiet, fast and exact. No dark patterns, no trackers, no notification theatre. Structure from type and hairlines, one colour for what you can act on, and a keyboard shortcut for everything.",
+    ],
+  },
+]
+---
+<Base meta={meta} crumbs={[{ name: "Manifesto", path: "/manifesto" }]} headerTone="dark">
+  <section class="dark relative overflow-hidden border-b bg-background text-foreground">
+    <Backdrop variant="dark" />
+    <div class="wrap relative grid gap-12 pt-16 pb-20 md:grid-cols-[minmax(0,1fr)_16rem] md:items-end md:pt-28 md:pb-28">
+      <div class="flex flex-col gap-8">
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Manifesto · Version 01 · December 2026</p>
+        <h1 class="t-mega max-w-[13ch]">The workspace should belong to the company that uses it.</h1>
+      </div>
+      <Letterbox class="hidden w-full text-foreground md:block" />
+    </div>
+  </section>
+
+  <article class="wrap grid gap-12 py-16 md:py-28 lg:grid-cols-[14rem_minmax(0,44rem)] lg:gap-20">
+    <nav aria-label="Sections" class="hidden lg:block">
+      <ol class="sticky top-24 flex flex-col gap-1.5 text-[13px]">
+        {parts.map((x) => <li><a class="link-quiet flex gap-3 text-muted-foreground" href={`#part-${x.n}`}><span class="t-num w-4">{x.n}</span>{x.t}</a></li>)}
+      </ol>
+    </nav>
+    <div class="flex flex-col gap-20">
+      {parts.map((x) => (
+        <section id={`part-${x.n}`} aria-labelledby={`part-${x.n}-h`} class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+          <p class="flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span><span class="t-num">{x.n.padStart(2, "0")}</span></p>
+          <h2 id={`part-${x.n}-h`} class="t-manifesto">{x.t}</h2>
+          {x.p.map((para) => <p class="text-lg leading-8 text-ink-2">{para.replaceAll("{brand}", brand.name)}</p>)}
+          {x.n === "1" && (
+            <ul class="mt-2 flex flex-col gap-3 border-s-2 border-line-strong ps-5 text-sm leading-6 text-muted-foreground">
+              {incumbentFacts.map((f) => <li>“{f.quote}” <a class="link" href={f.url} rel="noopener">{f.source}</a></li>)}
+            </ul>
+          )}
+        </section>
+      ))}
+      <section class="flex flex-col gap-6 border-t pt-12">
+        <p class="t-manifesto">So we’re building the communication layer a company owns: its domain, its people, its mail, on standards anyone can read.</p>
+        <p class="text-lg leading-8 text-ink-2">If that’s the kind of company you run, we’d like to hear from you.</p>
+        <div class="flex flex-wrap gap-2"><a href="/contact" class="btn btn-primary">Get early access<Icon name="arrow" class="size-4" /></a><a href="/#roadmap" class="btn btn-outline">What’s built today</a></div>
+      </section>
+    </div>
+  </article>
+</Base>

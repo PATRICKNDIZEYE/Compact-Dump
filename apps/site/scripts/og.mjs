@@ -3,6 +3,7 @@
 //   public/favicon.svg, favicon.ico (16+32), apple-touch-icon.png (180), icon-192.png, icon-512.png, site.webmanifest
 //   public/og/<page>.png (1200×630)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+const mkdir = (p) => mkdirSync(p, { recursive: true })
 import { createRequire } from "node:module"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -85,3 +86,22 @@ for (const [key, meta] of Object.entries(pages)) {
   writeFileSync(path.join(pub, "og", `${meta.og}.png`), new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng())
   console.log("og", meta.og)
 }
+
+/* ---------- Brand assets for /brand ---------- */
+mkdir(path.join(pub, "brand"))
+const markSvg = (m, fill) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${m.viewBox}"><g transform="scale(1 -1)">${m.paths.map((d) => `<path d="${d}" fill="${fill}"/>`).join("")}</g></svg>\n`
+const assets = {
+  [`${brand.key}-wordmark-ink.svg`]: markSvg(brand.wordmark, INK),
+  [`${brand.key}-wordmark-paper.svg`]: markSvg(brand.wordmark, PAPER),
+  [`${brand.key}-wordmark-blue.svg`]: markSvg(brand.wordmark, ACCENT),
+  [`${brand.key}-symbol-ink.svg`]: markSvg(brand.symbol, INK),
+  [`${brand.key}-symbol-paper.svg`]: markSvg(brand.symbol, PAPER),
+  [`${brand.key}-icon.svg`]: square,
+}
+for (const [f, svg] of Object.entries(assets)) writeFileSync(path.join(pub, "brand", f), svg)
+writeFileSync(path.join(pub, "brand", `${brand.key}-icon-1024.png`), png(square, 1024))
+const [, , ww, wh] = brand.wordmark.viewBox.split(" ").map(Number)
+const padded = (fill, bg) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-ww * 0.1} ${-wh * 0.25} ${ww * 1.2} ${wh * 1.5}"><rect x="${-ww * 0.1}" y="${-wh * 0.25}" width="${ww * 1.2}" height="${wh * 1.5}" fill="${bg}"/><g transform="translate(${-Number(brand.wordmark.viewBox.split(" ")[0])} ${-Number(brand.wordmark.viewBox.split(" ")[1])})"><g transform="scale(1 -1)">${brand.wordmark.paths.map((d) => `<path d="${d}" fill="${fill}"/>`).join("")}</g></g></svg>`
+writeFileSync(path.join(pub, "brand", `${brand.key}-wordmark-ink-2000.png`), png(padded(INK, PAPER), 2000))
+writeFileSync(path.join(pub, "brand", `${brand.key}-wordmark-paper-2000.png`), png(padded(PAPER, INK), 2000))
+console.log("brand assets", Object.keys(assets).length + 3)
