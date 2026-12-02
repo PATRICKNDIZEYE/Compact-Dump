@@ -1,0 +1,73 @@
+---
+import { brand } from "../brand.ts"
+import { app, cta, nav } from "../site.ts"
+import Logo from "./Logo.astro"
+import Icon from "./Icon.astro"
+const { tone } = Astro.props as { tone?: "dark" }
+const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
+const current = (href: string) => (!href.includes("#") && href === path ? "page" : undefined)
+---
+<header data-site-header class:list={["sticky top-0 z-40 border-b bg-background text-foreground", tone === "dark" && "dark"]}>
+  <div class="wrap flex h-16 items-center gap-6">
+    <a href="/" class="flex shrink-0 items-center rounded-sm py-2" aria-label={`${brand.name} home`}>
+      <Logo class="h-[19px] w-auto" />
+    </a>
+    <nav aria-label="Main" class="hidden md:block">
+      <ul class="flex items-center gap-1 text-sm">
+        {nav.map((n) => (
+          <li><a href={n.href} aria-current={current(n.href)} class="inline-flex h-9 items-center rounded-md px-3 text-ink-2 hover:bg-muted hover:text-foreground aria-[current=page]:text-foreground">{n.label}</a></li>
+        ))}
+      </ul>
+    </nav>
+    <div class="ms-auto flex items-center gap-1.5">
+      <button type="button" data-theme-toggle class="btn btn-ghost btn-sm size-9 px-0" aria-label="Dark mode" aria-pressed="false">
+        <Icon name="moon" class="size-[18px] [html.dark_&]:hidden" />
+        <Icon name="sun" class="hidden size-[18px] [html.dark_&]:block" />
+      </button>
+      <a href={app.signIn} class="btn btn-ghost btn-sm hidden sm:inline-flex">Sign in</a>
+      <a href={cta.primary.href} class="btn btn-primary btn-sm hidden sm:inline-flex">{cta.primary.label}</a>
+      <button type="button" data-menu-button class="btn btn-ghost btn-sm size-9 px-0 md:hidden" aria-expanded="false" aria-controls="site-menu" aria-label="Menu">
+        <Icon name="menu" class="size-5" />
+      </button>
+    </div>
+  </div>
+  <div id="site-menu" hidden class="border-t md:hidden">
+    <nav aria-label="Main" class="wrap flex flex-col py-3">
+      {nav.map((n) => <a href={n.href} data-menu-link class="flex h-12 items-center border-b text-[17px] tracking-[-0.01em] last:border-b-0">{n.label}</a>)}
+      <div class="grid grid-cols-2 gap-2 pt-4 pb-2">
+        <a href={app.signIn} class="btn btn-outline">Sign in</a>
+        <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const k = document.documentElement.dataset.brand || "site"
+  const root = document.documentElement
+  const toggle = document.querySelector<HTMLButtonElement>("[data-theme-toggle]")
+  const sync = () => toggle?.setAttribute("aria-pressed", String(root.classList.contains("dark")))
+  const prefsAllowed = () => { try { return JSON.parse(localStorage.getItem(k + ".consent") || "null")?.preferences === true } catch { return false } }
+  sync()
+  toggle?.addEventListener("click", () => {
+    const dark = !root.classList.contains("dark")
+    root.classList.toggle("dark", dark)
+    sync()
+    if (prefsAllowed()) { try { localStorage.setItem(k + ".theme", dark ? "dark" : "light") } catch {} }
+    // Not allowed yet: ask once, in place, whether to remember it (see Consent.astro).
+    else window.dispatchEvent(new CustomEvent("site:theme-chosen", { detail: dark ? "dark" : "light" }))
+  })
+  // Follow the system while nothing is remembered.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let stored = null
+    try { stored = prefsAllowed() ? localStorage.getItem(k + ".theme") : null } catch {}
+    if (!stored) { root.classList.toggle("dark", e.matches); sync() }
+  })
+
+  const menuBtn = document.querySelector<HTMLButtonElement>("[data-menu-button]")
+  const menu = document.getElementById("site-menu")
+  const setMenu = (open: boolean) => { if (!menu || !menuBtn) return; menu.hidden = !open; menuBtn.setAttribute("aria-expanded", String(open)); menuBtn.setAttribute("aria-label", open ? "Close menu" : "Menu") }
+  menuBtn?.addEventListener("click", () => setMenu(Boolean(menu?.hidden)))
+  menu?.querySelectorAll("[data-menu-link]").forEach((a) => a.addEventListener("click", () => setMenu(false)))
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu && !menu.hidden) { setMenu(false); menuBtn?.focus() } })
+</script>

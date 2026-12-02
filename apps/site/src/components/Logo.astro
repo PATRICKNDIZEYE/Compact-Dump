@@ -1,0 +1,11 @@
+---
+// The brand's outlined marks from src/brand.ts, drawn in currentColor so they follow the theme.
+import { brand } from "../brand.ts"
+interface Props { variant?: "wordmark" | "symbol"; class?: string; title?: string }
+const { variant = "wordmark", class: cls, title } = Astro.props
+const mark = variant === "wordmark" ? brand.wordmark : brand.symbol
+---
+<svg xmlns="http://www.w3.org/2000/svg" viewBox={mark.viewBox} class={cls} fill="currentColor" role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : "true"} focusable="false">
+  {title && <title>{title}</title>}
+  <g transform="scale(1 -1)">{mark.paths.map((d) => <path d={d} />)}</g>
+</svg>

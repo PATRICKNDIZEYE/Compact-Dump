@@ -1,0 +1,100 @@
+---
+import "../styles/global.css"
+import geistLatin from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url"
+import { brand } from "../brand.ts"
+import type { PageMeta } from "../site.ts"
+import Header from "../components/Header.astro"
+import Footer from "../components/Footer.astro"
+import Consent from "../components/Consent.astro"
+
+interface Props {
+  meta: PageMeta
+  /** Extra JSON-LD objects for this page (Organization and WebSite are always present). */
+  ld?: Record<string, unknown>[]
+  /** Breadcrumb trail after Home, for BreadcrumbList. */
+  crumbs?: { name: string; path: string }[]
+  /** "dark" when the page opens on a dark section, so the header belongs to it. */
+  headerTone?: "dark"
+}
+const { meta, ld = [], crumbs, headerTone } = Astro.props
+const site = brand.siteUrl
+const canonical = new URL(meta.path, site).toString().replace(/\/$/, meta.path === "/" ? "/" : "")
+const ogImage = new URL(`/og/${meta.og}.png`, site).toString()
+
+const org = {
+  "@type": "Organization",
+  "@id": `${site}/#organization`,
+  name: brand.name,
+  url: site,
+  logo: { "@type": "ImageObject", url: `${site}/icon-512.png`, width: 512, height: 512 },
+  email: brand.email.sales,
+  contactPoint: [
+    { "@type": "ContactPoint", contactType: "sales", email: brand.email.sales },
+    { "@type": "ContactPoint", contactType: "customer support", email: brand.email.support },
+  ],
+}
+const website = { "@type": "WebSite", "@id": `${site}/#website`, url: site, name: brand.name, publisher: { "@id": `${site}/#organization` }, inLanguage: "en" }
+const page = { "@type": "WebPage", "@id": `${canonical}#webpage`, url: canonical, name: meta.title, description: meta.description, isPartOf: { "@id": `${site}/#website` }, inLanguage: "en", primaryImageOfPage: { "@type": "ImageObject", url: ogImage } }
+const breadcrumb = crumbs?.length
+  ? { "@type": "BreadcrumbList", itemListElement: [{ name: "Home", path: "/" }, ...crumbs].map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.path, site).toString() })) }
+  : null
+const graph = { "@context": "https://schema.org", "@graph": [org, website, page, ...(breadcrumb ? [breadcrumb] : []), ...ld] }
+const themeScript = `(()=>{var k=${JSON.stringify(brand.key)},d=document.documentElement,t=null;d.classList.add("js");try{var c=JSON.parse(localStorage.getItem(k+".consent")||"null");if(c&&c.preferences)t=localStorage.getItem(k+".theme")}catch(e){}d.classList.toggle("dark",t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)})()`
+---
+<!doctype html>
+<html lang="en" data-brand={brand.key}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{meta.title}</title>
+    <meta name="description" content={meta.description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={brand.name} />
+    <meta property="og:title" content={meta.title} />
+    <meta property="og:description" content={meta.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={meta.title} />
+    <meta property="og:locale" content="en" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={meta.title} />
+    <meta name="twitter:description" content={meta.description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <script is:inline set:html={themeScript} />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(graph)} />
+  </head>
+  <body class="min-h-svh bg-background text-foreground">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background">Skip to content</a>
+    <Header tone={headerTone} />
+    <main id="main" tabindex="-1" class="outline-none">
+      <slot />
+    </main>
+    <Footer />
+    <Consent />
+    <script>
+      // Reveal sections once as they enter the viewport (CSS turns this off for reduced motion).
+      const els = document.querySelectorAll<HTMLElement>("[data-reveal]")
+      if ("IntersectionObserver" in window && els.length) {
+        const io = new IntersectionObserver((entries) => {
+          for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target) }
+        }, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 })
+        els.forEach((el) => io.observe(el))
+      } else els.forEach((el) => el.classList.add("is-in"))
+    </script>
+  </body>
+</html>
