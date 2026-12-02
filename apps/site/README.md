@@ -30,3 +30,14 @@ The legal pages are rendered from the product's own documents (`apps/web/src/leg
   - anything not shipped is listed only under "Coming" (`src/content/roadmap.ts`).
 - The site sets no cookies and stores nothing without consent. With Preferences allowed, it remembers the theme (`<key>.theme`).
 - The Contact page composes an email in the visitor's mail app. There is no lead endpoint, so nothing is posted.
+
+## Structure
+- Navigation (mega-menus, phone menu and footer sitemap) comes from `src/nav.ts`.
+- Product, solution and security pages are data in `src/content/pages/*.ts`, rendered by `src/components/page/ContentPage.astro`. Use `{{brand}}` for the name.
+- Help articles are markdown in `src/content/help/` (frontmatter: id, title, summary, keywords, category, order, updated).
+- The changelog is `src/content/changelog.ts`, written from the product's git history; each entry cites its commits.
+- Competitor statements live only in `src/content/incumbents.ts`, and the roadmap only in `src/content/roadmap.ts`.
+
+## Background variants
+- The default is the flat slot field (`Backdrop.astro`).
+- The founder's alternative is a halftone field in ink blue (`Halftone.astro`), on the home hero, manifesto and closing band. Add `?bg=halftone` to any URL to preview it.
