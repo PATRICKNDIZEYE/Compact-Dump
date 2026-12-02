@@ -1,0 +1,33 @@
+---
+// The signature motion: the brand symbol, very large, and one letter (an accent bar the size of the slot) that
+// slides in from the right, across the door, and settles into the letterbox. It plays once when the hero loads; with reduced motion
+// the letter is simply in the slot. Flat: solid fills, no shadow, no blur, no gradient.
+import { brand } from "../brand.ts"
+interface Props { class?: string; /** Play when scrolled into view instead of on load. */ onView?: boolean }
+const { class: cls = "", onView = false } = Astro.props
+const s = brand.slot
+const r = s ? s.h / 2 : 0
+---
+<svg viewBox="0 -1000 1000 1000" class:list={["letterbox", cls]} data-reveal={onView ? "" : undefined} aria-hidden="true" focusable="false" overflow="visible">
+  <g transform="scale(1 -1)">
+    {brand.symbol.paths.map((d) => <path d={d} class="lb-door" />)}
+  </g>
+  {s && (
+    <rect class="lb-letter" x={s.x} y={s.y} width={s.w} height={s.h} rx={r} />
+  )}
+</svg>
+
+<style>
+  .lb-door { fill: currentColor; }
+  .lb-letter { fill: var(--brand); transform-box: fill-box; }
+  @media (prefers-reduced-motion: no-preference) {
+    .lb-letter { animation: lb-post 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.5s both; }
+  }
+  :global(.js) .letterbox[data-reveal]:not(.is-in) .lb-letter { animation-play-state: paused; }
+  @keyframes lb-post {
+    0%   { transform: translateX(240%); opacity: 0; }
+    15%  { opacity: 1; }
+    70%  { transform: translateX(-4%); }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+</style>

@@ -1,0 +1,46 @@
+---
+// Mail import, drawn in the product's own terms: a read-only IMAP source, folders mapped to mailboxes, and
+// "Sync again" before the cut-over. The provider list is the gateway's import presets.
+import { brand } from "../brand.ts"
+import Icon from "./Icon.astro"
+const folders = [
+  { from: "INBOX", to: "Inbox", done: 100 },
+  { from: "[Gmail]/Sent Mail", to: "Sent", done: 100 },
+  { from: "Clients/Northwind", to: "Clients/Northwind", done: 100 },
+  { from: "Finance", to: "Finance", done: 64 },
+  { from: "[Gmail]/Drafts", to: "Drafts", done: 0 },
+]
+const presets = ["Gmail / Google Workspace", "Outlook.com / Microsoft 365", "Yahoo Mail", "iCloud Mail", "Zoho Mail", "Fastmail", "Any IMAP server"]
+---
+<figure class="flex flex-col gap-3">
+  <div class="frame text-[13px]">
+    <div class="grid border-b sm:grid-cols-[1fr_auto_1fr]">
+      <div class="flex flex-col gap-1 px-4 py-3 md:px-5">
+        <span class="t-eyebrow">From</span>
+        <span class="font-medium">Gmail / Google Workspace</span>
+        <span class="font-mono text-xs text-muted-foreground">imap.gmail.com · read-only</span>
+      </div>
+      <div class="hidden items-center px-2 text-muted-foreground sm:flex"><Icon name="arrow" class="size-4" /></div>
+      <div class="flex flex-col gap-1 border-t px-4 py-3 sm:border-t-0 sm:border-s md:px-5">
+        <span class="t-eyebrow">To</span>
+        <span class="font-medium">{brand.name}</span>
+        <span class="font-mono text-xs text-muted-foreground">you@yourcompany.com</span>
+      </div>
+    </div>
+    <ul>
+      {folders.map((f) => (
+        <li class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_3.5rem] items-center gap-3 border-b px-4 py-2.5 last:border-b-0 md:px-5">
+          <span class="truncate font-mono text-xs text-ink-2">{f.from}</span>
+          <Icon name="arrow" class="size-3.5 text-ink-4" />
+          <span class="truncate">{f.to}</span>
+          <span class="text-right font-mono text-xs tabular-nums text-muted-foreground">{f.done === 100 ? "Done" : f.done === 0 ? "Next" : `${f.done}%`}</span>
+        </li>
+      ))}
+    </ul>
+    <div class="flex flex-col gap-2 border-t bg-panel px-4 py-3.5 md:px-5">
+      <div class="h-1 w-full overflow-hidden rounded-full bg-panel-2" aria-hidden="true"><div class="h-full w-[72%] bg-brand"></div></div>
+      <p class="text-muted-foreground">Resumable folder by folder. “Sync again” brings over anything new before you switch your MX.</p>
+    </div>
+  </div>
+  <figcaption class="t-num">Diagram of an import job. Also from: {presets.slice(1).join(" · ")}.</figcaption>
+</figure>

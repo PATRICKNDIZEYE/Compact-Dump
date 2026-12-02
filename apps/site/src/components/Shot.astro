@@ -1,0 +1,39 @@
+---
+// A real product screenshot (scripts/capture.mjs), light and dark, framed flat. AVIF and WebP at several widths;
+// the theme decides which of the two is shown.
+import { Picture } from "astro:assets"
+import type { ImageMetadata } from "astro"
+
+const shots = import.meta.glob<{ default: ImageMetadata }>("../assets/product/*.png", { eager: true })
+interface Props {
+  name: string
+  alt: string
+  /** Load eagerly with high priority (the hero). */
+  priority?: boolean
+  sizes?: string
+  widths?: number[]
+  class?: string
+  frame?: boolean
+  /** Render one theme only (e.g. inside a section that is always dark). */
+  only?: "light" | "dark"
+}
+const { name, alt, priority = false, sizes = "(min-width: 1216px) 1152px, 100vw", widths = [640, 960, 1280, 1920, 2560], class: cls = "", frame = true, only } = Astro.props
+const get = (tag: string) => {
+  const m = shots[`../assets/product/${name}-${tag}.png`]
+  if (!m) throw new Error(`missing screenshot ${name}-${tag}.png: run node scripts/capture.mjs`)
+  return m.default
+}
+const light = get("light"), dark = get("dark")
+const usable = (img: ImageMetadata) => widths.filter((w) => w <= img.width)
+---
+<div class:list={[frame && "frame", cls]}>
+  {only ? (
+    <Picture src={only === "dark" ? dark : light} alt={alt} widths={usable(light)} sizes={sizes} formats={["avif", "webp"]} fallbackFormat="png"
+      loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} decoding="async" />
+  ) : (<>
+  <Picture src={light} alt={alt} widths={usable(light)} sizes={sizes} formats={["avif", "webp"]} fallbackFormat="png" class="only-light"
+    loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} decoding="async" pictureAttributes={{ class: "only-light" }} />
+  <Picture src={dark} alt={alt} widths={usable(dark)} sizes={sizes} formats={["avif", "webp"]} fallbackFormat="png" class="only-dark"
+    loading="lazy" decoding="async" pictureAttributes={{ class: "only-dark" }} />
+  </>)}
+</div>

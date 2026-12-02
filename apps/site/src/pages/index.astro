@@ -1,0 +1,291 @@
+---
+import Base from "../layouts/Base.astro"
+import Shot from "../components/Shot.astro"
+import SectionHead from "../components/SectionHead.astro"
+import FeatureGrid from "../components/FeatureGrid.astro"
+import Feature from "../components/Feature.astro"
+import Icon from "../components/Icon.astro"
+import Letterbox from "../components/Letterbox.astro"
+import ProductTour from "../components/ProductTour.astro"
+import Platform from "../components/Platform.astro"
+import DomainDiagram from "../components/DomainDiagram.astro"
+import ImportDiagram from "../components/ImportDiagram.astro"
+import { brand } from "../brand.ts"
+import { app, cta, mailto, pages } from "../site.ts"
+import { faq } from "../content/faq.ts"
+import { availableNow, coming } from "../content/roadmap.ts"
+import { incumbentFacts } from "../content/incumbents.ts"
+
+const ld = [
+  { "@type": "FAQPage", mainEntity: faq.map((q) => ({ "@type": "Question", name: q.q, acceptedAnswer: { "@type": "Answer", text: q.a.replace(/<[^>]+>/g, "") } })) },
+  { "@type": "SoftwareApplication", name: brand.name, applicationCategory: "BusinessApplication", operatingSystem: "Web", description: pages.home.description, url: brand.siteUrl, publisher: { "@id": `${brand.siteUrl}/#organization` } },
+]
+const theses = [
+  { t: "Your domain is your identity.", d: "A company’s address is how the world reaches it, signs its contracts and trusts its invoices. It belongs on infrastructure the company controls, not inside a suite it can’t leave." },
+  { t: "Open standards are ready.", d: "JMAP brought email to the modern web in 2019 (RFC 8620). IMAP, SMTP, CalDAV and CardDAV connect every client people already use. A fast workspace no longer needs a walled garden." },
+  { t: "Switching stopped being the hard part.", d: "Guided DNS, server-side import and sign-in through the identity provider you already have turn a migration into a checklist, not a project." },
+  { t: "AI raises the stakes.", d: "A company’s mail is the most complete record of how it works. As software learns to read it, who holds it matters more than ever. Your mail is not training data." },
+]
+---
+<Base meta={pages.home} ld={ld} headerTone="dark">
+  <!-- ───────── Hero: the claim, the mark in motion, the real product ───────── -->
+  <section aria-labelledby="hero-title" class="dark relative overflow-hidden bg-background text-foreground">
+    <div class="wrap relative flex flex-col gap-10 pt-16 md:pt-24">
+      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>The independent workspace</p>
+      <h1 id="hero-title" class="t-mega max-w-[14ch]">Own your company’s communication.</h1>
+      <div class="grid gap-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <div class="flex flex-col gap-8">
+          <p class="t-lede max-w-[38rem]">{brand.name} is email, calendar, contacts and files on your own domain. Built on open standards, run independently of Google and Microsoft, and designed so you could leave tomorrow. That’s why companies stay.</p>
+          <div class="flex flex-col gap-3">
+            <div class="flex flex-wrap gap-2">
+              <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}<Icon name="arrow" class="size-4" /></a>
+              <a href="#manifesto" class="btn btn-outline">Read why</a>
+            </div>
+            <a href={app.signup} class="link-quiet w-fit text-sm text-muted-foreground">Have an invitation code? <span class="text-foreground underline">Create your workspace</span></a>
+          </div>
+        </div>
+        <Letterbox class="hidden w-[15rem] text-foreground md:block lg:w-[18rem]" />
+      </div>
+    </div>
+    <div class="wrap relative pt-16 pb-16 md:pt-24 md:pb-24">
+      <div class="hidden md:block"><ProductTour only="dark" /></div>
+      <!-- On a phone, show the phone layout: a shrunken desktop says nothing at 390 px. -->
+      <div class="grid grid-cols-2 gap-3 md:hidden">
+        <Shot name="phone-inbox" only="dark" priority class="rounded-[1.25rem]" sizes="45vw" widths={[390, 780]} alt={`${brand.name} Mail on a phone: the inbox grouped by this week and last week.`} />
+        <Shot name="phone-thread" only="dark" class="mt-10 rounded-[1.25rem]" sizes="45vw" widths={[390, 780]} alt={`${brand.name} Mail on a phone: a conversation open.`} />
+      </div>
+      <p class="t-num mt-4">The product as it is today, on a demo workspace. Every screen on this site is real.</p>
+    </div>
+  </section>
+
+  <!-- ───────── The problem: cited facts only ───────── -->
+  <section id="problem" aria-labelledby="problem-title" class="border-b">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="01" eyebrow="The problem" title="Every company runs on communication it doesn’t control." id="problem-title" />
+        <p class="t-lede max-w-[34rem]">For twenty years, a company’s email has come bundled with someone else’s platform: their prices, their roadmap, their terms for your data. The address is yours. The house it lives in isn’t.</p>
+      </div>
+      {incumbentFacts.length > 0 && (
+        <ol class="grid border-t md:grid-cols-3">
+          {incumbentFacts.map((f, i) => (
+            <li class="flex flex-col gap-4 border-b py-8 md:border-b-0 md:pe-8 md:[&:not(:first-child)]:border-s md:[&:not(:first-child)]:ps-8" data-reveal>
+              <p class="t-eyebrow flex items-center gap-3"><span class="text-foreground">{String(i + 1).padStart(2, "0")}</span>{f.theme}</p>
+              <p class="text-xl leading-snug tracking-[-0.02em]">{f.claim}</p>
+              <blockquote class="border-s-2 border-line-strong ps-4 text-sm leading-6 text-muted-foreground" cite={f.url}>“{f.quote}”</blockquote>
+              <p class="mt-auto text-xs text-muted-foreground"><a class="link-quiet underline" href={f.url} rel="noopener">{f.source}</a>, read {f.read}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  </section>
+
+  <!-- ───────── Manifesto: why now ───────── -->
+  <section id="manifesto" aria-labelledby="manifesto-title" class="dark bg-background text-foreground">
+    <div class="wrap flex flex-col gap-16 py-24 md:py-36">
+      <div class="flex flex-col gap-6" data-reveal>
+        <p class="t-eyebrow flex items-center gap-3"><span class="text-foreground">02</span>Why now</p>
+        <h2 id="manifesto-title" class="t-manifesto max-w-[22ch]">The workspace is being rebuilt. This time, it should belong to the company that uses it.</h2>
+      </div>
+      <ol class="grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong md:grid-cols-2">
+        {theses.map((t, i) => (
+          <li class="flex flex-col gap-4 bg-background p-7 md:p-10" data-reveal>
+            <span class="flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span><span class="t-num">{String(i + 1).padStart(2, "0")}</span></span>
+            <h3 class="text-2xl leading-tight tracking-[-0.03em] md:text-[28px]">{t.t}</h3>
+            <p class="t-body max-w-[32rem]">{t.d}</p>
+          </li>
+        ))}
+      </ol>
+      <p class="t-manifesto max-w-[24ch] text-muted-foreground" data-reveal>So we’re building the communication layer a company <span class="text-foreground">owns</span>: its domain, its people, its mail, on standards anyone can read.</p>
+    </div>
+  </section>
+
+  <!-- ───────── Platform ───────── -->
+  <section id="platform" aria-labelledby="platform-title" class="border-b">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="03" eyebrow="The platform" title="One system, open from end to end." id="platform-title" />
+        <p class="t-lede max-w-[34rem]">Five apps on one identity, behind one gateway, on standards every mail and calendar client understands. Nothing in the stack needs {brand.name} to read your data back out.</p>
+      </div>
+      <div data-reveal><Platform /></div>
+    </div>
+  </section>
+
+  <div id="product"></div>
+
+  <!-- ───────── Mail ───────── -->
+  <section id="mail" aria-labelledby="mail-title" class="border-b">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="04" eyebrow="Mail" title="An inbox that sorts itself before you start." id="mail-title" />
+        <p class="t-lede max-w-[34rem]">Split inbox gives colleagues, invitations, newsletters and notifications their own lanes. Snooze and reminders run on the server, so they come back on time even when your laptop is closed.</p>
+      </div>
+      <div data-unroll><Shot name="mail" alt={`${brand.name} Mail: labels and views on the left, the message list in the middle and an open conversation on the right.`} /></div>
+      <FeatureGrid cols={3}>
+        <Feature icon="inbox" title="Split inbox">Important, Calendar, Team, Newsletters and Notifications, each in its own tab, with “Other” for the rest.</Feature>
+        <Feature icon="clock" title="Snooze and reminders">Snooze a thread to the moment you need it. “Remind me if no reply” brings a sent message back if nobody answers.</Feature>
+        <Feature icon="filter" title="Rules on the server">Move, label, forward, mute a thread or block a sender. Rules are standard Sieve, so they apply in every mail app.</Feature>
+        <Feature icon="users" title="Shared inboxes">One address for sales@ or support@. Assign a conversation, leave internal notes, mark it done; a new reply reopens it.</Feature>
+        <Feature icon="send" title="Compose that keeps up">Rich text, templates, send later and undo send. Signatures and out-of-office in your settings.</Feature>
+        <Feature icon="keyboard" title="Keyboard-first"><span class="kbd">J</span> <span class="kbd">K</span> to move, <span class="kbd">E</span> to archive, <span class="kbd">R</span> to reply, <span class="kbd">⌘</span><span class="kbd">K</span> for everything else.</Feature>
+      </FeatureGrid>
+    </div>
+  </section>
+
+  <!-- ───────── Calendar, contacts, files ───────── -->
+  <section id="calendar" aria-labelledby="cal-title" class="border-b">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="05" eyebrow="Calendar, contacts and files" title="Invitations that work with everyone." id="cal-title" />
+        <p class="t-lede max-w-[34rem]">Invitations go out as standard calendar email, so guests on Gmail, Outlook or Apple Calendar accept them where they are. Quick meeting finds your next free half hour with a colleague.</p>
+      </div>
+      <div data-unroll><Shot name="calendar" alt={`${brand.name} Calendar in week view with meetings, Up next, Quick meeting and keyboard shortcuts.`} /></div>
+      <div id="files" class="grid scroll-mt-24 gap-6 md:grid-cols-2">
+        <figure class="flex flex-col gap-4" data-reveal>
+          <Shot name="contacts" sizes="(min-width: 768px) 560px, 100vw" widths={[640, 960, 1400]} alt={`${brand.name} Contacts grouped by company, with email, last contacted, phone and job title.`} />
+          <figcaption class="flex flex-col gap-1"><span class="text-[15px] font-medium tracking-[-0.01em]">Contacts that build themselves</span><span class="text-sm leading-6 text-muted-foreground">Everyone you write to, grouped by company, with colleagues from the directory. Sync over CardDAV.</span></figcaption>
+        </figure>
+        <figure class="flex flex-col gap-4" data-reveal>
+          <Shot name="files" sizes="(min-width: 768px) 560px, 100vw" widths={[640, 960, 1400]} alt={`${brand.name} Files: folders with owner, modified date and size.`} />
+          <figcaption class="flex flex-col gap-1"><span class="text-[15px] font-medium tracking-[-0.01em]">Files next to the conversation</span><span class="text-sm leading-6 text-muted-foreground">Save attachments in one click and preview PDFs, Word and Excel without downloading. 15 GB per person by default.</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── Trust (dark pillar) ───────── -->
+  <section id="security" aria-labelledby="sec-title" class="dark bg-background text-foreground">
+    <div class="wrap flex flex-col gap-14 py-24 md:py-36">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <div class="flex flex-col gap-5">
+          <p class="t-eyebrow flex items-center gap-3"><span class="text-foreground">06</span>Security and privacy</p>
+          <h2 id="sec-title" class="t-mega max-w-[9ch]">Trust is the product.</h2>
+        </div>
+        <div class="flex flex-col gap-5">
+          <p class="t-lede max-w-[34rem]">Your password never sits in the browser. Mail apps get their own revocable passwords. Every admin action lands in a log the database refuses to edit. And we publish what we don’t have yet.</p>
+          <a href="/security" class="link w-fit text-sm">The full security page</a>
+        </div>
+      </div>
+      <FeatureGrid cols={3}>
+        <Feature icon="lock" title="No password in the browser">Server-side sessions; the browser holds a random identifier in an HttpOnly cookie, nothing else.</Feature>
+        <Feature icon="key" title="Two-step, enforced">Authenticator apps and recovery codes, required for admins or everyone at the flick of a setting.</Feature>
+        <Feature icon="shield" title="Sealed secrets">Secrets encrypted at rest with ChaCha20-Poly1305 under a key kept out of the code.</Feature>
+        <Feature icon="mail" title="Signed mail">DKIM, SPF and DMARC from day one, MTA-STS and TLS reporting, checked at your nameservers on a schedule.</Feature>
+        <Feature icon="eyeOff" title="Nothing watching">Tracking images blocked by default. No ads, no trackers, no analytics on this site or in the product.</Feature>
+        <Feature icon="history" title="Append-only audit log">Who, what, when and from where, for every admin and security action. Exportable.</Feature>
+      </FeatureGrid>
+    </div>
+  </section>
+
+  <!-- ───────── Move in ───────── -->
+  <section id="domain" aria-labelledby="domain-title" class="border-b">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="07" eyebrow="Move in" title="Move in without starting over." id="domain-title" />
+        <p class="t-lede max-w-[34rem]">Connect the domain, bring the mail, switch when you’re ready. Your old provider keeps delivering until the moment you change the MX record, so there is no gap to manage.</p>
+      </div>
+      <div class="grid gap-10 lg:grid-cols-2">
+        <div class="flex flex-col gap-6" data-reveal>
+          <h3 class="t-h3 flex items-center gap-3"><span class="t-num">A</span>Your domain, live in minutes</h3>
+          <p class="t-body">{brand.name} works out every record and reads your domain’s own nameservers, not a cached copy. One click on Cloudflare, step-by-step guidance for GoDaddy, Namecheap, Squarespace, IONOS, Route 53, OVH, Hostinger and more, or email the steps to whoever runs your DNS.</p>
+          <DomainDiagram />
+        </div>
+        <div id="import" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+          <h3 class="t-h3 flex items-center gap-3"><span class="t-num">B</span>Your mail, brought across</h3>
+          <p class="t-body">Import runs on our servers over IMAP and only reads the old account. Folders map to folders, read and starred stay as they were, dates are kept, and a Gmail message with several labels arrives once. Contacts and calendars too.</p>
+          <ImportDiagram />
+        </div>
+      </div>
+      <a href="/switch" class="link w-fit text-sm" data-reveal>How a switch from Google Workspace or Microsoft 365 works</a>
+    </div>
+  </section>
+
+  <!-- ───────── Enterprise ───────── -->
+  <section id="admin" aria-labelledby="admin-title" class="border-b bg-panel">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="08" eyebrow="For the enterprise" title="Enterprise controls from the first seat." id="admin-title" />
+        <p class="t-lede max-w-[34rem]">Keep Microsoft Entra ID, Google or your own identity provider as the source of truth. {brand.name} follows it with single sign-on and SCIM, and shows admins exactly what happened.</p>
+      </div>
+      <div data-unroll><Shot name="admin-security" sizes="(min-width: 1216px) 1152px, 100vw" alt="The admin console's security settings: require two-step sign-in for nobody, admins or everyone, with the methods available and an adoption count." /></div>
+      <FeatureGrid cols={4}>
+        <Feature icon="building" title="Single sign-on">Entra ID, Google or any OpenID Connect provider. Make it required; break-glass owners keep a way in.</Feature>
+        <Feature icon="users" title="SCIM 2.0">Create, update and suspend people from your identity provider. Suspended people stop; their mail keeps arriving.</Feature>
+        <Feature icon="list" title="Roles and people">Owners, admins and members. Aliases, storage, sessions and sign-in history per person.</Feature>
+        <Feature icon="shield" title="Four-eyes approval"><span class="font-mono text-[11px] tracking-[0.06em] text-brand uppercase">Coming</span> · A second admin approves the most sensitive changes before they apply.</Feature>
+      </FeatureGrid>
+    </div>
+  </section>
+
+  <!-- ───────── Available now / Coming ───────── -->
+  <section id="roadmap" aria-labelledby="roadmap-title" class="border-b">
+    <div class="wrap flex flex-col gap-14 py-20 md:py-32">
+      <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
+        <SectionHead num="09" eyebrow="What’s built" title="Available now, and what’s coming." id="roadmap-title" />
+        <p class="t-lede max-w-[34rem]">Ambition is cheap to write down. So here is the line, drawn plainly: on the left, what runs today. On the right, what we’re building, with no dates we can’t keep.</p>
+      </div>
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div class="rounded-xl border border-line-strong" data-reveal>
+          <p class="flex items-center gap-3 border-b border-line-strong px-6 py-4 text-sm font-medium"><span class="slot" aria-hidden="true"></span>Available now</p>
+          <div class="grid sm:grid-cols-2">
+            {availableNow.map((g) => (
+              <div class="flex flex-col gap-3 border-b border-line-strong px-6 py-5 sm:odd:border-e [&:nth-last-child(-n+2)]:sm:border-b-0">
+                <p class="t-eyebrow">{g.area}</p>
+                <ul class="flex flex-col gap-1.5 text-sm text-ink-2">
+                  {g.items.map((it) => <li class="flex gap-2"><Icon name="check" class="mt-0.5 size-4 shrink-0 text-foreground" />{it}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div class="rounded-xl border border-dashed border-line-strong" data-reveal>
+          <p class="flex items-center gap-3 border-b border-dashed border-line-strong px-6 py-4 text-sm font-medium"><span class="slot slot-accent" aria-hidden="true"></span>Coming <span class="t-eyebrow ms-auto">Not available yet</span></p>
+          <ul class="flex flex-col">
+            {coming.map((c) => (
+              <li class="flex flex-col gap-1 border-b border-dashed border-line-strong px-6 py-4 last:border-b-0">
+                <span class="text-[15px] tracking-[-0.01em]">{c.title}</span>
+                <span class="text-sm leading-6 text-muted-foreground">{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── FAQ ───────── -->
+  <section id="faq" aria-labelledby="faq-title" class="border-b">
+    <div class="wrap grid gap-12 py-20 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:py-32">
+      <div class="flex flex-col gap-5">
+        <SectionHead eyebrow="Questions" title="Straight answers." id="faq-title" />
+        <p class="t-body max-w-[24rem]">Anything else? Write to <a class="link" href={mailto("A question about " + brand.name)}>{brand.email.sales}</a> and a person will answer.</p>
+      </div>
+      <div class="border-t">
+        {faq.map((q) => (
+          <details class="group border-b" name="faq">
+            <summary class="flex cursor-pointer list-none items-start justify-between gap-6 py-5 text-[17px] tracking-[-0.015em] [&::-webkit-details-marker]:hidden">
+              <span>{q.q}</span>
+              <Icon name="plus" class="mt-1 size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-45" />
+            </summary>
+            <div class="t-body max-w-[40rem] pb-6 [&_a]:text-brand [&_a]:underline" set:html={q.a} />
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────── Close ───────── -->
+  <section aria-labelledby="end-title" class="dark relative overflow-hidden bg-background text-foreground">
+    <div class="wrap relative grid gap-12 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-center md:py-36">
+      <div class="flex flex-col gap-8">
+        <h2 id="end-title" class="t-mega max-w-[12ch]">Give your company a proper address.</h2>
+        <p class="t-lede max-w-[34rem]">We’re opening {brand.name} to companies by invitation. Tell us about your domain and your team, and we’ll set you up.</p>
+        <div class="flex flex-wrap gap-2">
+          <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}<Icon name="arrow" class="size-4" /></a>
+          <a href={mailto(`Talk to ${brand.name}`)} class="btn btn-outline">Talk to us</a>
+        </div>
+      </div>
+      <div class="hidden md:block"><Letterbox onView class="w-full text-foreground" /></div>
+    </div>
+  </section>
+</Base>

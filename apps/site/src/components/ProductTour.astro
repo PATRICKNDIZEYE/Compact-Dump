@@ -1,0 +1,85 @@
+---
+// The product in motion: real screenshots of each app, as tabs that advance on their own every few seconds.
+// The progress is drawn as the letterbox slot filling. A Pause button stops it (WCAG 2.2.2), it never moves
+// with reduced motion, and it stops for good as soon as someone picks a tab.
+import Shot from "./Shot.astro"
+import { brand } from "../brand.ts"
+interface Props { only?: "light" | "dark" }
+const { only } = Astro.props
+const tabs = [
+  { id: "mail", label: "Mail", alt: `${brand.name} Mail: labels and views, the message list and an open conversation about the Q1 budget.` },
+  { id: "calendar", label: "Calendar", alt: `${brand.name} Calendar in week view, with Up next, Quick meeting and keyboard shortcuts.` },
+  { id: "contacts", label: "Contacts", alt: `${brand.name} Contacts: people with company, email, last contacted, phone and job title, grouped by company.` },
+  { id: "files", label: "Files", alt: `${brand.name} Files: folders with owner, modified date and size, and storage used.` },
+]
+---
+<div data-tour class="flex flex-col gap-4">
+  <div class="flex items-center justify-between gap-4">
+    <div role="tablist" aria-label="Product tour" class="flex gap-1 overflow-x-auto">
+      {tabs.map((t, i) => (
+        <button type="button" role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}
+          class="group relative flex h-10 shrink-0 flex-col justify-center gap-1.5 rounded-md px-3 text-sm text-muted-foreground hover:text-foreground aria-selected:text-foreground">
+          {t.label}
+          <span class="block h-[3px] w-full overflow-hidden rounded-full bg-border" aria-hidden="true"><span data-progress class="block h-full w-0 rounded-full bg-brand"></span></span>
+        </button>
+      ))}
+    </div>
+    <button type="button" data-tour-pause class="t-eyebrow inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-2 hover:text-foreground" aria-pressed="false">
+      <svg viewBox="0 0 24 24" class="size-3.5" fill="currentColor" aria-hidden="true" data-icon="pause"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg viewBox="0 0 24 24" class="hidden size-3.5" fill="currentColor" aria-hidden="true" data-icon="play"><path d="M7 5v14l12-7z"/></svg>
+      <span data-label>Pause</span>
+    </button>
+  </div>
+  {tabs.map((t, i) => (
+    <div role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={i !== 0} data-panel>
+      <Shot name={t.id} only={only} priority={i === 0} alt={t.alt} />
+    </div>
+  ))}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-tour]").forEach((tour) => {
+    const tabs = [...tour.querySelectorAll<HTMLButtonElement>("[role=tab]")]
+    const panels = [...tour.querySelectorAll<HTMLElement>("[data-panel]")]
+    const pause = tour.querySelector<HTMLButtonElement>("[data-tour-pause]")!
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const DURATION = 6000
+    let i = 0, playing = !reduce, start = 0, raf = 0, elapsed = 0
+    const bar = (k: number) => tabs[k].querySelector<HTMLElement>("[data-progress]")!
+    const show = (k: number, focus = false) => {
+      i = k
+      tabs.forEach((t, j) => { const on = j === k; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; if (!on) bar(j).style.width = "0" })
+      panels.forEach((p, j) => { p.hidden = j !== k })
+      if (focus) tabs[k].focus()
+      elapsed = 0; start = performance.now()
+    }
+    const tick = (now: number) => {
+      if (!playing) return
+      const t = elapsed + (now - start)
+      bar(i).style.width = `${Math.min(100, (t / DURATION) * 100)}%`
+      if (t >= DURATION) show((i + 1) % tabs.length)
+      raf = requestAnimationFrame(tick)
+    }
+    const setPlaying = (p: boolean) => {
+      if (p === playing) return
+      if (!p) { elapsed += performance.now() - start; cancelAnimationFrame(raf) } else { start = performance.now(); raf = requestAnimationFrame(tick) }
+      playing = p
+      pause.setAttribute("aria-pressed", String(!p))
+      pause.querySelector("[data-label]")!.textContent = p ? "Pause" : "Play"
+      pause.querySelector("[data-icon=pause]")!.classList.toggle("hidden", !p)
+      pause.querySelector("[data-icon=play]")!.classList.toggle("hidden", p)
+    }
+    tabs.forEach((t, k) => t.addEventListener("click", () => { setPlaying(false); show(k); bar(k).style.width = "100%" }))
+    tour.querySelector("[role=tablist]")!.addEventListener("keydown", (e) => {
+      const ke = e as KeyboardEvent
+      const d = ke.key === "ArrowRight" ? 1 : ke.key === "ArrowLeft" ? -1 : 0
+      if (!d) return
+      e.preventDefault(); setPlaying(false); show((i + d + tabs.length) % tabs.length, true); bar(i).style.width = "100%"
+    })
+    pause.addEventListener("click", () => setPlaying(!playing))
+    // Only run while visible; warm the other screenshots once the page has loaded.
+    new IntersectionObserver(([e]) => { if (!e.isIntersecting && playing) { elapsed += performance.now() - start; cancelAnimationFrame(raf) } else if (e.isIntersecting && playing) { start = performance.now(); raf = requestAnimationFrame(tick) } }).observe(tour)
+    addEventListener("load", () => setTimeout(() => tour.querySelectorAll<HTMLImageElement>("img[loading=lazy]").forEach((img) => { img.loading = "eager" }), 1500))
+    if (reduce) { playing = true; setPlaying(false); bar(0).style.width = "100%" }
+  })
+</script>

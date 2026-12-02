@@ -1,0 +1,17 @@
+---
+import Base from "../layouts/Base.astro"
+import Letterbox from "../components/Letterbox.astro"
+import { brand } from "../brand.ts"
+const meta = { title: `Not found · ${brand.name}`, description: "This page doesn’t exist.", path: "/404", og: "home" }
+---
+<Base meta={meta}>
+  <div class="wrap grid gap-12 py-24 md:grid-cols-[minmax(0,1fr)_16rem] md:items-center md:py-36">
+    <div class="flex flex-col gap-6">
+      <p class="t-eyebrow">404</p>
+      <h1 class="t-display max-w-[14ch]">Nothing was delivered here.</h1>
+      <p class="t-lede max-w-[32rem]">The page may have moved. Everything on the site is one click from the home page.</p>
+      <div class="flex flex-wrap gap-2"><a href="/" class="btn btn-primary">Go home</a><a href="/contact" class="btn btn-outline">Get early access</a></div>
+    </div>
+    <Letterbox class="hidden w-64 text-foreground md:block" />
+  </div>
+</Base>
