@@ -15,8 +15,10 @@ interface Props {
   crumbs?: { name: string; path: string }[]
   /** "dark" when the page opens on a dark section, so the header belongs to it. */
   headerTone?: "dark"
+  /** The header joins the hero in background variant B. */
+  bgHostHeader?: boolean
 }
-const { meta, ld = [], crumbs, headerTone } = Astro.props
+const { meta, ld = [], crumbs, headerTone, bgHostHeader = false } = Astro.props
 const site = brand.siteUrl
 const canonical = new URL(meta.path, site).toString().replace(/\/$/, meta.path === "/" ? "/" : "")
 const ogImage = new URL(`/og/${meta.og}.png`, site).toString()
@@ -39,7 +41,7 @@ const breadcrumb = crumbs?.length
   ? { "@type": "BreadcrumbList", itemListElement: [{ name: "Home", path: "/" }, ...crumbs].map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.path, site).toString() })) }
   : null
 const graph = { "@context": "https://schema.org", "@graph": [org, website, page, ...(breadcrumb ? [breadcrumb] : []), ...ld] }
-const themeScript = `(()=>{var k=${JSON.stringify(brand.key)},d=document.documentElement,t=null;d.classList.add("js");try{var c=JSON.parse(localStorage.getItem(k+".consent")||"null");if(c&&c.preferences)t=localStorage.getItem(k+".theme")}catch(e){}d.classList.toggle("dark",t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)})()`
+const themeScript = `(()=>{var k=${JSON.stringify(brand.key)},d=document.documentElement,t=null;d.classList.add("js");var b=new URLSearchParams(location.search).get("bg");if(b==="halftone")d.dataset.bg=b;try{var c=JSON.parse(localStorage.getItem(k+".consent")||"null");if(c&&c.preferences)t=localStorage.getItem(k+".theme")}catch(e){}d.classList.toggle("dark",t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)})()`
 ---
 <!doctype html>
 <html lang="en" data-brand={brand.key}>
@@ -80,7 +82,7 @@ const themeScript = `(()=>{var k=${JSON.stringify(brand.key)},d=document.documen
   </head>
   <body class="min-h-svh bg-background text-foreground">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background">Skip to content</a>
-    <Header tone={headerTone} />
+    <Header tone={headerTone} bgHost={bgHostHeader} />
     <main id="main" tabindex="-1" class="outline-none">
       <slot />
     </main>
