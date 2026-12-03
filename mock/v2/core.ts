@@ -49,7 +49,7 @@ export const core: V2Module = {
     if (!seeded) {
       seeded = true;
       const w = ctx.db().workspaces.find((x) => x.ws.name === 'Brightwater Legal'); const admin = w?.people.find((p) => p.role === 'admin');
-      if (w && admin) approvals.push({ id: 'apr_seed01', kind: 'workspace.transfer_ownership', w, params: { newOwner: admin.email, previousOwner: w.ws.owner }, reason: 'The founder left the company; the managing director asked in writing.', requestedBy: 'cofounder@fllare.test', requestedAt: ctx.now() - 5 * HOUR, status: 'pending', decidedBy: null, decidedAt: null, note: null, result: null });
+      if (w && admin) approvals.push({ id: 'apr_seed01', kind: 'workspace.transfer_ownership', w, params: { newOwner: admin.email, previousOwner: w.ws.owner }, reason: 'The founder left the company; the managing director asked in writing.', requestedBy: 'cofounder@compact.test', requestedAt: ctx.now() - 5 * HOUR, status: 'pending', decidedBy: null, decidedAt: null, note: null, result: null });
     }
 
     if (path === '/op/v1/staff' && method === 'GET') return ctx.send(200, { staff: staff().map((s) => member(s, ctx.db().audit)), activeOwners: activeOwners() }), true;
@@ -58,10 +58,10 @@ export const core: V2Module = {
       const b = await ctx.body(); const email = String(b.email ?? '').trim().toLowerCase();
       if (!isRole(b.role)) return ctx.err(422, 'invalid_role', 'role must be owner, operations, support or read_only'), true;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return ctx.err(422, 'invalid_email', 'That is not an email address.'), true;
-      if (!email.endsWith('@fllare.test')) return ctx.err(422, 'no_mailbox', 'That address is not a Fllare mailbox.'), true;
+      if (!email.endsWith('@compact.test')) return ctx.err(422, 'no_mailbox', 'That address is not a Compact mailbox.'), true;
       const cur = staff().find((s) => s.email === email);
       if (cur?.active) return ctx.err(409, 'already_staff', 'Already staff.'), true;
-      const row: StaffRow = cur ?? { email, password: 'fllare-ops-new', twoFactor: true, role: b.role, active: true, addedBy: ctx.op, addedAt: iso(ctx.now()), updatedBy: null, updatedAt: null, removedBy: null, removedAt: null };
+      const row: StaffRow = cur ?? { email, password: 'compact-ops-new', twoFactor: true, role: b.role, active: true, addedBy: ctx.op, addedAt: iso(ctx.now()), updatedBy: null, updatedAt: null, removedBy: null, removedAt: null };
       Object.assign(row, { role: b.role, active: true, addedBy: ctx.op, addedAt: iso(ctx.now()), removedBy: null, removedAt: null }); if (!cur) staff().push(row);
       ctx.audit(ctx.op, 'staff.add', email, 'ok', '', { after: { role: b.role } });
       return ctx.send(201, { member: member(row, ctx.db().audit) }), true;

@@ -24,7 +24,7 @@ export const incidents: V2Module = {
     const { path, method, q } = ctx; const now = ctx.now();
     if (!path.startsWith('/op/v1/incidents')) return false;
     if (!seeded) {
-      seeded = true; const op = 'ops@fllare.test';
+      seeded = true; const op = 'ops@compact.test';
       items.push({ id: nextId++, kind: 'incident', title: 'Delayed delivery to one large provider', status: 'resolved', impact: 'minor', components: ['mail_delivery'], public: true, publicTitle: 'Delayed delivery to some recipients', startedAt: iso(now - 6 * DAY), resolvedAt: iso(now - 6 * DAY + 5 * HOUR), scheduledStart: null, scheduledEnd: null, createdBy: op, createdAt: iso(now - 6 * DAY), updatedAt: iso(now - 6 * DAY + 5 * HOUR),
         updates: [upd('investigating', 'Messages to one provider are being deferred.', now - 6 * DAY, op, true), upd('identified', 'The provider is rate limiting our sending addresses.', now - 6 * DAY + 2 * HOUR, op, true), upd('resolved', 'Delivery is back to normal.', now - 6 * DAY + 5 * HOUR, op, true)] });
       items.push({ id: nextId++, kind: 'maintenance', title: 'Mail engine upgrade', status: 'scheduled', impact: 'none', components: ['mail_delivery', 'mail_receiving'], public: true, publicTitle: null, startedAt: null, resolvedAt: null, scheduledStart: iso(now + 5 * DAY), scheduledEnd: iso(now + 5 * DAY + 2 * HOUR), createdBy: op, createdAt: iso(now - DAY), updatedAt: iso(now - DAY),

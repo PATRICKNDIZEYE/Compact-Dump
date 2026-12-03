@@ -4,7 +4,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { totp } from '../mock/totp.ts';
 
-const OUT = process.argv[2] || '../Fllare_Design/admin_v2';
+const OUT = process.argv[2] || '../Fllare_Design/admin_v2_compact';
 const BASE = process.env.ADMIN_URL || 'http://127.0.0.1:5181';
 const MOCK = process.env.MOCK_URL || 'http://127.0.0.1:4180';
 mkdirSync(OUT, { recursive: true });
@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark']) {
   const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `${OUT}/${name}_${theme}.png` }); console.log(name, theme); };
   const ready = async () => { await page.locator('main h1').first().waitFor(); await page.waitForFunction(() => !document.querySelector('[data-state="loading"],[role="status"][aria-label="Loading"]'), null, { timeout: 8000 }).catch(() => {}); };
 
-  await page.goto(`${BASE}/login`); await page.getByLabel('Email').fill('ops@fllare.test'); await page.getByLabel('Password').fill('fllare-ops-1');
+  await page.goto(`${BASE}/login`); await page.getByLabel('Email').fill('ops@compact.test'); await page.getByLabel('Password').fill('compact-ops-1');
   await shot('00_signin');
   await page.getByRole('button', { name: 'Continue' }).click(); await page.getByLabel('Authentication code').fill(totp()); await page.getByRole('button', { name: 'Verify and sign in' }).click();
   await page.getByRole('navigation', { name: 'Main' }).waitFor();
@@ -51,7 +51,7 @@ for (const theme of ['light', 'dark']) {
   const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: theme });
   await c2.addInitScript((t) => localStorage.setItem('fllare-admin.theme', t), theme);
   const p2 = await c2.newPage();
-  await p2.goto(`${BASE}/login`); await p2.getByLabel('Email').fill('support@fllare.test'); await p2.getByLabel('Password').fill('fllare-ops-2');
+  await p2.goto(`${BASE}/login`); await p2.getByLabel('Email').fill('support@compact.test'); await p2.getByLabel('Password').fill('compact-ops-2');
   await p2.getByRole('button', { name: 'Continue' }).click(); await p2.getByLabel('Authentication code').fill(totp()); await p2.getByRole('button', { name: 'Verify and sign in' }).click();
   await p2.getByRole('navigation', { name: 'Main' }).waitFor();
   await p2.goto(`${BASE}/organizations`); await p2.locator('tbody tr').first().waitFor(); await p2.getByRole('link', { name: 'Northwind Logistics' }).first().click(); await p2.getByRole('tab', { name: 'Overview' }).waitFor(); await p2.waitForTimeout(900);

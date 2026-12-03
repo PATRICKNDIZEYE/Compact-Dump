@@ -29,7 +29,7 @@ test('the palette also navigates pages and works from the search button', async 
 
 test('theme can be switched and is remembered', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: /ops@fllare.test/ }).click();
+  await page.getByRole('button', { name: /ops@compact.test/ }).click();
   await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.reload();

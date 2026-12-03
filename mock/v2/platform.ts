@@ -42,9 +42,9 @@ export const platform: V2Module = {
       if (method === 'DELETE') { if (!ctx.require('engine.manage')) return true; if (!events.connected) return ctx.err(404, 'not_found', 'Not connected.'), true; events = { connected: false, url: null }; ctx.audit(ctx.op, 'engine.events_disconnect', 'delivery events'); return ctx.send(204), true; }
     }
     if (path === '/op/v1/backups' && method === 'GET') {
-      const h = Array.from({ length: 8 }, (_, i) => ({ at: iso(now - (3 + i * 24) * HOUR), ok: i !== 4, file: `fllare-${new Date(now - (3 + i * 24) * HOUR).toISOString().slice(0, 13)}.tar.zst.age`, bytes: 44_200_000_000 - i * 90_000_000, encrypted: true, verified: i !== 4, error: i === 4 ? 'disk full on the backup volume' : '' }));
+      const h = Array.from({ length: 8 }, (_, i) => ({ at: iso(now - (3 + i * 24) * HOUR), ok: i !== 4, file: `compact-${new Date(now - (3 + i * 24) * HOUR).toISOString().slice(0, 13)}.tar.zst.age`, bytes: 44_200_000_000 - i * 90_000_000, encrypted: true, verified: i !== 4, error: i === 4 ? 'disk full on the backup volume' : '' }));
       return ctx.send(200, { last: { configured: true, found: true, ok: true, at: iso(now - 3 * HOUR), ageHours: 3, file: h[0]!.file, bytes: h[0]!.bytes, lastError: null }, history: h, historyCounts: { ok: 7, failed: 1 },
-        archives: h.filter((x) => x.ok).slice(0, 5).map((x) => ({ file: x.file, bytes: x.bytes, modifiedAt: x.at, encrypted: true })), directory: '/var/backups/fllare', restoreTest: { available: true, ok: true, at: iso(now - 3 * DAY), seconds: 840, reason: '' }, note: null }), true;
+        archives: h.filter((x) => x.ok).slice(0, 5).map((x) => ({ file: x.file, bytes: x.bytes, modifiedAt: x.at, encrypted: true })), directory: '/var/backups/compact', restoreTest: { available: true, ok: true, at: iso(now - 3 * DAY), seconds: 840, reason: '' }, note: null }), true;
     }
     return false;
   },

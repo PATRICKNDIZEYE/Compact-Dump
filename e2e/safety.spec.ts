@@ -6,7 +6,7 @@ test.describe('abuse reports', () => {
     await expect(page.getByRole('heading', { name: 'Abuse reports' })).toBeVisible();
     const tabs = page.getByRole('group', { name: 'Filter by status' });
     await expect(tabs.getByRole('button', { name: /^Open/ })).toContainText('1');
-    await expect(page.getByText(/Abuse mailbox abuse@fllare.example/)).toBeVisible();
+    await expect(page.getByText(/Abuse mailbox abuse@compact.example/)).toBeVisible();
     await tabs.getByRole('button', { name: /^Resolved/ }).click();
     await expect(page.locator('tbody tr')).toHaveCount(1);
     await expect(page.locator('tbody')).toContainText('Possible compromised mailbox');

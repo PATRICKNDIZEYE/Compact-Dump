@@ -6,7 +6,7 @@ import { totp } from './totp';
 type Json = any;
 let base = ''; let mock: ReturnType<typeof createMock>;
 const H = { 'x-fllare-op': '1', 'content-type': 'application/json' };
-const PASS: Record<string, string> = { 'ops@fllare.test': 'fllare-ops-1', 'support@fllare.test': 'fllare-ops-2', 'operations@fllare.test': 'fllare-ops-4', 'auditor@fllare.test': 'fllare-ops-5', 'cofounder@fllare.test': 'fllare-ops-6' };
+const PASS: Record<string, string> = { 'ops@compact.test': 'compact-ops-1', 'support@compact.test': 'compact-ops-2', 'operations@compact.test': 'compact-ops-4', 'auditor@compact.test': 'compact-ops-5', 'cofounder@compact.test': 'compact-ops-6' };
 async function login(email: string) {
   const r = await fetch(`${base}/op/v1/auth/login`, { method: 'POST', headers: H, body: JSON.stringify({ email, password: PASS[email], code: totp() }) });
   expect(r.status).toBe(200); return { cookie: (r.headers.get('set-cookie') ?? '').split(';')[0]!, body: (await r.json()) as Json };
@@ -22,7 +22,7 @@ beforeAll(async () => {
   mock = createMock({ latency: 0 }); base = `http://127.0.0.1:${await mock.listen()}`;
   const sessions = await Promise.all(Object.keys(PASS).map(async (e) => [e, await login(e)] as const));
   const by = Object.fromEntries(sessions); for (const [e, s] of sessions) roles[e] = s.body.role;
-  owner = as(by['ops@fllare.test']!.cookie); owner2 = as(by['cofounder@fllare.test']!.cookie); ops = as(by['operations@fllare.test']!.cookie); support = as(by['support@fllare.test']!.cookie); readonly = as(by['auditor@fllare.test']!.cookie);
+  owner = as(by['ops@compact.test']!.cookie); owner2 = as(by['cofounder@compact.test']!.cookie); ops = as(by['operations@compact.test']!.cookie); support = as(by['support@compact.test']!.cookie); readonly = as(by['auditor@compact.test']!.cookie);
 });
 afterAll(() => { mock.server.close(); });
 
@@ -30,7 +30,7 @@ const firstActive = async (c: Call) => (await c('GET', '/op/v1/workspaces?status
 
 describe('roles', () => {
   it('reports role, label and permissions at sign-in and on /auth/me', async () => {
-    expect(roles).toEqual({ 'ops@fllare.test': 'owner', 'support@fllare.test': 'support', 'operations@fllare.test': 'operations', 'auditor@fllare.test': 'read_only', 'cofounder@fllare.test': 'owner' });
+    expect(roles).toEqual({ 'ops@compact.test': 'owner', 'support@compact.test': 'support', 'operations@compact.test': 'operations', 'auditor@compact.test': 'read_only', 'cofounder@compact.test': 'owner' });
     const me = (await support('GET', '/op/v1/auth/me')).json; expect(me.role).toBe('support'); expect(me.roleLabel).toBe('Support'); expect(me.permissions).toEqual(['view', 'notes.write', 'signups.resend', 'abuse.comment']);
   });
   it('refuses actions the role may not perform with 403 insufficient_role, and records the denial', async () => {
@@ -47,27 +47,27 @@ describe('roles', () => {
     expect((await support('POST', `/op/v1/workspaces/${ws.id}/notes`, { text: 'hello' })).status).toBe(201);
     expect((await ops('POST', `/op/v1/workspaces/${ws.id}/suspend`, {})).json.error.code).toBe('reason_required');
     expect((await ops('POST', `/op/v1/workspaces/${ws.id}/suspend`, { reason: 'test' })).status).toBe(200);
-    expect((await owner('GET', `/op/v1/workspaces/${ws.id}`)).json.suspension).toMatchObject({ by: 'operations@fllare.test', reason: 'test' });
+    expect((await owner('GET', `/op/v1/workspaces/${ws.id}`)).json.suspension).toMatchObject({ by: 'operations@compact.test', reason: 'test' });
     expect((await ops('POST', `/op/v1/workspaces/${ws.id}/restore`)).status).toBe(200);
     expect((await owner('GET', `/op/v1/workspaces/${ws.id}`)).json.suspension).toBeNull();
     expect((await owner('PUT', '/op/v1/settings/signup-mode', { mode: 'invite' })).status).toBe(200);
   });
   it('shows Support only its own audit entries', async () => {
     const r = (await support('GET', '/op/v1/audit?limit=100')).json; expect(r.scope).toBe('own'); expect(r.events.length).toBeGreaterThan(0);
-    expect(r.events.every((e: Json) => e.operator === 'support@fllare.test')).toBe(true);
-    expect((await owner('GET', '/op/v1/audit?limit=100')).json.events.some((e: Json) => e.operator !== 'support@fllare.test')).toBe(true);
+    expect(r.events.every((e: Json) => e.operator === 'support@compact.test')).toBe(true);
+    expect((await owner('GET', '/op/v1/audit?limit=100')).json.events.some((e: Json) => e.operator !== 'support@compact.test')).toBe(true);
   });
   it('lists staff and role definitions, and the Owner manages staff (never the last Owner, never yourself)', async () => {
-    const s = (await readonly('GET', '/op/v1/staff')).json; expect(s.staff.find((x: Json) => x.email === 'support@fllare.test')).toMatchObject({ role: 'support', status: 'active' }); expect(s.activeOwners).toBe(2);
+    const s = (await readonly('GET', '/op/v1/staff')).json; expect(s.staff.find((x: Json) => x.email === 'support@compact.test')).toMatchObject({ role: 'support', status: 'active' }); expect(s.activeOwners).toBe(2);
     const r = (await readonly('GET', '/op/v1/staff/roles')).json; expect(r.roles.map((x: Json) => x.id)).toEqual(['owner', 'operations', 'support', 'read_only']); expect(r.permissions.length).toBe(23); expect(r.fourEyes).toHaveLength(2);
-    expect((await ops('POST', '/op/v1/staff', { email: 'new@fllare.test', role: 'support' })).status).toBe(403);
-    expect((await owner('POST', '/op/v1/staff', { email: 'new@fllare.test', role: 'support' })).status).toBe(201);
-    expect((await owner('POST', '/op/v1/staff', { email: 'new@fllare.test', role: 'support' })).json.error.code).toBe('already_staff');
+    expect((await ops('POST', '/op/v1/staff', { email: 'new@compact.test', role: 'support' })).status).toBe(403);
+    expect((await owner('POST', '/op/v1/staff', { email: 'new@compact.test', role: 'support' })).status).toBe(201);
+    expect((await owner('POST', '/op/v1/staff', { email: 'new@compact.test', role: 'support' })).json.error.code).toBe('already_staff');
     expect((await owner('POST', '/op/v1/staff', { email: 'x@elsewhere.example', role: 'support' })).json.error.code).toBe('no_mailbox');
-    expect((await owner('PUT', '/op/v1/staff/new@fllare.test', { role: 'operations' })).json.member.role).toBe('operations');
-    expect((await owner('PUT', '/op/v1/staff/ops@fllare.test', { role: 'support' })).json.error.code).toBe('own_role');
-    expect((await owner('DELETE', '/op/v1/staff/ops@fllare.test')).json.error.code).toBe('own_access');
-    expect((await owner('DELETE', '/op/v1/staff/new@fllare.test')).status).toBe(204);
+    expect((await owner('PUT', '/op/v1/staff/new@compact.test', { role: 'operations' })).json.member.role).toBe('operations');
+    expect((await owner('PUT', '/op/v1/staff/ops@compact.test', { role: 'support' })).json.error.code).toBe('own_role');
+    expect((await owner('DELETE', '/op/v1/staff/ops@compact.test')).json.error.code).toBe('own_access');
+    expect((await owner('DELETE', '/op/v1/staff/new@compact.test')).status).toBe(204);
   });
   it('audit retention is readable by all and changeable by the Owner with a reason', async () => {
     expect((await readonly('GET', '/op/v1/settings/audit-retention')).json).toMatchObject({ months: 18, min: 6, max: 120 });
@@ -91,7 +91,7 @@ describe('four-eyes approvals', () => {
     expect((await owner('POST', `/op/v1/approvals/${ap.id}/approve`)).json.error.code).toBe('self_approval');
     expect((await ops('POST', `/op/v1/approvals/${ap.id}/approve`)).json.error.code).toBe('insufficient_role');
     expect((await owner('GET', `/op/v1/workspaces/${ws.id}`)).json.status).toBe('active');
-    const done = (await owner2('POST', `/op/v1/approvals/${ap.id}/approve`)).json.approval; expect(done).toMatchObject({ status: 'approved', decidedBy: 'cofounder@fllare.test' }); expect(done.result.purgeAfter).toBeTruthy();
+    const done = (await owner2('POST', `/op/v1/approvals/${ap.id}/approve`)).json.approval; expect(done).toMatchObject({ status: 'approved', decidedBy: 'cofounder@compact.test' }); expect(done.result.purgeAfter).toBeTruthy();
     expect((await owner('GET', `/op/v1/workspaces/${ws.id}`)).json.status).toBe('deleted');
     expect((await owner2('POST', `/op/v1/approvals/${ap.id}/approve`)).json.error.code).toBe('not_pending');
   });
@@ -112,7 +112,7 @@ describe('four-eyes approvals', () => {
   });
   it('lists requests by status, with what the viewer can do, including the seeded one from the second Owner', async () => {
     const mine = (await owner('GET', '/op/v1/approvals?status=pending')).json; expect(mine.ttlSeconds).toBe(86400);
-    expect(mine.approvals.find((a: Json) => a.id === 'apr_seed01')).toMatchObject({ requestedBy: 'cofounder@fllare.test', youCanDecide: true, youCanCancel: false });
+    expect(mine.approvals.find((a: Json) => a.id === 'apr_seed01')).toMatchObject({ requestedBy: 'cofounder@compact.test', youCanDecide: true, youCanCancel: false });
     expect((await owner2('GET', '/op/v1/approvals')).json.approvals.find((a: Json) => a.id === 'apr_seed01')).toMatchObject({ youCanDecide: false, youCanCancel: true });
     expect((await owner('GET', '/op/v1/approvals?status=all')).json.approvals.length).toBeGreaterThan(1);
   });

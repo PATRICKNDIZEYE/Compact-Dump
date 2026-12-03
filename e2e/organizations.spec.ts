@@ -124,7 +124,7 @@ test.describe('organization 360', () => {
     await dlg.getByLabel(/Type/).fill('Atlas Solar Systems');
     await go.click();
     await expect(page.getByText(/Organization suspended/)).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: /Suspended .* by ops@fllare.test: Spam complaints/ })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /Suspended .* by ops@compact.test: Spam complaints/ })).toBeVisible();
     await page.getByRole('button', { name: 'Restore', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restore organization' }).click();
     await expect(page.getByText('Organization restored.').first()).toBeVisible();

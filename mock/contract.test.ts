@@ -63,7 +63,7 @@ function check(templ: string, method: string, res: { status: number; json: unkno
 
 beforeAll(async () => {
   mock = createMock({ latency: 0 }); const port = await mock.listen(); base = `http://127.0.0.1:${port}`;
-  const r = await fetch(`${base}/op/v1/auth/login`, { method: 'POST', headers: H, body: JSON.stringify({ email: 'ops@fllare.test', password: 'fllare-ops-1', code: totp() }) });
+  const r = await fetch(`${base}/op/v1/auth/login`, { method: 'POST', headers: H, body: JSON.stringify({ email: 'ops@compact.test', password: 'compact-ops-1', code: totp() }) });
   cookie = (r.headers.get('set-cookie') ?? '').split(';')[0]!;
   expect(r.status).toBe(200);
 });
@@ -72,10 +72,16 @@ afterAll(() => { mock.server.close(); });
 describe('mock Operator API matches docs/operator-api.yaml', () => {
   it('auth', async () => {
     check('/op/v1/auth/me', 'get', await call('GET', '/op/v1/auth/me'));
-    const noCode = await call('POST', '/op/v1/auth/login', { email: 'ops@fllare.test', password: 'fllare-ops-1', code: '' });
+    const noCode = await call('POST', '/op/v1/auth/login', { email: 'ops@compact.test', password: 'compact-ops-1', code: '' });
     expect(noCode.json.error.code).toBe('two_factor_required');
-    expect((await call('POST', '/op/v1/auth/login', { email: 'newhire@fllare.test', password: 'fllare-ops-3', code: '' })).json.error.code).toBe('two_factor_enrolment_required');
+    expect((await call('POST', '/op/v1/auth/login', { email: 'newhire@compact.test', password: 'compact-ops-3', code: '' })).json.error.code).toBe('two_factor_enrolment_required');
     expect(Object.keys(noCode.json)).toEqual(['error']);
+  });
+  it('still accepts the pre-rebrand demo credentials (ops@fllare.test / fllare-ops-1)', async () => {
+    const r = await call('POST', '/op/v1/auth/login', { email: 'ops@fllare.test', password: 'fllare-ops-1', code: '' });
+    expect(r.json.error.code).toBe('two_factor_required');
+    const bad = await call('POST', '/op/v1/auth/login', { email: 'ops@fllare.test', password: 'fllare-ops-9', code: '' });
+    expect(bad.json.error.code).toBe('invalid_credentials');
   });
   it('rejects writes without the x-fllare-op header and unknown origins', async () => {
     const r = await fetch(`${base}/op/v1/auth/logout`, { method: 'POST', headers: { cookie } });
@@ -167,9 +173,9 @@ describe('Operator API v2 routes match docs/operator-api.yaml', () => {
     check('/op/v1/approvals/{id}/reject', 'post', await call('POST', `/op/v1/approvals/${tr.json.approval.id}/reject`, {}).then((r) => r.status === 403 ? r : r)); // own request: 403 self_approval
   });
   it('staff, limits, suppressions, abuse, incidents, queue, jobs and engine writes', async () => {
-    check('/op/v1/staff', 'post', await call('POST', '/op/v1/staff', { email: 'extra@fllare.test', role: 'support' }));
-    check('/op/v1/staff/{email}', 'put', await call('PUT', '/op/v1/staff/extra@fllare.test', { role: 'operations' }));
-    expect((await call('DELETE', '/op/v1/staff/extra@fllare.test')).status).toBe(204);
+    check('/op/v1/staff', 'post', await call('POST', '/op/v1/staff', { email: 'extra@compact.test', role: 'support' }));
+    check('/op/v1/staff/{email}', 'put', await call('PUT', '/op/v1/staff/extra@compact.test', { role: 'operations' }));
+    expect((await call('DELETE', '/op/v1/staff/extra@compact.test')).status).toBe(204);
     check('/op/v1/settings/audit-retention', 'put', await call('PUT', '/op/v1/settings/audit-retention', { months: 24, reason: 'policy' }));
     const ws = (await call('GET', '/op/v1/workspaces?status=active')).json.workspaces.find((w: Json) => w.source === 'signup');
     check('/op/v1/workspaces/{id}/limits', 'put', await call('PUT', `/op/v1/workspaces/${ws.id}/limits`, { daily: 100, hourly: 20, reason: 'test' }));
@@ -178,7 +184,7 @@ describe('Operator API v2 routes match docs/operator-api.yaml', () => {
     check('/op/v1/suppressions', 'post', await call('POST', '/op/v1/suppressions', { workspaceId: ws.id, address: 'nobody@example.test', reason: 'asked' }));
     expect((await call('DELETE', `/op/v1/suppressions/${ws.id}/nobody@example.test`, { reason: 'mistake' })).status).toBe(204);
     const made = await call('POST', '/op/v1/abuse', { subject: 'Phish', category: 'phishing', workspaceId: ws.id }); expect(made.status).toBe(201); check('/op/v1/abuse', 'post', made);
-    check('/op/v1/abuse/{id}', 'patch', await call('PATCH', `/op/v1/abuse/${made.json.case.id}`, { status: 'investigating', assignee: 'ops@fllare.test' }));
+    check('/op/v1/abuse/{id}', 'patch', await call('PATCH', `/op/v1/abuse/${made.json.case.id}`, { status: 'investigating', assignee: 'ops@compact.test' }));
     expect((await call('PATCH', `/op/v1/abuse/${made.json.case.id}`, { status: 'resolved' })).json.error.code).toBe('outcome_required');
     check('/op/v1/abuse/{id}/notes', 'post', await call('POST', `/op/v1/abuse/${made.json.case.id}/notes`, { text: 'looked' }));
     const inc = await call('POST', '/op/v1/incidents', { title: 'Slow', message: 'Investigating', components: ['mail_delivery'], impact: 'minor' }); expect(inc.status).toBe(201); check('/op/v1/incidents', 'post', inc);

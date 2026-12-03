@@ -115,7 +115,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
     if (scenario === 'incident') alerts.push({ level: 'critical', kind: 'engine', title: 'Mail engine is unreachable', detail: 'The health probe to the mail engine has failed for 4 minutes.', target: null });
     alerts.push({ level: 'warning', kind: 'queue', title: 'Outbound queue is over 100 messages', detail: '231 messages queued, mostly one destination.', target: null });
     const dl = db.workspaces.find((w) => w.domains.some((d) => d.deliverability.regressions.length));
-    if (dl) alerts.push({ level: 'warning', kind: 'deliverability', title: `${dl.ws.name}: SPF used to pass and now fails`, detail: 'Another SPF record conflicts with Fllare’s.', target: dl.ws.id });
+    if (dl) alerts.push({ level: 'warning', kind: 'deliverability', title: `${dl.ws.name}: SPF used to pass and now fails`, detail: 'Another SPF record conflicts with Compact’s.', target: dl.ws.id });
     const cl = db.workspaces.find((w) => w.ws.claim.pending && !w.ws.claim.expired);
     if (cl) alerts.push({ level: 'info', kind: 'claim', title: `${cl.ws.name}: domain claim lapses in 3 days`, detail: `${cl.ws.primaryDomain} is not proven yet.`, target: cl.ws.id });
     return {
@@ -141,7 +141,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
       engine: { reachable: !down, latencyMs: down ? 0 : 14, pinnedVersion: '0.11.8', pinnedImage: 'stalwartlabs/stalwart:v0.11.8', pinnedDigest: 'sha256:9f1c0d2b7a3e4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5', runningDigest: down ? null : 'sha256:9f1c0d2b7a3e4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5', matchesPin: down ? null : true, pinFile: 'deploy/ENGINE_VERSION' },
       gateway: { version: '0.4.2', build: 'a91c3e07', startedAt: ago(60 * 412), uptimeSeconds: 412 * 3600, production: false },
       queue: { available: true, messages: 231, reason: '' },
-      backup: { configured: true, found: true, readable: true, ok: true, at: ago(180), ageHours: 3, file: 'fllare-2026-12-01T06.tar.zst.age', bytes: 44_200_000_000, encrypted: true, verified: true, lastError: null },
+      backup: { configured: true, found: true, readable: true, ok: true, at: ago(180), ageHours: 3, file: 'compact-2026-12-01T06.tar.zst.age', bytes: 44_200_000_000, encrypted: true, verified: true, lastError: null },
       restoreTest: { available: true, ok: true, at: ago(60 * 72), seconds: 840, reason: '' },
       contractSuite: { available: true, ok: !down, at: ago(60 * 5), image: 'stalwartlabs/stalwart:v0.11.8', reason: '' },
       errors: { groups: db.errors, client: { groups: db.errors.filter((e) => e.source === 'client').length, last24h: 41, lastHour: 2 }, server5xx: { groups: db.errors.filter((e) => e.source === 'server').length, last24h: 37, lastHour: 0 }, retentionDays: 30 },
@@ -153,7 +153,7 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
     return {
       signupMode: { effective: signupMode.override ?? ENV_MODE, environment: ENV_MODE, override: signupMode.override },
       operators: staff().filter((o) => o.active).map((o) => ({ email: o.email, role: o.role, twoFactor: o.twoFactor })), operatorsSource: 'staff', auditRetentionMonths: retentionMonths,
-      operatorApi: { bind: '127.0.0.1:4100', origin: ORIGINS[0] ?? null, idleTimeout: 1800, maxSession: 43200 }, systemFrom: 'noreply@fllare.example', publicUrl: 'https://mail.fllare.example', unverifiedDailySends: 20, claimDays: 7, production: false,
+      operatorApi: { bind: '127.0.0.1:4100', origin: ORIGINS[0] ?? null, idleTimeout: 1800, maxSession: 43200 }, systemFrom: 'noreply@compact.example', publicUrl: 'https://mail.compact.example', unverifiedDailySends: 20, claimDays: 7, production: false,
     } as unknown as T.Settings;
   }
 
@@ -184,12 +184,14 @@ export function createMock(opts: MockOptions = {}): { server: Server; listen: ()
 
     // ---- sign in
     if (path === '/op/v1/auth/login' && method === 'POST') {
-      const b = await readBody(req); const email = String(b.email ?? '').toLowerCase(); const code = String(b.code ?? '');
+      const b = await readBody(req); const code = String(b.code ?? '');
+      // Pre-rebrand demo credentials (ops@fllare.test / fllare-ops-1 ...) still work: they map to the Compact ones.
+      const email = String(b.email ?? '').toLowerCase().replace(/@fllare\.test$/, '@compact.test'); b.password = typeof b.password === 'string' ? b.password.replace(/^fllare-ops-/, 'compact-ops-') : b.password;
       const ip = 'local';
       if ((fails.get(ip) ?? 0) >= 5) { audit(email || '-', 'auth.login', email, 'locked_out'); return err(res, 429, 'locked_out', 'Too many failed attempts. Try again later.', { 'Retry-After': '900' }); }
       const op = staff().find((o) => o.email === email);
       if (!op || op.password !== b.password) { fails.set(ip, (fails.get(ip) ?? 0) + 1); audit('-', 'auth.login', email, op ? 'invalid_credentials' : 'not_operator'); return err(res, 401, 'invalid_credentials', 'The email, password or code is not right.'); }
-      if (!op.twoFactor) { audit(email, 'auth.login', email, 'two_factor_enrolment_required'); return err(res, 403, 'two_factor_enrolment_required', 'Turn on two-step sign-in in the Fllare app first.'); }
+      if (!op.twoFactor) { audit(email, 'auth.login', email, 'two_factor_enrolment_required'); return err(res, 403, 'two_factor_enrolment_required', 'Turn on two-step sign-in in the Compact app first.'); }
       if (!code) { audit(email, 'auth.login', email, 'two_factor_required'); return err(res, 401, 'two_factor_required', 'Enter the code from your authenticator app.'); }
       if (!/^\d{6}$/.test(code) || !verifyTotp(code) || usedCodes.has(`${email}:${code}`)) { fails.set(ip, (fails.get(ip) ?? 0) + 1); audit(email, 'auth.login', email, 'invalid_code'); return err(res, 401, 'invalid_credentials', 'The email, password or code is not right.'); }
       usedCodes.add(`${email}:${code}`); fails.delete(ip);

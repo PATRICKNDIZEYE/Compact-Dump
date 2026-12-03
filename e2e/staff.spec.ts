@@ -4,10 +4,10 @@ test('staff: lists everyone with role and two-step, no env names', async ({ page
   await signIn(page, '/staff');
   await expect(page.getByRole('heading', { name: 'Staff', level: 1 })).toBeVisible();
   await expect(page.locator('tbody tr[data-staff]')).toHaveCount(6);
-  await expect(page.locator('[data-staff="ops@fllare.test"]')).toContainText('Owner');
-  await expect(page.locator('[data-staff="support@fllare.test"]')).toContainText('Support');
-  await expect(page.locator('[data-staff="auditor@fllare.test"]')).toContainText('Read-only');
-  await expect(page.locator('[data-staff="newhire@fllare.test"]')).toContainText('Off');
+  await expect(page.locator('[data-staff="ops@compact.test"]')).toContainText('Owner');
+  await expect(page.locator('[data-staff="support@compact.test"]')).toContainText('Support');
+  await expect(page.locator('[data-staff="auditor@compact.test"]')).toContainText('Read-only');
+  await expect(page.locator('[data-staff="newhire@compact.test"]')).toContainText('Off');
   await expect(page.locator('body')).not.toContainText('FLLARE_OPERATORS');
   await expect(page.getByRole('button', { name: 'Add staff member' })).toBeVisible();
 });
@@ -19,7 +19,7 @@ test('staff: requests awaiting approval can be approved only by a second Owner',
   await expect(seeded).toContainText('Brightwater Legal');
   await seeded.getByRole('button', { name: 'Approve' }).click();
   const dlg = page.getByRole('alertdialog');
-  await expect(dlg).toContainText('cofounder@fllare.test asked for this');
+  await expect(dlg).toContainText('cofounder@compact.test asked for this');
   await dlg.getByRole('button', { name: 'Approve and transfer' }).click();
   await expect(page.getByText('Approved. The change has been made.')).toBeVisible();
   await expect(page.locator('[data-approval="apr_seed01"]')).toContainText('Approved and done');
@@ -96,7 +96,7 @@ test('audit log: Support sees only its own actions', async ({ page }) => {
   await expect(page.locator('tbody tr').first()).toBeVisible();
   const staff = await page.locator('tbody tr td:nth-child(2)').allInnerTexts();
   expect(staff.length).toBeGreaterThan(0);
-  for (const s of staff) expect(s).toBe('support@fllare.test');
+  for (const s of staff) expect(s).toBe('support@compact.test');
 });
 
 test('audit log: read-only sees everything', async ({ page }) => {
@@ -109,9 +109,9 @@ test('staff: an Owner adds, changes and removes a staff member; Support cannot',
   await signIn(page, '/staff');
   await page.getByRole('button', { name: 'Add staff member' }).click();
   const dlg = page.getByRole('alertdialog');
-  await dlg.getByLabel('Fllare mailbox').fill('new.person@fllare.test');
+  await dlg.getByLabel('Compact mailbox').fill('new.person@compact.test');
   await dlg.getByRole('button', { name: 'Add staff member' }).click();
-  const row = page.locator('[data-staff="new.person@fllare.test"]');
+  const row = page.locator('[data-staff="new.person@compact.test"]');
   await expect(row).toContainText('Support');
   await row.getByRole('button', { name: /Actions for/ }).click();
   await page.getByRole('menuitem', { name: 'Change role…' }).click();
@@ -120,7 +120,7 @@ test('staff: an Owner adds, changes and removes a staff member; Support cannot',
   await expect(row).toContainText('Operations');
   await row.getByRole('button', { name: /Actions for/ }).click();
   await page.getByRole('menuitem', { name: 'Remove…' }).click();
-  await page.getByRole('alertdialog').getByLabel(/Type/).fill('new.person@fllare.test');
+  await page.getByRole('alertdialog').getByLabel(/Type/).fill('new.person@compact.test');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove staff member' }).click();
   await expect(row).toHaveCount(0);
   await switchTo(page, 'support', '/staff');

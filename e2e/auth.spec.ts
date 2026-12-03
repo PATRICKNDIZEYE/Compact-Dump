@@ -10,7 +10,7 @@ async function password(page: import('@playwright/test').Page, email = OPERATOR.
 test('protected pages send you to sign in, then back', async ({ page }) => {
   await page.goto('/organizations');
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByRole('heading', { name: 'Sign in to Fllare Admin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Compact Admin' })).toBeVisible();
   await password(page);
   await page.getByLabel('Authentication code').fill(totp());
   await page.getByRole('button', { name: 'Verify and sign in' }).click();
@@ -41,7 +41,7 @@ test('wrong code is rejected, a used code is refused, a fresh one signs in', asy
 
 test('an operator without two-step sign-in is told what to do', async ({ page }) => {
   await page.goto('/login');
-  await password(page, 'newhire@fllare.test', 'fllare-ops-3');
+  await password(page, 'newhire@compact.test', 'compact-ops-3');
   await expect(page.getByRole('heading', { name: 'Turn on two-step sign-in first' })).toBeVisible();
   await expect(page.getByText(/Settings, then Security/)).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
@@ -59,7 +59,7 @@ test('the session survives a reload and sign out ends it', async ({ page }) => {
   await signIn(page);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: /ops@fllare.test/ }).click();
+  await page.getByRole('button', { name: /ops@compact.test/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText('You have been signed out.')).toBeVisible();

@@ -35,12 +35,12 @@ const PROVIDERS = ['google', 'microsoft', 'zoho', 'other', 'none'] as const;
 
 export type Operator = { email: string; password: string; twoFactor: boolean; role: Role };
 export const OPERATORS: Operator[] = [
-  { email: 'ops@fllare.test', password: 'fllare-ops-1', twoFactor: true, role: 'owner' },
-  { email: 'support@fllare.test', password: 'fllare-ops-2', twoFactor: true, role: 'support' },
-  { email: 'newhire@fllare.test', password: 'fllare-ops-3', twoFactor: false, role: 'support' }, // right password, two-step still off: cannot sign in
-  { email: 'operations@fllare.test', password: 'fllare-ops-4', twoFactor: true, role: 'operations' },
-  { email: 'auditor@fllare.test', password: 'fllare-ops-5', twoFactor: true, role: 'read_only' },
-  { email: 'cofounder@fllare.test', password: 'fllare-ops-6', twoFactor: true, role: 'owner' }, // the second Owner who approves requests from ops@
+  { email: 'ops@compact.test', password: 'compact-ops-1', twoFactor: true, role: 'owner' },
+  { email: 'support@compact.test', password: 'compact-ops-2', twoFactor: true, role: 'support' },
+  { email: 'newhire@compact.test', password: 'compact-ops-3', twoFactor: false, role: 'support' }, // right password, two-step still off: cannot sign in
+  { email: 'operations@compact.test', password: 'compact-ops-4', twoFactor: true, role: 'operations' },
+  { email: 'auditor@compact.test', password: 'compact-ops-5', twoFactor: true, role: 'read_only' },
+  { email: 'cofounder@compact.test', password: 'compact-ops-6', twoFactor: true, role: 'owner' }, // the second Owner who approves requests from ops@
 ];
 
 export type Seed = ReturnType<typeof seed>;
@@ -59,7 +59,7 @@ export function seed(now = Date.now()) {
   const wsCount = 28;
   for (let i = 0; i < wsCount + 1; i++) {
     const boot = i === wsCount;
-    const [name, domain] = boot ? ['Fllare Platform', 'fllare.example'] as [string, string] : COMPANIES[i]!;
+    const [name, domain] = boot ? ['Compact Platform', 'compact.example'] as [string, string] : COMPANIES[i]!;
     const wid = `ws_${hex(r, 24)}`;
     const created = now - Math.floor((6 + r() * 150) * DAY);
     const ownerName = `${pick(FIRST)} ${pick(LAST)}`;
@@ -77,19 +77,19 @@ export function seed(now = Date.now()) {
     const proven = !pendingClaim && !claimExpired;
     const live = proven && !dnsFail;
     const rec = (id: string, type: string, name2: string, st: 'ok' | 'missing' | 'conflict', required = true) => ({ id, type, name: name2, status: st, required });
-    const recList = !proven ? [rec('mx', 'MX', '@', 'missing'), rec('spf', 'TXT', '@', 'missing'), rec('dkim', 'TXT', 'fllare._domainkey', 'missing'), rec('dmarc', 'TXT', '_dmarc', 'missing', false)]
-      : dnsFail ? [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'conflict'), rec('dkim', 'TXT', 'fllare._domainkey', 'missing'), rec('dmarc', 'TXT', '_dmarc', 'missing', false)]
-      : [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'ok'), rec('dkim', 'TXT', 'fllare._domainkey', 'ok'), rec('dmarc', 'TXT', '_dmarc', i % 4 === 0 ? 'missing' : 'ok', false)];
+    const recList = !proven ? [rec('mx', 'MX', '@', 'missing'), rec('spf', 'TXT', '@', 'missing'), rec('dkim', 'TXT', 'compact._domainkey', 'missing'), rec('dmarc', 'TXT', '_dmarc', 'missing', false)]
+      : dnsFail ? [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'conflict'), rec('dkim', 'TXT', 'compact._domainkey', 'missing'), rec('dmarc', 'TXT', '_dmarc', 'missing', false)]
+      : [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'ok'), rec('dkim', 'TXT', 'compact._domainkey', 'ok'), rec('dmarc', 'TXT', '_dmarc', i % 4 === 0 ? 'missing' : 'ok', false)];
     const okCount = recList.filter((x) => x.status === 'ok').length;
     const proof = boot ? 'legacy' : !proven ? 'pending' : i % 3 === 0 ? 'dns' : i % 3 === 1 ? 'email' : 'operator';
     const domains: T.WorkspaceDetail['domains'] = [{
       domain, primary: true, provisioned: proof === 'operator', verified: proven, verifiedAt: proven ? iso(created + 20 * MIN) : null, addedAt: iso(created), checkedAt: iso(now - Math.floor(r() * 6 * HOUR)),
       status: !proven ? 'pending' : live ? 'live' : 'records_ready', registrar: proven && i % 2 ? pick(['Namecheap', 'Cloudflare', 'GoDaddy']) : null,
       records: { ok: okCount, total: recList.length, list: recList }, mxLiveAt: live ? iso(created + 2 * HOUR) : null,
-      deliverability: { regressions: dnsFail ? [{ id: 'spf', label: 'SPF', status: 'fail', detail: 'Another SPF record conflicts with Fllare’s', since: iso(now - 2 * DAY) }] : [] },
+      deliverability: { regressions: dnsFail ? [{ id: 'spf', label: 'SPF', status: 'fail', detail: 'Another SPF record conflicts with Compact’s', since: iso(now - 2 * DAY) }] : [] },
     }];
     if (proof === 'operator' || boot) { const d0 = domains[0]!; delete (d0 as Partial<typeof d0>).records; delete (d0 as Partial<typeof d0>).verifiedAt; delete (d0 as Partial<typeof d0>).addedAt; delete (d0 as Partial<typeof d0>).checkedAt; delete (d0 as Partial<typeof d0>).mxLiveAt; delete (d0 as Partial<typeof d0>).registrar; d0.provisioned = true; }
-    if (i % 5 === 1) domains.push({ domain: domain.replace(/\.example(\.[a-z]+)?$/, '') + '-mail.example', primary: false, provisioned: false, verified: true, verifiedAt: iso(created + 3 * DAY), addedAt: iso(created + 3 * DAY), checkedAt: iso(now - 2 * HOUR), status: 'live', registrar: null, records: { ok: 3, total: 3, list: [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'ok'), rec('dkim', 'TXT', 'fllare._domainkey', 'ok')] }, mxLiveAt: iso(created + 3 * DAY), deliverability: { regressions: [] } });
+    if (i % 5 === 1) domains.push({ domain: domain.replace(/\.example(\.[a-z]+)?$/, '') + '-mail.example', primary: false, provisioned: false, verified: true, verifiedAt: iso(created + 3 * DAY), addedAt: iso(created + 3 * DAY), checkedAt: iso(now - 2 * HOUR), status: 'live', registrar: null, records: { ok: 3, total: 3, list: [rec('mx', 'MX', '@', 'ok'), rec('spf', 'TXT', '@', 'ok'), rec('dkim', 'TXT', 'compact._domainkey', 'ok')] }, mxLiveAt: iso(created + 3 * DAY), deliverability: { regressions: [] } });
     const claim = { pending: pendingClaim || claimExpired, proof: pendingClaim || claimExpired ? null : null, expiresAt: pendingClaim ? iso(now + 3 * DAY) : claimExpired ? iso(now - 2 * DAY) : null, daysLeft: pendingClaim ? 3 : claimExpired ? 0 : null, expired: claimExpired } as T.Workspace['claim'];
     const ws: T.Workspace = {
       id: wid, name, primaryDomain: domain, createdAt: iso(created), owner: ownerEmail, plan: null, status, source: boot ? 'bootstrap' : 'signup',
@@ -158,14 +158,14 @@ export function seed(now = Date.now()) {
   // ---- invites / blocklist / errors
   const invites: T.Invite[] = [
     { id: hex(r, 64), hint: '9K2Q', note: 'Founders Summit partner batch', createdBy: OP, createdAt: iso(now - 12 * DAY), expiresAt: iso(now + 18 * DAY), usedAt: null, usedBy: null, sentTo: null, revokedAt: null, status: 'active' },
-    { id: hex(r, 64), hint: '4MZ7', note: 'Press: early access', createdBy: 'support@fllare.test', createdAt: iso(now - 40 * DAY), expiresAt: iso(now - 10 * DAY), usedAt: null, usedBy: null, sentTo: 'editor@press.example', revokedAt: null, status: 'expired' },
+    { id: hex(r, 64), hint: '4MZ7', note: 'Press: early access', createdBy: 'support@compact.test', createdAt: iso(now - 40 * DAY), expiresAt: iso(now - 10 * DAY), usedAt: null, usedBy: null, sentTo: 'editor@press.example', revokedAt: null, status: 'expired' },
     { id: hex(r, 64), hint: 'Q8TD', note: 'Willow Cooperative', createdBy: OP, createdAt: iso(now - 30 * DAY), expiresAt: iso(now + 5 * DAY), usedAt: iso(now - 28 * DAY), usedBy: 'claire.moreau@willowcoop.example.net', sentTo: 'claire.moreau@willowcoop.example.net', revokedAt: null, status: 'used' },
-    { id: hex(r, 64), hint: 'B3WX', note: 'Withdrawn: wrong recipient', createdBy: 'support@fllare.test', createdAt: iso(now - 6 * DAY), expiresAt: iso(now + 24 * DAY), usedAt: null, usedBy: null, sentTo: null, revokedAt: iso(now - 5 * DAY), status: 'revoked' },
+    { id: hex(r, 64), hint: 'B3WX', note: 'Withdrawn: wrong recipient', createdBy: 'support@compact.test', createdAt: iso(now - 6 * DAY), expiresAt: iso(now + 24 * DAY), usedAt: null, usedBy: null, sentTo: null, revokedAt: iso(now - 5 * DAY), status: 'revoked' },
   ];
   const blocks: T.BlockEntry[] = [
     { kind: 'domain', value: 'disposable-mail.example', note: 'Disposable mailbox provider', createdBy: OP, createdAt: iso(now - 60 * DAY) },
     { kind: 'domain', value: 'tempbox.example', note: 'Disposable mailbox provider', createdBy: OP, createdAt: iso(now - 60 * DAY) },
-    { kind: 'email', value: 'fraud.ring@mail.example', note: 'Chargeback ring (case 2291)', createdBy: 'support@fllare.test', createdAt: iso(now - 14 * DAY) },
+    { kind: 'email', value: 'fraud.ring@mail.example', note: 'Chargeback ring (case 2291)', createdBy: 'support@compact.test', createdAt: iso(now - 14 * DAY) },
     { kind: 'free_mail', value: 'smallmail.example', note: 'Consumer provider missing from the defaults', createdBy: OP, createdAt: iso(now - 20 * DAY) },
   ];
   const errors: T.ErrorGroup[] = [
@@ -179,7 +179,7 @@ export function seed(now = Date.now()) {
   // ---- audit (rows only; the server adds new ones)
   const audit: T.AuditEvent[] = [];
   const actions: [string, string][] = [['workspace.suspend', 'Reason: spam complaints above threshold'], ['signup.approve', ''], ['blocklist.add', 'domain'], ['invite.create', ''], ['workspace.note', ''], ['settings.signup_mode', 'mode=invite'], ['auth.login', ''], ['workspace.restore', ''], ['signup.resend', ''], ['workspaces.export', '28 rows']];
-  const ops = ['ops@fllare.test', 'support@fllare.test'];
+  const ops = ['ops@compact.test', 'support@compact.test'];
   for (let i = 0; i < 90; i++) {
     const [action, detail] = pick(actions); const w = pick(workspaces);
     const operator = action.startsWith('settings') || action.startsWith('workspace.suspend') ? OP : pick(ops);

@@ -119,7 +119,7 @@ test('suspended organizations show who suspended them and why', async ({ page })
   await expect(page.locator('tbody tr').first()).toBeVisible();
   const rows = page.locator('tbody tr[data-row]');
   await expect(rows).toHaveCount(3); // two suspended, one with an expired claim
-  await expect(rows.filter({ hasText: 'Suspended' }).first()).toContainText('by ops@fllare.test');
+  await expect(rows.filter({ hasText: 'Suspended' }).first()).toContainText('by ops@compact.test');
   await expect(page.getByRole('table', { name: 'Suspended and closed organizations' })).toContainText('Outbound spam complaints above threshold');
   await rows.first().getByRole('link', { name: 'Open' }).click();
   await expect(page).toHaveURL(/\/organizations\/ws_/);

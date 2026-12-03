@@ -1,14 +1,14 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { totp } from '../mock/totp';
 
-export const OPERATOR = { email: 'ops@fllare.test', password: 'fllare-ops-1' };
+export const OPERATOR = { email: 'ops@compact.test', password: 'compact-ops-1' };
 /** Mock staff, one per role. `owner2` is the second Owner who approves requests made by `owner`. */
 export const STAFF = {
   owner: OPERATOR,
-  support: { email: 'support@fllare.test', password: 'fllare-ops-2' },
-  operations: { email: 'operations@fllare.test', password: 'fllare-ops-4' },
-  readonly: { email: 'auditor@fllare.test', password: 'fllare-ops-5' },
-  owner2: { email: 'cofounder@fllare.test', password: 'fllare-ops-6' },
+  support: { email: 'support@compact.test', password: 'compact-ops-2' },
+  operations: { email: 'operations@compact.test', password: 'compact-ops-4' },
+  readonly: { email: 'auditor@compact.test', password: 'compact-ops-5' },
+  owner2: { email: 'cofounder@compact.test', password: 'compact-ops-6' },
 } as const;
 export type Who = keyof typeof STAFF;
 const MOCK = `http://127.0.0.1:${4180 + Number(process.env.E2E_SLOT ?? 0) * 10}`;

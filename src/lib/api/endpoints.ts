@@ -16,7 +16,7 @@ export const api = {
   signups: {
     list: (q: T.SignupQuery, signal?: AbortSignal) => request<T.SignupList>(p('/signups'), { query: q, signal }),
     get: (sid: string) => request<T.SignupDetail>(p(`/signups/${id(sid)}`)),
-    exportCsv: (q: T.SignupQuery) => download(p('/signups.csv'), { ...q, limit: undefined, offset: undefined }, 'fllare-signups.csv'),
+    exportCsv: (q: T.SignupQuery) => download(p('/signups.csv'), { ...q, limit: undefined, offset: undefined }, 'compact-signups.csv'),
     resend: (sid: string) => post<T.Delivery>(`/signups/${id(sid)}/resend`),
     block: (sid: string, kind: 'email' | 'domain', note?: string) => post<{ kind: string; value: string }>(`/signups/${id(sid)}/block`, { kind, note: note || undefined }),
     approve: (sid: string) => post<T.ApproveResult>(`/signups/${id(sid)}/approve`),
@@ -27,7 +27,7 @@ export const api = {
     timeline: (wid: string) => request<{ events: T.TimelineEvent[] }>(p(`/workspaces/${id(wid)}/timeline`), { query: { limit: 200 } }),
     notes: (wid: string) => request<{ notes: T.Note[] }>(p(`/workspaces/${id(wid)}/notes`)),
     addNote: (wid: string, text: string) => post<{ notes: T.Note[] }>(`/workspaces/${id(wid)}/notes`, { text }),
-    exportCsv: (q: T.WorkspaceQuery) => download(p('/workspaces.csv'), { ...q }, 'fllare-workspaces.csv'),
+    exportCsv: (q: T.WorkspaceQuery) => download(p('/workspaces.csv'), { ...q }, 'compact-workspaces.csv'),
     suspend: (wid: string, reason: string) => post<T.ActionResult & { sessionsEnded: number }>(`/workspaces/${id(wid)}/suspend`, { reason }),
     restore: (wid: string) => post<T.ActionResult>(`/workspaces/${id(wid)}/restore`),
     extendClaim: (wid: string, days: number) => post<T.ActionResult & { claimExpiresAt: string }>(`/workspaces/${id(wid)}/extend-claim`, { days }),
@@ -52,7 +52,7 @@ export const api = {
   },
   audit: {
     list: (q: T.AuditQuery & { before?: number; limit?: number }, signal?: AbortSignal) => request<T.AuditPage>(p('/audit'), { query: { ...q, limit: q.limit ?? 50 }, signal }),
-    exportCsv: (q: T.AuditQuery) => download(p('/audit.csv'), { ...q }, 'fllare-audit-log.csv'),
+    exportCsv: (q: T.AuditQuery) => download(p('/audit.csv'), { ...q }, 'compact-audit-log.csv'),
   },
 };
 

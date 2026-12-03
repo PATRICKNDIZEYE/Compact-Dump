@@ -28,19 +28,19 @@ export const safety: V2Module = {
     const { path, method, q } = ctx; const now = ctx.now(); const db = ctx.db();
     if (!seeded) {
       seeded = true; const orgs = db.workspaces.filter((w) => w.ws.source === 'signup' && w.ws.status === 'active'); const mk = (c: Partial<Case>): Case => ({ id: nextId++, source: 'mailbox', status: 'open', category: 'spam', reporter: 'reporter@bigmail.example', subject: '', summary: '', workspaceId: null, assignee: null, outcome: null, messageRef: null, createdBy: 'system', createdAt: iso(now - 2 * HOUR), updatedAt: iso(now - HOUR), closedAt: null, ...c });
-      cases = [mk({ subject: 'Spam from a Fllare address', summary: 'Received three unsolicited offers from sales@' + orgs[1]!.ws.primaryDomain + '.', workspaceId: orgs[1]!.ws.id, createdAt: iso(now - 3 * HOUR) }),
-        mk({ subject: 'Phishing page linked in a newsletter', category: 'phishing', summary: 'The link leads to a fake sign-in page.', workspaceId: orgs[4]!.ws.id, status: 'investigating', assignee: 'operations@fllare.test', createdAt: iso(now - 1 * DAY), updatedAt: iso(now - 4 * HOUR) }),
-        mk({ subject: 'Possible compromised mailbox', category: 'account_compromise', source: 'manual', createdBy: 'support@fllare.test', reporter: 'customer', summary: 'Customer reports sent mail they did not write.', workspaceId: orgs[2]!.ws.id, status: 'resolved', outcome: 'Password reset forced and sessions ended.', createdAt: iso(now - 6 * DAY), updatedAt: iso(now - 5 * DAY), closedAt: iso(now - 5 * DAY) }),
-        mk({ subject: 'Report with no organization named', summary: 'Complaint about a message with an unknown sender.', createdAt: iso(now - 9 * DAY), status: 'dismissed', outcome: 'Not sent from Fllare (forged header).', updatedAt: iso(now - 8 * DAY), closedAt: iso(now - 8 * DAY) })];
-      notes.set(2, [{ id: nextNote++, author: 'operations@fllare.test', text: 'Confirmed the landing page. Waiting for the customer to reply.', createdAt: iso(now - 4 * HOUR) }]);
-      overrides.set(orgs[1]!.ws.id, { daily: 200, hourly: 40, reason: 'Spam complaints above threshold', setBy: 'ops@fllare.test', setAt: iso(now - 2 * DAY) });
+      cases = [mk({ subject: 'Spam from a Compact address', summary: 'Received three unsolicited offers from sales@' + orgs[1]!.ws.primaryDomain + '.', workspaceId: orgs[1]!.ws.id, createdAt: iso(now - 3 * HOUR) }),
+        mk({ subject: 'Phishing page linked in a newsletter', category: 'phishing', summary: 'The link leads to a fake sign-in page.', workspaceId: orgs[4]!.ws.id, status: 'investigating', assignee: 'operations@compact.test', createdAt: iso(now - 1 * DAY), updatedAt: iso(now - 4 * HOUR) }),
+        mk({ subject: 'Possible compromised mailbox', category: 'account_compromise', source: 'manual', createdBy: 'support@compact.test', reporter: 'customer', summary: 'Customer reports sent mail they did not write.', workspaceId: orgs[2]!.ws.id, status: 'resolved', outcome: 'Password reset forced and sessions ended.', createdAt: iso(now - 6 * DAY), updatedAt: iso(now - 5 * DAY), closedAt: iso(now - 5 * DAY) }),
+        mk({ subject: 'Report with no organization named', summary: 'Complaint about a message with an unknown sender.', createdAt: iso(now - 9 * DAY), status: 'dismissed', outcome: 'Not sent from Compact (forged header).', updatedAt: iso(now - 8 * DAY), closedAt: iso(now - 8 * DAY) })];
+      notes.set(2, [{ id: nextNote++, author: 'operations@compact.test', text: 'Confirmed the landing page. Waiting for the customer to reply.', createdAt: iso(now - 4 * HOUR) }]);
+      overrides.set(orgs[1]!.ws.id, { daily: 200, hourly: 40, reason: 'Spam complaints above threshold', setBy: 'ops@compact.test', setAt: iso(now - 2 * DAY) });
     }
 
     if (path === '/op/v1/abuse' && method === 'GET') {
       const st = q.get('status'); const cat = q.get('category'); const as = q.get('assignee'); const ws = q.get('workspace'); const term = (q.get('q') ?? '').toLowerCase(); const limit = Math.min(1000, Math.max(1, Number(q.get('limit') || 100)));
       const rows = cases.filter((c) => (!st || c.status === st) && (!cat || c.category === cat) && (!as || c.assignee === as) && (!ws || c.workspaceId === ws) && (!term || [c.subject, c.summary, c.reporter].some((v) => v.toLowerCase().includes(term)))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       const counts: Record<string, number> = {}; for (const c of cases) counts[c.status] = (counts[c.status] ?? 0) + 1;
-      return ctx.send(200, { cases: rows.slice(0, limit).map((c) => caseView(ctx, c)), counts, intake: { mailbox: 'abuse@fllare.example', lastPolledAt: iso(now - 6 * 60_000) } }), true;
+      return ctx.send(200, { cases: rows.slice(0, limit).map((c) => caseView(ctx, c)), counts, intake: { mailbox: 'abuse@compact.example', lastPolledAt: iso(now - 6 * 60_000) } }), true;
     }
     if (path === '/op/v1/abuse' && method === 'POST') {
       if (!ctx.require('abuse.manage')) return true; const b = await ctx.body();

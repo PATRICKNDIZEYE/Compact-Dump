@@ -22,9 +22,9 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('sign in, both steps', async ({ page }) => {
       await page.goto('/login');
-      await expect(page.getByRole('heading', { name: 'Sign in to Fllare Admin' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Sign in to Compact Admin' })).toBeVisible();
       await axe(page, 'login');
-      await page.getByLabel('Email').fill('ops@fllare.test'); await page.getByLabel('Password').fill('fllare-ops-1');
+      await page.getByLabel('Email').fill('ops@compact.test'); await page.getByLabel('Password').fill('compact-ops-1');
       await page.getByRole('button', { name: 'Continue' }).click();
       await expect(page.getByLabel('Authentication code')).toBeVisible();
       await axe(page, 'login 2-step');

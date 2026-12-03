@@ -67,9 +67,9 @@ function deliverability(ctx: V2Ctx) {
 function blocklists(now: number) {
   const mk = (list: string, name: string, status: 'clean' | 'listed' | 'error', at: number) => ({ list, name, status, answer: status === 'clean' ? 'NXDOMAIN' : '127.255.255.254', detail: status === 'error' ? 'Refused: query volume too high for public resolvers' : '', checkedAt: iso(at), listedSince: null, lookupUrl: 'https://check.example/lookup' });
   const at = lastRblCheck || now - 2 * HOUR;
-  return { lastCheckedAt: iso(at), everySeconds: 21600, listedTargets: 0, incompleteTargets: 1, configured: { sendingIps: ['203.0.113.10', '203.0.113.11'], sendingDomains: ['fllare.example'], spamhausDqs: false }, lists: [{ id: 'zen', name: 'Spamhaus ZEN', kind: 'ip' }, { id: 'spamcop', name: 'SpamCop', kind: 'ip' }, { id: 'dbl', name: 'Spamhaus DBL', kind: 'domain' }],
+  return { lastCheckedAt: iso(at), everySeconds: 21600, listedTargets: 0, incompleteTargets: 1, configured: { sendingIps: ['203.0.113.10', '203.0.113.11'], sendingDomains: ['compact.example'], spamhausDqs: false }, lists: [{ id: 'zen', name: 'Spamhaus ZEN', kind: 'ip' }, { id: 'spamcop', name: 'SpamCop', kind: 'ip' }, { id: 'dbl', name: 'Spamhaus DBL', kind: 'domain' }],
     notes: ['Without a Spamhaus DQS key, lookups go through public resolvers and may be refused.'],
-    targets: [{ target: '203.0.113.10', kind: 'ip', status: 'clean', results: [mk('zen', 'Spamhaus ZEN', 'clean', at), mk('spamcop', 'SpamCop', 'clean', at)] }, { target: '203.0.113.11', kind: 'ip', status: 'incomplete', results: [mk('zen', 'Spamhaus ZEN', 'error', at), mk('spamcop', 'SpamCop', 'clean', at)] }, { target: 'fllare.example', kind: 'domain', status: 'clean', results: [mk('dbl', 'Spamhaus DBL', 'clean', at)] }] };
+    targets: [{ target: '203.0.113.10', kind: 'ip', status: 'clean', results: [mk('zen', 'Spamhaus ZEN', 'clean', at), mk('spamcop', 'SpamCop', 'clean', at)] }, { target: '203.0.113.11', kind: 'ip', status: 'incomplete', results: [mk('zen', 'Spamhaus ZEN', 'error', at), mk('spamcop', 'SpamCop', 'clean', at)] }, { target: 'compact.example', kind: 'domain', status: 'clean', results: [mk('dbl', 'Spamhaus DBL', 'clean', at)] }] };
 }
 
 export const mail: V2Module = {
@@ -81,7 +81,7 @@ export const mail: V2Module = {
       seeded = true; messages = buildMessages(db, now);
       const orgs = db.workspaces.filter((w) => w.ws.source === 'signup' && w.ws.status === 'active');
       const mk = (i: number, address: string, reason: Sup['reason'], detail: string, by: string, ago: number): Sup => ({ workspaceId: orgs[i]!.ws.id, organization: { id: orgs[i]!.ws.id, name: orgs[i]!.ws.name }, address, reason, detail, createdBy: by, createdAt: iso(now - ago) });
-      sup = [mk(1, 'ghost@gone-company.example', 'hard_bounce', '550 5.1.1 user unknown', 'system', 2 * DAY), mk(1, 'old.contact@bigmail.example', 'hard_bounce', '550 5.1.1 mailbox does not exist', 'system', 3 * DAY), mk(1, 'angry.reader@regional-isp.example', 'complaint', 'Marked as spam (feedback loop)', 'system', 5 * HOUR), mk(3, 'optout@corp-mail.example', 'manual', 'Asked to stop by phone', 'support@fllare.test', 9 * DAY), mk(4, 'no-reply@bounce-trap.example', 'hard_bounce', '554 5.7.1 rejected', 'system', 6 * DAY)];
+      sup = [mk(1, 'ghost@gone-company.example', 'hard_bounce', '550 5.1.1 user unknown', 'system', 2 * DAY), mk(1, 'old.contact@bigmail.example', 'hard_bounce', '550 5.1.1 mailbox does not exist', 'system', 3 * DAY), mk(1, 'angry.reader@regional-isp.example', 'complaint', 'Marked as spam (feedback loop)', 'system', 5 * HOUR), mk(3, 'optout@corp-mail.example', 'manual', 'Asked to stop by phone', 'support@compact.test', 9 * DAY), mk(4, 'no-reply@bounce-trap.example', 'hard_bounce', '554 5.7.1 rejected', 'system', 6 * DAY)];
     }
     if (method === 'GET' && path === '/op/v1/queue') return ctx.send(200, summary(ctx)), true;
     if (method === 'GET' && path === '/op/v1/queue/messages') {
