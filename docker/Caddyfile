@@ -1,4 +1,4 @@
-# Fllare Admin: static app + same-origin proxy to the Operator API. Runs as non-root with a read-only filesystem.
+# Compact Admin: static app + same-origin proxy to the Operator API. Runs as non-root with a read-only filesystem.
 #
 #   OPERATOR_UPSTREAM     internal address of the gateway's operator listener, e.g. http://gateway.internal:4100
 #   FLLARE_ENVIRONMENT    production | staging | development  (the coloured band in the app)

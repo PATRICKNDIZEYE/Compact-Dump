@@ -3433,7 +3433,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Add a staff member (an existing Fllare mailbox) */
+        /** Add a staff member (an existing Compact mailbox) */
         post: {
             parameters: {
                 query?: never;

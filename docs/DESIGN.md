@@ -1,6 +1,6 @@
-# Fllare Admin: design
+# Compact Admin: design
 
-Fllare Admin is the tool the Fllare team uses to run the platform: look after customer organizations, move people through onboarding, watch mail delivery and trust and safety, and see whether the platform is healthy. Operators use it all day and sometimes during an incident. It has to be dense, calm, hard to misuse, and impossible to confuse with the customer app.
+Compact Admin is the tool the Compact team uses to run the platform: look after customer organizations, move people through onboarding, watch mail delivery and trust and safety, and see whether the platform is healthy. Operators use it all day and sometimes during an incident. It has to be dense, calm, hard to misuse, and impossible to confuse with the customer app.
 
 ## What we looked at, and what we took
 
@@ -22,7 +22,7 @@ What makes it unmistakably the admin tool:
 
 1. **Always-dark chrome.** The sidebar and the login side panel stay near-black (`--chrome`) in both themes. The customer app never has a dark sidebar in light mode.
 2. **Environment band.** A 28 px full-width band on every screen, including sign-in: `PRODUCTION` in deep red, `STAGING` in amber-brown, `DEVELOPMENT` in the accent blue. White text on all three, at least 6:1 contrast. An unknown value falls back to PRODUCTION, so a misconfiguration makes the tool more careful, not less.
-3. **"Fllare / ADMIN" lockup** in the sidebar, the lit L mark on dark.
+3. **"Compact / ADMIN" lockup** in the sidebar, the Keyhold mark on dark (paper block, `#8C91FF` key).
 4. Denser type: 14 px base, 13 px navigation, tabular figures for every number.
 
 ## Status language

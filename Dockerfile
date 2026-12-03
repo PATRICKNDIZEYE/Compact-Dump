@@ -19,9 +19,9 @@ FROM caddy:2-alpine
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
 # Non-root, nothing writable: Caddy's own state goes to tmpfs mounts (see docker-compose.yml).
-RUN addgroup -S fllare && adduser -S -G fllare -H -s /sbin/nologin fllare \
+RUN addgroup -S compact && adduser -S -G compact -H -s /sbin/nologin compact \
  && chown -R root:root /srv && chmod -R a=rX /srv
-USER fllare
+USER compact
 ENV XDG_DATA_HOME=/tmp/caddy-data XDG_CONFIG_HOME=/tmp/caddy-config \
     FLLARE_ENVIRONMENT=production OPERATOR_UPSTREAM=http://gateway:4100
 EXPOSE 8080
