@@ -17,7 +17,7 @@ pub struct Registrar {
     pub steps: &'static [&'static str],
     /// Provider-specific gotchas worth saying out loud.
     pub notes: &'static [&'static str],
-    /// Fllare can write the records itself (a pasted API token).
+    /// Compact can write the records itself (a pasted API token).
     pub one_click: bool,
 }
 
@@ -73,7 +73,7 @@ macro_rules! reg {
 
 static TABLE: &[Registrar] = &[
     reg!("cloudflare", "Cloudflare", "https://dash.cloudflare.com",
-        ["Open the domain, then DNS, then Records.", "Add each record. Choose the type, paste the host as Name and the value as Content.", "Set Proxy status to DNS only (grey cloud) on every mail record.", "Or skip all of this: paste an API token below and Fllare writes the records for you."],
+        ["Open the domain, then DNS, then Records.", "Add each record. Choose the type, paste the host as Name and the value as Content.", "Set Proxy status to DNS only (grey cloud) on every mail record.", "Or skip all of this: paste an API token below and Compact writes the records for you."],
         ["Mail hostnames behind the orange cloud break mail apps and MTA-STS. DNS only is required."], true),
     reg!("godaddy", "GoDaddy", "https://dcc.godaddy.com/control/portfolio",
         ["Open My Products, then DNS next to the domain.", "Choose Add New Record and pick the type.", "Enter the host in Name (GoDaddy adds the domain itself, so use @ for the bare domain) and the value.", "Edit the existing SPF record instead of adding a second one."],

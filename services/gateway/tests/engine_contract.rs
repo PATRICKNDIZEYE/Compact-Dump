@@ -1,4 +1,4 @@
-//! Engine contract tests: what Fllare relies on from the mail engine (today Stalwart), checked against a
+//! Engine contract tests: what Compact relies on from the mail engine (today Stalwart), checked against a
 //! REAL running engine. This is the upgrade gate: nothing is bumped until it passes.
 //!
 //! These tests need a live engine, so they do nothing (and say so) unless `FLLARE_ENGINE_CONTRACT_URL` is set.
@@ -16,7 +16,7 @@
 //! Every test is named `<coupling id>_<what>` after the audit in `Fllare_Design/engine_independence/STALWART_COUPLING.md`
 //! (A = management API, B = auth behaviours, C = JMAP, D = ops). A failure reads
 //! `ENGINE CONTRACT BROKEN [id]: ...` and says what the engine does now, so an upgrade review can start from it.
-//! Where the engine has a known quirk that Fllare works around, the test asserts the quirk itself, so that a
+//! Where the engine has a known quirk that Compact works around, the test asserts the quirk itself, so that a
 //! change (a fix or a regression) is noticed and the workaround can be reviewed.
 
 use std::{
@@ -575,7 +575,7 @@ async fn a12_b2_app_passwords_and_ip_restriction() {
 }
 
 /// B2: `allowedIps` on the Password credential is how suspension / SSO-only / two-step lockdown reach the engine.
-/// Asserts the 1.2.1 quirk too: the restriction also blocks the master login, so "nowhere" cannot be used while Fllare needs the mailbox.
+/// Asserts the 1.2.1 quirk too: the restriction also blocks the master login, so "nowhere" cannot be used while Compact needs the mailbox.
 #[tokio::test]
 async fn b2_password_allowed_ips_blocks_password_and_master_login() {
     let e = engine_or_skip!();
@@ -599,7 +599,7 @@ async fn b2_password_allowed_ips_blocks_password_and_master_login() {
     need!(e.session_status(&pw).await == StatusCode::OK && e.session_status(&master).await == StatusCode::OK, "B2", "an empty allowedIps does not free the account");
 }
 
-/// B2: `expiresAt` on a credential does NOT block sign-in in 1.2.1 (so Fllare cannot use it for suspension).
+/// B2: `expiresAt` on a credential does NOT block sign-in in 1.2.1 (so Compact cannot use it for suspension).
 #[tokio::test]
 async fn b2_credential_expires_at_does_not_block_signin_quirk() {
     let e = engine_or_skip!();
@@ -610,7 +610,7 @@ async fn b2_credential_expires_at_does_not_block_signin_quirk() {
         return; // refused outright: still not usable for suspension
     }
     let st = e.session_status(&pw).await;
-    need!(st == StatusCode::OK, "B2", "QUIRK CHANGED: a credential with a past expiresAt now answers HTTP {st} (was 200, i.e. not enforced). Fllare could use expiresAt for suspension now; review security.rs");
+    need!(st == StatusCode::OK, "B2", "QUIRK CHANGED: a credential with a past expiresAt now answers HTTP {st} (was 200, i.e. not enforced). Compact could use expiresAt for suspension now; review security.rs");
 }
 
 /// B1, B4: master login `user%admin:secret`, session-as-password-oracle.
@@ -691,7 +691,7 @@ async fn c1_c11_c16_session_document() {
     // C8/C2: capability sub-objects the app reads.
     need!(s["accounts"][&u.account]["accountCapabilities"][SUBMISSION]["submissionExtensions"].get("FUTURERELEASE").is_some(), "C12", "FUTURERELEASE is no longer advertised in submissionExtensions (scheduled send is hidden without it)");
     need!(s["accounts"][&u.account]["accountCapabilities"][SUBMISSION]["maxDelayedSend"].as_u64().unwrap_or(0) > 0, "C12", "maxDelayedSend is missing or 0 (the app reads it for the longest hold)");
-    need!(s["accounts"][&u.account]["accountCapabilities"][SIEVE]["maxNumberRedirects"] == 1, "C9", "maxNumberRedirects is {} (Fllare's rules editor assumes one redirect per message)", s["accounts"][&u.account]["accountCapabilities"][SIEVE]["maxNumberRedirects"]);
+    need!(s["accounts"][&u.account]["accountCapabilities"][SIEVE]["maxNumberRedirects"] == 1, "C9", "maxNumberRedirects is {} (Compact's rules editor assumes one redirect per message)", s["accounts"][&u.account]["accountCapabilities"][SIEVE]["maxNumberRedirects"]);
 }
 
 /// C13: blob upload and download.
@@ -918,15 +918,15 @@ async fn c9_sieve_validate_activate_and_managed_vacation_script() {
     need!(list(&r, 0)[0]["name"] == "Billing", "C9", "the active script was not applied at delivery (message went to {})", list(&r, 0)[0]["name"]);
 
     // QUIRK the app works around: enabling a vacation response (JMAP VacationResponse) creates a script called
-    // `managed` and makes IT the active one, so Fllare's own script goes inactive; Fllare re-activates its own.
+    // `managed` and makes IT the active one, so Compact's own script goes inactive; Compact re-activates its own.
     let r = e.as_user("C9", &u.email, &[CORE, VACATION], json!([["VacationResponse/set", {"accountId": u.account, "update": {"singleton": {"isEnabled": true, "subject": "Away", "textBody": "Back soon"}}}, "v"]])).await;
     need!(r[0][1]["updated"].is_object(), "C9", "VacationResponse/set on `singleton` was refused: {}", r[0][1]);
     let l = sieve_scripts(&e, &u).await;
     need!(l.iter().any(|s| s["name"] == "managed"), "C9", "QUIRK CHANGED: enabling a vacation no longer creates a Sieve script named \"managed\" (scripts: {l:?}). rules.ts/mailjobs.rs special-case this name");
-    need!(active(&l, "managed") == Some(true) && active(&l, "fllare") == Some(false), "C9", "QUIRK CHANGED: after enabling a vacation the active script is not exclusively `managed` (scripts: {l:?}). repair_rules assumes Fllare's script gets deactivated");
-    // The repair: activate Fllare's script again; `managed` is included by it (`include :personal :optional "managed"`).
+    need!(active(&l, "managed") == Some(true) && active(&l, "fllare") == Some(false), "C9", "QUIRK CHANGED: after enabling a vacation the active script is not exclusively `managed` (scripts: {l:?}). repair_rules assumes Compact's script gets deactivated");
+    // The repair: activate Compact's script again; `managed` is included by it (`include :personal :optional "managed"`).
     let r = e.as_user("C9", &u.email, &using, json!([["SieveScript/set", {"accountId": u.account, "onSuccessActivateScript": fid}, "s"]])).await;
-    need!(r[0][1]["updated"].is_object() || r[0][1]["newState"].is_string(), "C9", "re-activating the Fllare script was refused: {}", r[0][1]);
+    need!(r[0][1]["updated"].is_object() || r[0][1]["newState"].is_string(), "C9", "re-activating the Compact script was refused: {}", r[0][1]);
     let l = sieve_scripts(&e, &u).await;
     need!(active(&l, "fllare") == Some(true) && active(&l, "managed") == Some(false), "C9", "after re-activation exactly one script (fllare) must be active: {l:?}");
     // Include of the managed script must still compile (the app's script uses it).

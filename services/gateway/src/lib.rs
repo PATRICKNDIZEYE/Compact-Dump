@@ -154,7 +154,7 @@ impl AppState {
             operator,
             support,
         };
-        // The workspaces FLLARE_ORG_ADMINS implies (the existing dev data lands in "Fllare dev").
+        // The workspaces FLLARE_ORG_ADMINS implies (the existing dev data lands in "Meridian").
         workspaces::bootstrap(&state).map_err(|e| format!("cannot create the bootstrap workspaces: {}", e.message))?;
         Ok(state)
     }

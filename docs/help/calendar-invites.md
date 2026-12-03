@@ -8,7 +8,7 @@ keywords: calendar, invite, invitation, meeting, event, guests, rsvp, accept, de
 
 **Answer**: an invitation in your inbox shows Accept, Maybe and Decline. Your answer goes back to the organiser and the event appears in your calendar.
 
-**Change or cancel**: when you edit an event with guests, Fllare asks whether to email them the update. Cancelling sends a cancellation.
+**Change or cancel**: when you edit an event with guests, Compact asks whether to email them the update. Cancelling sends a cancellation.
 
 Replies from guests update their status on the event automatically.
 

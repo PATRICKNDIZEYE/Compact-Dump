@@ -197,7 +197,7 @@ pub async fn overview(State(state): State<AppState>, method: Method, headers: He
         "sources": {
             "deliveryEvents": events_source(&state),
             "complaints": {"from": "feedback-loop (ARF) reports received by the mail engine at its report address", "lastPolledAt": complaints_polled.map(iso),
-                "note": "only providers with a feedback loop Fllare is enrolled in send these; Gmail sends none"},
+                "note": "only providers with a feedback loop Compact is enrolled in send these; Gmail sends none"},
         },
     })))
 }

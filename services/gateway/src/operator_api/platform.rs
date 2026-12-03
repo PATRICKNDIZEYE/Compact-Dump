@@ -153,12 +153,12 @@ pub async fn run_job(State(state): State<AppState>, method: Method, headers: Hea
 
 /* ---------------- engine and versions ---------------- */
 
-/// What Fllare reads from the engine, and what it cannot (verified against Stalwart v1.2.1, community edition).
+/// What Compact reads from the engine, and what it cannot (verified against Stalwart v1.2.1, community edition).
 const CAPABILITIES: &[(&str, &str, bool, &str)] = &[
     ("queue", "Outbound queue: size, per-message envelope, per-recipient status, retry and cancel", true, "x:QueuedMessage"),
     ("delivery_events", "Delivered and bounced recipients (signed webhook to the gateway)", true, "x:WebHook with delivery.delivered and delivery.dsn-perm-fail"),
     ("feedback_reports", "Feedback-loop complaint reports (ARF) received at the report address", true, "x:ArfExternalReport"),
-    ("message_history", "Delivery history of a message after it leaves the queue", false, "x:Trace needs an Enterprise licence; Fllare keeps its own delivery events instead"),
+    ("message_history", "Delivery history of a message after it leaves the queue", false, "x:Trace needs an Enterprise licence; Compact keeps its own delivery events instead"),
     ("metrics", "Engine metrics (throughput, latency)", false, "x:Metric needs an Enterprise licence"),
 ];
 

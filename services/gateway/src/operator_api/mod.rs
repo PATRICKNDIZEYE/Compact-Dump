@@ -1,7 +1,7 @@
-//! The Operator API: platform administration for the team running Fllare.
+//! The Operator API: platform administration for the team running Compact.
 //!
 //! A separate JSON API on its own listener (`FLLARE_OPERATOR_BIND`, default
-//! `127.0.0.1:4100`, never the public port), used by the Fllare admin
+//! `127.0.0.1:4100`, never the public port), used by the Compact admin
 //! application (its own repository). Nothing of it is mounted on the public
 //! listener, and nothing of the public listener is mounted here.
 //!

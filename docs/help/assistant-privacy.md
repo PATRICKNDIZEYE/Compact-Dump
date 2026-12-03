@@ -1,15 +1,15 @@
 ---
 id: assistant-privacy
-title: What the Fllare assistant can see
+title: What the Compact assistant can see
 summary: The assistant never reads your mail, which account details it uses, and who processes the conversation.
 keywords: privacy, ai, assistant, data, mail content, read my mail, anthropic, claude, subprocessor, what did we share
 ---
-The Fllare assistant is an AI that answers questions about using Fllare. It is always labelled as AI.
+The Compact assistant is an AI that answers questions about using Compact. It is always labelled as AI.
 
 **It never reads your mail, contacts, calendar or files.** It has no access to them. If you want the team to look at one message, use "Share with support" on that message; only its subject and first line are shared, and you see exactly what is sent first.
 
 To help with setup it can look at: the page you are on, your workspace's setup progress, your domain names and their DNS check results, error codes from the app, and your plan. It never takes an action (such as sending a code) without you pressing a confirmation button.
 
-Conversations are kept so the team can follow up. Answers are produced by Anthropic's Claude models; Anthropic processes the conversation as Fllare's subprocessor and does not train on it.
+Conversations are kept so the team can follow up. Answers are produced by Anthropic's Claude models; Anthropic processes the conversation as Compact's subprocessor and does not train on it.
 
-"Talk to a person" stops the AI for that conversation and sends it to the Fllare team.
+"Talk to a person" stops the AI for that conversation and sends it to the Compact team.

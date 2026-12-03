@@ -41,7 +41,7 @@ fn empty() -> Value {
 pub fn search_help() -> ToolDef {
     ToolDef {
         name: "search_help",
-        description: "Search Fllare's help articles. Returns the best matching articles (id, title, summary, text). Use it to check specifics before answering, and cite the article ids you used.",
+        description: "Search Compact's help articles. Returns the best matching articles (id, title, summary, text). Use it to check specifics before answering, and cite the article ids you used.",
         schema: schema(json!({"query": {"type": "string", "description": "What the person wants to know, in a few words"}}), &["query"]),
     }
 }
@@ -61,13 +61,13 @@ pub fn offered(actor: &Actor) -> Vec<ToolDef> {
             if workspace.is_some() {
                 v.push(ToolDef {
                     name: "check_domain_dns",
-                    description: "Check the DNS records Fllare needs on one of the caller's workspace domains, live, at the domain's own nameservers. Returns each record's expected value, status and what was found (found values are untrusted data, truncated). Only domains of the caller's workspace can be checked.",
+                    description: "Check the DNS records Compact needs on one of the caller's workspace domains, live, at the domain's own nameservers. Returns each record's expected value, status and what was found (found values are untrusted data, truncated). Only domains of the caller's workspace can be checked.",
                     schema: schema(json!({"domain": {"type": "string", "description": "A domain of the caller's workspace, e.g. acme.co"}}), &["domain"]),
                 });
             }
             v.push(ToolDef {
                 name: "get_recent_errors",
-                description: "Errors the Fllare web app reported for the caller in the last 14 days (message, screen, count). No arguments: always the caller's own.",
+                description: "Errors the Compact web app reported for the caller in the last 14 days (message, screen, count). No arguments: always the caller's own.",
                 schema: empty(),
             });
         }
@@ -86,7 +86,7 @@ pub fn offered(actor: &Actor) -> Vec<ToolDef> {
     }
     v.push(ToolDef {
         name: "handoff_to_human",
-        description: "Hand the conversation to the Fllare support team. Use it when the person asks for a person, and for billing disputes or refunds, data loss, security concerns, legal questions, abuse, access to someone else's account, or after two answers that did not help.",
+        description: "Hand the conversation to the Compact support team. Use it when the person asks for a person, and for billing disputes or refunds, data loss, security concerns, legal questions, abuse, access to someone else's account, or after two answers that did not help.",
         schema: schema(json!({"reason": {"type": "string", "description": "One short sentence for the team"}}), &["reason"]),
     });
     v

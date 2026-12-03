@@ -175,8 +175,8 @@ mod tests {
             ("FLLARE_DB", "/app/data/fllare.db"),
             ("FLLARE_AUDIT_LOG", "/app/data/audit.log"),
             ("FLLARE_COOKIE_SECURE", "1"),
-            ("FLLARE_SYSTEM_FROM", "noreply@fllare.com"),
-            ("FLLARE_PUBLIC_URL", "https://fllare.com"),
+            ("FLLARE_SYSTEM_FROM", "noreply@compact.so"),
+            ("FLLARE_PUBLIC_URL", "https://app.compact.so"),
             ("FLLARE_ANTHROPIC_KEY_FILE", "/nonexistent/anthropic.key"),
             ("FLLARE_ANTHROPIC_API_KEY", "from-a-secret-manager"),
         ])
@@ -243,9 +243,9 @@ mod tests {
         let mut m = good();
         m.insert("FLLARE_OIDC_GOOGLE_CLIENT_ID", "x");
         assert_eq!(problems(&m).len(), 1);
-        m.insert("FLLARE_OIDC_REDIRECT_BASE", "http://fllare.com");
+        m.insert("FLLARE_OIDC_REDIRECT_BASE", "http://app.compact.so");
         assert_eq!(problems(&m).len(), 1);
-        m.insert("FLLARE_OIDC_REDIRECT_BASE", "https://fllare.com");
+        m.insert("FLLARE_OIDC_REDIRECT_BASE", "https://app.compact.so");
         assert!(problems(&m).is_empty());
     }
 

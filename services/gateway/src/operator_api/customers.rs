@@ -71,7 +71,7 @@ pub async fn people(State(state): State<AppState>, method: Method, headers: Head
         "withoutTwoFactor": out.iter().filter(|p| p["twoFactor"] == false).count(),
     });
     Ok(Json(json!({"total": total, "limit": limit, "offset": offset, "counts": counts, "people": out.into_iter().skip(offset).take(limit).collect::<Vec<_>>(),
-        "lastSignInSource": "sign-ins to the Fllare web app (password or single sign-on); mail apps using IMAP or SMTP directly are not recorded"})))
+        "lastSignInSource": "sign-ins to the Compact web app (password or single sign-on); mail apps using IMAP or SMTP directly are not recorded"})))
 }
 
 /// `GET /op/v1/domains?q=&status=pending|verified|records_ready|live&proof=email|dns|operator|pending|legacy&problems=true&workspace=&limit=&offset=`

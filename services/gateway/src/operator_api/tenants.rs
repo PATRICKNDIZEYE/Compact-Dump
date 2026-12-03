@@ -460,11 +460,11 @@ pub async fn reset_owner_access(State(state): State<AppState>, method: Method, h
         state.sessions.remove_by_email(&owner);
         let link = crate::signup::password_link(&state, &ws.id, &owner, &format!("operator:{}", op.email))?;
         let text = format!(
-            "Hello,\n\nThe Fllare team reset access to {owner}, the owner account of \"{name}\", as you asked.\n\nChoose a new password here (the link works for 7 days):\n\n{link}\n\n{tf}If you did not ask for this, reply to this email at once.\n",
+            "Hello,\n\nThe Compact team reset access to {owner}, the owner account of \"{name}\", as you asked.\n\nChoose a new password here (the link works for 7 days):\n\n{link}\n\n{tf}If you did not ask for this, reply to this email at once.\n",
             name = ws.name,
             tf = if b.reset_two_factor { "Two-step sign-in was turned off; turn it on again in Settings › Security after signing in.\n\n" } else { "" },
         );
-        let delivery = crate::signup::system_mail(&state, &to, "Reset your Fllare access", &text, &link).await?;
+        let delivery = crate::signup::system_mail(&state, &to, "Reset your Compact access", &text, &link).await?;
         Ok(json!({"sentTo": to, "delivery": delivery, "twoFactorReset": b.reset_two_factor}))
     })
     .await

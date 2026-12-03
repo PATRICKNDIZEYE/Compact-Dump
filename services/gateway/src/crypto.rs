@@ -152,10 +152,10 @@ fn pct(s: &str) -> String {
         .collect()
 }
 
-/// `otpauth://totp/Fllare:<email>?secret=…&issuer=Fllare&…` for the QR code.
+/// `otpauth://totp/Compact:<email>?secret=…&issuer=Compact&…` for the QR code.
 pub fn otpauth_uri(email: &str, secret: &[u8]) -> String {
     format!(
-        "otpauth://totp/Fllare:{}?secret={}&issuer=Fllare&algorithm=SHA1&digits={DIGITS}&period={STEP_SECS}",
+        "otpauth://totp/Compact:{}?secret={}&issuer=Compact&algorithm=SHA1&digits={DIGITS}&period={STEP_SECS}",
         pct(email),
         base32(secret)
     )
@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn otpauth_uri_shape() {
         let u = otpauth_uri("kwame@fllare.test", b"12345678901234567890");
-        assert_eq!(u, "otpauth://totp/Fllare:kwame@fllare.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Fllare&algorithm=SHA1&digits=6&period=30");
+        assert_eq!(u, "otpauth://totp/Compact:kwame@fllare.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Compact&algorithm=SHA1&digits=6&period=30");
     }
 
     #[test]

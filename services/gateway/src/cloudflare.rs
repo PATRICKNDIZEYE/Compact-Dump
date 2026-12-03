@@ -243,7 +243,7 @@ impl Cloudflare {
             Some(r) if Self::matches(&want, r) => done(Outcome::Unchanged, "Already published"),
             Some(r) => match r["id"].as_str() {
                 Some(id) => match self.send(reqwest::Method::PUT, &format!("/zones/{}/dns_records/{id}", zone.id), Some(self.body(&want))).await {
-                    Ok(_) => done(Outcome::Updated, "Merged Fllare into your existing SPF record"),
+                    Ok(_) => done(Outcome::Updated, "Merged Compact into your existing SPF record"),
                     Err(e) => done(Outcome::Failed, &e.message()),
                 },
                 None => done(Outcome::Failed, "Cloudflare returned a record without an id"),
@@ -284,7 +284,7 @@ impl Cloudflare {
         let mut out = self.ensure(zone, w).await;
         if removed > 0 && out.outcome != Outcome::Failed {
             out.outcome = Outcome::Updated;
-            out.detail = format!("Removed {removed} old MX record{} and added Fllare's", if removed == 1 { "" } else { "s" });
+            out.detail = format!("Removed {removed} old MX record{} and added Compact's", if removed == 1 { "" } else { "s" });
         }
         out
     }

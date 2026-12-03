@@ -485,7 +485,7 @@ async fn resolve_mailbox(state: &AppState, domain: &str, l: &Loaded, v: &Verifie
     let mut how = "first_link";
     if !usable_mailbox(&claimed) {
         if accounts.iter().any(|a| a.email == claimed) || !l.cfg.jit {
-            return Err(OidcError::new("no_account", format!("no Fllare mailbox for {claimed}")));
+            return Err(OidcError::new("no_account", format!("no Compact mailbox for {claimed}")));
         }
         let local = claimed.rsplit_once('@').map_or("", |(l, _)| l);
         let actor = Admin::system(state, format!("sso:{}", v.kind.id()), domain, String::new());

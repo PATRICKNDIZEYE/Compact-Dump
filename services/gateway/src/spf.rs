@@ -1,4 +1,4 @@
-//! SPF helpers for the domain wizard: merge Fllare's mechanism into an
+//! SPF helpers for the domain wizard: merge Compact's mechanism into an
 //! existing record (a domain may have only one), and count the DNS lookups a
 //! record costs (receivers stop at 10 and treat the record as an error).
 

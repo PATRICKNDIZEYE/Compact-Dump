@@ -5,7 +5,7 @@
 //! collide with migrations added elsewhere.
 //!
 //! - `external_identities`: an outside identity (Google `sub`, Microsoft
-//!   `tid`+`oid`, a company IdP's `iss`+`sub`) linked to one Fllare mailbox.
+//!   `tid`+`oid`, a company IdP's `iss`+`sub`) linked to one Compact mailbox.
 //!   The key is the provider's immutable id, never the email.
 //! - `sso_config`: one workspace's sign-in settings (JSON) and its company
 //!   connector's client secret, sealed with `FLLARE_SECRET_KEY`.

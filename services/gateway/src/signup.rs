@@ -89,7 +89,7 @@ pub fn is_free_mail_for(state: &AppState, domain: &str) -> bool {
 }
 
 fn blocked() -> ApiError {
-    err(StatusCode::FORBIDDEN, "blocked", "signups from this address or domain are not accepted; contact Fllare support if this is a mistake")
+    err(StatusCode::FORBIDDEN, "blocked", "signups from this address or domain are not accepted; contact Compact support if this is a mistake")
 }
 
 pub fn reserved_domain(domain: &str) -> bool {
@@ -218,7 +218,7 @@ fn chosen_domain(d: &Draft) -> String {
     dom(d)["domain"].as_str().unwrap_or("").to_string()
 }
 
-/// The owner's Fllare address: the work address (a), or the chosen name at the domain (b).
+/// The owner's Compact address: the work address (a), or the chosen name at the domain (b).
 fn owner_mailbox(d: &Draft) -> Option<String> {
     match choice(d)? {
         "email" => dom(d)["workEmail"].as_str().map(str::to_string),
@@ -374,12 +374,12 @@ fn parse_address(raw: &str) -> Option<(String, String, String)> {
 }
 
 fn domain_taken(domain: &str) -> ApiError {
-    err(StatusCode::CONFLICT, "domain_taken", format!("{domain} already has a Fllare workspace. Ask your admin for an invite."))
+    err(StatusCode::CONFLICT, "domain_taken", format!("{domain} already has a Compact workspace. Ask your admin for an invite."))
 }
 
 /// Check the contact address of step 1: any address the person can read
 /// (Gmail and Outlook included), but not one on a domain this server hosts
-/// (mail to it would stay inside Fllare instead of reaching the person).
+/// (mail to it would stay inside Compact instead of reaching the person).
 pub async fn check_contact(state: &AppState, raw: &str) -> Result<String, ApiError> {
     let invalid = || unprocessable("invalid_email", "enter an email address you can read now, like you@gmail.com or you@yourcompany.com");
     let (email, _local, domain) = parse_address(raw).ok_or_else(invalid)?;
@@ -539,8 +539,8 @@ pub async fn system_mail(state: &AppState, to: &str, subject: &str, text: &str, 
 /// Make sure the system mailbox (and the support mailbox, `FLLARE_SUPPORT_FROM`) exist; both are hidden from every workspace.
 pub async fn ensure_system_mailbox(state: &AppState) {
     let wanted: Vec<(String, &str)> = [
-        state.tenancy.settings.system_from.clone().map(|a| (a, "Fllare (no reply)")),
-        state.support.settings.support_from.clone().map(|a| (a, "Fllare support")),
+        state.tenancy.settings.system_from.clone().map(|a| (a, "Compact (no reply)")),
+        state.support.settings.support_from.clone().map(|a| (a, "Compact support")),
     ]
     .into_iter()
     .flatten()
@@ -580,8 +580,8 @@ pub async fn config(State(state): State<AppState>) -> Json<Value> {
         "minPasswordLength": security::DEFAULT_MIN_PASSWORD,
         "twoFactorAvailable": state.keys.is_some(),
         "claimDays": workspaces::CLAIM_DAYS,
-        // "I don't have a domain yet". Buying a domain through Fllare and a
-        // temporary Fllare address are not offered (pending decisions); when
+        // "I don't have a domain yet". Buying a domain through Compact and a
+        // temporary Compact address are not offered (pending decisions); when
         // they are, they appear here and the web app shows them.
         "noDomain": {"registrars": REGISTRARS.iter().map(|(n, u)| json!({"name": n, "url": u})).collect::<Vec<_>>(), "purchase": null, "temporaryAddress": null},
     }))
@@ -684,7 +684,7 @@ async fn waitlist(state: &AppState, a: &About, ip: &str) -> ApiError {
         }
         security::record_in(state, None, &email, "signup.waitlist", &email, "ok", ip);
     }
-    err(StatusCode::FORBIDDEN, "invite_required", "you need an invite code to create a workspace. We've noted your request; the Fllare team will email you a code")
+    err(StatusCode::FORBIDDEN, "invite_required", "you need an invite code to create a workspace. We've noted your request; the Compact team will email you a code")
 }
 
 /// `GET /api/v1/signup/draft`
@@ -759,7 +759,7 @@ pub async fn put_domain(State(state): State<AppState>, method: Method, headers: 
             if is_free_mail_for(&state, &domain) {
                 return Err(unprocessable(
                     "free_mail",
-                    "That's a personal address. Fllare runs email on your company's own domain, so enter your work email, or choose \"I have a domain but no email yet\".",
+                    "That's a personal address. Compact runs email on your company's own domain, so enter your work email, or choose \"I have a domain but no email yet\".",
                 ));
             }
             let contested = check_workspace_domain(&state, &domain).await?;
@@ -901,10 +901,10 @@ async fn send_work_code(state: &AppState, d: &mut Draft, ip: &str) -> Result<&'s
     save_data(state, d)?;
     let name = d.data["about"]["name"].as_str().unwrap_or("");
     let text = format!(
-        "Hello {name},\n\nYour Fllare code for {to} is:\n\n    {code}\n\nIt works for 10 minutes. Entering it proves that this work address, and so its domain, is yours.\n\nIf you did not start creating a Fllare workspace, ignore this email; nothing will be created.\n",
+        "Hello {name},\n\nYour Compact code for {to} is:\n\n    {code}\n\nIt works for 10 minutes. Entering it proves that this work address, and so its domain, is yours.\n\nIf you did not start creating a Compact workspace, ignore this email; nothing will be created.\n",
         code = code.as_str(),
     );
-    system_mail(state, &to, &format!("{} is your Fllare code", code.as_str()), &text, code.as_str()).await
+    system_mail(state, &to, &format!("{} is your Compact code", code.as_str()), &text, code.as_str()).await
 }
 
 fn verify_work_code(state: &AppState, d: &mut Draft, raw: &str) -> Result<(), ApiError> {
@@ -989,11 +989,11 @@ pub async fn send_code(State(state): State<AppState>, method: Method, headers: H
             .map_err(db::internal)?;
         let name = d.data["about"]["name"].as_str().unwrap_or("");
         let text = format!(
-            "Hello {name},\n\nYour Fllare confirmation code is:\n\n    {code}\n\nIt works for 10 minutes. Enter it on the signup page to confirm that {email} is yours.\n\nIf you did not start creating a Fllare workspace, ignore this email; nothing will be created.\n",
+            "Hello {name},\n\nYour Compact confirmation code is:\n\n    {code}\n\nIt works for 10 minutes. Enter it on the signup page to confirm that {email} is yours.\n\nIf you did not start creating a Compact workspace, ignore this email; nothing will be created.\n",
             code = code.as_str(),
             email = d.email
         );
-        system_mail(&state, &d.email, &format!("{} is your Fllare code", code.as_str()), &text, code.as_str()).await
+        system_mail(&state, &d.email, &format!("{} is your Compact code", code.as_str()), &text, code.as_str()).await
     }
     .await;
     security::record_in(&state, None, &d.email, "signup.code_sent", &d.email, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
@@ -1391,10 +1391,10 @@ pub async fn release_claim(state: &AppState, ws: &workspaces::Workspace, why: &s
     security::record_in(state, Some(&ws.id), "system", &format!("domain.{why}"), &domain, "ok", "");
     if let Some(to) = &ws.contact_email {
         let text = format!(
-            "Hello,\n\nSomeone proved that they control {domain} by publishing its Fllare ownership record before your workspace did, so the domain is now theirs.\n\nYour pending workspace \"{name}\" on {domain} has been removed. If {domain} is yours, check who manages its DNS, then sign up again.\n",
+            "Hello,\n\nSomeone proved that they control {domain} by publishing its Compact ownership record before your workspace did, so the domain is now theirs.\n\nYour pending workspace \"{name}\" on {domain} has been removed. If {domain} is yours, check who manages its DNS, then sign up again.\n",
             name = ws.name
         );
-        if let Err(e) = system_mail(state, to, &format!("Your Fllare claim on {domain} was released"), &text, "").await {
+        if let Err(e) = system_mail(state, to, &format!("Your Compact claim on {domain} was released"), &text, "").await {
             tracing::warn!(error = %e.message, "could not tell the owner their claim was released");
         }
     }
@@ -1427,12 +1427,12 @@ pub async fn expire_claims(state: &AppState, now: i64) -> usize {
         security::record_in(state, Some(&id), "system", "domain.claim_expired", &ws.primary_domain, "ok", "");
         if let Some(to) = &ws.contact_email {
             let text = format!(
-                "Hello,\n\nYour Fllare workspace \"{name}\" was waiting for proof that you control {d}, and the {days} days to add the ownership record have passed, so the workspace is closed for now. Nothing in it has been deleted.\n\nTo reopen it, publish the TXT record shown in your domain step (name _fllare-verify.{d}); Fllare keeps checking and reopens the workspace when it appears. Or reply to Fllare support.\n",
+                "Hello,\n\nYour Compact workspace \"{name}\" was waiting for proof that you control {d}, and the {days} days to add the ownership record have passed, so the workspace is closed for now. Nothing in it has been deleted.\n\nTo reopen it, publish the TXT record shown in your domain step (name _fllare-verify.{d}); Compact keeps checking and reopens the workspace when it appears. Or reply to Compact support.\n",
                 name = ws.name,
                 d = ws.primary_domain,
                 days = workspaces::CLAIM_DAYS,
             );
-            if let Err(e) = system_mail(state, to, &format!("Your Fllare claim on {} has expired", ws.primary_domain), &text, "").await {
+            if let Err(e) = system_mail(state, to, &format!("Your Compact claim on {} has expired", ws.primary_domain), &text, "").await {
                 tracing::warn!(error = %e.message, "could not tell the owner their claim expired");
             }
         }
@@ -1464,9 +1464,9 @@ pub async fn resume_link(State(state): State<AppState>, method: Method, headers:
         let link = format!("{}/signup#resume={token}", base_url(&state, &headers));
         let name = d.data["about"]["name"].as_str().unwrap_or("");
         let text = format!(
-            "Hello {name},\n\nYour Fllare signup is saved. When you're ready, continue where you left off:\n\n{link}\n\nThe link works for 7 days and only once; you can always ask for a new one. If you didn't start a Fllare signup, ignore this email.\n"
+            "Hello {name},\n\nYour Compact signup is saved. When you're ready, continue where you left off:\n\n{link}\n\nThe link works for 7 days and only once; you can always ask for a new one. If you didn't start a Compact signup, ignore this email.\n"
         );
-        system_mail(&state, &d.email, "Continue setting up Fllare", &text, &link).await
+        system_mail(&state, &d.email, "Continue setting up Compact", &text, &link).await
     }
     .await;
     security::record_in(&state, None, &d.email, "signup.resume_link", &d.email, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &ip);
@@ -1636,8 +1636,8 @@ pub async fn email_resume_link(state: &AppState, id: &str) -> Result<&'static st
         .map_err(db::internal)?;
     let name = serde_json::from_str::<Value>(&data).ok().and_then(|v| v["about"]["name"].as_str().map(str::to_string)).unwrap_or_default();
     let link = format!("{}/signup#resume={token}", public_base(state));
-    let text = format!("Hello {name},\n\nYour Fllare signup is saved. Continue where you left off:\n\n{link}\n\nThe link works for 7 days and only once. If you didn't start a Fllare signup, ignore this email.\n");
-    system_mail(state, &email, "Continue setting up Fllare", &text, &link).await
+    let text = format!("Hello {name},\n\nYour Compact signup is saved. Continue where you left off:\n\n{link}\n\nThe link works for 7 days and only once. If you didn't start a Compact signup, ignore this email.\n");
+    system_mail(state, &email, "Continue setting up Compact", &text, &link).await
 }
 
 /// Mark a waitlist request approved (its invite code was emailed).
@@ -1703,12 +1703,12 @@ pub async fn invite_team(State(state): State<AppState>, method: Method, headers:
             admin::mark_new_user(&state, &email);
             let link = new_invite(&state, &ws.id, &email, &admin.email, &base)?;
             let text = format!(
-                "Hello{n},\n\n{who} has set up a Fllare account for you: {email}.\n\nChoose your password and sign in here (the link works for 7 days):\n\n{link}\n\nFllare is {ws}'s new email, calendar and files.\n",
+                "Hello{n},\n\n{who} has set up a Compact account for you: {email}.\n\nChoose your password and sign in here (the link works for 7 days):\n\n{link}\n\nCompact is {ws}'s new email, calendar and files.\n",
                 n = name.as_deref().map(|n| format!(" {n}")).unwrap_or_default(),
                 who = admin.email,
                 ws = ws.name,
             );
-            let delivery = match system_mail(&state, &email, &format!("{} invited you to Fllare", ws.name), &text, &link).await {
+            let delivery = match system_mail(&state, &email, &format!("{} invited you to Compact", ws.name), &text, &link).await {
                 Ok(h) => h,
                 Err(e) => {
                     tracing::warn!(error = %e.message, "invitation email failed");

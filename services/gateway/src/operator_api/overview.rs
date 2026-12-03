@@ -139,7 +139,7 @@ pub async fn overview(State(state): State<AppState>, method: Method, headers: He
         },
         "mailboxes": mailboxes.len(),
         "storage": {"usedBytes": mailboxes.iter().map(|a| a.used_bytes.unwrap_or(0)).sum::<u64>(), "quotaBytes": mailboxes.iter().map(|a| a.quota_bytes.unwrap_or(0)).sum::<u64>()},
-        "mailVolume": {"sent24h": sent(1), "sent7d": sent(7), "sent30d": sent(30), "perDay": sent_per_day, "note": "messages sent through Fllare's web app and API; mail apps using SMTP directly are not counted"},
+        "mailVolume": {"sent24h": sent(1), "sent7d": sent(7), "sent30d": sent(30), "perDay": sent_per_day, "note": "messages sent through Compact's web app and API; mail apps using SMTP directly are not counted"},
         "alerts": alerts,
     })))
 }

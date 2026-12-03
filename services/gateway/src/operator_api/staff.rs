@@ -1,6 +1,6 @@
 //! Staff, roles and permissions.
 //!
-//! Staff are the people who run Fllare. Each one is a Fllare mailbox (they sign
+//! Staff are the people who run Compact. Each one is a Compact mailbox (they sign
 //! in with its password and a TOTP code) with one role:
 //!
 //! | Role | Job |
@@ -323,7 +323,7 @@ struct AddBody {
     role: String,
 }
 
-/// `POST /op/v1/staff {email, role}` → 201 `{member}`. The address must be an existing Fllare mailbox.
+/// `POST /op/v1/staff {email, role}` → 201 `{member}`. The address must be an existing Compact mailbox.
 pub async fn add(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<(StatusCode, Json<Value>), ApiError> {
     let op = require(&state, &method, &headers)?;
     let b: AddBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {email, role}"))?;
@@ -338,7 +338,7 @@ pub async fn add(State(state): State<AppState>, method: Method, headers: HeaderM
         }
         let accounts = crate::admin::stalwart(&state).list_managed().await?;
         if !accounts.iter().any(|a| a.email == email) {
-            return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "no_mailbox", "staff sign in with a Fllare mailbox; this address has none"));
+            return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "no_mailbox", "staff sign in with a Compact mailbox; this address has none"));
         }
         let now = db::now();
         state

@@ -72,16 +72,16 @@ async fn domains_setup_send(state: &AppState, from: &str, to: &str, subject: &st
 
 fn subject_of(c: &store::Conversation) -> String {
     let s = if c.subject.is_empty() { "Your question".to_string() } else { c.subject.chars().take(70).collect() };
-    format!("Fllare support: {s}")
+    format!("Compact support: {s}")
 }
 
-const FOOTER: &str = "Please reply in Fllare, using the link above: replies to this email do not reach the conversation yet.\n\n-- \nFllare support\n";
+const FOOTER: &str = "Please reply in Compact, using the link above: replies to this email do not reach the conversation yet.\n\n-- \nCompact support\n";
 
 /// A staff reply, by email. Returns what to record on the message (`{status, messageId?, error?}`).
 pub async fn notify_reply(state: &AppState, c: &store::Conversation, body: &str) -> Value {
     let base = crate::signup::public_base(state);
     let hello = if c.name.trim().is_empty() { "Hello,".to_string() } else { format!("Hello {},", c.name.trim()) };
-    let text = format!("{hello}\n\nFllare support replied to your conversation:\n\n{body}\n\nContinue the conversation: {}\n\n{FOOTER}", link(state, c, &base));
+    let text = format!("{hello}\n\nCompact support replied to your conversation:\n\n{body}\n\nContinue the conversation: {}\n\n{FOOTER}", link(state, c, &base));
     match send_threaded(state, c, &subject_of(c), &text).await {
         Ok(s) => json!({"status": s}),
         Err(e) => {
@@ -94,13 +94,13 @@ pub async fn notify_reply(state: &AppState, c: &store::Conversation, body: &str)
 /// The whole visible conversation, emailed to its owner.
 pub async fn transcript(state: &AppState, c: &store::Conversation, base: &str) -> Result<&'static str, ApiError> {
     let msgs = store::messages(&state.db, &c.id)?;
-    let mut t = format!("Your conversation with Fllare support, as of {}.\n\n", crate::audit::rfc3339_now());
+    let mut t = format!("Your conversation with Compact support, as of {}.\n\n", crate::audit::rfc3339_now());
     for m in msgs.iter().filter(|m| m.kind != "note") {
         let who = match m.author.as_str() {
             "customer" => "You",
-            "assistant" => "Fllare assistant (AI)",
-            "staff" => "Fllare support",
-            _ => "Fllare",
+            "assistant" => "Compact assistant (AI)",
+            "staff" => "Compact support",
+            _ => "Compact",
         };
         let body = if m.kind == "share" {
             format!("Shared a message: {:?} / {:?}", m.meta["share"]["subject"].as_str().unwrap_or(""), m.meta["share"]["snippet"].as_str().unwrap_or(""))
@@ -109,6 +109,6 @@ pub async fn transcript(state: &AppState, c: &store::Conversation, base: &str) -
         };
         t.push_str(&format!("{who}, {}:\n{body}\n\n", crate::audit::format_utc(m.created_at.max(0) as u64)));
     }
-    t.push_str(&format!("Open it in Fllare: {}\n\n{FOOTER}", link(state, c, base)));
+    t.push_str(&format!("Open it in Compact: {}\n\n{FOOTER}", link(state, c, base)));
     send_threaded(state, c, &subject_of(c), &t).await
 }

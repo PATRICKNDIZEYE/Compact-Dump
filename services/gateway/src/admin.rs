@@ -101,7 +101,7 @@ pub(crate) fn signed_in(state: &AppState, headers: &HeaderMap) -> Result<String,
 }
 
 pub(crate) fn workspace_suspended() -> ApiError {
-    ApiError::new(StatusCode::FORBIDDEN, "workspace_suspended", "this workspace is suspended; contact Fllare support")
+    ApiError::new(StatusCode::FORBIDDEN, "workspace_suspended", "this workspace is suspended; contact Compact support")
 }
 
 /// Why a workspace refuses sign-in: an operator suspended it, or its unproven domain claim lapsed.
@@ -110,11 +110,11 @@ pub(crate) fn workspace_closed(ws: &crate::workspaces::Workspace) -> ApiError {
         return ApiError::new(
             StatusCode::FORBIDDEN,
             "claim_expired",
-            format!("this workspace is closed because {} was not proven in time. Publish its ownership record (_fllare-verify.{}) and it reopens on its own, or contact Fllare support", ws.primary_domain, ws.primary_domain),
+            format!("this workspace is closed because {} was not proven in time. Publish its ownership record (_fllare-verify.{}) and it reopens on its own, or contact Compact support", ws.primary_domain, ws.primary_domain),
         );
     }
     if ws.deleted() {
-        return ApiError::new(StatusCode::FORBIDDEN, "workspace_deleted", "this workspace has been deleted; contact Fllare support");
+        return ApiError::new(StatusCode::FORBIDDEN, "workspace_deleted", "this workspace has been deleted; contact Compact support");
     }
     workspace_suspended()
 }

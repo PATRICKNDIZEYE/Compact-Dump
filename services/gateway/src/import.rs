@@ -1,4 +1,4 @@
-//! Moving existing mail, contacts and calendars into Fllare.
+//! Moving existing mail, contacts and calendars into Compact.
 //!
 //! Mail comes in over IMAP from Gmail, Outlook, or any server (an app
 //! password), runs inside the gateway, and lands in the person's mailbox
@@ -64,7 +64,7 @@ pub struct Preset {
 pub const PRESETS: &[Preset] = &[
     Preset { id: "gmail", name: "Gmail / Google Workspace", host: "imap.gmail.com", port: 993, security: "tls", help_url: "https://myaccount.google.com/apppasswords", help: &[
         "Turn on 2-Step Verification for the Google account (app passwords need it).",
-        "Open myaccount.google.com/apppasswords, create an app password named Fllare, and copy the 16 letters.",
+        "Open myaccount.google.com/apppasswords, create an app password named Compact, and copy the 16 letters.",
         "Use the full Gmail address as the username and the app password below, not the normal password.",
         "Google Workspace: an admin may have to allow app passwords or IMAP for the account.",
         "Gmail labels become folders. A message with two labels is copied once and shows in both.",
@@ -75,7 +75,7 @@ pub const PRESETS: &[Preset] = &[
         "Use the full address as the username.",
     ] },
     Preset { id: "yahoo", name: "Yahoo Mail", host: "imap.mail.yahoo.com", port: 993, security: "tls", help_url: "https://login.yahoo.com/account/security", help: &[
-        "Open Account security at login.yahoo.com/account/security and generate an app password for Fllare.",
+        "Open Account security at login.yahoo.com/account/security and generate an app password for Compact.",
         "Use your Yahoo address and the app password.",
     ] },
     Preset { id: "icloud", name: "iCloud Mail", host: "imap.mail.me.com", port: 993, security: "tls", help_url: "https://account.apple.com", help: &[

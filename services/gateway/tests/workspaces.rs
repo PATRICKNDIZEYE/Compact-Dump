@@ -59,7 +59,7 @@ fn basic(user: &str, pw: &str) -> String {
 
 fn zone(d: &str) -> String {
     format!(
-        "v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED{d}\"\n{d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.fllare.com.\n"
+        "v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED{d}\"\n{d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.compact.so.\n"
     )
 }
 
@@ -503,7 +503,7 @@ async fn existing_dev_data_becomes_the_fllare_dev_workspace() {
         let state = AppState::new(config(upstream.clone(), &p)).unwrap();
         let all = fllare_gateway::workspaces::all(&state.db).unwrap();
         assert_eq!(all.len(), 1, "bootstrapped once, not again on restart");
-        assert_eq!((all[0].name.as_str(), all[0].primary_domain.as_str(), all[0].owner.as_str()), ("Fllare dev", "fllare.test", "amara@fllare.test"));
+        assert_eq!((all[0].name.as_str(), all[0].primary_domain.as_str(), all[0].owner.as_str()), ("Meridian", "fllare.test", "amara@fllare.test"));
     }
     let mut state = AppState::new(config(upstream, &p)).unwrap();
     state.tenancy = Arc::new(Runtime::new(settings(SignupMode::Open)));
@@ -512,7 +512,7 @@ async fn existing_dev_data_becomes_the_fllare_dev_workspace() {
     let t = T { gw: serve(build_router(state.clone())).await, world: _world, state, http: reqwest::Client::new(), dns: Arc::new(Dns::default()), op, status_dir };
     let amara = t.cookie("amara@fllare.test").await;
     let (_, me) = t.get("/api/v1/admin/me", &amara).await;
-    assert_eq!((me["role"].as_str(), me["workspace"]["name"].as_str()), (Some("owner"), Some("Fllare dev")));
+    assert_eq!((me["role"].as_str(), me["workspace"]["name"].as_str()), (Some("owner"), Some("Meridian")));
     let kwame = t.cookie("kwame@fllare.test").await;
     assert_eq!(t.get("/api/v1/admin/me", &kwame).await.1["role"], "member");
     let (_, ob) = t.get("/api/v1/onboarding", &amara).await;
@@ -1372,7 +1372,7 @@ async fn operator_api_workspace_detail_and_actions() {
     assert_eq!(t.get("/api/v1/onboarding", &grace).await.0, 401, "the owner's sessions ended");
     let link = {
         let w = t.world.lock().unwrap();
-        let (_, m) = w.sent.iter().rev().find(|(_, m)| m["subject"] == "Reset your Fllare access").unwrap();
+        let (_, m) = w.sent.iter().rev().find(|(_, m)| m["subject"] == "Reset your Compact access").unwrap();
         m["bodyValues"]["1"]["value"].as_str().unwrap().split_whitespace().find(|x| x.contains("/join#t=")).unwrap().to_string()
     };
     let token = link.split("#t=").nth(1).unwrap();
@@ -1428,7 +1428,7 @@ async fn operator_api_workspace_detail_and_actions() {
     }
     // The server's own workspace cannot be deleted from here.
     let dev = fllare_gateway::workspaces::by_primary(&t.state.db, "fllare.test").unwrap().unwrap();
-    let r = t.http.delete(format!("{}/op/v1/workspaces/{}", t.op, dev.id)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Fllare dev").send().await.unwrap();
+    let r = t.http.delete(format!("{}/op/v1/workspaces/{}", t.op, dev.id)).header("cookie", &op).header("x-fllare-op", "1").header("x-fllare-confirm", "Meridian").send().await.unwrap();
     assert_eq!(r.status(), 400);
 }
 

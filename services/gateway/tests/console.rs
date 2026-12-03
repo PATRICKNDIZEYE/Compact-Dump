@@ -209,7 +209,7 @@ fn jmap(world: &Shared, user: Option<&str>, body: &Value) -> Value {
                 r
             }
             ("x:Domain/query", None) => json!({"ids": if args["filter"]["name"] == "fllare.test" { json!(["b"]) } else { json!(["o"]) }}),
-            ("x:Domain/get", None) => json!({"list": [{"id": "b", "name": "fllare.test", "dnsZoneFile": "fllare.test. IN MX 10 mail.fllare.com.\n"}]}),
+            ("x:Domain/get", None) => json!({"list": [{"id": "b", "name": "fllare.test", "dnsZoneFile": "fllare.test. IN MX 10 mail.compact.so.\n"}]}),
             ("x:MailingList/query", None) => json!({"ids": w.lists.iter().map(|l| l.id.clone()).collect::<Vec<_>>()}),
             ("x:MailingList/get", None) => json!({"list": w.lists.iter().map(list_json).collect::<Vec<_>>()}),
             ("x:MailingList/set", None) => {
@@ -472,7 +472,7 @@ async fn enrol(t: &T, cookie: &str) -> (String, Vec<String>) {
     let (s, v) = t.post("/api/v1/account/2fa/setup", cookie, json!({})).await;
     assert_eq!(s, 200, "{v}");
     let secret = v["secret"].as_str().unwrap().to_string();
-    assert!(v["otpauth"].as_str().unwrap().starts_with("otpauth://totp/Fllare:"));
+    assert!(v["otpauth"].as_str().unwrap().starts_with("otpauth://totp/Compact:"));
     let (s, v) = t.post("/api/v1/account/2fa/enable", cookie, json!({"code": "000000"})).await;
     // A random secret could match 000000 one time in a million; the real code always works.
     if s != 200 {
@@ -1097,7 +1097,7 @@ impl fllare_gateway::deliverability::DnsSource for ScriptedDns {
 #[tokio::test]
 async fn deliverability_keeps_history_and_flags_a_regression_on_the_overview() {
     let dns = Arc::new(ScriptedDns::default());
-    dns.mx.lock().unwrap().push("mail.fllare.com".into());
+    dns.mx.lock().unwrap().push("mail.compact.so".into());
     dns.set_txt("_dmarc.fllare.test", &["v=DMARC1; p=reject"]);
     let t = setup_with(Some(dns.clone())).await;
     let amara = t.cookie("amara@fllare.test").await;

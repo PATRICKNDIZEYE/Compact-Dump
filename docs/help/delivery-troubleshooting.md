@@ -5,7 +5,7 @@ summary: A checklist for missing incoming mail and outgoing mail that goes to sp
 keywords: not arriving, missing mail, spam, junk, deliverability, not received, delivery, blocked, rejected
 ---
 **Incoming mail is missing**
-- Is the MX record pointing to Fllare? Until it is, mail still goes to your old provider.
+- Is the MX record pointing to Compact? Until it is, mail still goes to your old provider.
 - Check Spam and any rules you created (Settings › Forwarding and rules).
 - Ask the sender for the bounce message they got, if any (see "Bounce messages").
 

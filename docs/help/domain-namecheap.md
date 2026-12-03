@@ -1,7 +1,7 @@
 ---
 id: domain-namecheap
 title: Namecheap DNS
-summary: Where to add Fllare's records in Namecheap and the nameserver setting that must be right.
+summary: Where to add Compact's records in Namecheap and the nameserver setting that must be right.
 keywords: namecheap, advanced dns, basicdns, registrar-servers, records
 ---
 1. Open Domain List, then Manage next to the domain, then Advanced DNS.

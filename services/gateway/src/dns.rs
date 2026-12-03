@@ -43,9 +43,9 @@ pub fn wanted_records(zone: &str, domain: &str) -> Vec<DnsRecord> {
     let mut out = Vec::new();
     for (name, kind, value) in parse_zone(zone) {
         let purpose = match kind.as_str() {
-            "MX" if name == domain => "Receive mail: route incoming mail to Fllare".to_string(),
+            "MX" if name == domain => "Receive mail: route incoming mail to Compact".to_string(),
             "TXT" if name == domain && value.starts_with("v=spf1") => {
-                "SPF: authorise Fllare to send mail for this domain".to_string()
+                "SPF: authorise Compact to send mail for this domain".to_string()
             }
             "TXT" if name == dmarc && value.starts_with("v=DMARC1") => {
                 "DMARC: tell receivers what to do with mail that fails checks".to_string()
@@ -212,11 +212,11 @@ v1-rsa-20261128._domainkey.fllare.test. IN TXT (
     "JE7dvy5/T/wv"
 )
 fllare.test. IN TXT "v=spf1 mx -all"
-fllare.test. IN MX 10 mail.fllare.com.
+fllare.test. IN MX 10 mail.compact.so.
 _dmarc.fllare.test. IN TXT "v=DMARC1; p=reject; rua=mailto:postmaster@fllare.test"
-_imaps._tcp.fllare.test. IN SRV 0 1 993 mail.fllare.com.
+_imaps._tcp.fllare.test. IN SRV 0 1 993 mail.compact.so.
 _smtp._tls.fllare.test. IN TXT "v=TLSRPTv1; rua=mailto:postmaster@fllare.test"
-autoconfig.fllare.test. IN CNAME mail.fllare.com.
+autoconfig.fllare.test. IN CNAME mail.compact.so.
 "#;
 
     #[test]
@@ -235,7 +235,7 @@ autoconfig.fllare.test. IN CNAME mail.fllare.com.
         );
         assert_eq!(recs[1].value, "v=DKIM1; k=rsa; h=sha256; p=MIIBIjANJE7dvy5/T/wv");
         assert!(recs[1].purpose.contains("rsa"));
-        assert_eq!(recs[3].value, "10 mail.fllare.com");
+        assert_eq!(recs[3].value, "10 mail.compact.so");
         assert_eq!(recs[2].value, "v=spf1 mx -all");
         assert!(recs.iter().all(|r| r.status == Status::Unknown));
     }

@@ -200,7 +200,7 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, body: Byte
         return Err(err(
             StatusCode::FORBIDDEN,
             "two_factor_enrolment_required",
-            "operators must use two-step sign-in: turn it on in Fllare › Settings › Security, then sign in here",
+            "operators must use two-step sign-in: turn it on in Compact › Settings › Security, then sign in here",
         ));
     }
     if b.code.trim().is_empty() {

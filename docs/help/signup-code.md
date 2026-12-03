@@ -4,7 +4,7 @@ title: The confirmation code did not arrive
 summary: What to check when the 6-digit signup code is missing, and how to get a new one.
 keywords: code, verification, confirm, did not arrive, missing, resend, email, spam, 6-digit
 ---
-The code is sent from Fllare's no-reply address as soon as the confirm step opens. It works for 10 minutes.
+The code is sent from Compact's no-reply address as soon as the confirm step opens. It works for 10 minutes.
 
 If it has not arrived after a minute or two:
 - Look in spam, junk, "Promotions" or "Updates" folders.

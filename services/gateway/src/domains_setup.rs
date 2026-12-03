@@ -251,7 +251,7 @@ fn new_token() -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum How {
     Mx(String),
-    /// The mechanism Fllare needs in the domain's single SPF record.
+    /// The mechanism Compact needs in the domain's single SPF record.
     Spf(String),
     Exact,
     /// The `p=` key of a DKIM record.
@@ -304,9 +304,9 @@ pub fn plan(domain: &str, zone: &str, token: Option<&str>, rua: &str) -> Plan {
         add("verify", "verify", "TXT", format!("{VERIFY_LABEL}.{domain}"), format!("{VERIFY_PREFIX}{t}"), "Prove you control the domain", true, How::Exact);
     }
     if !mail_host.is_empty() {
-        add("mx", "mx", "MX", domain.clone(), format!("10 {mail_host}"), "Receive mail: route incoming mail to Fllare", true, How::Mx(mail_host.clone()));
+        add("mx", "mx", "MX", domain.clone(), format!("10 {mail_host}"), "Receive mail: route incoming mail to Compact", true, How::Mx(mail_host.clone()));
     }
-    add("spf", "spf", "TXT", domain.clone(), spf::merge(None, &spf_mechanism), "SPF: authorise Fllare to send mail for this domain", true, How::Spf(spf_mechanism.clone()));
+    add("spf", "spf", "TXT", domain.clone(), spf::merge(None, &spf_mechanism), "SPF: authorise Compact to send mail for this domain", true, How::Spf(spf_mechanism.clone()));
     let suffix = format!("._domainkey.{domain}");
     for (name, kind, value) in &entries {
         if kind == "TXT" && name.ends_with(&suffix) && value.starts_with("v=DKIM1") {
@@ -356,7 +356,7 @@ pub fn plan(domain: &str, zone: &str, token: Option<&str>, rua: &str) -> Plan {
 pub enum St {
     Ok,
     Missing,
-    /// Something else is published where Fllare's record belongs.
+    /// Something else is published where Compact's record belongs.
     Conflict,
     Unknown,
 }
@@ -509,7 +509,7 @@ pub fn judge(plan: &Plan, obs: &Observed, delegated: bool) -> Vec<Judged> {
                     if empty {
                         mk(St::Missing, "No MX record: nobody can send you mail yet")
                     } else if hosts.iter().all(|h| h == host) && !hosts.is_empty() {
-                        mk(St::Ok, "Mail is routed to Fllare")
+                        mk(St::Ok, "Mail is routed to Compact")
                     } else {
                         mk(St::Conflict, &format!("Mail currently goes to {}", hosts.join(", ")))
                     }
@@ -518,10 +518,10 @@ pub fn judge(plan: &Plan, obs: &Observed, delegated: bool) -> Vec<Judged> {
                     let spfs: Vec<&String> = found.iter().filter(|v| spf::is_spf(v)).collect();
                     match spfs.as_slice() {
                         [] => mk(St::Missing, "No SPF record yet"),
-                        [one] if spf::has_mechanism(one, mechanism) => mk(St::Ok, "Authorises Fllare"),
+                        [one] if spf::has_mechanism(one, mechanism) => mk(St::Ok, "Authorises Compact"),
                         [one] => {
                             let merged = spf::merge(Some(one), mechanism);
-                            let mut j = mk(St::Conflict, "You already have an SPF record without Fllare. Replace it with the merged one; don't add a second");
+                            let mut j = mk(St::Conflict, "You already have an SPF record without Compact. Replace it with the merged one; don't add a second");
                             j.rec.value = merged;
                             j
                         }
@@ -537,7 +537,7 @@ pub fn judge(plan: &Plan, obs: &Observed, delegated: bool) -> Vec<Judged> {
         .collect()
 }
 
-/// Lookups the domain's SPF would cost, with Fllare's mechanism included.
+/// Lookups the domain's SPF would cost, with Compact's mechanism included.
 async fn spf_lookups(src: &dyn DnsSource, judged: &[Judged]) -> Option<spf::Lookups> {
     let j = judged.iter().find(|j| j.rec.group == "spf")?;
     let record = j.found.iter().find(|v| spf::is_spf(v)).cloned().unwrap_or_else(|| j.rec.value.clone());
@@ -574,7 +574,7 @@ pub fn warnings(judged: &[Judged], delegation: &Answer<Delegation>, lookups: Opt
     }
     if let Some(l) = lookups {
         if l.count > spf::MAX_LOOKUPS {
-            w.push(warning("spf-lookups", "warn", "SPF is over the 10-lookup limit", &format!("With Fllare added this SPF record needs {} DNS lookups. Receivers stop at 10 and treat the record as broken. Remove an include you no longer use, or flatten one.", l.count)));
+            w.push(warning("spf-lookups", "warn", "SPF is over the 10-lookup limit", &format!("With Compact added this SPF record needs {} DNS lookups. Receivers stop at 10 and treat the record as broken. Remove an include you no longer use, or flatten one.", l.count)));
         } else if l.count == spf::MAX_LOOKUPS {
             w.push(warning("spf-lookups", "info", "SPF is at the 10-lookup limit", "Adding anything else to the SPF record would break it."));
         }
@@ -738,8 +738,8 @@ async fn notify_if_ready(state: &AppState, row: &Row, c: &Checked) {
     }
     let (subject, body) = if live {
         (
-            format!("{} is set up and receiving mail at Fllare", row.domain),
-            format!("Every DNS record for {d} is in place and mail now arrives at Fllare.\n\nOpen Admin > Domains > {d} to see the live status, and Cut-over to finish moving over any old mail.\n", d = row.domain),
+            format!("{} is set up and receiving mail at Compact", row.domain),
+            format!("Every DNS record for {d} is in place and mail now arrives at Compact.\n\nOpen Admin > Domains > {d} to see the live status, and Cut-over to finish moving over any old mail.\n", d = row.domain),
         )
     } else {
         (
@@ -885,7 +885,7 @@ fn may_send(admin: &str) -> bool {
 /// The plain-text instructions an IT person needs.
 pub fn steps_text(report: &Value, note: &str, admin_email: &str) -> String {
     let domain = report["domain"].as_str().unwrap_or("");
-    let mut t = format!("Hello,\n\n{admin_email} is moving mail for {domain} to Fllare and needs these DNS records added at the DNS host for {domain}.\n");
+    let mut t = format!("Hello,\n\n{admin_email} is moving mail for {domain} to Compact and needs these DNS records added at the DNS host for {domain}.\n");
     if !note.trim().is_empty() {
         t.push_str(&format!("\nNote from {admin_email}: {}\n", note.trim()));
     }
@@ -902,7 +902,7 @@ pub fn steps_text(report: &Value, note: &str, admin_email: &str) -> String {
             t.push_str(&format!("\n{}  {}\n{}\n", r["type"].as_str().unwrap_or(""), r["name"].as_str().unwrap_or(""), r["value"].as_str().unwrap_or("")));
         }
     }
-    t.push_str("\nIMPORTANT\n- Do not change the existing MX record until we say so; mail is being copied over first.\n- A domain can have only one SPF record. If one exists already, edit it to the value above instead of adding a second.\n- If the DNS is on Cloudflare, set every mail record to DNS only (grey cloud).\n\nFllare checks the domain's nameservers every few minutes and will email the admin when everything is in place.\n");
+    t.push_str("\nIMPORTANT\n- Do not change the existing MX record until we say so; mail is being copied over first.\n- A domain can have only one SPF record. If one exists already, edit it to the value above instead of adding a second.\n- If the DNS is on Cloudflare, set every mail record to DNS only (grey cloud).\n\nCompact checks the domain's nameservers every few minutes and will email the admin when everything is in place.\n");
     t
 }
 
@@ -1211,7 +1211,7 @@ pub async fn cloudflare_verify(State(state): State<AppState>, method: Method, he
     Ok(Json(json!({"ok": true, "zone": zone})))
 }
 
-/// The records Fllare writes for a plan (MX only when `include_mx`).
+/// The records Compact writes for a plan (MX only when `include_mx`).
 fn wants(plan: &Plan, include_mx: bool) -> Vec<(Rec, Option<Want>)> {
     plan.records
         .iter()
@@ -1301,15 +1301,15 @@ pub fn cutover_steps(report: &Value, imports: &crate::import::DomainImports, mx_
     let steps = vec![
         step("records", "Publish the records", if others_ok { "done" } else { "todo" }, if others_ok { "Ownership, SPF, DKIM and DMARC are in place.".into() } else { "Some records are still missing. Finish the setup first.".to_string() }),
         step("ttl", "Lower the MX TTL to 5 minutes", if ttl_done { "done" } else if elsewhere { "todo" } else { "waiting" }, match (mx_ours, ttl) {
-            (true, _) => "MX already points to Fllare.".to_string(),
+            (true, _) => "MX already points to Compact.".to_string(),
             (_, Some(t)) if t <= 300 => format!("The MX record's TTL is {t} seconds. Wait at least the old TTL before switching."),
             (_, Some(t)) => format!("The MX record's TTL is {t} seconds. Set it to 300 at your DNS host, then wait {} before switching so caches expire.", human_secs(t)),
             _ => "There is no MX record to lower yet.".to_string(),
         }),
         step("import", "Copy your existing mail", if copied { "done" } else if imports.jobs > 0 { "doing" } else if mx_ours { "skipped" } else { "todo" }, if copied { format!("{} import{} finished its first pass.", imports.jobs, if imports.jobs == 1 { "" } else { "s" }) } else if imports.jobs > 0 { "An import is running.".to_string() } else { "Start an import from Admin > Import (Gmail, Outlook or any IMAP server).".to_string() }),
-        step("mx", "Switch the MX record to Fllare", if mx_ours { "done" } else if others_ok { "todo" } else { "waiting" }, if mx_ours { "New mail now arrives at Fllare.".to_string() } else if hosts.is_empty() { format!("Add an MX record: 10 {}.", report["mailHost"].as_str().unwrap_or("")) } else { format!("MX is {} today. Replace it with 10 {}.", hosts.join(", "), report["mailHost"].as_str().unwrap_or("")) }),
+        step("mx", "Switch the MX record to Compact", if mx_ours { "done" } else if others_ok { "todo" } else { "waiting" }, if mx_ours { "New mail now arrives at Compact.".to_string() } else if hosts.is_empty() { format!("Add an MX record: 10 {}.", report["mailHost"].as_str().unwrap_or("")) } else { format!("MX is {} today. Replace it with 10 {}.", hosts.join(", "), report["mailHost"].as_str().unwrap_or("")) }),
         step("catchup", "Run the final catch-up sync", if caught_up { "done" } else if mx_ours && imports.jobs > 0 { "todo" } else if imports.jobs == 0 { "skipped" } else { "waiting" }, if caught_up { "Mail that arrived at the old provider before the switch has been copied.".to_string() } else if imports.jobs == 0 { "No import to catch up.".to_string() } else { "After the switch, press Sync again on each import to copy what arrived in between.".to_string() }),
-        step("verify", "Verify", if report["status"] == "live" && (caught_up || imports.jobs == 0) { "done" } else { "waiting" }, "Every required record passes at the authoritative nameservers and mail arrives at Fllare.".to_string()),
+        step("verify", "Verify", if report["status"] == "live" && (caught_up || imports.jobs == 0) { "done" } else { "waiting" }, "Every required record passes at the authoritative nameservers and mail arrives at Compact.".to_string()),
     ];
     let current = steps.iter().position(|s| matches!(s["status"].as_str(), Some("todo" | "doing"))).map(|i| steps[i]["id"].clone()).unwrap_or(Value::Null);
     json!({"domain": report["domain"], "steps": steps, "current": current, "mx": report["mx"], "mailHost": report["mailHost"], "imports": {"jobs": imports.jobs, "firstPassDone": imports.first_pass_done, "lastSyncAt": imports.last_sync_at.map(iso)}})
@@ -1373,17 +1373,17 @@ v1-rsa-20261130._domainkey.acme.test. IN TXT (
     "BgkqhkiG9w0B"
 )
 acme.test. IN TXT "v=spf1 mx -all"
-acme.test. IN MX 10 mail.fllare.com.
+acme.test. IN MX 10 mail.compact.so.
 _dmarc.acme.test. IN TXT "v=DMARC1; p=reject; rua=mailto:postmaster@acme.test"
-_imaps._tcp.acme.test. IN SRV 0 1 993 mail.fllare.com.
-_submissions._tcp.acme.test. IN SRV 0 1 465 mail.fllare.com.
-mta-sts.acme.test. IN CNAME mail.fllare.com.
+_imaps._tcp.acme.test. IN SRV 0 1 993 mail.compact.so.
+_submissions._tcp.acme.test. IN SRV 0 1 465 mail.compact.so.
+mta-sts.acme.test. IN CNAME mail.compact.so.
 _mta-sts.acme.test. IN TXT "v=STSv1; id=8092992710007845213"
 _smtp._tls.acme.test. IN TXT "v=TLSRPTv1; rua=mailto:postmaster@acme.test"
-ua-auto-config.acme.test. IN CNAME mail.fllare.com.
+ua-auto-config.acme.test. IN CNAME mail.compact.so.
 _ua-auto-config.acme.test. IN TXT "v=UAAC1; a=sha256; d=x"
-autoconfig.acme.test. IN CNAME mail.fllare.com.
-autodiscover.acme.test. IN CNAME mail.fllare.com.
+autoconfig.acme.test. IN CNAME mail.compact.so.
+autodiscover.acme.test. IN CNAME mail.compact.so.
 "#;
 
     fn p() -> Plan {
@@ -1403,12 +1403,12 @@ autodiscover.acme.test. IN CNAME mail.fllare.com.
     #[test]
     fn plan_has_the_full_record_set_with_safe_defaults() {
         let plan = p();
-        assert_eq!(plan.mail_host, "mail.fllare.com");
+        assert_eq!(plan.mail_host, "mail.compact.so");
         assert_eq!(plan.spf_mechanism, "mx");
         let by = |id: &str| plan.records.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("no {id}"));
         assert_eq!(by("verify").name, "_fllare-verify.acme.test");
         assert_eq!(by("verify").value, "fllare-verification=tok123");
-        assert_eq!(by("mx").value, "10 mail.fllare.com");
+        assert_eq!(by("mx").value, "10 mail.compact.so");
         assert_eq!(by("spf").value, "v=spf1 mx ~all");
         assert_eq!(by("dmarc").value, "v=DMARC1; p=none; rua=mailto:dmarc@acme.test", "DMARC starts at none and reports to the DMARC mailbox");
         assert!(by("dkim:v1-rsa-20261130").value.ends_with("p=MIIBIjANBgkqhkiG9w0B"));
@@ -1444,7 +1444,7 @@ autodiscover.acme.test. IN CNAME mail.fllare.com.
         let dkim_rsa = "v=DKIM1; k=rsa; h=sha256; p=MIIBIjAN BgkqhkiG9w0B";
         let o = obs(&[
             ("_fllare-verify.acme.test", RType::Txt, Answer::Found(vec![rr("fllare-verification=tok123")])),
-            ("acme.test", RType::Mx, Answer::Found(vec![rr("10 mail.fllare.com")])),
+            ("acme.test", RType::Mx, Answer::Found(vec![rr("10 mail.compact.so")])),
             ("acme.test", RType::Txt, Answer::Found(vec![rr("v=spf1 include:_spf.google.com ~all")])),
             ("v1-rsa-20261130._domainkey.acme.test", RType::Txt, Answer::Found(vec![rr(dkim_rsa)])),
             ("v1-ed25519-20261130._domainkey.acme.test", RType::Txt, Answer::Found(vec![rr("v=DKIM1; k=ed25519; p=OTHERKEY")])),
@@ -1456,7 +1456,7 @@ autodiscover.acme.test. IN CNAME mail.fllare.com.
         assert_eq!(status(&j, "verify").0, St::Ok);
         assert_eq!(status(&j, "mx").0, St::Ok);
         let spf = status(&j, "spf");
-        assert_eq!(spf.0, St::Conflict, "an existing SPF without Fllare is a conflict, never a second record");
+        assert_eq!(spf.0, St::Conflict, "an existing SPF without Compact is a conflict, never a second record");
         assert_eq!(j.iter().find(|x| x.rec.id == "spf").unwrap().rec.value, "v=spf1 include:_spf.google.com mx ~all");
         assert_eq!(status(&j, "dkim:v1-rsa-20261130").0, St::Ok);
         assert_eq!(status(&j, "dkim:v1-ed25519-20261130").0, St::Conflict);
@@ -1524,7 +1524,7 @@ autodiscover.acme.test. IN CNAME mail.fllare.com.
     fn steps_email_lists_every_record_and_the_warnings() {
         let report = json!({"domain": "acme.test", "registrar": {"name": "GoDaddy", "url": "https://dcc.godaddy.com"},
             "records": [{"type": "TXT", "name": "_fllare-verify.acme.test", "value": "fllare-verification=t", "required": true},
-                        {"type": "CNAME", "name": "autoconfig.acme.test", "value": "mail.fllare.com", "required": false}]});
+                        {"type": "CNAME", "name": "autoconfig.acme.test", "value": "mail.compact.so", "required": false}]});
         let t = steps_text(&report, "Please do this today", "amara@acme.test");
         for needle in ["acme.test", "GoDaddy", "fllare-verification=t", "autoconfig.acme.test", "Please do this today", "only one SPF", "DNS only", "Do not change the existing MX"] {
             assert!(t.contains(needle), "missing {needle}: {t}");
@@ -1534,9 +1534,9 @@ autodiscover.acme.test. IN CNAME mail.fllare.com.
     #[test]
     fn cutover_walks_through_the_steps() {
         let report = |status: &str, mx_ours: bool, elsewhere: bool, ttl: Option<u32>| {
-            json!({"domain": "acme.test", "status": status, "mailHost": "mail.fllare.com",
+            json!({"domain": "acme.test", "status": status, "mailHost": "mail.compact.so",
                 "records": [{"required": true, "group": "spf", "status": "ok"}, {"required": true, "group": "mx", "status": if mx_ours { "ok" } else { "conflict" }}],
-                "mx": {"ours": mx_ours, "elsewhere": elsewhere, "ttl": ttl, "hosts": if mx_ours { vec!["mail.fllare.com"] } else { vec!["aspmx.l.google.com"] }}})
+                "mx": {"ours": mx_ours, "elsewhere": elsewhere, "ttl": ttl, "hosts": if mx_ours { vec!["mail.compact.so"] } else { vec!["aspmx.l.google.com"] }}})
         };
         let none = crate::import::DomainImports::default();
         let s = cutover_steps(&report("records_ready", false, true, Some(3600)), &none, None);

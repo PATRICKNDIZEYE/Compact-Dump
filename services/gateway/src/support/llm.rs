@@ -619,7 +619,7 @@ impl Mock {
                         say(format!("I can't do that here: {} [[offer:handoff]]", result["error"].as_str().unwrap_or("not available")))
                     }
                 }
-                "handoff_to_human" => say("I've passed this to the Fllare team. A person will reply here and by email.".into()),
+                "handoff_to_human" => say("I've passed this to the Compact team. A person will reply here and by email.".into()),
                 _ => say(format!("Done. {}", if last.3.contains("\"error\"") { "That did not work. [[offer:handoff]]" } else { "" })),
             };
         }

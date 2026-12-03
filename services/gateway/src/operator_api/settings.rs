@@ -246,9 +246,9 @@ pub fn mark_invite_sent(state: &AppState, code: &str, to: &str) -> Result<(), Ap
 pub async fn email_invite(state: &AppState, to: &str, code: &str) -> Result<&'static str, ApiError> {
     let link = format!("{}/signup", signup::public_base(state));
     let text = format!(
-        "Hello,\n\nYou can now create your company's Fllare workspace. Your one-time invite code is:\n\n    {code}\n\nStart here and enter the code on the first step (it works for 30 days):\n\n{link}\n"
+        "Hello,\n\nYou can now create your company's Compact workspace. Your one-time invite code is:\n\n    {code}\n\nStart here and enter the code on the first step (it works for 30 days):\n\n{link}\n"
     );
-    signup::system_mail(state, to, "Your Fllare invite code", &text, code).await
+    signup::system_mail(state, to, "Your Compact invite code", &text, code).await
 }
 
 /// `GET /op/v1/invites` → `{invites: [{id, hint, note, createdBy, createdAt, expiresAt, usedAt, usedBy, sentTo, status}]}`

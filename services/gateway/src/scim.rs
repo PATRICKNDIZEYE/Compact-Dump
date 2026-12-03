@@ -174,7 +174,7 @@ async fn service_provider_config(State(state): State<AppState>, headers: HeaderM
     let s = authenticate(&state, &headers)?;
     Ok(scim_json(StatusCode::OK, json!({
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"],
-        "documentationUri": "https://fllare.com/docs/scim",
+        "documentationUri": "https://compact.so/docs/scim",
         "patch": {"supported": true},
         "bulk": {"supported": false, "maxOperations": 0, "maxPayloadSize": 0},
         "filter": {"supported": true, "maxResults": MAX_COUNT},
@@ -384,7 +384,7 @@ fn apply_user_attr(ch: &mut UserChange, path: &str, v: &Value) -> Result<(), Sci
             }
         }
         // Everything else (emails, title, phone numbers, enterprise extension…) is accepted and ignored:
-        // Fllare stores only the address, the name and whether the person is active.
+        // Compact stores only the address, the name and whether the person is active.
         _ => {}
     }
     Ok(())

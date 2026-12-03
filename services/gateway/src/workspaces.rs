@@ -81,7 +81,7 @@ pub struct Settings {
     /// Messages a workspace may send per 24 hours before its domain is verified
     /// (`FLLARE_UNVERIFIED_DAILY_SENDS`, default 50).
     pub unverified_daily_sends: i64,
-    /// `FLLARE_PUBLIC_URL`: where people open Fllare (links in emails).
+    /// `FLLARE_PUBLIC_URL`: where people open Compact (links in emails).
     pub public_url: Option<String>,
     pub production: bool,
 }
@@ -222,7 +222,7 @@ impl Workspace {
     pub fn blocked(&self) -> bool {
         self.suspended() || self.deleted()
     }
-    /// The domain is claimed but not proven yet: people can use Fllare inside the
+    /// The domain is claimed but not proven yet: people can use Compact inside the
     /// workspace, but adding people and sending mail outside it stay locked.
     pub fn domain_pending(&self) -> bool {
         self.domain_proof.is_none() && self.claim_expires_at.is_some()
@@ -593,7 +593,7 @@ pub fn bootstrap(state: &AppState) -> R<()> {
         let ws = match by_primary(&state.db, &domain)? {
             Some(ws) => ws,
             None => {
-                let name = if !state.config.production && domain == "fllare.test" { "Fllare dev".to_string() } else { name_from_domain(&domain) };
+                let name = if !state.config.production && domain == "fllare.test" { "Meridian".to_string() } else { name_from_domain(&domain) };
                 let ws = create(
                     &state.db,
                     NewWorkspace {

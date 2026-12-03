@@ -316,7 +316,7 @@ pub fn evaluate(domain: &str, exp: &Expected, g: &Gathered) -> Vec<CheckResult> 
         Answer::Empty => r("mx", St::Fail, format!("No MX record is published for {domain}, so nobody can send you mail")),
         Answer::Found(hosts) => match &exp.mx_host {
             Some(want) if hosts.iter().any(|h| h == want) => r("mx", St::Ok, format!("Mail for {domain} is routed to {want}")),
-            Some(want) => r("mx", St::Warn, format!("MX points to {}, not to Fllare's {want}", hosts.join(", "))),
+            Some(want) => r("mx", St::Warn, format!("MX points to {}, not to Compact's {want}", hosts.join(", "))),
             None => r("mx", St::Ok, format!("Mail is routed to {}", hosts.join(", "))),
         },
     });
@@ -337,14 +337,14 @@ pub fn evaluate(domain: &str, exp: &Expected, g: &Gathered) -> Vec<CheckResult> 
             if permissive || !closed {
                 r("spf", St::Warn, "The SPF record does not end with -all or ~all, so it lets anyone send as your domain")
             } else if same {
-                r("spf", St::Ok, "SPF matches the record Fllare recommends")
+                r("spf", St::Ok, "SPF matches the record Compact recommends")
             } else {
                 // A record that adds other senders is fine as long as it still authorises the mail host.
                 let needs: Vec<&str> = want.as_deref().map(|w| w.split_whitespace().filter(|t| t.starts_with("include:") || *t == "mx" || t.starts_with("ip4:") || t.starts_with("ip6:") || t.starts_with("a:")).collect()).unwrap_or_default();
                 if needs.iter().all(|n| lower.split_whitespace().any(|t| t == *n)) {
-                    r("spf", St::Ok, "SPF authorises Fllare and ends with a closing rule")
+                    r("spf", St::Ok, "SPF authorises Compact and ends with a closing rule")
                 } else {
-                    r("spf", St::Warn, "SPF is published but differs from the record Fllare recommends; mail from Fllare may fail SPF")
+                    r("spf", St::Warn, "SPF is published but differs from the record Compact recommends; mail from Compact may fail SPF")
                 }
             }
         }
@@ -627,20 +627,20 @@ mod tests {
 
     fn ok_world() -> (Expected, Gathered) {
         let exp = Expected {
-            mx_host: Some("mail.fllare.com".into()),
+            mx_host: Some("mail.compact.so".into()),
             spf: Some("v=spf1 mx -all".into()),
             dkim: vec![("v1-rsa._domainkey.x.test".into(), "v=DKIM1; k=rsa; h=sha256; p=MIIBabc".into())],
         };
         let ip: IpAddr = "203.0.113.5".parse().unwrap();
         let g = Gathered {
-            mx: Answer::Found(vec!["mail.fllare.com".into()]),
+            mx: Answer::Found(vec!["mail.compact.so".into()]),
             spf: Answer::Found(vec!["v=spf1 mx -all".into()]),
             dkim: vec![("v1-rsa._domainkey.x.test".into(), "v=DKIM1; k=rsa; h=sha256; p=MIIBabc".into(), Answer::Found(vec!["v=DKIM1; k=rsa; h=sha256; p=MIIB abc".into()]))],
             dmarc: Answer::Found(vec!["v=DMARC1; p=reject; rua=mailto:d@x.test".into()]),
             mta_sts: Answer::Found(vec!["v=STSv1; id=1".into()]),
             tls_rpt: Answer::Found(vec!["v=TLSRPTv1; rua=mailto:t@x.test".into()]),
-            mail_host: Some("mail.fllare.com".into()),
-            ptr: PtrState::Ips(vec![PtrObs { ip, names: Answer::Found(vec!["mail.fllare.com".into()]), confirmed: true }]),
+            mail_host: Some("mail.compact.so".into()),
+            ptr: PtrState::Ips(vec![PtrObs { ip, names: Answer::Found(vec!["mail.compact.so".into()]), confirmed: true }]),
         };
         (exp, g)
     }
