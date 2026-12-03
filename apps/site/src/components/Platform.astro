@@ -1,39 +1,44 @@
 ---
 // The architecture, as a layer stack: where people work → apps → identity and policy → gateway → engine →
-// open standards → your domain. Every block is built, except where it says "Coming".
+// open standards → your domain. Every block runs today unless explicitly marked "Coming".
 import { brand } from "../brand.ts"
 const layers: { k: string; note?: string; cells: { t: string; s?: string; coming?: boolean }[] }[] = [
-  { k: "Where people work", cells: [{ t: "Web app", s: "Desktop and real phone layouts" }, { t: "Mail apps", s: "Apple Mail, Outlook, Thunderbird over IMAP and SMTP" }, { t: "Every other calendar", s: "Invitations as standard iCalendar email" }] },
-  { k: "Apps", cells: [{ t: "Mail" }, { t: "Calendar" }, { t: "Contacts" }, { t: "Files" }, { t: "Admin console" }, { t: "Assistant", s: "Coming", coming: true }] },
-  { k: "Identity and policy", cells: [{ t: "Sessions", s: "No password in the browser" }, { t: "Two-step sign-in" }, { t: "SSO", s: "Entra ID · Google · OIDC" }, { t: "SCIM 2.0" }, { t: "App passwords" }, { t: "Audit log", s: "Append-only" }] },
-  { k: "Gateway", note: "Written in Rust", cells: [{ t: `One front door for every request`, s: "Workspace isolation, CSRF, rate limits, security headers, import and DNS workers" }] },
-  { k: "Mail engine", note: "Open source", cells: [{ t: "Pinned to an exact build", s: "Upgrades pass a contract test suite first" }, { t: "Spoken to over standard protocols only", s: "Engine adapter: coming" }] },
-  { k: "Open standards", cells: ["JMAP", "IMAP", "SMTP", "iCalendar", "vCard", "Sieve", "DKIM", "SPF", "DMARC", "MTA-STS"].map((t) => ({ t })) },
+  { k: "Where people work", cells: [{ t: "Web app", s: "Desktop and dedicated phone layouts" }, { t: "Mail apps", s: "Apple Mail, Outlook, Thunderbird over IMAPS & SMTPS" }, { t: "Every other calendar", s: "Invitations as standard iCalendar email" }] },
+  { k: "Apps", cells: [{ t: "Mail", s: "Split inbox · Sieve" }, { t: "Calendar", s: "Week · Month · iMIP" }, { t: "Contacts", s: "Company directory" }, { t: "Files", s: "15 GB · Previews" }, { t: "Admin console", s: "Domains · People" }, { t: "Assistant", s: "Cited docs · Live DNS" }] },
+  { k: "Identity and policy", cells: [{ t: "Sessions", s: "HttpOnly · No browser password" }, { t: "Two-step sign-in", s: "TOTP · Recovery codes" }, { t: "SSO", s: "Entra ID · Google · OIDC" }, { t: "SCIM 2.0", s: "RFC 7644 provisioning" }, { t: "App passwords", s: "Per-device revocable" }, { t: "Audit log", s: "Append-only SQL" }] },
+  { k: "Gateway", note: "Written in Rust", cells: [{ t: "One front door for every request", s: "Workspace isolation, CSRF, ChaCha20-Poly1305 secret sealing, rate limits, IMAP import and authoritative DNS workers" }] },
+  { k: "Mail engine", note: "Open source", cells: [{ t: "Pinned to an exact digest", s: "Upgrades pass a 13-group contract test suite first" }, { t: "Spoken to over standard protocols only", s: "Swappable engine adapter: coming", coming: true }] },
+  { k: "Open standards", cells: ["JMAP · RFC 8620", "IMAP · 993", "SMTP · 465", "iCalendar · RFC 5545", "vCard · RFC 6350", "Sieve · RFC 5228", "DKIM · Ed25519", "SPF · RFC 7208", "DMARC · RFC 7489", "MTA-STS · RFC 8461"].map((t) => ({ t })) },
 ]
 ---
 <figure class="flex flex-col gap-4" aria-labelledby="platform-cap">
-  <div class="overflow-hidden rounded-xl border border-line-strong">
+  <div class="overflow-hidden rounded-xl border border-line-strong bg-background">
+    <div class="flex items-center justify-between border-b border-line-strong bg-panel px-5 py-2.5 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+      <span>[ fig. 03 &middot; {brand.name.toLowerCase()} architecture stack ]</span>
+      <span>6 layers &middot; open protocols end to end</span>
+    </div>
     {layers.map((l, i) => (
-      <div class="grid border-b border-line-strong last:border-b-0 md:grid-cols-[13rem_minmax(0,1fr)]">
-        <div class="flex items-center justify-between gap-3 border-b border-line-strong px-5 py-3 md:flex-col md:items-start md:justify-center md:border-e md:border-b-0">
+      <div class="grid border-b border-line-strong last:border-b-0 md:grid-cols-[13.5rem_minmax(0,1fr)]">
+        <div class="flex items-center justify-between gap-3 border-b border-line-strong bg-panel/45 px-5 py-3.5 md:flex-col md:items-start md:justify-center md:border-e md:border-b-0">
           <span class="flex items-center gap-3 text-sm font-medium"><span class="t-num">{String(i + 1).padStart(2, "0")}</span>{l.k}</span>
-          {l.note && <span class="t-eyebrow md:ps-8">{l.note}</span>}
+          {l.note && <span class="t-eyebrow md:ps-7">{l.note}</span>}
         </div>
-        <ul class="-me-px -mb-px grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
+        <ul class="-me-px -mb-px grid grid-cols-[repeat(auto-fit,minmax(9.25rem,1fr))]">
           {l.cells.map((c) => (
             <li class:list={["flex flex-col gap-1 border-e border-b border-line-strong px-5 py-4", c.coming && "text-muted-foreground"]}>
-              <span class:list={["text-[15px] tracking-[-0.01em]", l.k === "Open standards" && "font-mono text-[13px]"]}>{c.t}</span>
-              {c.s && <span class:list={["text-xs leading-5 text-muted-foreground", c.coming && "font-mono tracking-[0.06em] uppercase text-brand"]}>{c.s}</span>}
+              <span class:list={["text-[14.5px] font-medium tracking-[-0.01em]", l.k === "Open standards" && "font-mono text-[12px] font-normal"]}>{c.t}</span>
+              {c.s && <span class:list={["text-xs leading-5 text-muted-foreground", c.coming && "font-mono text-[10.5px] tracking-[0.06em] uppercase text-brand"]}>{c.s}</span>}
             </li>
           ))}
         </ul>
       </div>
     ))}
-    <div class="flex items-center gap-4 bg-brand px-5 py-4 text-brand-foreground">
+    <div class="flex items-center gap-3.5 bg-brand px-5 py-4 text-brand-foreground">
       <span class="slot" aria-hidden="true"></span>
       <span class="text-[15px] font-medium tracking-[-0.01em]">Your domain</span>
-      <span class="ms-auto hidden font-mono text-xs opacity-80 sm:inline">you@yourcompany.com</span>
+      <span class="hidden text-xs opacity-85 md:inline">&mdash; authoritative DNS, keys and addresses stay under your control</span>
+      <span class="ms-auto hidden font-mono text-xs opacity-90 sm:inline">you@yourcompany.com</span>
     </div>
   </div>
-  <figcaption id="platform-cap" class="t-num">How {brand.name} is built, from the screen to your domain. Everything here runs today unless it says “Coming”.</figcaption>
+  <figcaption id="platform-cap" class="t-num">How {brand.name} is built, from the browser to your domain. Everything here runs today unless labelled “Coming”.</figcaption>
 </figure>

@@ -1,33 +1,32 @@
 ---
-// The signature motion: the brand symbol, very large, and one letter (an accent bar the size of the slot) that
-// slides in from the right, across the door, and settles into the letterbox. It plays once when the hero loads; with reduced motion
-// the letter is simply in the slot. Flat: solid fills, no shadow, no blur, no gradient.
+// Signature brand motion ("Send through"): the Compact Dispatch C block, with its negative-space forward arrow
+// filling from the left counter bowl and shooting forward on load (or when scrolled into view).
+// Flat: solid fills only, zero shadow, zero blur, zero gradient. Honours `prefers-reduced-motion`.
 import { brand } from "../brand.ts"
-interface Props { class?: string; /** Play when scrolled into view instead of on load. */ onView?: boolean }
+interface Props { class?: string; onView?: boolean }
 const { class: cls = "", onView = false } = Astro.props
-const s = brand.slot
-const r = s ? s.h / 2 : 0
 ---
-<svg viewBox="0 -1000 1000 1000" class:list={["letterbox", cls]} data-reveal={onView ? "" : undefined} aria-hidden="true" focusable="false" overflow="visible">
+<svg viewBox="0 -1000 1000 1000" class:list={["dispatch-mark", cls]} data-reveal={onView ? "" : undefined} aria-hidden="true" focusable="false">
   <g transform="scale(1 -1)">
-    {brand.symbol.paths.map((d) => <path d={d} class="lb-door" />)}
+    {brand.symbol.paths.map((d) => <path d={d} class="dm-c" />)}
+    <path d={brand.arrow} class="dm-arrow" />
   </g>
-  {s && (
-    <rect class="lb-letter" x={s.x} y={s.y} width={s.w} height={s.h} rx={r} />
-  )}
 </svg>
 
 <style>
-  .lb-door { fill: currentColor; }
-  .lb-letter { fill: var(--lb-letter, var(--brand)); transform-box: fill-box; }
+  .dm-c { fill: currentColor; }
+  .dm-arrow { fill: var(--dm-arrow, var(--brand)); clip-path: inset(0 100% 0 0); }
   @media (prefers-reduced-motion: no-preference) {
-    .lb-letter { animation: lb-post 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.5s both; }
+    .dm-arrow { animation: dm-send 1.9s cubic-bezier(0.2, 0.85, 0.2, 1) 0.35s both; }
   }
-  :global(.js) .letterbox[data-reveal]:not(.is-in) .lb-letter { animation-play-state: paused; }
-  @keyframes lb-post {
-    0%   { transform: translateX(240%); opacity: 0; }
-    15%  { opacity: 1; }
-    70%  { transform: translateX(-4%); }
-    100% { transform: translateX(0); opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .dm-arrow { clip-path: inset(0 100% 0 0); }
+  }
+  :global(.js) .dispatch-mark[data-reveal]:not(.is-in) .dm-arrow { animation-play-state: paused; }
+  @keyframes dm-send {
+    0%   { clip-path: inset(0 100% 0 0); }
+    48%  { clip-path: inset(0 0 0 0); }
+    72%  { clip-path: inset(0 0 0 0); }
+    100% { clip-path: inset(0 0 0 100%); }
   }
 </style>

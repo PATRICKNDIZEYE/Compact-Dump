@@ -1,14 +1,24 @@
 ---
 import Base from "../layouts/Base.astro"
 import Icon from "../components/Icon.astro"
+import Backdrop from "../components/Backdrop.astro"
+import Halftone from "../components/Halftone.astro"
+import Letterbox from "../components/Letterbox.astro"
 import { brand } from "../brand.ts"
-import { pages } from "../site.ts"
+import { cta, pages } from "../site.ts"
 
 // Every line is true of what is built and running (CONTRACT.md, the gateway's tests and the product's Security
 // overview at /legal/security). Nothing here is a plan.
-const sections: { id: string; title: string; lede: string; items: { t: string; d: string }[] }[] = [
+const pathNodes = [
+  { step: "01 · BROWSER", title: "Session cookie only", spec: "HttpOnly · SameSite=Strict · Sandboxed HTML mail · Remote images blocked" },
+  { step: "02 · RUST GATEWAY", title: "Policy & sealed secrets", spec: "Workspace isolation · CSRF header · ChaCha20-Poly1305 · Hashed tokens" },
+  { step: "03 · MAIL ENGINE", title: "Signed & encrypted mail", spec: "IMAPS 993 · SMTPS 465 · DKIM (Ed25519 + RSA) · SPF · DMARC · MTA-STS" },
+  { step: "04 · AUDIT TRAIL", title: "Append-only ledger", spec: "SQL trigger refuses UPDATE/DELETE · Sign-in history · CSV export" },
+]
+
+const sections: { id: string; code: string; title: string; lede: string; items: { t: string; d: string }[] }[] = [
   {
-    id: "sign-in", title: "Accounts and sign-in",
+    id: "sign-in", code: "AUTH · OIDC", title: "Accounts and sign-in",
     lede: "The browser never holds a password, and a stolen password alone isn’t enough.",
     items: [
       { t: "Server-side sessions", d: "Signing in creates a session on our side. The browser keeps only a random identifier in an HttpOnly, SameSite=Strict cookie that scripts can’t read. Sessions end after 8 hours idle or 7 days at most." },
@@ -19,18 +29,18 @@ const sections: { id: string; title: string; lede: string; items: { t: string; d
     ],
   },
   {
-    id: "data", title: "Data protection",
+    id: "data", code: "AEAD · STORAGE", title: "Data protection",
     lede: "Your mail is yours. We hold it to deliver, store, secure and back it up, nothing else.",
     items: [
       { t: "Encryption in transit", d: "Production requires TLS for the web app, with HSTS, and for mail protocols (IMAPS and SMTPS)." },
       { t: "Sealed secrets", d: "Two-step secrets and stored connection secrets are encrypted with ChaCha20-Poly1305 under a server key kept out of the codebase. Recovery codes and integration tokens are stored only as hashes." },
       { t: "Tokens you lend us, we don’t keep", d: "A Cloudflare API token is used for the one request that writes your DNS records: not stored, not logged, not in the audit trail. An import’s source password is sealed while the job exists and deleted with it." },
       { t: "Backups", d: "The mail engine’s data and the gateway database are backed up into archives that can be encrypted, with integrity checks and a restore procedure that is tested." },
-      { t: "No advertising, no training", d: "We don’t sell your data, use it for advertising, or use the content of your mail to train models." },
+      { t: "No advertising, no training", d: "We don’t sell your data, use it for advertising, or use the content of your mail to train models—and our support assistant has zero access to mailboxes." },
     ],
   },
   {
-    id: "mail", title: "Mail you can trust",
+    id: "mail", code: "DKIM · DMARC", title: "Mail you can trust",
     lede: "Mail from your domain is signed, and mail you receive can’t quietly report back.",
     items: [
       { t: "DKIM, SPF and DMARC", d: "Every domain gets DKIM keys (Ed25519 and RSA), an SPF record merged into the one you have, and a DMARC policy with reports collected in your workspace. MTA-STS and TLS reporting are set up too." },
@@ -40,7 +50,7 @@ const sections: { id: string; title: string; lede: string; items: { t: string; d
     ],
   },
   {
-    id: "app", title: "Application security",
+    id: "app", code: "CSP · ISOLATION", title: "Application security",
     lede: "Defaults that close whole classes of attack.",
     items: [
       { t: "Strict headers", d: "A strict Content Security Policy, X-Frame-Options, nosniff, a no-referrer policy and a Permissions-Policy that turns off camera, microphone and location." },
@@ -50,7 +60,7 @@ const sections: { id: string; title: string; lede: string; items: { t: string; d
     ],
   },
   {
-    id: "visibility", title: "Visibility for admins",
+    id: "visibility", code: "AUDIT · SCIM 2.0", title: "Visibility for admins",
     lede: "When something changes, you can see who did it.",
     items: [
       { t: "Append-only audit log", d: "Admin and security actions with who, what, when and from where. The database itself refuses to edit or delete an entry. Filter it, and export it as CSV." },
@@ -67,18 +77,38 @@ const notYet = [
 ]
 ---
 <Base meta={pages.security} crumbs={[{ name: "Security", path: "/security" }]} headerTone="dark">
-  <section class="dark border-b bg-background text-foreground">
-    <div class="wrap flex flex-col gap-8 pt-16 pb-20 md:pt-28 md:pb-28">
-      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Security</p>
-      <h1 class="t-mega max-w-[10ch]">Trust is the product.</h1>
-      <p class="t-lede max-w-[40rem]">This page lists what is built and running in {brand.name} today, in plain words. No aspirations and no badges we haven’t earned. The formal version is the <a href="/legal/security" class="link">Security overview</a>.</p>
+  <section class="dark relative overflow-hidden border-b bg-background text-foreground">
+    <Backdrop variant="dark" />
+    <div class="wrap relative flex flex-col gap-10 pt-16 pb-20 md:pt-28 md:pb-24">
+      <div class="flex flex-col gap-6">
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Security &amp; trust specification</p>
+        <h1 class="t-mega max-w-[10ch]">Trust is the product.</h1>
+        <p class="t-lede max-w-[42rem]">This page lists what is built and running in {brand.name} today, in plain words. No aspirations and no badges we haven’t earned. The formal version is the <a href="/legal/security" class="link">Security overview</a>.</p>
+      </div>
+
+      <!-- Architectural Security Path Schematic -->
+      <figure aria-label="Security architecture path" class="overflow-hidden rounded-xl border border-line-strong bg-card">
+        <div class="flex items-center justify-between border-b border-line-strong bg-panel px-5 py-2.5 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          <span>[ fig. 01 &middot; request, secret &amp; mail boundary schematic ]</span>
+          <span class="hidden sm:inline">enforced in production</span>
+        </div>
+        <ol class="grid md:grid-cols-4">
+          {pathNodes.map((nd) => (
+            <li class="flex flex-col gap-2 border-b border-line-strong p-5 last:border-b-0 md:border-b-0 md:[&:not(:first-child)]:border-s">
+              <span class="flex items-center gap-2 font-mono text-[10.5px] tracking-[0.08em] text-brand"><span class="slot slot-accent" aria-hidden="true"></span>{nd.step}</span>
+              <span class="text-[16px] font-medium tracking-[-0.015em] text-foreground">{nd.title}</span>
+              <span class="font-mono text-[11.5px] leading-5 text-muted-foreground">{nd.spec}</span>
+            </li>
+          ))}
+        </ol>
+      </figure>
     </div>
   </section>
 
-  <div class="wrap grid gap-12 py-16 md:py-20 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
+  <div class="wrap grid gap-12 py-16 md:py-24 lg:grid-cols-[228px_minmax(0,1fr)] lg:gap-16">
     <nav aria-label="On this page" class="hidden lg:block">
-      <div class="sticky top-24 flex flex-col gap-3">
-        <p class="t-eyebrow">On this page</p>
+      <div class="sticky top-24 flex flex-col gap-3 rounded-xl border bg-panel/50 p-4">
+        <p class="t-eyebrow">Specification index</p>
         <ol class="flex flex-col gap-1 text-[13px]">
           {sections.map((s, i) => <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href={`#${s.id}`}><span class="t-num w-5">{String(i + 1).padStart(2, "0")}</span>{s.title}</a></li>)}
           <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href="#not-yet"><span class="t-num w-5">{String(sections.length + 1).padStart(2, "0")}</span>What we don’t claim</a></li>
@@ -89,15 +119,18 @@ const notYet = [
 
     <div class="flex min-w-0 flex-col gap-20">
       {sections.map((s, i) => (
-        <section id={s.id} aria-labelledby={`${s.id}-h`} class="flex scroll-mt-24 flex-col gap-8" data-reveal>
-          <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-end">
-            <h2 id={`${s.id}-h`} class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em] md:text-[34px]"><span class="t-num">{String(i + 1).padStart(2, "0")}</span>{s.title}</h2>
+        <section id={s.id} aria-labelledby={`${s.id}-h`} class="flex scroll-mt-24 flex-col gap-7" data-reveal>
+          <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:items-end">
+            <div class="flex flex-col gap-2">
+              <span class="font-mono text-[11px] tracking-[0.08em] text-brand">{String(i + 1).padStart(2, "0")} &middot; {s.code}</span>
+              <h2 id={`${s.id}-h`} class="text-[28px] leading-tight font-[450] tracking-[-0.03em] md:text-[34px]">{s.title}</h2>
+            </div>
             <p class="t-body">{s.lede}</p>
           </div>
-          <dl class="grid border-t sm:grid-cols-2">
+          <dl class="grid overflow-hidden rounded-xl border border-line-strong bg-background sm:grid-cols-2">
             {s.items.map((it) => (
-              <div class="flex flex-col gap-2 border-b py-6 sm:odd:pe-8 sm:even:border-s sm:even:ps-8">
-                <dt class="flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em]"><Icon name="check" class="size-4 shrink-0" />{it.t}</dt>
+              <div class="flex flex-col gap-2 border-b border-line-strong p-6 sm:odd:border-e">
+                <dt class="flex items-center gap-2.5 text-[15px] font-medium tracking-[-0.01em]"><Icon name="check" class="size-4 shrink-0 text-brand" />{it.t}</dt>
                 <dd class="text-sm leading-6 text-muted-foreground">{it.d}</dd>
               </div>
             ))}
@@ -105,18 +138,36 @@ const notYet = [
         </section>
       ))}
 
-      <section id="not-yet" aria-labelledby="not-yet-h" class="flex scroll-mt-24 flex-col gap-6 rounded-lg border bg-panel p-6 md:p-8" data-reveal>
-        <h2 id="not-yet-h" class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em]"><span class="t-num">{String(sections.length + 1).padStart(2, "0")}</span>What we don’t claim</h2>
-        <p class="t-body max-w-[40rem]">Security pages tend to list only strengths. Here is what {brand.name} does not have today, so you can decide with the whole picture.</p>
-        <ul class="flex flex-col gap-3 text-sm leading-6 text-ink-2">
+      <section id="not-yet" aria-labelledby="not-yet-h" class="flex scroll-mt-24 flex-col gap-6 rounded-xl border-2 border-line-strong bg-panel p-6 md:p-9" data-reveal>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pb-4">
+          <h2 id="not-yet-h" class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em]"><span class="t-num">{String(sections.length + 1).padStart(2, "0")}</span>What we don’t claim</h2>
+          <span class="font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">explicit boundaries</span>
+        </div>
+        <p class="t-body max-w-[42rem]">Security pages tend to list only strengths. Here is what {brand.name} does not have today, so you can decide with the whole picture.</p>
+        <ul class="flex flex-col gap-3.5 text-sm leading-6 text-ink-2">
           {notYet.map((n) => <li class="flex gap-3"><Icon name="minus" class="mt-1 size-4 shrink-0 text-muted-foreground" />{n}</li>)}
         </ul>
       </section>
 
-      <section id="report" aria-labelledby="report-h" class="flex scroll-mt-24 flex-col gap-5" data-reveal>
+      <section id="report" aria-labelledby="report-h" class="flex scroll-mt-24 flex-col gap-5 border-t pt-12" data-reveal>
         <h2 id="report-h" class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em]"><span class="t-num">{String(sections.length + 2).padStart(2, "0")}</span>Report a vulnerability</h2>
-        <p class="t-body max-w-[40rem]">Write to <a class="link" href={`mailto:${brand.email.security}?subject=${encodeURIComponent("Security report")}`}>{brand.email.security}</a> with the details and steps to reproduce. Please give us reasonable time to fix the issue before disclosing it, and don’t access other people’s data or degrade the service while testing. We’ll acknowledge your report and keep you updated.</p>
+        <p class="t-body max-w-[42rem]">Write to <a class="link" href={`mailto:${brand.email.security}?subject=${encodeURIComponent("Security report")}`}>{brand.email.security}</a> with the details and steps to reproduce. Please give us reasonable time to fix the issue before disclosing it, and don’t access other people’s data or degrade the service while testing. We’ll acknowledge your report and keep you updated.</p>
       </section>
     </div>
   </div>
+
+  <section aria-labelledby="sec-close" class="hero-surface relative overflow-hidden border-t">
+    <Halftone />
+    <div class="wrap relative grid gap-12 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:items-center md:py-32">
+      <div class="flex flex-col gap-7">
+        <h2 id="sec-close" class="t-display max-w-[16ch]">Inspect the architecture with your team.</h2>
+        <p class="t-lede max-w-[34rem]">Questions from security or IT review? Write directly and an engineer will answer with specifics.</p>
+        <div class="flex flex-wrap gap-2.5">
+          <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}<Icon name="arrow" class="size-4" /></a>
+          <a href="/developers" class="btn btn-outline">Open standards &amp; ports</a>
+        </div>
+      </div>
+      <div class="hidden md:block"><Letterbox onView class="w-full text-foreground" /></div>
+    </div>
+  </section>
 </Base>

@@ -7,9 +7,7 @@ category: Assistant
 order: 1
 updated: 2026-12-03
 ---
-> The assistant is coming soon and isn't available in workspaces yet. This page describes how it will handle your data.
-
-The {{brand}} assistant is an AI that answers questions about using {{brand}}. It is always labelled as AI.
+The {{brand}} assistant (“Need a hand?”) is an AI inside the workspace that answers questions about using {{brand}}, cites the help articles it used, and hands conversations to a person on request. It is always labelled as AI.
 
 ## It never reads your mail
 

@@ -25,8 +25,9 @@ const svgFav = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${brand.favicon
 writeFileSync(path.join(pub, "favicon.svg"), svgFav)
 const png = (svg, size) => new Resvg(svg, { fitTo: { mode: "width", value: size } }).render().asPng()
 const dark = faviconSvg(INK, PAPER)
-// Full-bleed square for the touch icon (iOS rounds it itself): symbol on ink.
-const square = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000"><rect x="0" y="-1000" width="1000" height="1000" fill="${INK}"/><g transform="scale(1 -1)">${brand.symbol.paths.map((d) => `<path d="${d}" fill="${PAPER}"/>`).join("")}</g></svg>`
+// Full-bleed square for the touch icon (iOS rounds it itself): Signature Blue C field with Paper dispatch arrow.
+const fullBleedArrow = "M341.7 315H551.7V205L1000 365V635L551.7 795V685H341.7C280.9 685 231.7 635.8 231.7 575V425C231.7 364.2 280.9 315 341.7 315Z"
+const square = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000"><rect x="0" y="-1000" width="1000" height="1000" fill="${ACCENT}"/><g transform="scale(1 -1)"><path d="${fullBleedArrow}" fill="${PAPER}"/></g></svg>`
 writeFileSync(path.join(pub, "apple-touch-icon.png"), png(square, 180))
 writeFileSync(path.join(pub, "icon-192.png"), png(square, 192))
 writeFileSync(path.join(pub, "icon-512.png"), png(square, 512))
@@ -55,7 +56,8 @@ const fonts = [
   { name: "Geist Mono", data: font("@fontsource/geist-mono", "geist-mono-latin-400-normal.woff"), weight: 400, style: "normal" },
 ]
 const markUri = (m, fill, stroke) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${m.viewBox}"><g transform="scale(1 -1)">${m.paths.map((d) => `<path d="${d}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="6"` : ""}/>`).join("")}</g></svg>`).toString("base64")}`
-const [, , vbw, vbh] = brand.wordmark.viewBox.split(" ").map(Number)
+const lockupMark = brand.lockup ?? brand.wordmark
+const [, , vbw, vbh] = lockupMark.viewBox.split(" ").map(Number)
 const h = (type, style, ...children) => ({ type, props: { style, children: children.length <= 1 ? children[0] : children } })
 const img = (src, style) => ({ type: "img", props: { src, style } })
 
@@ -71,7 +73,7 @@ for (const [key, meta] of Object.entries(pages)) {
   const wordH = 40
   const tree = h("div", { width: 1056, height: 502, display: "flex", flexDirection: "column", justifyContent: "space-between", background: PAPER, padding: "64px 72px", fontFamily: "Geist", color: INK, position: "relative" },
     h("div", { display: "flex", width: 1056, alignItems: "center", justifyContent: "space-between" },
-      img(markUri(brand.wordmark, INK), { height: wordH, width: Math.round((wordH * vbw) / vbh) }),
+      img(markUri(lockupMark, INK), { height: wordH, width: Math.round((wordH * vbw) / vbh) }),
       h("div", { display: "flex", fontFamily: "Geist Mono", fontSize: 20, letterSpacing: 1.5, color: MUTED }, brand.domain),
     ),
     h("div", { display: "flex", flexDirection: "column", gap: 28 },

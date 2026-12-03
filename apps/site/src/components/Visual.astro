@@ -1,5 +1,5 @@
 ---
-// Renders a page visual: a real screenshot (optionally cropped) or one of the HTML diagrams.
+// Renders a page visual: a real screenshot framed in a matted architectural stage, or one of the HTML schematics.
 import type { Visual as V } from "../content/pages/types.ts"
 import Shot from "./Shot.astro"
 import DomainDiagram from "./DomainDiagram.astro"
@@ -10,12 +10,19 @@ import Identity from "./diagrams/Identity.astro"
 import DnsFlow from "./diagrams/DnsFlow.astro"
 import Export from "./diagrams/Export.astro"
 import { tokens } from "../lib/text.ts"
-interface Props { v: V; priority?: boolean; sizes?: string; only?: "light" | "dark" }
-const { v, priority = false, sizes, only } = Astro.props
+import { brand } from "../brand.ts"
+interface Props { v: V; priority?: boolean; sizes?: string; only?: "light" | "dark"; fig?: string }
+const { v, priority = false, sizes, only, fig } = Astro.props
 ---
 {"shot" in v ? (
   <figure class="flex flex-col gap-3">
-    <Shot name={v.shot} alt={tokens(v.alt)} crop={v.crop} priority={priority} sizes={sizes} only={only} />
+    <div class="stage">
+      <div class="stage-bar">
+        <span>[ {fig ?? "fig."} &middot; {v.shot.replace(/-/g, " ")} ]</span>
+        <span class="hidden sm:inline">{brand.domain} &middot; live ui</span>
+      </div>
+      <Shot name={v.shot} alt={tokens(v.alt)} crop={v.crop} priority={priority} sizes={sizes} only={only} />
+    </div>
     {v.caption && <figcaption class="t-num">{tokens(v.caption)}</figcaption>}
   </figure>
 ) : v.diagram === "domain" ? <DomainDiagram /> : v.diagram === "import" ? <ImportDiagram /> : v.diagram === "platform" ? <Platform />
