@@ -10,7 +10,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Paste or drop an image into a message to place it inline.",
       "A signature for each sending address. Edit it from the ⋯ menu in any message.",
       "Templates: type ; at the start of a line, or use the template button. Variables fill from the recipient and from you.",
-      "Preview attachments without leaving Fllare: images, PDF, Word, Excel and CSV, text and Markdown. Save any attachment to Files.",
+      "Preview attachments without leaving Compact: images, PDF, Word, Excel and CSV, text and Markdown. Save any attachment to Files.",
       "Notification centre in the top bar for mail from people, invitations, meetings about to start and snoozed mail coming back.",
       "Help: every keyboard shortcut and a getting-started checklist.",
     ],
@@ -42,7 +42,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       "Sign in, read, reply, forward with attachments and search.",
       "Live updates and desktop notifications when new mail arrives.",
-      "Install Fllare as an app on desktop or phone.",
+      "Install Compact as an app on desktop or phone.",
     ],
   },
 ]

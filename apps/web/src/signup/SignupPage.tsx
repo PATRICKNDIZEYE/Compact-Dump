@@ -71,7 +71,7 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   const stuck = useStuckDetector(`signup-${step}`, { idleMs: step === "prove" ? 180_000 : 50_000, enabled: config?.mode !== "closed" })
   const art = bar === "company" ? <DomainIllustration /> : bar === "verify" ? <CodeIllustration /> : bar === "secure" ? <KeyIllustration /> : <DeskIllustration />
   const side = (
-    <StepList steps={SIGNUP_STEP_HINTS} current={bar} done={doneUpTo} title="Create your Fllare workspace"
+    <StepList steps={SIGNUP_STEP_HINTS} current={bar} done={doneUpTo} title="Create your Compact workspace"
       intro="Business email, calendar and files on your own domain. It takes about five minutes, and you can stop and come back.">
       <div className={cn("text-foreground", bar === "about" || bar === "review" ? "w-full max-w-[340px]" : "w-[180px]")} aria-hidden="true" data-signup-art={bar}>{art}</div>
     </StepList>
@@ -119,7 +119,7 @@ const SIGNUP_STEP_HINTS = SIGNUP_STEPS.map((s) => ({ ...s, hint: {
 function Closed() {
   return (
     <div className="flex flex-col gap-6" data-signup-closed>
-      <Heading title="Signups are paused" text="New workspaces can’t be created here right now. If your company already uses Fllare, ask your admin for an invitation." />
+      <Heading title="Signups are paused" text="New workspaces can’t be created here right now. If your company already uses Compact, ask your admin for an invitation." />
       <Button asChild variant="outline" className="h-10 self-start"><a href="/">Back to sign in</a></Button>
     </div>
   )
@@ -223,7 +223,7 @@ function AboutStep({ stuck, config, draft, onDone, onStartOver }: { stuck: Stuck
           <Field data-invalid={errors.invite ? true : undefined}>
             <FieldLabel htmlFor="su-invite">Invite code</FieldLabel>
             <Input id="su-invite" autoComplete="off" spellCheck={false} placeholder="ABCD-EFGH-JKLM" value={invite} onChange={(e) => setInvite(e.target.value)} className="h-10 font-mono uppercase" />
-            <FieldDescription>Fllare is opening to new companies gradually. Your code came from the Fllare team.</FieldDescription>
+            <FieldDescription>Compact is opening to new companies gradually. Your code came from the Compact team.</FieldDescription>
             {errors.invite && <FieldError>{errors.invite}</FieldError>}
           </Field>
         )}
@@ -343,7 +343,7 @@ function CompanyStep({ stuck, config, draft, onBack, onDone }: { stuck: StuckDet
         </FieldSet>
         <FieldSet data-invalid={errors.choice ? true : undefined} data-domain-question>
           <FieldLegend variant="label">Your company domain</FieldLegend>
-          <FieldDescription>Fllare runs your email on your company’s own domain, like yourcompany.com.</FieldDescription>
+          <FieldDescription>Compact runs your email on your company’s own domain, like yourcompany.com.</FieldDescription>
           <RadioGroup value={choice} onValueChange={(v) => setChoice(v as DomainChoice)} className="grid gap-2" aria-label="Your company domain">
             {option("email", "I have a domain and email on it", "You already get email at your company’s address. We send it a code to prove the domain is yours.")}
             {option("no_email", "I have a domain but no email yet", "You own a domain but nobody has an address on it yet. You prove it with a DNS record after signing up.")}
@@ -355,7 +355,7 @@ function CompanyStep({ stuck, config, draft, onBack, onDone }: { stuck: StuckDet
           <Field data-invalid={errors.workEmail ? true : undefined}>
             <FieldLabel htmlFor="co-work">Your work email</FieldLabel>
             <Input id="co-work" type="email" inputMode="email" autoComplete="email" spellCheck={false} placeholder="you@yourcompany.com" value={workEmail} onChange={(e) => { setWorkEmail(e.target.value); setErrors((x) => ({ ...x, workEmail: "" })) }} className="h-10" />
-            <FieldDescription>{workEmail.trim().toLowerCase() === draft.contact ? "The code you get next proves both your email and the domain." : "Its domain becomes your workspace’s domain, and this becomes your Fllare address. We send it its own code."}</FieldDescription>
+            <FieldDescription>{workEmail.trim().toLowerCase() === draft.contact ? "The code you get next proves both your email and the domain." : "Its domain becomes your workspace’s domain, and this becomes your Compact address. We send it its own code."}</FieldDescription>
             {errors.workEmail && <FieldError data-domain-error>{errors.workEmail}</FieldError>}
           </Field>
         )}
@@ -367,14 +367,14 @@ function CompanyStep({ stuck, config, draft, onBack, onDone }: { stuck: StuckDet
               {errors.domain && <FieldError data-domain-error>{errors.domain}</FieldError>}
             </Field>
             <Field data-invalid={errors.localPart ? true : undefined}>
-              <FieldLabel htmlFor="co-local">Your Fllare address</FieldLabel>
+              <FieldLabel htmlFor="co-local">Your Compact address</FieldLabel>
               <div className="flex h-10 items-center rounded-md border focus-within:ring-2 focus-within:ring-ring">
                 <input id="co-local" spellCheck={false} autoComplete="off" value={localPart} onChange={(e) => { setLocalPart(e.target.value); setErrors((x) => ({ ...x, localPart: "" })) }} className="h-full min-w-0 flex-1 rounded-s-md rounded-e-none border-0 bg-transparent px-3 py-0 text-sm outline-none focus:border-0 focus-visible:outline-none" aria-describedby="co-local-domain" />
                 <span id="co-local-domain" className="max-w-[55%] truncate border-s px-3 font-mono text-xs text-muted-foreground">@{typedDomain || "yourcompany.com"}</span>
               </div>
               {errors.localPart && <FieldError>{errors.localPart}</FieldError>}
             </Field>
-            <p className="text-sm text-muted-foreground sm:col-span-2" data-pending-note>Your workspace is ready as soon as you sign up, and you can use it right away. Until you add one DNS record that proves the domain is yours, inviting your team and sending mail outside Fllare stay locked. You have {draft.claimDays} days.</p>
+            <p className="text-sm text-muted-foreground sm:col-span-2" data-pending-note>Your workspace is ready as soon as you sign up, and you can use it right away. Until you add one DNS record that proves the domain is yours, inviting your team and sending mail outside Compact stay locked. You have {draft.claimDays} days.</p>
           </div>
         )}
         {errors.form && <FieldError role="alert">{errors.form}</FieldError>}
@@ -436,7 +436,7 @@ function VerifyStep({ stuck, draft, onBack, onStartOver, onDone }: { stuck: Stuc
         : <>We {sent ? "sent" : "are sending"} a 6-digit code to <b className="font-medium text-foreground">{to}</b>. It proves this address is yours.{draft.mailbox === to ? " It also proves your company’s domain." : ""}</>} />
       <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm">
         <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="text-muted-foreground">The email comes from Fllare. It can take a minute; check spam if you don’t see it. The code works for 10 minutes.</span>
+        <span className="text-muted-foreground">The email comes from Compact. It can take a minute; check spam if you don’t see it. The code works for 10 minutes.</span>
       </div>
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor="su-code">Confirmation code</FieldLabel>
@@ -473,7 +473,7 @@ function NoDomainStep({ stuck, config, draft, onBack }: { stuck: StuckDetector; 
       <Heading title="First, get a domain" text="Your company’s email will live on its own domain, like yourcompany.com. It takes a few minutes to get one, and your progress here is saved." />
       <section className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
         <h2 className="flex items-center gap-2 font-medium"><Globe className="size-4" aria-hidden="true" /> What a domain is</h2>
-        <p className="text-muted-foreground">A domain is your company’s name on the internet. You rent it yearly from a registrar, usually for a modest fee. Once you have it, Fllare gives everyone an address on it (you@yourcompany.com), and your website can use it too.</p>
+        <p className="text-muted-foreground">A domain is your company’s name on the internet. You rent it yearly from a registrar, usually for a modest fee. Once you have it, Compact gives everyone an address on it (you@yourcompany.com), and your website can use it too.</p>
         <ol className="flex flex-col gap-2 text-muted-foreground">
           <li className="flex gap-3"><span className="font-mono">1</span><span>Choose a name that’s short and easy to spell. Most registrars show at once whether it’s free.</span></li>
           <li className="flex gap-3"><span className="font-mono">2</span><span>Register it in your company’s name, with an address you’ll keep reading. Turn on automatic renewal so it never lapses.</span></li>
@@ -487,7 +487,7 @@ function NoDomainStep({ stuck, config, draft, onBack }: { stuck: StuckDetector; 
             <li key={r.name}><a href={r.url} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-between rounded-md border px-3 text-sm hover:bg-muted/50">{r.name}<ExternalLink className="size-3.5 text-muted-foreground" aria-hidden="true" /></a></li>
           ))}
         </ul>
-        <p className="text-xs text-muted-foreground">Listed alphabetically. Fllare has no arrangement with any of them; many countries also have their own registrars for local endings.</p>
+        <p className="text-xs text-muted-foreground">Listed alphabetically. Compact has no arrangement with any of them; many countries also have their own registrars for local endings.</p>
       </section>
       <section className="flex flex-col gap-3 border-t pt-6">
         {sent ? (
@@ -520,7 +520,7 @@ function ProveStep({ stuck, draft, onBack, onDone }: { stuck: StuckDetector; dra
   return (
     <div className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="prove">
       <StuckHelper detector={stuck} hints={proveHelp({ domain: draft.domain, onCheck: () => void check() })} />
-      <Heading title={`Prove ${draft.domain} is yours`} text={<>Someone else has started a Fllare workspace on {draft.domain} but hasn’t proven it. Whoever adds their record first gets the domain. Add this record where {draft.domain}’s DNS is managed, then check.</>} />
+      <Heading title={`Prove ${draft.domain} is yours`} text={<>Someone else has started a Compact workspace on {draft.domain} but hasn’t proven it. Whoever adds their record first gets the domain. Add this record where {draft.domain}’s DNS is managed, then check.</>} />
       {rec && (
         <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-lg border px-4 py-3 text-sm" data-prove-record>
           <dt className="text-muted-foreground">Type</dt><dd><Mono>{rec.type}</Mono></dd>
@@ -566,7 +566,7 @@ function SecureStep({ stuck, draft, config, password, setPassword, accepted, set
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-8 animate-in fade-in duration-200" data-step-form="secure">
       <StuckHelper detector={stuck} hints={secureHelp({ minLength: draft.minPasswordLength })} />
-      <Heading title="Secure your account" text={<>Choose the password for <b className="font-medium text-foreground">{mailbox}</b>, your Fllare address.{mailbox !== draft.contact && <> You can also sign in with {draft.contact}.</>}</>} />
+      <Heading title="Secure your account" text={<>Choose the password for <b className="font-medium text-foreground">{mailbox}</b>, your Compact address.{mailbox !== draft.contact && <> You can also sign in with {draft.contact}.</>}</>} />
       <FieldGroup>
         <input type="email" name="username" autoComplete="username" value={mailbox} readOnly hidden />
         <Field data-invalid={error ? true : undefined}>
@@ -701,7 +701,7 @@ function ReviewStep({ stuck, draft, password, onEdit, onCreated }: { stuck: Stuc
       ) : (
         <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm" data-review-pending>
           <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="text-muted-foreground">You can use your workspace right away. Inviting your team and sending mail outside Fllare unlock when the DNS record proves {draft.domain} is yours. You have {draft.claimDays} days; after that the workspace closes until the record appears.</span>
+          <span className="text-muted-foreground">You can use your workspace right away. Inviting your team and sending mail outside Compact unlock when the DNS record proves {draft.domain} is yours. You have {draft.claimDays} days; after that the workspace closes until the record appears.</span>
         </div>
       )}
       {error && <FieldError role="alert">{error}</FieldError>}

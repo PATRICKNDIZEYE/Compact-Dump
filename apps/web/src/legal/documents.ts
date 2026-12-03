@@ -1,4 +1,4 @@
-// Fllare's legal documents as structured drafts. They are written for a business email and workspace service,
+// Compact's legal documents as structured drafts. They are written for a business email and workspace service,
 // and every statement about the product is true of what is built. Square-bracket placeholders are for the
 // founder and counsel to fill: [COMPANY LEGAL NAME], [REGISTERED ADDRESS], [GOVERNING LAW] and the like.
 // Inline markup: **bold** and [label](/href).
@@ -18,16 +18,16 @@ const ENTITY = "[COMPANY LEGAL NAME]"
 
 const terms: LegalDoc = {
   id: "terms", title: "Terms of Service", short: "Terms",
-  summary: "The agreement between Fllare and the company that creates a workspace: what we provide, what you’re responsible for, and how either of us can end it.",
+  summary: "The agreement between Compact and the company that creates a workspace: what we provide, what you’re responsible for, and how either of us can end it.",
   sections: [
     { id: "agreement", title: "The agreement", blocks: [
-      { p: `These Terms of Service (the “Terms”) are an agreement between ${ENTITY}, registered at [REGISTERED ADDRESS] (“Fllare”, “we”, “us”), and the company or organisation that creates or uses a Fllare workspace (the “Customer”, “you”).` },
+      { p: `These Terms of Service (the “Terms”) are an agreement between ${ENTITY}, registered at [REGISTERED ADDRESS] (“Compact”, “we”, “us”), and the company or organisation that creates or uses a Compact workspace (the “Customer”, “you”).` },
       { p: "The person who creates a workspace confirms that they are authorised to accept these Terms on the Customer’s behalf. If you don’t have that authority, don’t create the workspace." },
       { p: "These Terms include the [Acceptable Use Policy](/legal/acceptable-use), the [Privacy Policy](/legal/privacy) and, where you need one, the [Data Processing Addendum](/legal/dpa)." },
     ] },
     { id: "definitions", title: "Definitions", blocks: [
       { ul: [
-        "**Service**: Fllare’s hosted business email, calendar, contacts and files service, its web app, its admin console and its standard protocols (IMAP, SMTP and JMAP).",
+        "**Service**: Compact’s hosted business email, calendar, contacts and files service, its web app, its admin console and its standard protocols (IMAP, SMTP and JMAP).",
         "**Workspace**: the Customer’s account on the Service, tied to one or more domains the Customer controls.",
         "**Users**: people the Customer gives a mailbox or access to in its workspace, including owners and admins.",
         "**Customer Data**: the mail, files, calendars, contacts and other content that the Customer and its Users store in or send through the Service.",
@@ -78,7 +78,7 @@ const terms: LegalDoc = {
       { p: "[LIMITATION OF LIABILITY: counsel to draft. Typically: no liability for indirect or consequential loss or lost profits; total liability capped at the fees paid in the 12 months before the claim (or a fixed amount for free plans); no cap for fraud, death or personal injury caused by negligence, or anything that can’t be limited by law.]" },
     ] },
     { id: "indemnity", title: "Indemnity", blocks: [
-      { p: "[INDEMNITIES: counsel to decide whether and how each party indemnifies the other, for example the Customer for Customer Data and breaches of the Acceptable Use Policy, and Fllare for third-party IP claims about the Service.]" },
+      { p: "[INDEMNITIES: counsel to decide whether and how each party indemnifies the other, for example the Customer for Customer Data and breaches of the Acceptable Use Policy, and Compact for third-party IP claims about the Service.]" },
     ] },
     { id: "changes", title: "Changes to these Terms", blocks: [
       { p: "We may update these Terms. For material changes we’ll notify workspace owners at least [30] days before they take effect, by email and in the product. If you don’t agree, you can close your workspace before the change applies. Each version is dated and numbered at the top of this page, and the version accepted at signup is recorded with the time." },
@@ -100,11 +100,11 @@ const terms: LegalDoc = {
 
 const privacy: LegalDoc = {
   id: "privacy", title: "Privacy Policy", short: "Privacy",
-  summary: "What personal data Fllare collects, why, who can see it, how long it’s kept, and the rights you have over it.",
+  summary: "What personal data Compact collects, why, who can see it, how long it’s kept, and the rights you have over it.",
   sections: [
     { id: "who-we-are", title: "Who we are", blocks: [
-      { p: `${ENTITY}, [REGISTERED ADDRESS] (“Fllare”) provides business email, calendar, contacts and files. Write to us about privacy at ${PRIVACY_EMAIL}. [DATA PROTECTION OFFICER OR REPRESENTATIVE, if required.]` },
-      { p: "This policy covers two roles. For the **content of a workspace** (mail, files, calendars, contacts), the Customer that owns the workspace decides how it’s used, and Fllare processes it on the Customer’s behalf as a processor (see the [Data Processing Addendum](/legal/dpa)). For **account, billing, security and website data**, Fllare decides how it’s used and is the controller." },
+      { p: `${ENTITY}, [REGISTERED ADDRESS] (“Compact”) provides business email, calendar, contacts and files. Write to us about privacy at ${PRIVACY_EMAIL}. [DATA PROTECTION OFFICER OR REPRESENTATIVE, if required.]` },
+      { p: "This policy covers two roles. For the **content of a workspace** (mail, files, calendars, contacts), the Customer that owns the workspace decides how it’s used, and Compact processes it on the Customer’s behalf as a processor (see the [Data Processing Addendum](/legal/dpa)). For **account, billing, security and website data**, Compact decides how it’s used and is the controller." },
     ] },
     { id: "information-we-collect", title: "Information we collect", blocks: [
       { table: { head: ["What", "Examples", "Where it comes from"], rows: [
@@ -115,7 +115,7 @@ const privacy: LegalDoc = {
         ["Preferences", "Settings such as theme, layout, signatures and notification choices", "You"],
         ["Support messages", "What you write to us and our replies", "You"],
       ] } },
-      { p: "We don’t use analytics, advertising or third-party tracking on Fllare. Tracking images in the mail you receive are blocked by default." },
+      { p: "We don’t use analytics, advertising or third-party tracking on Compact. Tracking images in the mail you receive are blocked by default." },
     ] },
     { id: "how-we-use", title: "How we use it, and our legal bases", blocks: [
       { table: { head: ["Purpose", "Legal basis"], rows: [
@@ -132,14 +132,14 @@ const privacy: LegalDoc = {
       { ul: [
         "**People in your workspace**, according to the permissions your admins set (for example shared inboxes and calendars you share).",
         "**Workspace admins** can manage accounts, see sign-in history and the audit log, and reset passwords. They can’t see your password.",
-        "**Fllare staff**, only when needed to operate, secure or support the Service, with access limited and logged.",
+        "**Compact staff**, only when needed to operate, secure or support the Service, with access limited and logged.",
         "**Service providers** that host our infrastructure, listed on the [Subprocessors](/legal/subprocessors) page.",
         "**Providers you connect**: if your workspace uses single sign-on with Microsoft, Google or another identity provider, or the one-click DNS setup with Cloudflare, data passes to that provider as you instruct.",
         "**Authorities**, when the law requires it. We check that requests are lawful and, where allowed, tell the Customer first.",
       ] },
     ] },
     { id: "transfers", title: "International transfers", blocks: [
-      { p: "Fllare is used by companies everywhere. Where personal data is transferred to a country without an adequacy decision, we use appropriate safeguards such as standard contractual clauses. [TRANSFER MECHANISMS: counsel to confirm once hosting locations are fixed.]" },
+      { p: "Compact is used by companies everywhere. Where personal data is transferred to a country without an adequacy decision, we use appropriate safeguards such as standard contractual clauses. [TRANSFER MECHANISMS: counsel to confirm once hosting locations are fixed.]" },
     ] },
     { id: "retention", title: "How long we keep it", blocks: [
       { ul: [
@@ -161,7 +161,7 @@ const privacy: LegalDoc = {
       { p: "The measures we use are described on our [Security overview](/legal/security)." },
     ] },
     { id: "children", title: "Children", blocks: [
-      { p: "Fllare is a service for businesses and isn’t directed at children. Workspaces must not create mailboxes for children under the age required by local law without the necessary consent." },
+      { p: "Compact is a service for businesses and isn’t directed at children. Workspaces must not create mailboxes for children under the age required by local law without the necessary consent." },
     ] },
     { id: "changes", title: "Changes", blocks: [
       { p: "We’ll post any update here with a new version and date, and tell workspace owners about material changes before they apply." },
@@ -171,10 +171,10 @@ const privacy: LegalDoc = {
 
 const cookies: LegalDoc = {
   id: "cookies", title: "Cookie Policy", short: "Cookies",
-  summary: "The few cookies and storage items Fllare uses, why each one is there, and how to change your choice.",
+  summary: "The few cookies and storage items Compact uses, why each one is there, and how to change your choice.",
   sections: [
     { id: "short-version", title: "The short version", blocks: [
-      { p: "Fllare uses only what it needs to sign you in and keep you secure, plus, if you allow it, a few preferences remembered on your device. We don’t use analytics cookies, advertising cookies or third-party trackers." },
+      { p: "Compact uses only what it needs to sign you in and keep you secure, plus, if you allow it, a few preferences remembered on your device. We don’t use analytics cookies, advertising cookies or third-party trackers." },
       { callout: "You can change your choice at any time with “Cookie settings” at the bottom of any public page, or in Settings once you’re signed in." },
     ] },
     { id: "necessary", title: "Strictly necessary", blocks: [
@@ -196,10 +196,10 @@ const cookies: LegalDoc = {
         ["fllare.admin.nav", "Local storage", "Whether the admin sidebar is collapsed", "Until cleared"],
         ["fllare.help.muted", "Local storage", "Help prompts you asked us not to show again", "Until cleared"],
       ] } },
-      { p: "If you turn Preferences off, everything still works and your choices apply while the tab is open; Fllare removes them from this device when you close it. Choices saved to your account in Settings still follow you when you sign in." },
+      { p: "If you turn Preferences off, everything still works and your choices apply while the tab is open; Compact removes them from this device when you close it. Choices saved to your account in Settings still follow you when you sign in." },
     ] },
     { id: "analytics", title: "Analytics and advertising", blocks: [
-      { p: "None. Fllare doesn’t use analytics, advertising, social media or other third-party cookies, pixels or trackers. If that ever changes, we’ll update this policy and ask for your consent first." },
+      { p: "None. Compact doesn’t use analytics, advertising, social media or other third-party cookies, pixels or trackers. If that ever changes, we’ll update this policy and ask for your consent first." },
     ] },
     { id: "control", title: "Your controls", blocks: [
       { ul: [
@@ -212,7 +212,7 @@ const cookies: LegalDoc = {
 
 const aup: LegalDoc = {
   id: "acceptable-use", title: "Acceptable Use Policy", short: "Acceptable use",
-  summary: "What you and your users must not do with Fllare, so the service stays reliable and your mail keeps being delivered.",
+  summary: "What you and your users must not do with Compact, so the service stays reliable and your mail keeps being delivered.",
   sections: [
     { id: "why", title: "Why this matters", blocks: [
       { p: "Email works because receivers trust senders. One workspace sending spam can get shared infrastructure blocked for everyone. This policy protects your deliverability and everyone else’s." },
@@ -231,26 +231,26 @@ const aup: LegalDoc = {
       ] },
     ] },
     { id: "bulk-mail", title: "Newsletters and bulk mail", blocks: [
-      { p: "Fllare is for people and teams writing to each other. For newsletters and marketing campaigns, use a dedicated email service provider with consent management and unsubscribe handling. Day-to-day mail to people who expect it is fine." },
+      { p: "Compact is for people and teams writing to each other. For newsletters and marketing campaigns, use a dedicated email service provider with consent management and unsubscribe handling. Day-to-day mail to people who expect it is fine." },
     ] },
     { id: "enforcement", title: "What we do about it", blocks: [
       { p: "We may limit sending, suspend a mailbox or suspend a workspace when we see a breach or a real risk of harm. Where we can, we tell the workspace owner first and explain how to fix it. Serious or repeated breaches can end the agreement under the [Terms](/legal/terms#suspension)." },
     ] },
     { id: "reporting", title: "Reporting abuse", blocks: [
-      { p: `Report abuse coming from a Fllare workspace to [ABUSE MAILBOX, e.g. abuse@fllare.com] with the full message headers. Report security issues to ${SECURITY_EMAIL}.` },
+      { p: `Report abuse coming from a Compact workspace to [ABUSE MAILBOX, e.g. abuse@compact.so] with the full message headers. Report security issues to ${SECURITY_EMAIL}.` },
     ] },
   ],
 }
 
 const dpa: LegalDoc = {
   id: "dpa", title: "Data Processing Addendum", short: "DPA",
-  summary: "An overview of how Fllare processes personal data on your behalf as a processor. The signed DPA is available on request.",
+  summary: "An overview of how Compact processes personal data on your behalf as a processor. The signed DPA is available on request.",
   sections: [
     { id: "overview", title: "Overview", blocks: [
-      { callout: `This page summarises the Data Processing Addendum (“DPA”) that forms part of the Terms when Fllare processes personal data for a Customer. To receive the full DPA for signature, write to ${LEGAL_EMAIL}. [FULL DPA TEXT: counsel to prepare, incorporating the standard contractual clauses where needed.]` },
+      { callout: `This page summarises the Data Processing Addendum (“DPA”) that forms part of the Terms when Compact processes personal data for a Customer. To receive the full DPA for signature, write to ${LEGAL_EMAIL}. [FULL DPA TEXT: counsel to prepare, incorporating the standard contractual clauses where needed.]` },
     ] },
     { id: "roles", title: "Roles", blocks: [
-      { p: "The Customer is the controller of personal data in its workspace content. Fllare is the processor and processes it only on the Customer’s documented instructions: the Terms, the DPA, and the Customer’s use and configuration of the Service." },
+      { p: "The Customer is the controller of personal data in its workspace content. Compact is the processor and processes it only on the Customer’s documented instructions: the Terms, the DPA, and the Customer’s use and configuration of the Service." },
     ] },
     { id: "scope", title: "Subject matter and duration", blocks: [
       { table: { head: ["Item", "Detail"], rows: [
@@ -262,7 +262,7 @@ const dpa: LegalDoc = {
         ["Duration", "For the term of the agreement, plus the deletion period after the workspace closes"],
       ] } },
     ] },
-    { id: "commitments", title: "Fllare’s commitments", blocks: [
+    { id: "commitments", title: "Compact’s commitments", blocks: [
       { ul: [
         "Process personal data only on the Customer’s instructions, and tell the Customer if an instruction seems to break the law.",
         "Make sure people with access are bound by confidentiality.",
@@ -282,10 +282,10 @@ const dpa: LegalDoc = {
 
 const subprocessors: LegalDoc = {
   id: "subprocessors", title: "Subprocessors", short: "Subprocessors",
-  summary: "Third parties that process customer personal data for Fllare. Fllare runs its own mail engine; the subprocessors are the infrastructure providers the operator chooses and Anthropic for the support assistant.",
+  summary: "Third parties that process customer personal data for Compact. Compact runs its own mail engine; the subprocessors are the infrastructure providers the operator chooses and Anthropic for the support assistant.",
   sections: [
     { id: "current", title: "Current subprocessors", blocks: [
-      { p: "Fllare runs its own mail, calendar and files engine and its own gateway. It doesn’t send your data to analytics or advertising providers. The third parties that process Customer Data are the infrastructure providers chosen for the production deployment and Anthropic, whose model answers the “Need a hand?” support assistant. The assistant never reads mailboxes, calendars, contacts or files: it sees only what a person writes to it, the page they are on, and, if they choose to share one, a message’s subject and first line." },
+      { p: "Compact runs its own mail, calendar and files engine and its own gateway. It doesn’t send your data to analytics or advertising providers. The third parties that process Customer Data are the infrastructure providers chosen for the production deployment and Anthropic, whose model answers the “Need a hand?” support assistant. The assistant never reads mailboxes, calendars, contacts or files: it sees only what a person writes to it, the page they are on, and, if they choose to share one, a message’s subject and first line." },
       { callout: "Placeholder: the operator completes this table before launch with the providers actually used. Until then, no subprocessor is in use for customer data beyond the hosting chosen by the operator." },
       { table: { caption: "Subprocessors (to be completed)", head: ["Provider", "Purpose", "Data processed", "Where data is processed"], rows: [
         ["[HOSTING PROVIDER]", "Servers and storage that run the Service", "All workspace data (encrypted in transit)", "[LOCATION]"],
@@ -295,7 +295,7 @@ const subprocessors: LegalDoc = {
       ] } },
     ] },
     { id: "not-subprocessors", title: "Providers you choose", blocks: [
-      { p: "Some providers are chosen and contracted by the Customer, not by Fllare, so they aren’t Fllare’s subprocessors: your identity provider for single sign-on (for example Microsoft or Google), your domain registrar and DNS host, and Cloudflare if you use its one-click DNS setup (your API token is used for that request only and never stored)." },
+      { p: "Some providers are chosen and contracted by the Customer, not by Compact, so they aren’t Compact’s subprocessors: your identity provider for single sign-on (for example Microsoft or Google), your domain registrar and DNS host, and Cloudflare if you use its one-click DNS setup (your API token is used for that request only and never stored)." },
     ] },
     { id: "changes", title: "Changes to this list", blocks: [
       { p: `We give [30] days’ notice before adding a subprocessor, by updating this page and emailing workspace owners who asked for notifications at ${LEGAL_EMAIL}. Customers may object on reasonable data protection grounds, as described in the [DPA](/legal/dpa).` },
@@ -305,10 +305,10 @@ const subprocessors: LegalDoc = {
 
 const security: LegalDoc = {
   id: "security", title: "Security overview", short: "Security",
-  summary: "The security measures built into Fllare today, described plainly. No certifications are claimed.",
+  summary: "The security measures built into Compact today, described plainly. No certifications are claimed.",
   sections: [
     { id: "approach", title: "Our approach", blocks: [
-      { p: "This page describes what is built and running in Fllare, not aspirations. Fllare doesn’t currently hold third-party certifications such as ISO 27001 or SOC 2; when that changes, we’ll say so here." },
+      { p: "This page describes what is built and running in Compact, not aspirations. Compact doesn’t currently hold third-party certifications such as ISO 27001 or SOC 2; when that changes, we’ll say so here." },
     ] },
     { id: "accounts", title: "Accounts and sign-in", blocks: [
       { ul: [
@@ -352,7 +352,7 @@ const security: LegalDoc = {
 
 const contact: LegalDoc = {
   id: "contact", title: "Contact and legal notice", short: "Contact",
-  summary: "Who operates Fllare and how to reach the right people.",
+  summary: "Who operates Compact and how to reach the right people.",
   sections: [
     { id: "operator", title: "Operator", blocks: [
       { table: { head: ["", ""], rows: [
@@ -370,7 +370,7 @@ const contact: LegalDoc = {
         ["Security reports", SECURITY_EMAIL],
         ["Legal notices and the DPA", LEGAL_EMAIL],
       ] } },
-      { p: "If you use Fllare at work, your workspace admin can help with most account questions, such as resetting a password or two-step sign-in, faster than we can." },
+      { p: "If you use Compact at work, your workspace admin can help with most account questions, such as resetting a password or two-step sign-in, faster than we can." },
     ] },
   ],
 }

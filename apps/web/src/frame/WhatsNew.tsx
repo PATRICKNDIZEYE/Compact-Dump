@@ -10,7 +10,7 @@ export function WhatsNew({ open, onOpenChange }: { open: boolean; onOpenChange: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[80dvh] max-w-[520px] flex-col gap-0 rounded-lg p-0 sm:max-w-[520px]">
         <div className="border-b px-6 py-4">
-          <DialogTitle className="text-[15px] font-semibold">What’s new in Fllare</DialogTitle>
+          <DialogTitle className="text-[15px] font-semibold">What’s new in Compact</DialogTitle>
           <DialogDescription className="sr-only">Recent changes, newest first</DialogDescription>
         </div>
         <div tabIndex={0} aria-label="Changelog" className="min-h-0 flex-1 overflow-y-auto px-6 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">

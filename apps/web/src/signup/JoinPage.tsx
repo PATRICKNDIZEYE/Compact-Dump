@@ -83,7 +83,7 @@ export function JoinPage({ theme, onToggleTheme, onJoined }: { theme: string; on
                 {error && <FieldError role="alert">{error}</FieldError>}
               </Field>
               <Button type="submit" size="lg" className="h-10 w-full" disabled={busy}>{busy && <Loader2 className="animate-spin" aria-hidden="true" />}Join and sign in</Button>
-              <p className="text-xs leading-5 text-muted-foreground">By joining, you use Fllare under your company’s agreement with us and our <a href="/legal/acceptable-use" className="underline underline-offset-4 hover:text-foreground">Acceptable Use Policy</a>. See how we handle your data in the <a href="/legal/privacy" className="underline underline-offset-4 hover:text-foreground">Privacy Policy</a>.</p>
+              <p className="text-xs leading-5 text-muted-foreground">By joining, you use Compact under your company’s agreement with us and our <a href="/legal/acceptable-use" className="underline underline-offset-4 hover:text-foreground">Acceptable Use Policy</a>. See how we handle your data in the <a href="/legal/privacy" className="underline underline-offset-4 hover:text-foreground">Privacy Policy</a>.</p>
             </FieldGroup>
           </form>
         )}

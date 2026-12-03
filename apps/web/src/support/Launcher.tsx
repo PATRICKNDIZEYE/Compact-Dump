@@ -9,7 +9,7 @@ import { useAssistant, type AskDetail } from "./Assistant"
 export function AssistantLauncher({ compact, detail, className }: { compact?: boolean; detail?: AskDetail; className?: string }) {
   const a = useAssistant()
   if (!a) return null
-  const label = a.unread > 0 ? `Need a hand? ${a.unread} new ${a.unread === 1 ? "reply" : "replies"} from Fllare support` : "Need a hand?"
+  const label = a.unread > 0 ? `Need a hand? ${a.unread} new ${a.unread === 1 ? "reply" : "replies"} from Compact support` : "Need a hand?"
   if (compact) {
     return (
       <span className={cn("relative inline-flex", className)}>

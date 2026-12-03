@@ -8,7 +8,7 @@ import { ArrowUpRight, MessageCircleQuestion, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { askFllare, useAssistant } from "@/support/events"
+import { askAssistant, useAssistant } from "@/support/events"
 import { pickHint, type HelpHint } from "./content"
 import { isMuted, muteStep } from "./stuck"
 import type { StuckDetector } from "./useStuckDetector"
@@ -68,7 +68,7 @@ export function StuckHelper({ detector, hints, className, surface }: {
           )}
           {assistant && (
             <Button type="button" size="sm" variant="ghost" className="-ms-2 self-start text-brand hover:text-brand" data-stuck-ask
-              onClick={() => { askFllare({ surface, errorCode: signal ? `stuck-${signal.reason}` : undefined }); detector.clear() }}>
+              onClick={() => { askAssistant({ surface, errorCode: signal ? `stuck-${signal.reason}` : undefined }); detector.clear() }}>
               <MessageCircleQuestion aria-hidden="true" /> Ask Compact
             </Button>
           )}

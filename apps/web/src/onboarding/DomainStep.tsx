@@ -76,13 +76,13 @@ export function DomainStep({ domain, me, claim, onContinue, onLater }: { domain:
           <span className="flex size-10 items-center justify-center rounded-full bg-brand text-brand-foreground"><PartyPopper className="size-5" aria-hidden="true" /></span>
           <div className="flex flex-col gap-1">
             <h2 className="text-2xl font-semibold tracking-tight">{domain} is connected</h2>
-            <p className="text-muted-foreground">Fllare can now send mail as {domain}, signed and trusted. {report.mx.ours ? "Mail already arrives at Fllare." : "Your current email keeps working: mail still arrives where it does today until you switch."}</p>
+            <p className="text-muted-foreground">Compact can now send mail as {domain}, signed and trusted. {report.mx.ours ? "Mail already arrives at Compact." : "Your current email keeps working: mail still arrives where it does today until you switch."}</p>
           </div>
         </div>
         {!report.mx.ours && (
           <ol className="flex flex-col gap-2 text-sm" data-next-steps>
             <li className="flex gap-3"><span className="font-mono text-muted-foreground">1</span><span><b className="font-medium">Bring your existing email in</b> (next step). Copying first means nothing is lost.</span></li>
-            <li className="flex gap-3"><span className="font-mono text-muted-foreground">2</span><span><b className="font-medium">Then switch.</b> When you’re ready, Admin › Domains › {domain} › Cut-over changes one record (MX) so new mail arrives at Fllare.</span></li>
+            <li className="flex gap-3"><span className="font-mono text-muted-foreground">2</span><span><b className="font-medium">Then switch.</b> When you’re ready, Admin › Domains › {domain} › Cut-over changes one record (MX) so new mail arrives at Compact.</span></li>
           </ol>
         )}
         <Button size="lg" className="h-10 self-start" onClick={onContinue} data-domain-continue>Continue</Button>
@@ -94,13 +94,13 @@ export function DomainStep({ domain, me, claim, onContinue, onLater }: { domain:
     <div className="flex flex-col gap-6" data-domain-step="waiting">
       <div className="flex flex-col gap-2">
         <h2 className="text-2xl font-semibold tracking-tight">Connect {domain}</h2>
-        <p className="text-muted-foreground">Add a few records where {domain}’s DNS is managed so Fllare can send and receive as {domain}. Your current email keeps working until you switch.</p>
+        <p className="text-muted-foreground">Add a few records where {domain}’s DNS is managed so Compact can send and receive as {domain}. Your current email keeps working until you switch.</p>
       </div>
 
       {claim?.pending && !report.verified && (
         <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm" data-claim-note>
           <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="text-muted-foreground"><b className="font-medium text-foreground">The first record proves {domain} is yours.</b> Until it’s found, inviting your team and sending mail outside Fllare stay locked. {claim.daysLeft === 1 ? "1 day left" : `${claim.daysLeft} days left`}; after that the workspace closes until the record appears.</span>
+          <span className="text-muted-foreground"><b className="font-medium text-foreground">The first record proves {domain} is yours.</b> Until it’s found, inviting your team and sending mail outside Compact stay locked. {claim.daysLeft === 1 ? "1 day left" : `${claim.daysLeft} days left`}; after that the workspace closes until the record appears.</span>
         </div>
       )}
       <div className="flex items-center gap-4 rounded-xl border px-5 py-4" role="status" aria-live="polite" data-domain-status={report.status}>

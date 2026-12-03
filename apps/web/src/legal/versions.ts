@@ -1,4 +1,4 @@
-// One place for the versions of Fllare's legal documents.
+// One place for the versions of Compact's legal documents.
 //
 // Signup sends the Terms version back to the gateway (`POST /api/v1/signup/create {termsVersion}`), which
 // accepts only its own `TERMS_VERSION` (services/gateway/src/signup.rs) and records
@@ -27,7 +27,7 @@ export const LEGAL_VERSIONS: Record<LegalDocId, string> = {
 }
 
 /** Where people write to. The founder confirms these mailboxes exist before launch. */
-export const SUPPORT_EMAIL = "support@fllare.com"
-export const PRIVACY_EMAIL = "privacy@fllare.com"
-export const LEGAL_EMAIL = "legal@fllare.com"
-export const SECURITY_EMAIL = "security@fllare.com"
+export const SUPPORT_EMAIL = "support@compact.so"
+export const PRIVACY_EMAIL = "privacy@compact.so"
+export const LEGAL_EMAIL = "legal@compact.so"
+export const SECURITY_EMAIL = "security@compact.so"

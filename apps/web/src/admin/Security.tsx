@@ -64,7 +64,7 @@ function Auth({ policy, nav, onSave }: { policy: SecurityPolicy | null; nav: Adm
       <div className="flex max-w-[720px] min-w-0 flex-1 flex-col gap-5">
         <Panel title="Require two-step sign-in">
           <div className="flex flex-col gap-3 px-4 py-4">
-            <p className="text-[13px] text-muted-foreground">After their password, people enter a 6-digit code from an authenticator app. When it’s required and someone hasn’t set it up, Fllare walks them through it at their next sign-in.</p>
+            <p className="text-[13px] text-muted-foreground">After their password, people enter a 6-digit code from an authenticator app. When it’s required and someone hasn’t set it up, Compact walks them through it at their next sign-in.</p>
             <div role="radiogroup" aria-label="Two-step sign-in requirement" className="inline-flex w-fit rounded-lg border bg-panel p-0.5" data-policy>
               {opts.map(([v, label]) => (
                 <button key={v} type="button" role="radio" aria-checked={policy.twoFactor === v} disabled={!policy.available && v !== "off"}
@@ -73,7 +73,7 @@ function Auth({ policy, nav, onSave }: { policy: SecurityPolicy | null; nav: Adm
               ))}
             </div>
             <p className="text-xs text-muted-foreground">{opts.find((o) => o[0] === policy.twoFactor)![2]}. Changes apply at each person’s next sign-in; current sessions continue.</p>
-            {!policy.available && <p className="text-xs text-destructive">Two-step sign-in needs FLLARE_SECRET_KEY on the server. Ask whoever runs Fllare to set it.</p>}
+            {!policy.available && <p className="text-xs text-destructive">Two-step sign-in needs FLLARE_SECRET_KEY on the server. Ask whoever runs Compact to set it.</p>}
           </div>
           <Row label="Methods" help="Authenticator apps (TOTP) and single-use recovery codes. Passkeys and security keys aren’t available yet."><Chip>Authenticator app</Chip><Chip>Recovery codes</Chip></Row>
           <Row label="Mail apps" help={policy.protectsMailApps ? "With two-step on, a person’s password no longer works in mail apps (IMAP and SMTP); they create app passwords in Settings." : "This server doesn’t restrict passwords in mail apps yet (FLLARE_GATEWAY_EGRESS is not set), so two-step sign-in protects web sign-in only."}>
@@ -188,7 +188,7 @@ function Activity() {
           ))}</tbody>
         </table>
       )}
-      <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">Fllare records web sign-ins. Mail apps connect to the mail server directly and aren’t listed here.</p>
+      <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">Compact records web sign-ins. Mail apps connect to the mail server directly and aren’t listed here.</p>
     </Panel>
   )
 }

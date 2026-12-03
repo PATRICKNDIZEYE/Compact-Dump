@@ -1,4 +1,4 @@
-// Admin › Import: copy a mailbox from Gmail, Outlook or any IMAP server into a person's Fllare mailbox, and bring contacts and calendars from files.
+// Admin › Import: copy a mailbox from Gmail, Outlook or any IMAP server into a person's Compact mailbox, and bring contacts and calendars from files.
 import { Download, FileUp, Plus, RotateCw, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
@@ -71,7 +71,7 @@ function JobCard({ job, api, onChange }: { job: ImportJob; api: ImportApi; onCha
         {job.folders.length > 0 && (
           <table className="w-full text-xs">
             <caption className="sr-only">Folders copied for {job.target}</caption>
-            <thead className="border-b text-muted-foreground"><tr className="h-7 [&>th]:text-start [&>th]:font-medium"><th>Source folder</th><th>Fllare folder</th><th className="text-end">Copied</th></tr></thead>
+            <thead className="border-b text-muted-foreground"><tr className="h-7 [&>th]:text-start [&>th]:font-medium"><th>Source folder</th><th>Compact folder</th><th className="text-end">Copied</th></tr></thead>
             <tbody>{job.folders.map((f) => (
               <tr key={f.name} className="h-7 border-b last:border-b-0" data-folder={f.name}>
                 <td className="font-mono">{f.name}</td><td>{f.dest}</td><td className="text-end tabular-nums">{f.done} of {f.total}{f.failed ? ` · ${f.failed} failed` : ""}</td>

@@ -171,7 +171,7 @@ export function ForwardingPage({ client, ctx, onOpenRules }: { client: JmapClien
         <Field>
           <FieldLabel htmlFor="s-fwd">Forward a copy of every message to</FieldLabel>
           <Input id="s-fwd" type="email" value={to} onChange={(e) => setTo(e.target.value)} placeholder="name@example.com" className="max-w-sm" disabled={!supported || !rules} />
-          <FieldDescription>A copy always stays in your Fllare inbox. Leave empty and save to stop forwarding.</FieldDescription>
+          <FieldDescription>A copy always stays in your Compact inbox. Leave empty and save to stop forwarding.</FieldDescription>
         </Field>
         {fwd && (
           <div className="flex items-center gap-3"><Switch id="s-fwd-on" checked={fwd.enabled} disabled={busy} onCheckedChange={(v) => rules && void apply(rules.map((r) => (r.id === fwd.id ? { ...r, enabled: v } : r)), v ? "Forwarding resumed" : "Forwarding paused", rules)} />
@@ -182,7 +182,7 @@ export function ForwardingPage({ client, ctx, onOpenRules }: { client: JmapClien
 
       <section className="flex flex-col gap-3">
         <div className="flex items-end gap-3">
-          <div className="flex-1"><h2 className="text-sm font-semibold">Rules</h2><p className="mt-0.5 text-[13px] text-muted-foreground">Run on the server, so they work even when Fllare is closed.</p></div>
+          <div className="flex-1"><h2 className="text-sm font-semibold">Rules</h2><p className="mt-0.5 text-[13px] text-muted-foreground">Run on the server, so they work even when Compact is closed.</p></div>
           {onOpenRules && <Button variant="outline" size="sm" onClick={onOpenRules}><Filter /> Edit rules in Mail</Button>}
         </div>
         <div className="rounded-lg border bg-card" data-rules-list>
@@ -212,7 +212,7 @@ export function MailPrefsPage({ ctx, onOpenSplits }: { ctx: SettingsCtx; onOpenS
   }
   const opts = [[24, "1 day"], [48, "2 days"], [72, "3 days"], [120, "5 days"], [168, "1 week"], [336, "2 weeks"]] as const
   return (
-    <SettingsPage title="Mail" description="How Fllare handles your inbox.">
+    <SettingsPage title="Mail" description="How Compact handles your inbox.">
       <div className="rounded-lg border bg-card">
         <div className="flex min-h-14 items-center gap-6 border-b px-4 py-3">
           <div className="min-w-0 flex-1"><label htmlFor="s-remind" className="text-[13px] font-medium">“Remind me if no reply” waits</label><p className="mt-0.5 text-xs text-muted-foreground">When you tick it in the composer, the message comes back to your inbox if nobody answers in this time.</p></div>

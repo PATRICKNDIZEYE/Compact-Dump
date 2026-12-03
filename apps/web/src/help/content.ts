@@ -53,13 +53,13 @@ export function signInEmailHelp(): HelpHint[] {
     {
       id: "signin-email-format", when: ["repeated-error"], field: "email",
       title: "Use your full work address",
-      body: "Fllare needs the whole address, including the part after the @, like name@company.com. If your company signs in with Microsoft or Google, we show those buttons on the next step.",
-      actions: [supportAction("I can't sign in to Fllare")],
+      body: "Compact needs the whole address, including the part after the @, like name@company.com. If your company signs in with Microsoft or Google, we show those buttons on the next step.",
+      actions: [supportAction("I can't sign in to Compact")],
     },
     {
       id: "signin-email-idle", when: ["idle"],
       title: "Which email should I use?",
-      body: "The address your company gave you on Fllare. If you were invited, it’s the address the invitation was sent to. New here? You can create a workspace for your company instead.",
+      body: "The address your company gave you on Compact. If you were invited, it’s the address the invitation was sent to. New here? You can create a workspace for your company instead.",
       actions: [{ id: "signup", label: "Create a workspace", href: "/signup" }, supportAction("Which address do I sign in with?")],
     },
   ]
@@ -70,8 +70,8 @@ export function signInPasswordHelp(ctx: { email: string; onChangeEmail: () => vo
     {
       id: "signin-password-errors", when: ["repeated-error"], field: "password",
       title: "Still not getting in?",
-      body: `Passwords are case-sensitive, so check Caps Lock. Make sure ${ctx.email} is the right address. Fllare doesn’t have a self-serve reset: your workspace admin can set a temporary password for you from Admin › People. After 10 wrong attempts, sign-in pauses for 10 minutes.`,
-      actions: [{ id: "change-email", label: "Use a different email", onSelect: ctx.onChangeEmail }, supportAction("I can't sign in to Fllare", `My address: ${ctx.email}`)],
+      body: `Passwords are case-sensitive, so check Caps Lock. Make sure ${ctx.email} is the right address. Compact doesn’t have a self-serve reset: your workspace admin can set a temporary password for you from Admin › People. After 10 wrong attempts, sign-in pauses for 10 minutes.`,
+      actions: [{ id: "change-email", label: "Use a different email", onSelect: ctx.onChangeEmail }, supportAction("I can't sign in to Compact", `My address: ${ctx.email}`)],
     },
     {
       id: "signin-password-idle", when: ["idle", "back-and-forth"],
@@ -79,7 +79,7 @@ export function signInPasswordHelp(ctx: { email: string; onChangeEmail: () => vo
       body: ctx.sso
         ? "If your company uses Microsoft or Google, choose that button: it’s the same account you use for work. Mail apps like Outlook use app passwords, created in Settings › Security after you sign in here."
         : "Your workspace admin can reset it from Admin › People and give you a temporary password. If you are the admin and you’re locked out, write to us from your company address.",
-      actions: [supportAction("I can't sign in to Fllare", `My address: ${ctx.email}`)],
+      actions: [supportAction("I can't sign in to Compact", `My address: ${ctx.email}`)],
     },
   ]
 }
@@ -95,7 +95,7 @@ export function twoStepHelp(ctx: { recovery: boolean; onToggleRecovery: () => vo
     {
       id: "two-step-idle", when: ["idle"],
       title: "Where’s the code?",
-      body: "Open the authenticator app you used when you turned on two-step sign-in (Google Authenticator, 1Password, Microsoft Authenticator…) and look for Fllare. No phone? A recovery code works once instead. Your admin can also reset two-step sign-in for you.",
+      body: "Open the authenticator app you used when you turned on two-step sign-in (Google Authenticator, 1Password, Microsoft Authenticator…) and look for Compact. No phone? A recovery code works once instead. Your admin can also reset two-step sign-in for you.",
       actions: [{ id: "recovery", label: ctx.recovery ? "Use the app code instead" : "Use a recovery code", onSelect: ctx.onToggleRecovery }, supportAction("I can't get my two-step code")],
     },
   ]
@@ -158,7 +158,7 @@ export function verifyHelp(ctx: { to: string; resendIn: number; onResend: () => 
     {
       id: "verify-no-code", when: ["idle", "back-and-forth", "repeated-error"],
       title: "Didn’t get the code?",
-      body: `It went to ${ctx.to} from Fllare. Check spam and other tabs like Promotions or Updates, and make sure the address is spelled right. ${ctx.resendIn > 0 ? `You can resend in ${clock(ctx.resendIn)}.` : "You can send a new one now."}`,
+      body: `It went to ${ctx.to} from Compact. Check spam and other tabs like Promotions or Updates, and make sure the address is spelled right. ${ctx.resendIn > 0 ? `You can resend in ${clock(ctx.resendIn)}.` : "You can send a new one now."}`,
       actions: [resend, ...alt],
     },
   ]
@@ -219,7 +219,7 @@ export function joinHelp(ctx: { minLength: number }): HelpHint[] {
     id: "join-password", when: ALL,
     title: "Choosing your password",
     body: `Use at least ${ctx.minLength} characters and leave your email address out of it. If this invitation isn’t for you, or the link stopped working, ask the person who invited you to send a new one.`,
-    actions: [supportAction("Help joining a Fllare workspace")],
+    actions: [supportAction("Help joining a Compact workspace")],
   }]
 }
 

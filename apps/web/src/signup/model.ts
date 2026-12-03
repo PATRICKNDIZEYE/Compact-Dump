@@ -37,7 +37,7 @@ export function passwordStrength(pw: string, email = "", min = 10): Strength {
   }
   if (new Set(pw).size < 4) return { score: 1, label: "Weak", ok: false, hint: "Use a less predictable password." }
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length
-  const common = /(password|qwerty|123456|letmein|welcome|fllare|admin)/.test(lower)
+  const common = /(password|qwerty|123456|letmein|welcome|compact|fllare|admin)/.test(lower)
   let points = (pw.length >= 12 ? 1 : 0) + (pw.length >= 16 ? 1 : 0) + (kinds >= 2 ? 1 : 0) + (kinds >= 3 ? 1 : 0) - (common ? 2 : 0)
   points = Math.max(1, Math.min(4, points))
   const label = ["", "Weak", "Fair", "Good", "Strong"][points]!
@@ -112,10 +112,10 @@ export function parseTeam(raw: string, domain: string): { emails: string[]; inva
 /** Plain-language explanations behind "What is this?" for each DNS record group. */
 export const RECORD_HELP: Record<string, { title: string; text: string }> = {
   verify: { title: "Proves the domain is yours", text: "A harmless note in your DNS that only someone who controls the domain can add. Nothing about your mail changes." },
-  spf: { title: "Lets Fllare send as your domain", text: "Tells other mail servers that Fllare is allowed to send mail for your domain, so your messages don’t land in spam. If you already have an SPF record, edit it to this value instead of adding a second one." },
+  spf: { title: "Lets Compact send as your domain", text: "Tells other mail servers that Compact is allowed to send mail for your domain, so your messages don’t land in spam. If you already have an SPF record, edit it to this value instead of adding a second one." },
   dkim: { title: "Signs your outgoing mail", text: "A public key that lets receivers check each message really came from you and wasn’t changed on the way." },
   dmarc: { title: "Protects your domain from forgery", text: "Asks receivers to report mail that pretends to come from you. It starts in watch-only mode, so nothing is blocked." },
-  mx: { title: "Where your mail is delivered", text: "Switching this moves your incoming mail to Fllare. Don’t change it yet: your current email keeps working until you switch." },
+  mx: { title: "Where your mail is delivered", text: "Switching this moves your incoming mail to Compact. Don’t change it yet: your current email keeps working until you switch." },
   mta_sts: { title: "Encrypted delivery (optional)", text: "Asks other servers to always use encryption when they deliver to you." },
   tls_rpt: { title: "Delivery reports (optional)", text: "Other servers tell you when encrypted delivery to you failed." },
   autoconfig: { title: "Mail apps set themselves up (optional)", text: "Outlook, Apple Mail and Thunderbird find the right settings on their own." },

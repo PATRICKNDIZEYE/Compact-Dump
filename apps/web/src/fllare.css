@@ -1,4 +1,4 @@
-/* Fllare design tokens and components — light (Daylight) and dark (Signal) */
+/* Compact design tokens and components — light (Daylight) and dark (Signal) */
 @import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Inter+Tight:wght@500;600;700;800;900&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--flare:#FF5A1F;--flare-ink:#C93A06;--ember:#FFB59A;--volt:#C6F432;--volt-ink:#5E7A00;--ok:#16A34A;--err:#E5484D;

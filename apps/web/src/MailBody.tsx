@@ -48,7 +48,7 @@ const FRAME_CSS = `
   pre{white-space:pre-wrap}
 `;
 
-/** HTML mail rendered in a sandboxed iframe: its CSS can't leak into Fllare and no script can run. */
+/** HTML mail rendered in a sandboxed iframe: its CSS can't leak into Compact and no script can run. */
 export function HtmlMail({ html }: { html: string }) {
   const [allow, setAllow] = useState(false);
   const { html: clean, blocked } = useMemo(() => sanitizeMail(html, allow), [html, allow]);

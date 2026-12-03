@@ -9,7 +9,7 @@
 // - Screen readers hear finished answers and team replies through one polite live region (not every streamed word).
 //
 // Hook point for other screens: `window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: { surface, step, errorCode, question } }))`
-// opens the panel with that context (a stuck detector can use it to offer "Ask Fllare").
+// opens the panel with that context (a stuck detector can use it to offer "Ask Compact").
 import DOMPurify from "dompurify"
 import { marked } from "marked"
 import {
@@ -29,7 +29,7 @@ import {
 import { availability, liveText, maskEmail, sharedRows, stamp, suggestions } from "./model"
 import { ASK_EVENT, AssistantCtx, SHARE_EVENT, OPEN_SETTINGS_EVENT, type AskDetail, type Ctx } from "./events"
 
-export { ASK_EVENT, SHARE_EVENT, OPEN_SETTINGS_EVENT, askFllare, useAssistant, type AskDetail } from "./events"
+export { ASK_EVENT, SHARE_EVENT, OPEN_SETTINGS_EVENT, askAssistant, useAssistant, type AskDetail } from "./events"
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
 
@@ -194,7 +194,7 @@ function Panel(p: PanelProps) {
     const staff = conv.messages.filter((m) => m.author === "staff")
     const last = staff[staff.length - 1]
     if (last && last.id > seenStaff.current) {
-      if (seenStaff.current) setAnnounce(`Fllare support replied: ${last.body}`)
+      if (seenStaff.current) setAnnounce(`Compact support replied: ${last.body}`)
       seenStaff.current = last.id
     }
     if (conv.unread > 0) { api.read(conv.id).then(p.onUnread).catch(() => undefined) }
@@ -247,7 +247,7 @@ function Panel(p: PanelProps) {
           const meta = d.conversation as Conversation
           setConv((cur) => cur ? { ...cur, ...meta, messages: [...(cur.messages ?? []), m] } : cur)
           setStreaming(null)
-          setAnnounce(`Fllare assistant: ${m.body}`)
+          setAnnounce(`Compact assistant: ${m.body}`)
         } else if (ev.event === "error") {
           setStreaming(null)
           setError({ text: String(d.message ?? "The assistant is unavailable right now."), offerHuman: Boolean(d.offerHuman) })
@@ -256,7 +256,7 @@ function Panel(p: PanelProps) {
       })
       if (r.conversation) {
         setConv(r.conversation)
-        setAnnounce(avail.line ? `Sent to the Fllare team. ${avail.line}` : "Sent to the Fllare team.")
+        setAnnounce(avail.line ? `Sent to the Compact team. ${avail.line}` : "Sent to the Compact team.")
       } else {
         setConv(await api.get(c.id))
       }
@@ -280,7 +280,7 @@ function Panel(p: PanelProps) {
       const next = await api.handoff(c.id, "The customer asked for a person")
       setConv(next)
       setView("conversation")
-      setAnnounce(`A person from Fllare will reply here and by email. ${avail.line}`)
+      setAnnounce(`A person from Compact will reply here and by email. ${avail.line}`)
       loadList()
       setTimeout(() => inputRef.current?.focus(), 0)
     } catch (e) { setError({ text: msgOf(e), offerHuman: false }) }
@@ -396,7 +396,7 @@ function Panel(p: PanelProps) {
                 <div className="flex gap-2"><Button size="sm" onClick={() => void doShare()} data-share-confirm>Share</Button><Button size="sm" variant="ghost" onClick={p.onShareDone}>Cancel</Button></div>
               </section>
             )}
-            {messages.length === 0 && !p.share && <p className="text-[13px] text-muted-foreground">Ask anything about Fllare.</p>}
+            {messages.length === 0 && !p.share && <p className="text-[13px] text-muted-foreground">Ask anything about Compact.</p>}
             {messages.map((m) => (
               <MessageView key={m.id} m={m} busyAction={busyAction} onDecide={(a, y) => void decide(a, y)} onArticle={(id) => void openArticle(id)} onGo={go}
                 onHandoff={() => void talkToPerson()} human={human || anonymous} />
@@ -422,7 +422,7 @@ function Panel(p: PanelProps) {
       {canCompose && view !== "article" && view !== "history" && (
         <footer className="shrink-0 border-t px-3 pt-3 pb-3">
           <form onSubmit={(e) => { e.preventDefault(); void send() }} className="flex items-end gap-2">
-            <label htmlFor="assistant-input" className="sr-only">{human || !available ? "Message to the Fllare team" : "Message to the Fllare assistant"}</label>
+            <label htmlFor="assistant-input" className="sr-only">{human || !available ? "Message to the Compact team" : "Message to the Compact assistant"}</label>
             <textarea
               id="assistant-input"
               ref={inputRef}
@@ -431,7 +431,7 @@ function Panel(p: PanelProps) {
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send() } }}
               rows={1}
               maxLength={4000}
-              placeholder={human || !available ? "Write to the Fllare team…" : "Ask a question…"}
+              placeholder={human || !available ? "Write to the Compact team…" : "Ask a question…"}
               className="field-sizing-content max-h-36 min-h-9 flex-1 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
             />
             <Button type="submit" size="icon" aria-label={human || !available ? "Send to the team" : "Send"} disabled={!draft.trim() || sending} data-assistant-send>
@@ -439,7 +439,7 @@ function Panel(p: PanelProps) {
             </Button>
           </form>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span data-availability>{human ? "A person from Fllare is on this." : avail.line}</span>
+            <span data-availability>{human ? "A person from Compact is on this." : avail.line}</span>
             {!human && !anonymous && (
               <Button variant="link" size="xs" className="h-auto px-0 text-xs" onClick={() => void talkToPerson()} data-talk-to-person><UserRound /> Talk to a person</Button>
             )}
@@ -474,11 +474,11 @@ function Home(p: {
         {!p.canCompose ? (
           <p className="text-[13px] text-ink-2">Start with your name and email in the form. Then the team can reply to you. Meanwhile, these help articles may answer your question.</p>
         ) : p.anonymous ? (
-          <p className="text-[13px] text-ink-2">Ask the Fllare assistant about signing up. It answers from our help articles. To reach a person, add your name and email in the form first.</p>
+          <p className="text-[13px] text-ink-2">Ask the Compact assistant about signing up. It answers from our help articles. To reach a person, add your name and email in the form first.</p>
         ) : p.available ? (
-          <p className="text-[13px] text-ink-2">Ask the Fllare assistant. It knows your setup and answers from our help articles. A person is one click away.</p>
+          <p className="text-[13px] text-ink-2">Ask the Compact assistant. It knows your setup and answers from our help articles. A person is one click away.</p>
         ) : p.ready ? (
-          <p className="text-[13px] text-ink-2" data-assistant-unavailable>The assistant is not available right now. Write to the Fllare team below and a person will reply here and by email.</p>
+          <p className="text-[13px] text-ink-2" data-assistant-unavailable>The assistant is not available right now. Write to the Compact team below and a person will reply here and by email.</p>
         ) : null}
       </div>
       {p.canCompose && p.available && (
@@ -637,7 +637,7 @@ function StreamingView({ s }: { s: Streaming }) {
   return (
     <div className="flex flex-col gap-2" data-streaming aria-busy="true">
       <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-        Fllare assistant <span className="rounded-[4px] border px-1 font-mono text-[10px] leading-4 font-normal tracking-normal">AI</span>
+        Compact assistant <span className="rounded-[4px] border px-1 font-mono text-[10px] leading-4 font-normal tracking-normal">AI</span>
       </span>
       {text && <div className="text-[13px] leading-5 whitespace-pre-wrap break-words">{text}</div>}
       {s.actions.map((a) => <ActionView key={a.id} a={{ ...a, status: "proposed" }} busy onDecide={() => undefined} />)}
@@ -652,9 +652,9 @@ function HandoffBanner({ conv, line, away }: { conv: Conversation; line: string;
   const [open, setOpen] = useState(false)
   const rows = sharedRows(conv.shared)
   return (
-    <section className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3 text-[13px]" aria-label="Handed to the Fllare team" data-handoff>
+    <section className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3 text-[13px]" aria-label="Handed to the Compact team" data-handoff>
       <p className="flex items-start gap-2"><UserRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>A person from Fllare will reply here and by email to <b className="font-medium">{maskEmail(conv.replyTo)}</b>.</span></p>
+        <span>A person from Compact will reply here and by email to <b className="font-medium">{maskEmail(conv.replyTo)}</b>.</span></p>
       {line && <p className={cn("text-muted-foreground", away && "text-foreground")}>{line}</p>}
       <p className="text-xs text-muted-foreground">Replies to that email don’t reach us yet: answer here.</p>
       {rows.length > 0 && (

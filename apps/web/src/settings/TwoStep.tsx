@@ -53,8 +53,8 @@ export function RecoveryCodes({ codes, email }: { codes: string[]; email: string
         <CopyButton text={text} label="Copy codes" withText />
         <Button type="button" variant="ghost" size="sm" onClick={() => {
           const a = document.createElement("a")
-          a.href = URL.createObjectURL(new Blob([`Fllare recovery codes for ${email}\nEach code works once.\n\n${text}\n`], { type: "text/plain" }))
-          a.download = "fllare-recovery-codes.txt"; a.click()
+          a.href = URL.createObjectURL(new Blob([`Compact recovery codes for ${email}\nEach code works once.\n\n${text}\n`], { type: "text/plain" }))
+          a.download = "compact-recovery-codes.txt"; a.click()
         }}><Download /> Download</Button>
       </div>
     </div>
@@ -107,7 +107,7 @@ export function TwoStepSignIn({ pending, onDone, onCancel, recovery: recoveryPro
         </div>
         <RecoveryCodes codes={saved.codes} email={pending.email} />
         <div className="flex items-center gap-2"><Checkbox id="ack-codes" checked={ack} onCheckedChange={(v) => setAck(v === true)} /><Label htmlFor="ack-codes" className="font-normal">I’ve saved these codes</Label></div>
-        <Button size="lg" disabled={!ack} onClick={() => onDone(saved.session)}>Continue to Fllare</Button>
+        <Button size="lg" disabled={!ack} onClick={() => onDone(saved.session)}>Continue to Compact</Button>
       </div>
     )
   }

@@ -8,7 +8,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   state = { error: null as Error | null }
   static getDerivedStateFromError(error: Error) { return { error } }
   componentDidCatch(error: Error, info: { componentStack?: string | null }) {
-    console.error("Fllare crashed:", error)
+    console.error("Compact crashed:", error)
     reportError(error, "boundary", info.componentStack ? `Component stack:${info.componentStack}` : "")
   }
   render() {
@@ -16,7 +16,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div role="alert" className="flex h-svh flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground">
         <p className="text-lg font-semibold">Something went wrong</p>
-        <p className="max-w-sm text-sm text-muted-foreground">Fllare hit an unexpected error. Your mail is safe. Reload to continue.</p>
+        <p className="max-w-sm text-sm text-muted-foreground">Compact hit an unexpected error. Your mail is safe. Reload to continue.</p>
         <Button onClick={() => window.location.reload()}>Reload</Button>
       </div>
     )

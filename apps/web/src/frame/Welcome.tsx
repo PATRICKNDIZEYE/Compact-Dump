@@ -81,7 +81,7 @@ function Flow({ client, identity, dark, onToggleTheme, onIdentity, close }: Prop
         <div className="flex-1 overflow-y-auto px-5 py-6">
           {id === "name" && (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5"><DialogTitle className="text-xl font-medium tracking-[-0.02em]">Welcome to Fllare</DialogTitle><DialogDescription>Your workspace for mail, calendar, contacts and files. A few quick choices; you can change all of them later in Settings.</DialogDescription></div>
+              <div className="flex flex-col gap-1.5"><DialogTitle className="text-xl font-medium tracking-[-0.02em]">Welcome to Compact</DialogTitle><DialogDescription>Your workspace for mail, calendar, contacts and files. A few quick choices; you can change all of them later in Settings.</DialogDescription></div>
               <Field><FieldLabel htmlFor="w-name">Your name</FieldLabel><Input id="w-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} autoFocus autoComplete="name" />
                 <FieldDescription>Shown as the sender on mail you send. Your picture is your initials.</FieldDescription></Field>
             </div>
@@ -123,7 +123,7 @@ function Flow({ client, identity, dark, onToggleTheme, onIdentity, close }: Prop
           {id === "name" && <Button onClick={() => void saveName()} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : null}Continue</Button>}
           {id === "theme" && <Button onClick={next}>Continue</Button>}
           {id === "signature" && <><Button variant="ghost" onClick={next} disabled={busy}>Not now</Button><Button onClick={() => void saveSig()} disabled={busy || !sig.trim()}>{busy ? <Loader2 className="animate-spin" /> : null}Save signature</Button></>}
-          {id === "tour" && <Button onClick={() => finish("done")} data-welcome-finish>Start using Fllare</Button>}
+          {id === "tour" && <Button onClick={() => finish("done")} data-welcome-finish>Start using Compact</Button>}
         </footer>
       </DialogContent>
     </Dialog>

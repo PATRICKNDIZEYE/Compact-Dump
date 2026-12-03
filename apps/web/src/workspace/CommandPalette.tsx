@@ -39,7 +39,7 @@ export function buildActions(c: ActionCtx): PaletteAction[] {
     { id: "new-event", label: "New event", icon: CalendarPlus, words: "meeting calendar", run: () => c.onAction("new-event") },
     { id: "upload", label: "Upload a file", icon: Upload, words: "files", run: () => c.onAction("upload") },
     { id: "new-contact", label: "New contact", icon: UserPlus, words: "person", run: () => c.onAction("new-contact") },
-    ...(c.onAsk ? [{ id: "ask", label: "Ask Fllare for help", icon: LifeBuoy, words: "help support assistant need a hand question person", run: c.onAsk }] : []),
+    ...(c.onAsk ? [{ id: "ask", label: "Ask Compact for help", icon: LifeBuoy, words: "help support assistant need a hand question person", run: c.onAsk }] : []),
     { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, keys: "?", words: "help keys", run: c.onHelp },
     { id: "settings", label: "Settings", icon: Settings, words: "preferences", run: () => c.onAction("settings") },
     { id: "theme", label: c.dark ? "Switch to light theme" : "Switch to dark theme", icon: c.dark ? Sun : Moon, words: "theme dark light", run: () => c.onAction("theme") },

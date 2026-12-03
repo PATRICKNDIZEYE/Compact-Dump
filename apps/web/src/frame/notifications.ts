@@ -115,7 +115,7 @@ export function useNotifications(opts: { client: JmapClient; tick: number; inbox
     if (!prev) return
     const fresh = list.filter((n) => !prev.has(n.id))
     for (const n of fresh.slice(0, 3)) desktop(n, () => cb.current.onOpen(n))
-    if (fresh.length > 3) { if (localStorage.getItem("fllare.notify") === "1" && "Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Fllare", { body: `${fresh.length - 3} more notifications`, icon: "/icon-192.png", tag: "fllare-more" }) }
+    if (fresh.length > 3) { if (localStorage.getItem("fllare.notify") === "1" && "Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Compact", { body: `${fresh.length - 3} more notifications`, icon: "/icon-192.png", tag: "fllare-more" }) }
   }, [])
 
   useEffect(() => { void refresh() }, [opts.tick, opts.inboxId, refresh])

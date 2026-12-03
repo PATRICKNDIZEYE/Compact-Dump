@@ -634,7 +634,7 @@ export function MailApp(p: MailAppProps) {
         const { all } = await expand(rowIds).catch(() => ({ all: [] as Email[] }))
         const ids = [...new Set([...rowIds, ...all.map((e) => e.id)])]
         const acct = sharedId ?? undefined
-        // The gateway wakes them at `arg`, even if no Fllare tab is open then.
+        // The gateway wakes them at `arg`, even if no Compact tab is open then.
         try { for (let i = 0; i < ids.length; i += 500) await mailApi.snooze(ids.slice(i, i + 500), arg, acct) }
         catch (e) { await r.undo().catch(() => undefined); throw e }
         if (!sharedId) snoozeStore.put(ids, arg)

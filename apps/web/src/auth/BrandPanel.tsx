@@ -1,5 +1,5 @@
 // The right-hand panel of the sign-in and signup screens: a mono eyebrow, one display line, a real screenshot of
-// Fllare bleeding off the edge like paper on a desk, and three facts that are true of what is built today.
+// Compact bleeding off the edge like paper on a desk, and three facts that are true of what is built today.
 import type { ReactNode } from "react"
 import { DeskIllustration } from "@/assets/auth/illustrations"
 import { ProductShot, type ShotName } from "./ProductShot"
@@ -32,7 +32,7 @@ export function FactList({ facts = PRODUCT_FACTS, columns = true }: { facts?: Fa
 }
 
 /** Desktop panel. `shot` picks the screenshot; the headline and facts can be swapped per screen. */
-export function BrandPanel({ theme, shot = "mail", eyebrow = "Fllare workspace", headline, facts }: {
+export function BrandPanel({ theme, shot = "mail", eyebrow = "Compact workspace", headline, facts }: {
   theme: string; shot?: ShotName; eyebrow?: string; headline?: ReactNode; facts?: Fact[]
 }) {
   return (
@@ -55,7 +55,7 @@ export function BrandPanel({ theme, shot = "mail", eyebrow = "Fllare workspace",
 /** Phones and small tablets: the panel collapses into a short strip under the form. */
 export function BrandStrip({ facts }: { facts?: Fact[] }) {
   return (
-    <section className="flex flex-col gap-6 border-t pt-8 lg:hidden" aria-label="About Fllare" data-brand-strip>
+    <section className="flex flex-col gap-6 border-t pt-8 lg:hidden" aria-label="About Compact" data-brand-strip>
       <DeskIllustration className="mx-auto w-full max-w-[320px]" />
       <FactList facts={facts} columns={false} />
     </section>

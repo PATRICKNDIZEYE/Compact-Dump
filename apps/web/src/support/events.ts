@@ -19,6 +19,6 @@ export function useAssistant() {
 }
 
 /** Ask from anywhere, even outside the provider (the event is picked up by the mounted root). */
-export function askFllare(d: AskDetail = {}) {
+export function askAssistant(d: AskDetail = {}) {
   window.dispatchEvent(new CustomEvent<AskDetail>(ASK_EVENT, { detail: d }))
 }

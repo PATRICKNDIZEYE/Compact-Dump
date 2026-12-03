@@ -52,10 +52,10 @@ export function suggestions(surface: string, step?: string): Suggestion[] {
   if (s === "domain" || s === "onboarding" || s === "admin-domains") return [
     { label: "Check my DNS records", question: "Can you check my domain's DNS records and tell me what is missing?" },
     { label: "I added records but they show missing", question: "I added the DNS records but they still show as missing. Why?" },
-    { label: "When do I switch MX?", question: "When should I switch my MX record to Fllare?" },
+    { label: "When do I switch MX?", question: "When should I switch my MX record to Compact?" },
   ]
   if (s === "mail") return [
-    { label: "Set up my phone or mail app", question: "How do I use Fllare in my phone's mail app or Outlook?" },
+    { label: "Set up my phone or mail app", question: "How do I use Compact in my phone's mail app or Outlook?" },
     { label: "Mail isn’t arriving", question: "Some mail isn't arriving. What should I check?" },
     { label: "Something isn’t working", question: "Something in the app isn't working for me. Can you look at recent errors?" },
   ]
@@ -65,8 +65,8 @@ export function suggestions(surface: string, step?: string): Suggestion[] {
     { label: "Import a calendar", question: "How do I import my old calendar?" },
   ]
   return [
-    { label: "Connect my domain", question: "How do I connect my domain to Fllare?" },
-    { label: "Use a mail app", question: "How do I use Fllare in Apple Mail, Outlook or Thunderbird?" },
+    { label: "Connect my domain", question: "How do I connect my domain to Compact?" },
+    { label: "Use a mail app", question: "How do I use Compact in Apple Mail, Outlook or Thunderbird?" },
     { label: "Import my old mail", question: "How do I import my mail from my old provider?" },
   ]
 }

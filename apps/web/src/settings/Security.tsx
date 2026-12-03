@@ -167,7 +167,7 @@ function TwoStepCard({ st, reload, ctx }: { st: SecurityState; reload: () => voi
             </div>
           )}
           <p className="px-4 py-3 text-xs text-muted-foreground">
-            {!t.available ? "Two-step sign-in isn’t available on this server yet." : t.required && !t.enabled ? "Your organisation requires it; you’ll be asked to set it up when you next sign in." : t.protectsMailApps ? "With two-step sign-in on, mail apps (Apple Mail, Outlook, Thunderbird) need an app password." : "Protects signing in to Fllare on the web."}
+            {!t.available ? "Two-step sign-in isn’t available on this server yet." : t.required && !t.enabled ? "Your organisation requires it; you’ll be asked to set it up when you next sign in." : t.protectsMailApps ? "With two-step sign-in on, mail apps (Apple Mail, Outlook, Thunderbird) need an app password." : "Protects signing in to Compact on the web."}
           </p>
           {error && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error}</p>}
         </>
@@ -265,7 +265,7 @@ export function SessionsPage({ ctx }: { ctx: SettingsCtx }) {
   const cur = list?.find((s) => s.current)
   const others = list?.filter((s) => !s.current) ?? []
   return (
-    <SettingsPage title="Sessions and activity" description="Where you’re signed in to Fllare, and recent sign-ins." wide>
+    <SettingsPage title="Sessions and activity" description="Where you’re signed in to Compact, and recent sign-ins." wide>
       {error && <ErrorBox message={error} onRetry={load} />}
       <section className="flex flex-col gap-3">
         <div><h2 className="text-sm font-semibold">Sessions</h2><p className="mt-0.5 text-[13px] text-muted-foreground">Devices signed in to your account on the web.</p></div>
@@ -328,14 +328,14 @@ export function AppPasswordsPage({ ctx }: { ctx: SettingsCtx }) {
   }, [])
   useEffect(() => { load() }, [load])
   return (
-    <SettingsPage title="App passwords" description="Use Fllare mail in another app, such as Apple Mail, Outlook or Thunderbird (IMAP and SMTP)." wide>
+    <SettingsPage title="App passwords" description="Use Compact mail in another app, such as Apple Mail, Outlook or Thunderbird (IMAP and SMTP)." wide>
       {error && <ErrorBox message={error} onRetry={load} />}
       <div className="rounded-lg border bg-card" data-app-passwords>
         <header className="flex h-10 items-center gap-3 border-b px-4 text-[13px]">
           <span className="flex-1 font-medium">{list ? `${list.length} app ${list.length === 1 ? "password" : "passwords"}` : "App passwords"}</span>
           <Button size="sm" variant="ghost" onClick={() => setCreating(true)}><Plus /> Create app password</Button>
         </header>
-        {!list ? <div className="p-4"><Skeleton className="h-12" /></div> : list.length === 0 ? <Empty action={<Button size="sm" onClick={() => setCreating(true)}>Create app password</Button>}>No app passwords. Create one to use Fllare in another mail app.</Empty> : list.map((a) => (
+        {!list ? <div className="p-4"><Skeleton className="h-12" /></div> : list.length === 0 ? <Empty action={<Button size="sm" onClick={() => setCreating(true)}>Create app password</Button>}>No app passwords. Create one to use Compact in another mail app.</Empty> : list.map((a) => (
           <div key={a.id} className="flex min-h-12 items-center gap-3 border-b px-4 py-2 last:border-b-0">
             <span className="flex size-8 items-center justify-center rounded-md bg-panel"><KeyRound className="size-4 stroke-[1.5]" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1 text-[13px]"><div className="font-medium">{a.name}</div><div className="text-xs text-muted-foreground">Created {ago(a.createdAt).toLowerCase()}{a.expiresAt ? ` · expires ${new Date(a.expiresAt).toLocaleDateString()}` : ""}</div></div>

@@ -39,7 +39,7 @@ function DmarcPanel({ d, onChange, nav }: { d: DmarcSummary; onChange: (d: Dmarc
     return (
       <Panel title="DMARC reports" bodyClassName="flex flex-col gap-3 px-4 py-4">
         <p className="max-w-2xl text-[13px] text-ink-2">Mail providers send a daily summary of the mail they received in your domain’s name, and whether it passed. Collecting them shows who really sends as you, and when someone is faking your address.</p>
-        <p className="max-w-2xl text-[13px] text-ink-2">Fllare creates a mailbox, <Mono>{d.suggestedAddress}</Mono>, reads the reports sent to it and keeps a summary here. You then add it to your DMARC record as <Mono>rua=mailto:{d.suggestedAddress}</Mono>.</p>
+        <p className="max-w-2xl text-[13px] text-ink-2">Compact creates a mailbox, <Mono>{d.suggestedAddress}</Mono>, reads the reports sent to it and keeps a summary here. You then add it to your DMARC record as <Mono>rua=mailto:{d.suggestedAddress}</Mono>.</p>
         {error && <ErrorBox message={error} />}
         <div><Button disabled={busy} onClick={() => void run(async () => { onChange(await admin.enableDmarc()); nav.notify("Collecting DMARC reports") })}><Inbox /> Start collecting reports</Button></div>
       </Panel>
@@ -81,7 +81,7 @@ function DmarcPanel({ d, onChange, nav }: { d: DmarcSummary; onChange: (d: Dmarc
           </table>
         </>
       )}
-      {stop && <Confirm title="Stop collecting DMARC reports?" description={<>Fllare stops reading <Mono>{d.address}</Mono> and deletes the summaries it kept. The mailbox itself stays; remove it from People if you no longer need it.</>} action="Stop collecting" destructive
+      {stop && <Confirm title="Stop collecting DMARC reports?" description={<>Compact stops reading <Mono>{d.address}</Mono> and deletes the summaries it kept. The mailbox itself stays; remove it from People if you no longer need it.</>} action="Stop collecting" destructive
         onConfirm={async () => { await admin.disableDmarc(); setStop(false); onChange({ enabled: false, suggestedAddress: d.address }); nav.notify("Stopped collecting DMARC reports") }} onClose={() => setStop(false)} />}
     </Panel>
   )

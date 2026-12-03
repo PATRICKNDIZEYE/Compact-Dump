@@ -1,4 +1,4 @@
-// Fllare's auth illustrations: original line art in the paper / ink / one-blue language (see
+// Compact's auth illustrations: original line art in the paper / ink / one-blue language (see
 // Fllare_Design/auth_rebrand/DIRECTION.md). Shapes are drawn with theme tokens, so they follow light and dark;
 // ink strokes 1.5px, paper fills, and exactly one shape per drawing in the accent. The envelope flap takes the
 // slanted cut of the lit-L logo. No gradients, shadows, people or places.
@@ -42,7 +42,7 @@ function Envelope({ x, y, w, h, lit = true }: { x: number; y: number; w: number;
 
 /**
  * The brand panel's composition: an inbox, a week of calendar, a file and an envelope on one desk.
- * Everything drawn here is something Fllare does.
+ * Everything drawn here is something Compact does.
  */
 export function DeskIllustration(props: ArtProps) {
   const rows = [

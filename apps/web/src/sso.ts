@@ -22,9 +22,9 @@ export function startUrl(provider: ProviderId, email: string, returnTo = "/"): s
 /** Sentences for the error codes the gateway puts in `/#sso_error=<code>`. */
 const ERRORS: Record<string, string> = {
   cancelled: "Sign-in was cancelled at your identity provider.",
-  no_account: "There’s no Fllare mailbox for that account yet. Ask your workspace admin to add you.",
+  no_account: "There’s no Compact mailbox for that account yet. Ask your workspace admin to add you.",
   already_linked: "This mailbox is already connected to a different sign-in account. Ask your workspace admin to disconnect it first.",
-  wrong_workspace: "That account is connected to a different Fllare workspace.",
+  wrong_workspace: "That account is connected to a different Compact workspace.",
   email_domain_mismatch: "That account’s email address isn’t on one of this workspace’s domains.",
   email_unverified: "Your identity provider says this email address isn’t verified.",
   wrong_workspace_domain: "That Google account isn’t managed by your company’s Google Workspace.",
@@ -36,7 +36,7 @@ const ERRORS: Record<string, string> = {
   expired: "That sign-in took too long or was already used. Start again.",
   state_mismatch: "That sign-in didn’t start in this browser. Start again here.",
   too_many_attempts: "Too many attempts. Wait 10 minutes, then try again.",
-  busy: "Fllare is busy. Try again in a minute.",
+  busy: "Compact is busy. Try again in a minute.",
 }
 
 export function describeSsoError(code: string): string {

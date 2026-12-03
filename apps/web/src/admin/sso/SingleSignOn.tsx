@@ -43,7 +43,7 @@ export function SingleSignOn({ nav }: { nav: AdminNav }) {
     <div className="flex max-w-[760px] flex-col gap-5" data-sso-page>
       {!s.available.redirect && (
         <Notice icon={ShieldAlert} title="Single sign-on isn’t available on this server yet">
-          Whoever runs Fllare needs to set <Mono>FLLARE_OIDC_REDIRECT_BASE</Mono> (the public address people open Fllare at). Until then no sign-in buttons are shown.
+          Whoever runs Compact needs to set <Mono>FLLARE_OIDC_REDIRECT_BASE</Mono> (the public address people open Compact at). Until then no sign-in buttons are shown.
         </Notice>
       )}
       <Providers s={s} save={save} />
@@ -96,7 +96,7 @@ function Providers({ s, save }: { s: SsoSettings; save: Save }) {
       <div data-sso-provider="microsoft">
         <Row label="Microsoft" htmlFor="sso-ms" help={s.available.microsoft
           ? "Work and school accounts from your Microsoft Entra tenant only. Personal Microsoft accounts are always refused."
-          : <>Not set up on this server. Whoever runs Fllare sets <Mono>FLLARE_OIDC_MICROSOFT_CLIENT_ID</Mono> and <Mono>FLLARE_OIDC_MICROSOFT_CLIENT_SECRET</Mono>.</>}>
+          : <>Not set up on this server. Whoever runs Compact sets <Mono>FLLARE_OIDC_MICROSOFT_CLIENT_ID</Mono> and <Mono>FLLARE_OIDC_MICROSOFT_CLIENT_SECRET</Mono>.</>}>
           <ActiveStatus on={ms.enabled} live={s.active.includes("microsoft")} />
           <Toggle id="sso-ms" label="Sign in with Microsoft" checked={ms.enabled} disabled={!s.available.microsoft}
             onChange={(v) => void saveMs(v, v ? "Microsoft sign-in is on" : "Microsoft sign-in is off")} />
@@ -113,7 +113,7 @@ function Providers({ s, save }: { s: SsoSettings; save: Save }) {
       <div data-sso-provider="google">
         <Row label="Google" htmlFor="sso-google" help={s.available.google
           ? "Google Workspace accounts with a verified email on your Workspace domain. Personal Gmail accounts are always refused."
-          : <>Not set up on this server. Whoever runs Fllare sets <Mono>FLLARE_OIDC_GOOGLE_CLIENT_ID</Mono> and <Mono>FLLARE_OIDC_GOOGLE_CLIENT_SECRET</Mono>.</>}>
+          : <>Not set up on this server. Whoever runs Compact sets <Mono>FLLARE_OIDC_GOOGLE_CLIENT_ID</Mono> and <Mono>FLLARE_OIDC_GOOGLE_CLIENT_SECRET</Mono>.</>}>
           <ActiveStatus on={g.enabled} live={s.active.includes("google")} />
           <Toggle id="sso-google" label="Sign in with Google" checked={g.enabled} disabled={!s.available.google}
             onChange={(v) => void saveG(v, v ? "Google sign-in is on" : "Google sign-in is off")} />
@@ -192,7 +192,7 @@ function Connector({ s, save }: { s: SsoSettings; save: Save }) {
             ) : <Status tone="bad">{test.message}</Status>}
           </div>
         )}
-        {field("oidc-client", "Client ID", "The application (client) ID of the app you created for Fllare.",
+        {field("oidc-client", "Client ID", "The application (client) ID of the app you created for Compact.",
           <Input id="oidc-client" value={f.clientId} onChange={set("clientId")} spellCheck={false} autoComplete="off" className="w-[300px] font-mono text-xs" />)}
         {field("oidc-secret", "Client secret", c.hasSecret ? "Saved and encrypted. Enter a new one to replace it." : "Stored encrypted; never shown again.",
           <>
@@ -250,12 +250,12 @@ function Policy({ s, save }: { s: SsoSettings; save: Save }) {
         </div>
       </div>
       <Row label="Create accounts on first sign-in" htmlFor="sso-jit"
-        help="Off: only people who already have a Fllare mailbox (added by you or by provisioning) can sign in. On: a mailbox is created the first time someone from your identity provider signs in.">
+        help="Off: only people who already have a Compact mailbox (added by you or by provisioning) can sign in. On: a mailbox is created the first time someone from your identity provider signs in.">
         <Toggle id="sso-jit" label="Create accounts on first sign-in" checked={c.jit} onChange={(v) => void run({ jit: v }, v ? "Accounts are created on first sign-in" : "Only existing people can sign in")} />
       </Row>
       <Row label="Trust the identity provider’s MFA" htmlFor="sso-mfa"
-        help="Skip Fllare’s two-step code after single sign-on when the provider reports multi-factor sign-in (or reports no method at all). Turn on only if your provider enforces MFA.">
-        <Toggle id="sso-mfa" label="Trust the identity provider’s MFA" checked={c.trustIdpMfa} onChange={(v) => void run({ trustIdpMfa: v }, v ? "Identity provider MFA is trusted" : "Fllare’s two-step code applies after single sign-on")} />
+        help="Skip Compact’s two-step code after single sign-on when the provider reports multi-factor sign-in (or reports no method at all). Turn on only if your provider enforces MFA.">
+        <Toggle id="sso-mfa" label="Trust the identity provider’s MFA" checked={c.trustIdpMfa} onChange={(v) => void run({ trustIdpMfa: v }, v ? "Identity provider MFA is trusted" : "Compact’s two-step code applies after single sign-on")} />
       </Row>
       {err && <FieldError className="px-4 py-3" role="alert">{err}</FieldError>}
     </Panel>
@@ -298,17 +298,17 @@ function Provisioning({ s, nav, reload }: { s: SsoSettings; nav: AdminNav; reloa
       <div className="grid gap-4 px-4 py-3 text-xs text-muted-foreground sm:grid-cols-2">
         <div>
           <p className="mb-1 font-medium text-foreground">Okta</p>
-          Applications › your Fllare app › Provisioning › Integration: SCIM connector base URL = Tenant URL, unique identifier = <Mono>userName</Mono>, authentication = HTTP Header with the token. Turn on Create Users, Update User Attributes and Deactivate Users.
+          Applications › your Compact app › Provisioning › Integration: SCIM connector base URL = Tenant URL, unique identifier = <Mono>userName</Mono>, authentication = HTTP Header with the token. Turn on Create Users, Update User Attributes and Deactivate Users.
         </div>
         <div>
           <p className="mb-1 font-medium text-foreground">Microsoft Entra</p>
-          Enterprise applications › your Fllare app › Provisioning › Automatic: Tenant URL and Secret Token as above, then Test Connection. Map <Mono>userPrincipalName</Mono> (or mail) to <Mono>userName</Mono>.
+          Enterprise applications › your Compact app › Provisioning › Automatic: Tenant URL and Secret Token as above, then Test Connection. Map <Mono>userPrincipalName</Mono> (or mail) to <Mono>userName</Mono>.
         </div>
         <p className="sm:col-span-2">userName must be the person’s work email on a domain of this workspace. Deactivating someone suspends them (sign-in, password and app passwords stop; mail keeps arriving). Deleting never destroys mail: the mailbox is suspended and kept.</p>
       </div>
       {confirm === "replace" && <Confirm title="Replace the provisioning token?" description="The current token stops working at once. Paste the new one into your identity provider straight away, or provisioning will fail."
         action="Replace token" onClose={() => setConfirm(null)} onConfirm={async () => { setConfirm(null); await generate() }} />}
-      {confirm === "revoke" && <Confirm destructive title="Revoke the provisioning token?" description="Your identity provider can no longer create, update or deactivate people in Fllare. People and mail are not changed."
+      {confirm === "revoke" && <Confirm destructive title="Revoke the provisioning token?" description="Your identity provider can no longer create, update or deactivate people in Compact. People and mail are not changed."
         action="Revoke" onClose={() => setConfirm(null)} onConfirm={async () => { await sso.revokeScimToken(); setConfirm(null); nav.notify("Provisioning token revoked"); reload() }} />}
     </Panel>
   )

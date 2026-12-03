@@ -17,7 +17,7 @@ const NEXT: Record<DomainReport["status"], string> = {
   pending: "Publish the ownership record below. Until it is found, nobody can get an address on this domain.",
   verified: "Ownership confirmed. Now publish the remaining records.",
   records_ready: "Ownership, SPF, DKIM and DMARC are in place. Mail is still delivered where it was; switch MX when you are ready (see Cut-over).",
-  live: "Everything is in place and mail arrives at Fllare.",
+  live: "Everything is in place and mail arrives at Compact.",
 }
 
 function Steps({ r }: { r: DomainReport }) {
@@ -140,7 +140,7 @@ export function DomainDetail({ domain, nav }: { domain: string; nav: AdminNav })
         {r.verified && <CutOverPanel domain={domain} nav={nav} refreshKey={cutKey} onSwitchWithCloudflare={() => { setCfMx(true); setTimeout(() => cfRef.current?.scrollIntoView({ block: "center" }), 50) }} />}
 
         {r.spfLookups && (
-          <p className="text-xs text-muted-foreground" data-spf-lookups>SPF with Fllare added needs {r.spfLookups.count} of {r.spfLookups.limit} allowed DNS lookups{r.spfLookups.incomplete ? " (an included record could not be read)" : ""}.</p>
+          <p className="text-xs text-muted-foreground" data-spf-lookups>SPF with Compact added needs {r.spfLookups.count} of {r.spfLookups.limit} allowed DNS lookups{r.spfLookups.incomplete ? " (an included record could not be read)" : ""}.</p>
         )}
       </div>
       {sending && <SendStepsDialog domain={domain} me={nav.me} onClose={() => setSending(false)} onSent={(to) => { setSending(false); nav.notify(`Steps sent to ${to.join(", ")}`) }} />}

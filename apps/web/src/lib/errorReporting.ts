@@ -13,7 +13,7 @@ const SAME_AGAIN_MS = 60_000;
 
 const version = (): string => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev');
 
-/** Browser noise that says nothing about Fllare. */
+/** Browser noise that says nothing about Compact. */
 export function isNoise(message: string): boolean {
   return /ResizeObserver loop|Script error\.?$|Non-Error promise rejection|^Load failed$|^Failed to fetch$|NetworkError when attempting to fetch|^The operation was aborted|AbortError/i.test(message.trim());
 }

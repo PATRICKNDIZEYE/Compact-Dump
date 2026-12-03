@@ -57,7 +57,7 @@ export interface AdminNav {
 }
 
 /** A workspace's own administration. Platform administration (system health, every workspace) is the
- *  separate Fllare admin application, over the gateway's Operator API. */
+ *  separate Compact admin application, over the gateway's Operator API. */
 interface Props { me: string; domain: string; onBack: () => void; onOpenNav: () => void; notify?: (text: string) => void }
 
 export function Admin({ me, domain, onBack, onOpenNav, notify }: Props) {

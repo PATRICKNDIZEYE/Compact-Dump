@@ -37,13 +37,13 @@ function describeError(err: unknown): string {
   const code = codeOf(err);
   if (code === 'sso_required') return 'Your workspace signs in with single sign-on. Use the button above.';
   if (code === 'account_suspended') return 'This account is suspended. Contact your workspace admin.';
-  if (code === 'workspace_suspended') return 'This workspace is suspended. Contact Fllare support.';
+  if (code === 'workspace_suspended') return 'This workspace is suspended. Contact Compact support.';
   if (code === 'claim_expired') return 'This workspace is closed until its domain is proven.';
   if (err instanceof JmapError && (err.status === 401 || err.status === 403)) return "That email and password don't match.";
   if (statusOf(err) === 429 || code === 'too_many_attempts') return 'Too many attempts. Wait 10 minutes, then try again.';
   if (code && statusOf(err) === 401) return "That email and password don't match.";
-  if (err instanceof TypeError) return "Can't reach Fllare. Check your connection.";
-  if (statusOf(err) >= 500) return 'Fllare is having trouble. Try again in a minute.';
+  if (err instanceof TypeError) return "Can't reach Compact. Check your connection.";
+  if (statusOf(err) >= 500) return 'Compact is having trouble. Try again in a minute.';
   return err instanceof Error ? err.message : "Couldn't sign you in.";
 }
 const isWrongPassword = (err: unknown) => statusOf(err) === 401 || (err instanceof JmapError && err.status === 403);
@@ -135,7 +135,7 @@ export function Login({ onLogin, theme, onToggleTheme, notice, pending, onVerifi
           onSignIn={signIn}
           footer={canSignUp ? (
             <p className="text-sm text-muted-foreground" data-create-workspace>
-              New to Fllare? <a href="/signup" className="font-medium text-brand underline-offset-4 hover:underline">Create a workspace</a>
+              New to Compact? <a href="/signup" className="font-medium text-brand underline-offset-4 hover:underline">Create a workspace</a>
             </p>
           ) : null}
         />

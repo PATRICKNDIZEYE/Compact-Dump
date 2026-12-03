@@ -57,7 +57,7 @@ export function WorkspacePage({ nav }: { nav: AdminNav }) {
               <Select value={form.industry} onValueChange={(v) => set("industry", v)}><SelectTrigger id="ws-industry" className="w-72"><SelectValue placeholder="Choose" /></SelectTrigger>
                 <SelectContent>{ws.choices.industries.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select>
             </Row>
-            <Row label="Email before Fllare" htmlFor="ws-provider">
+            <Row label="Email before Compact" htmlFor="ws-provider">
               <Select value={form.currentProvider} onValueChange={(v) => set("currentProvider", v)}><SelectTrigger id="ws-provider" className="w-72"><SelectValue placeholder="Choose" /></SelectTrigger>
                 <SelectContent>{ws.choices.providers.map((s) => <SelectItem key={s} value={s}>{PROVIDER_LABELS[s] ?? s}</SelectItem>)}</SelectContent></Select>
             </Row>

@@ -1,4 +1,4 @@
-// Cloudflare one-click: paste a scoped API token, check it, and Fllare writes the records. The token is used
+// Cloudflare one-click: paste a scoped API token, check it, and Compact writes the records. The token is used
 // for the request only; it is not stored.
 import { Check, CircleAlert, KeyRound } from "lucide-react"
 import { useEffect, useState } from "react"
@@ -62,7 +62,7 @@ export function CloudflarePanel({ domain, detected, mxFirst, onDone }: { domain:
           </Field>
           <label className="flex items-start gap-2 text-[13px]">
             <Checkbox checked={includeMx} onCheckedChange={(c) => setIncludeMx(c === true)} aria-label="Also switch the MX record now" className="mt-0.5" />
-            <span><b className="font-medium">Also switch the MX record to Fllare now.</b> <span className="text-muted-foreground">Leave this off while people still receive mail somewhere else. New mail goes to Fllare as soon as DNS updates (see Cut-over).</span></span>
+            <span><b className="font-medium">Also switch the MX record to Compact now.</b> <span className="text-muted-foreground">Leave this off while people still receive mail somewhere else. New mail goes to Compact as soon as DNS updates (see Cut-over).</span></span>
           </label>
           {error && <FieldError role="alert" data-cf-error>{error}</FieldError>}
           {zone && !result && <p className="flex items-center gap-2" data-cf-zone><Check className="size-4" aria-hidden="true" /> Token works. Found the zone <b className="font-medium">{zone}</b>.</p>}

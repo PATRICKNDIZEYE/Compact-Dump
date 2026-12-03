@@ -127,7 +127,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
 
   // Arriving after a session ended, or back from a single sign-on that didn't finish, gets its own headline.
   const expired = step === "email" && Boolean(notice) && !ssoError
-  const title = ssoError && step === "email" ? "That sign-in didn’t finish" : expired ? "Your session ended" : step === "email" ? "Sign in to Fllare" : "Welcome back"
+  const title = ssoError && step === "email" ? "That sign-in didn’t finish" : expired ? "Your session ended" : step === "email" ? "Sign in to Compact" : "Welcome back"
   const text = ssoError && step === "email" ? "Nothing changed in your account. Read what happened below, then try again." : expired ? notice : subtitle
 
   return (
@@ -242,7 +242,7 @@ export function LoginForm({ className, onSignIn, notice, ssoError, describeError
                       {showPassword ? "Hide" : "Show"}
                     </Button>
                   </div>
-                  {hint && <FieldDescription data-forgot-hint>Fllare doesn’t have a self-serve reset. Your workspace admin can set a temporary password for you from Admin › People.</FieldDescription>}
+                  {hint && <FieldDescription data-forgot-hint>Compact doesn’t have a self-serve reset. Your workspace admin can set a temporary password for you from Admin › People.</FieldDescription>}
                   {error && <FieldError id="auth-error">{error}</FieldError>}
                 </Field>
                 <Button type="submit" size="lg" className="h-10 w-full" variant={providers.length ? "secondary" : "default"} disabled={busy || !password}>

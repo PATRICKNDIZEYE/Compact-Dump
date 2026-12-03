@@ -65,7 +65,7 @@ export function RightPanel({ upcoming, now, people, me, colorOf, onOpen, onMeet 
       </section>
       <section className="border-b px-4 py-4">
         <div className="flex items-center justify-between"><Eyebrow>Quick meeting</Eyebrow><Key>F</Key></div>
-        <p className="mt-1 mb-2 text-xs text-muted-foreground">Pick someone and Fllare finds your next free half hour.</p>
+        <p className="mt-1 mb-2 text-xs text-muted-foreground">Pick someone and Compact finds your next free half hour.</p>
         <GuestInput id="cal-meet-with" people={people} exclude={me} onAdd={onMeet} placeholder="Meet with…" />
       </section>
       <section className="px-4 py-4">

@@ -39,9 +39,9 @@ export function NotificationsPage({ ctx }: { ctx: SettingsCtx }) {
       .catch(() => { setTypes(before); ctx.notify("Couldn’t save. Try again.") })
   }
   return (
-    <SettingsPage title="Notifications" description="What appears in the bell and, while Fllare is in the background, on your desktop."
+    <SettingsPage title="Notifications" description="What appears in the bell and, while Compact is in the background, on your desktop."
       rail={<RailCard title="This device">
-        <p>{perm === "granted" ? "Your browser allows notifications from Fllare." : perm === "denied" ? "Your browser is blocking notifications from Fllare. Allow them in the site settings." : perm === "unsupported" ? "This browser doesn’t support notifications." : "Your browser will ask the first time you turn them on."}</p>
+        <p>{perm === "granted" ? "Your browser allows notifications from Compact." : perm === "denied" ? "Your browser is blocking notifications from Compact. Allow them in the site settings." : perm === "unsupported" ? "This browser doesn’t support notifications." : "Your browser will ask the first time you turn them on."}</p>
       </RailCard>}>
       <div className="rounded-lg border bg-card">
         <ToggleRow id="s-notify" label={desktop ? "Desktop notifications are on" : "Desktop notifications are off"} help="Applies to this device only." checked={desktop} onChange={(v) => void toggleDesktop(v)}
@@ -61,7 +61,7 @@ export function NotificationsPage({ ctx }: { ctx: SettingsCtx }) {
 
 export function ShortcutsPage() {
   return (
-    <SettingsPage title="Keyboard shortcuts" description="Work through Fllare without the mouse. Press ? anywhere to see these." wide>
+    <SettingsPage title="Keyboard shortcuts" description="Work through Compact without the mouse. Press ? anywhere to see these." wide>
       <div className="rounded-lg border bg-card p-5"><ShortcutList /></div>
     </SettingsPage>
   )

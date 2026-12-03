@@ -68,14 +68,14 @@ export function CookieConsent({ autoOpen, signedIn }: { autoOpen: boolean; signe
 
         {view === "banner" ? (
           <p className="text-[13px] leading-5 text-muted-foreground">
-            Fllare uses a few strictly necessary cookies to keep you signed in and secure. With your OK, we also remember choices like light or dark mode on this device. No analytics, no ads, no third-party trackers. <a href="/legal/cookies" className="text-brand underline underline-offset-4">Cookie Policy</a>
+            Compact uses a few strictly necessary cookies to keep you signed in and secure. With your OK, we also remember choices like light or dark mode on this device. No analytics, no ads, no third-party trackers. <a href="/legal/cookies" className="text-brand underline underline-offset-4">Cookie Policy</a>
           </p>
         ) : (
           <div className="flex flex-col divide-y rounded-md border" data-consent-categories>
             <Category id="necessary" title="Strictly necessary" status="Always on" checked disabled
-              text="Keep you signed in (fllare_session), protect single sign-on (fllare_sso, only while signing in), let you resume signup, and remember this choice. Fllare can’t work without them." />
+              text="Keep you signed in (fllare_session), protect single sign-on (fllare_sso, only while signing in), let you resume signup, and remember this choice. Compact can’t work without them." />
             <Category id="preferences" title="Preferences" checked={prefs} onChange={setPrefs}
-              text="Remember light or dark mode, layout, calendar view and help prompts you closed on this device. Off: everything still works, and Fllare forgets these when you close the tab." />
+              text="Remember light or dark mode, layout, calendar view and help prompts you closed on this device. Off: everything still works, and Compact forgets these when you close the tab." />
             <Category id="analytics" title="Analytics" status="Not used" checked={false} disabled
               text="We don’t use analytics cookies today, and no advertising or third-party trackers. If that ever changes, we’ll ask you first." />
             <div className="px-3 py-2.5">

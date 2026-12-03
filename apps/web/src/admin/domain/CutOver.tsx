@@ -10,7 +10,7 @@ import { domains, ttlWords, type Cutover, type CutoverStep } from "./api"
 
 const HOW: Record<string, string> = {
   ttl: "At your DNS host, edit the MX record and set its TTL (cache time) to 300 seconds. Then wait as long as the old TTL, so every mail server forgets the old address before you switch.",
-  mx: "Replace the MX records with the one below (or use Cloudflare one-click with “switch MX” ticked). New mail arrives at Fllare within minutes at a 300 second TTL.",
+  mx: "Replace the MX records with the one below (or use Cloudflare one-click with “switch MX” ticked). New mail arrives at Compact within minutes at a 300 second TTL.",
   catchup: "Mail that arrived at the old provider just before the switch is still there. Press Sync again on each import to copy it.",
 }
 

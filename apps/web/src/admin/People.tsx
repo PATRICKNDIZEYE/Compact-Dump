@@ -189,7 +189,7 @@ export function PeoplePage({ nav }: { nav: AdminNav }) {
             </tbody>
           </table>
         </div>
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" aria-hidden="true" />Last sign-in counts web sign-ins through Fllare; mail apps using app passwords are not included.</p>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" aria-hidden="true" />Last sign-in counts web sign-ins through Compact; mail apps using app passwords are not included.</p>
       </div>
 
       {adding && <AddPersonSheet nav={nav} onClose={() => setAdding(false)} onCreated={(email, pw) => { setAdding(false); setSecrets({ title: `${email} added`, rows: [{ email, password: pw }] }); load() }} />}

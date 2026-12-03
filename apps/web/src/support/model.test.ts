@@ -44,7 +44,7 @@ describe("availability", () => {
 describe("privacy helpers", () => {
   it("masks addresses and lists only allow-listed context", () => {
     expect(maskEmail("kwame@fllare.test")).toBe("k***@fllare.test")
-    const rows = sharedRows({ surface: "domain", step: "records", workspace: { name: "Fllare dev", primaryDomain: "fllare.test" }, domain: { domain: "fllare.test", status: "records_ready" }, secret: "x" })
+    const rows = sharedRows({ surface: "domain", step: "records", workspace: { name: "Compact dev", primaryDomain: "fllare.test" }, domain: { domain: "fllare.test", status: "records_ready" }, secret: "x" })
     expect(rows.map((r) => r.label)).toEqual(["Where you were", "Workspace", "Domain status"])
     expect(rows[2]!.value).toBe("fllare.test: records ready")
   })

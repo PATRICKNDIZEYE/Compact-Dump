@@ -28,7 +28,7 @@ export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer,
     <div className={cn("grid min-h-svh bg-background text-foreground", side && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]")} data-auth-layout>
       <div className="flex min-w-0 flex-col px-5 py-5 sm:px-8 md:px-12 md:py-8">
         <header className="flex items-center justify-between gap-4">
-          <a href="/" aria-label="Fllare home" className="flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><Wordmark height={22} /></a>
+          <a href="/" aria-label="Compact home" className="flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><Wordmark height={22} /></a>
           <div className="flex items-center gap-2">
             {topRight}
             {assist}

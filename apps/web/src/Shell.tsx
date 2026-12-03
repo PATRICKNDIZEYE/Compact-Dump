@@ -20,7 +20,7 @@ import type { ComposeInit } from './Compose';
 import { authHeaders, parseAddresses, roleId, type Email, type Identity, type JmapClient, type Mailbox } from './jmap';
 import { ClientProvider } from '@/mail/editor/client';
 import { sendRich } from '@/mail/editor/send';
-import { AssistantRoot, OPEN_SETTINGS_EVENT, askFllare } from '@/support/Assistant';
+import { AssistantRoot, OPEN_SETTINGS_EVENT, askAssistant } from '@/support/Assistant';
 import { AssistantLauncher } from '@/support/Launcher';
 
 /** Phone layout below 768px: one pane at a time. */
@@ -173,8 +173,8 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   // Unread count in the tab title.
   const unreadInbox = boxes.find((b) => b.role === 'inbox')?.unreadEmails ?? 0;
   useEffect(() => {
-    document.title = unreadInbox > 0 ? `Inbox (${unreadInbox}) · Fllare` : 'Fllare';
-    return () => { document.title = 'Fllare'; };
+    document.title = unreadInbox > 0 ? `Inbox (${unreadInbox}) · Compact` : 'Compact';
+    return () => { document.title = 'Compact'; };
   }, [unreadInbox]);
 
   // People for search, compose and the context panel: frequent correspondents, then the company directory.
@@ -263,7 +263,7 @@ export function Shell({ client, theme, onToggleTheme, onLogout }: Props) {
   };
   const toMail = (l: Loc) => { setView('mail'); setLocReq({ loc: l, n: Date.now() }); };
   const actions = useMemo(() => buildActions({
-    dark, isAdmin: Boolean(org?.isAdmin), threadOpen, onAction: act, onApp: go, onHelp: () => setHelp(true), onAsk: () => askFllare({}),
+    dark, isAdmin: Boolean(org?.isAdmin), threadOpen, onAction: act, onApp: go, onHelp: () => setHelp(true), onAsk: () => askAssistant({}),
     onKey: (key) => setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key })), 0),
     onFolder: (r) => {
       if (r === 'snoozed') toMail({ kind: 'view', id: 'snoozed' });

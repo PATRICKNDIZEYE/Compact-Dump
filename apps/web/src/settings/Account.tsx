@@ -63,7 +63,7 @@ export function ProfilePage({ client, identity, isAdmin, onIdentity, onOpenAdmin
       </FormCard>
       <div className="rounded-lg border bg-card">
         <div className="flex min-h-14 items-center gap-6 border-b px-4 py-3"><div className="flex-1"><div className="text-[13px] font-medium">Email address</div><p className="text-xs text-muted-foreground">Your admin manages addresses and aliases.</p></div><code className="font-mono text-[13px]" data-my-email>{email}</code></div>
-        <div className="flex min-h-14 items-center gap-6 border-b px-4 py-3"><div className="flex-1"><div className="text-[13px] font-medium">Language</div><p className="text-xs text-muted-foreground">Fllare is in English for now.</p></div><span className="text-[13px]">English</span></div>
+        <div className="flex min-h-14 items-center gap-6 border-b px-4 py-3"><div className="flex-1"><div className="text-[13px] font-medium">Language</div><p className="text-xs text-muted-foreground">Compact is in English for now.</p></div><span className="text-[13px]">English</span></div>
         <div className="flex min-h-14 items-center gap-6 px-4 py-3"><div className="flex-1"><div className="text-[13px] font-medium">Time zone</div><p className="text-xs text-muted-foreground">Taken from this device, so times are right wherever you are. Add a second zone in Calendar’s view options.</p></div><span className="text-[13px]">{tz.replace(/_/g, " ")}</span></div>
       </div>
     </SettingsPage>
@@ -81,7 +81,7 @@ export function AppearancePage({ theme, onToggleTheme, ctx }: { theme: string; o
   }
   const sample = new Date(2026, 10, 30, 14, 30)
   return (
-    <SettingsPage title="Appearance" description="How Fllare looks and how dates and times are shown. Saved to your account."
+    <SettingsPage title="Appearance" description="How Compact looks and how dates and times are shown. Saved to your account."
       rail={<RailCard title="Preview">
         <div className="overflow-hidden rounded-md border bg-background">
           <div className="flex h-5 items-center gap-1 border-b bg-panel px-2"><span className="size-1.5 rounded-full bg-muted-foreground/40" /><span className="size-1.5 rounded-full bg-muted-foreground/40" /></div>
@@ -102,7 +102,7 @@ export function AppearancePage({ theme, onToggleTheme, ctx }: { theme: string; o
         <ChoiceRow name="time" label="Time format" help="Used across mail, calendar and Home." value={a.timeFormat} options={[["24h", "24-hour"], ["12h", "12-hour"]]} onChange={(v) => set("timeFormat", v, "Time format")} />
         <ChoiceRow name="week" label="Week starts on" help="For the calendar’s week and month views." value={a.weekStart} options={[["1", "Monday"], ["0", "Sunday"], ["6", "Saturday"]]} onChange={(v) => set("weekStart", v, "Week start")} />
         <ChoiceRow name="calview" label="Calendar opens in" value={a.calView} options={[["day", "Day"], ["week", "Week"], ["month", "Month"], ["agenda", "Agenda"]]} onChange={(v) => set("calView", v, "Calendar view")} />
-        <ChoiceRow name="density" label="Calendar density" help="Height of an hour in day and week views." value={a.calDensity} options={[["compact", "Compact"], ["default", "Default"], ["roomy", "Roomy"]]} onChange={(v) => set("calDensity", v, "Calendar density")} />
+        <ChoiceRow name="density" label="Calendar density" help="Height of an hour in day and week views." value={a.calDensity} options={[["compact", "Dense"], ["default", "Default"], ["roomy", "Roomy"]]} onChange={(v) => set("calDensity", v, "Calendar density")} />
       </div>
       <p className="text-xs text-muted-foreground">The accent colour is fixed so that selection, links and primary actions always look the same.</p>
     </SettingsPage>

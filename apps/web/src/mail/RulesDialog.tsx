@@ -1,6 +1,6 @@
 // Mail rules (Settings-style dialog): filters, muted conversations and blocked senders. Saving
 // compiles the list to Sieve and installs it on the server (see rules.ts), so rules run at
-// delivery even when Fllare is closed.
+// delivery even when Compact is closed.
 import { Pencil, Plus, Trash2, X } from "lucide-react"
 import { useEffect, useState } from "react"
 
@@ -65,7 +65,7 @@ export function RulesDialog({ open, onOpenChange, rules, boxes, draft, onSave }:
       <DialogContent className="max-w-[640px] gap-0 rounded-lg p-0 sm:max-w-[640px]">
         <div className="border-b px-5 pt-4 pb-3">
           <DialogTitle className="text-[15px] font-semibold">Mail rules</DialogTitle>
-          <DialogDescription className="mt-0.5 text-[13px] text-muted-foreground">Rules run on the server as mail arrives, on every device, even when Fllare is closed.</DialogDescription>
+          <DialogDescription className="mt-0.5 text-[13px] text-muted-foreground">Rules run on the server as mail arrives, on every device, even when Compact is closed.</DialogDescription>
         </div>
         {edit ? (
           <RuleEditor rule={edit} boxes={boxes} busy={busy} error={error}

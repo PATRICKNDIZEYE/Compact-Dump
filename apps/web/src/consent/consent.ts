@@ -1,4 +1,4 @@
-// Cookie and device-storage consent: what Fllare stores, the person's choice, and keeping that choice.
+// Cookie and device-storage consent: what Compact stores, the person's choice, and keeping that choice.
 //
 // What is true today (keep this list honest when anything changes, and bump CONSENT_VERSION when a new
 // purpose is added so everyone is asked again):
@@ -7,8 +7,8 @@
 //   the "signed in before" hint and this consent record. CSRF protection uses a request header, not a cookie.
 // - Preferences, optional: appearance and layout choices remembered on this device (theme, mail layout,
 //   calendar view and density, time format, week start, admin sidebar, help prompts you dismissed). Turned off,
-//   Fllare still works and honours those choices, but forgets them on this device when the tab closes.
-// - Analytics: Fllare uses no analytics, advertising or third-party trackers, so there is nothing to allow.
+//   Compact still works and honours those choices, but forgets them on this device when the tab closes.
+// - Analytics: Compact uses no analytics, advertising or third-party trackers, so there is nothing to allow.
 //
 // The choice lives in localStorage (first party, never sent with requests) and, for a signed-in person, in the
 // account's preferences (`PUT /api/v1/prefs/consent`) so it follows them to other devices.

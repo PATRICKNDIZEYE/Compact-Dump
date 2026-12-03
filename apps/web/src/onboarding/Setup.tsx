@@ -3,7 +3,7 @@
 // owner can leave and come back (the banner and Admin › Overview bring them back). Invited members never see
 // this; they get the short personal welcome instead.
 import { ArrowRight, Check, Copy, Download, LifeBuoy, Loader2, Lock, UsersRound, X } from "lucide-react"
-import { askFllare } from "@/support/Assistant"
+import { askAssistant } from "@/support/Assistant"
 import { useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -46,7 +46,7 @@ export function Setup({ state, me, onState, onClose, onOpen }: Props) {
       <header className="flex h-14 shrink-0 items-center gap-4 border-b px-5">
         <Wordmark height={20} />
         <span className="hidden text-sm text-muted-foreground sm:inline">{state.workspace?.name}</span>
-        <Button variant="ghost" size="sm" className="ms-auto" onClick={() => askFllare({ surface: step === "domain" ? "domain" : "onboarding", step })} data-setup-help><LifeBuoy /> Need a hand?</Button>
+        <Button variant="ghost" size="sm" className="ms-auto" onClick={() => askAssistant({ surface: step === "domain" ? "domain" : "onboarding", step })} data-setup-help><LifeBuoy /> Need a hand?</Button>
         <Button variant="ghost" size="sm" onClick={onClose} data-setup-close><X /> Close</Button>
       </header>
       <nav aria-label="Setup progress" className="border-b">
@@ -68,7 +68,7 @@ export function Setup({ state, me, onState, onClose, onOpen }: Props) {
         {step === "domain" || step === "account" ? (
           <DomainStep domain={domain} me={me} claim={state.claim} onContinue={() => void save("domain", "done", "import")} onLater={() => void save("domain", "later", "import")} />
         ) : step === "import" ? (
-          <StepFrame title="Bring your existing email" text={provider && state.currentProvider !== "none" ? `Copy mail from ${provider} into Fllare. Your ${provider} account is only read, never changed.` : "Copy mail from your current provider into Fllare. The old account is only read, never changed."}>
+          <StepFrame title="Bring your existing email" text={provider && state.currentProvider !== "none" ? `Copy mail from ${provider} into Compact. Your ${provider} account is only read, never changed.` : "Copy mail from your current provider into Compact. The old account is only read, never changed."}>
             <ImportHelp provider={state.currentProvider ?? ""} />
             <div className="flex flex-wrap items-center gap-3">
               {state.currentProvider !== "none" && <Button size="lg" className="h-10" onClick={() => { void save("import", "done", "team"); onOpen("/admin/import") }} data-import-open><Download /> Start copying mail</Button>}
@@ -108,10 +108,10 @@ function Summary({ ok, text }: { ok: boolean; text: string }) {
 }
 
 const IMPORT_TIPS: Record<string, string[]> = {
-  google: ["In Google, turn on 2-Step Verification for each account, then create an app password (Google Account › Security › App passwords).", "In Fllare’s Import page choose Gmail / Google Workspace, and enter the address and that app password.", "Fllare copies every label and keeps copying new mail until you switch."],
-  microsoft: ["Make sure IMAP is allowed for the mailbox (Microsoft 365 admin center › Users › Mail › Manage email apps).", "In Fllare’s Import page choose Outlook / Microsoft 365, and sign in with the address and its password or app password.", "Fllare copies every folder and keeps copying new mail until you switch."],
-  zoho: ["In Zoho Mail turn on IMAP access (Settings › Mail Accounts › IMAP) and create an application-specific password.", "In Fllare’s Import page choose Zoho, and enter the address and that password."],
-  other: ["Find your provider’s IMAP server name (often imap.yourprovider.com) and an app password if they offer one.", "In Fllare’s Import page choose Other, and enter the server, address and password."],
+  google: ["In Google, turn on 2-Step Verification for each account, then create an app password (Google Account › Security › App passwords).", "In Compact’s Import page choose Gmail / Google Workspace, and enter the address and that app password.", "Compact copies every label and keeps copying new mail until you switch."],
+  microsoft: ["Make sure IMAP is allowed for the mailbox (Microsoft 365 admin center › Users › Mail › Manage email apps).", "In Compact’s Import page choose Outlook / Microsoft 365, and sign in with the address and its password or app password.", "Compact copies every folder and keeps copying new mail until you switch."],
+  zoho: ["In Zoho Mail turn on IMAP access (Settings › Mail Accounts › IMAP) and create an application-specific password.", "In Compact’s Import page choose Zoho, and enter the address and that password."],
+  other: ["Find your provider’s IMAP server name (often imap.yourprovider.com) and an app password if they offer one.", "In Compact’s Import page choose Other, and enter the server, address and password."],
   none: ["Nothing to bring over. Everyone starts with a fresh inbox."],
 }
 
@@ -143,7 +143,7 @@ function TeamStep({ domain, locked, onDone }: { domain: string; locked: boolean;
       <StepFrame title="Invite your team" text={`Inviting people unlocks when ${domain} is proven to be yours.`}>
         <div className="flex items-start gap-3 rounded-lg border px-4 py-3 text-sm" data-team-locked>
           <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="text-muted-foreground">Anyone could type a domain, so Fllare only creates addresses on {domain} once its DNS shows the ownership record from the domain step. Add it, and come back here from Admin › Overview.</span>
+          <span className="text-muted-foreground">Anyone could type a domain, so Compact only creates addresses on {domain} once its DNS shows the ownership record from the domain step. Add it, and come back here from Admin › Overview.</span>
         </div>
         <Button variant="ghost" className="self-start" onClick={() => onDone(false)} data-skip>Skip for now</Button>
       </StepFrame>
@@ -151,7 +151,7 @@ function TeamStep({ domain, locked, onDone }: { domain: string; locked: boolean;
   }
 
   return (
-    <StepFrame title="Invite your team" text={`Type the people who should have a Fllare mailbox at ${domain}. Each gets a mailbox and an email with a link to choose their password.`}>
+    <StepFrame title="Invite your team" text={`Type the people who should have a Compact mailbox at ${domain}. Each gets a mailbox and an email with a link to choose their password.`}>
       {!results ? (
         <>
           <Field data-invalid={error ? true : undefined}>
@@ -180,7 +180,7 @@ function TeamStep({ domain, locked, onDone }: { domain: string; locked: boolean;
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">Until your domain receives mail at Fllare, an invitation may land in the person’s new Fllare mailbox rather than the inbox they use today. Copy their link and send it to them directly if they don’t see it.</p>
+          <p className="text-xs text-muted-foreground">Until your domain receives mail at Compact, an invitation may land in the person’s new Compact mailbox rather than the inbox they use today. Copy their link and send it to them directly if they don’t see it.</p>
           <div className="flex flex-wrap items-center gap-3">
             <Button size="lg" className="h-10" onClick={() => onDone(invited.length > 0)} data-team-continue>Continue <ArrowRight /></Button>
             <Button variant="ghost" onClick={() => setResults(null)}>Invite more</Button>

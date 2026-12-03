@@ -1,4 +1,4 @@
-// Fllare Calendar (UI v2, phase 2). Spec: Fllare_Design/research_v2/calendar/SPEC.md.
+// Compact Calendar (UI v2, phase 2). Spec: Fllare_Design/research_v2/calendar/SPEC.md.
 // Layout: sidebar (mini-month + calendars) | toolbar + Day/3 days/Week/Month/Agenda | right panel.
 // Everything is live JMAP against Stalwart; invitations, updates, cancellations and replies are sent by
 // Stalwart's own iTIP implementation (see src/calendar/api.ts).
@@ -519,7 +519,7 @@ export function Calendar({ client }: Props) {
                   <div className="flex h-7 rounded-md border p-0.5" role="radiogroup" aria-label="Density">
                     {(["compact", "default", "roomy"] as const).map((k) => (
                       <button key={k} type="button" role="radio" aria-checked={density === k} onClick={() => { setDensity(k); prefs.set("cal.density", k) }}
-                        className={cn("flex-1 rounded-[4px] text-[13px] capitalize", density === k ? "bg-panel font-semibold" : "text-ink-2 hover:text-foreground")}>{k}</button>
+                        className={cn("flex-1 rounded-[4px] text-[13px] capitalize", density === k ? "bg-panel font-semibold" : "text-ink-2 hover:text-foreground")}>{k === "compact" ? "dense" : k}</button>
                     ))}
                   </div>
                 </div>

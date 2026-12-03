@@ -83,7 +83,7 @@ function Header({ theme, onToggleTheme }: { theme: string; onToggleTheme: () => 
   return (
     <header className="sticky top-0 z-30 border-b bg-background print:static print:border-0">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-5 md:px-8">
-        <a href="/" aria-label="Fllare home" className="flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><Wordmark height={20} /></a>
+        <a href="/" aria-label="Compact home" className="flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><Wordmark height={20} /></a>
         <a href="/legal" className="hidden font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase hover:text-foreground sm:inline">Legal</a>
         <div className="ms-auto flex items-center gap-1 print:hidden">
           <Button asChild variant="ghost" size="sm"><a href="/">Sign in</a></Button>
@@ -97,11 +97,11 @@ function Header({ theme, onToggleTheme }: { theme: string; onToggleTheme: () => 
 export function LegalPage({ theme, onToggleTheme, doc: id }: { theme: string; onToggleTheme: () => void; doc: string | null }) {
   const doc = id ? legalDoc(id) : null
   useEffect(() => {
-    document.title = doc ? `${doc.title} · Fllare` : "Legal · Fllare"
+    document.title = doc ? `${doc.title} · Compact` : "Legal · Compact"
     // The page renders after load, so honour a #section in the address now.
     const h = decodeURIComponent(window.location.hash.slice(1))
     if (h) requestAnimationFrame(() => document.getElementById(h)?.scrollIntoView())
-    return () => { document.title = "Fllare" }
+    return () => { document.title = "Compact" }
   }, [doc])
   return (
     <div className="min-h-svh bg-background text-foreground print:bg-white print:text-black">
@@ -185,7 +185,7 @@ function Index() {
         <div className="flex flex-col gap-4">
           <p className="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase">Legal</p>
           <h1 className="text-[44px] leading-[1.02] font-normal tracking-[-0.04em] text-balance md:text-[56px]">Policies, in plain language</h1>
-          <p className="max-w-2xl text-lg leading-7 text-ink-2">How Fllare works with your company and its data. These are drafts under review: every page says so, and each one carries its version and date.</p>
+          <p className="max-w-2xl text-lg leading-7 text-ink-2">How Compact works with your company and its data. These are drafts under review: every page says so, and each one carries its version and date.</p>
         </div>
         <DocumentIllustration className="hidden w-[200px] md:block" />
       </div>
@@ -209,7 +209,7 @@ function NotFound() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-start gap-4 px-5 py-24">
       <h1 className="text-3xl font-normal tracking-[-0.03em]">That page doesn’t exist</h1>
-      <p className="text-muted-foreground">It may have moved. All of Fllare’s policies are listed on the legal page.</p>
+      <p className="text-muted-foreground">It may have moved. All of Compact’s policies are listed on the legal page.</p>
       <Button asChild variant="outline"><a href="/legal">See all policies</a></Button>
     </div>
   )
