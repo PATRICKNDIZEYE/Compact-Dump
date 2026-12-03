@@ -27,7 +27,7 @@ const terms: LegalDoc = {
     ] },
     { id: "definitions", title: "Definitions", blocks: [
       { ul: [
-        "**Service**: Fllare’s hosted business email, calendar, contacts and files service, its web app, its admin console and its standard protocols (IMAP, SMTP, CalDAV, CardDAV and JMAP).",
+        "**Service**: Fllare’s hosted business email, calendar, contacts and files service, its web app, its admin console and its standard protocols (IMAP, SMTP and JMAP).",
         "**Workspace**: the Customer’s account on the Service, tied to one or more domains the Customer controls.",
         "**Users**: people the Customer gives a mailbox or access to in its workspace, including owners and admins.",
         "**Customer Data**: the mail, files, calendars, contacts and other content that the Customer and its Users store in or send through the Service.",
@@ -48,7 +48,7 @@ const terms: LegalDoc = {
     { id: "customer-data", title: "Customer Data", blocks: [
       { p: "Customer Data belongs to the Customer. You give us the rights we need to host, transmit, process and back it up only to provide, secure and support the Service, and as the law requires." },
       { p: "We don’t sell Customer Data, use it for advertising, or use the content of your mail to train models. How we handle personal data is set out in the [Privacy Policy](/legal/privacy) and the [Data Processing Addendum](/legal/dpa)." },
-      { p: "You can export your data at any time with standard protocols (for example IMAP for mail, CalDAV and CardDAV for calendars and contacts) and the export tools in the product." },
+      { p: "You can export your data at any time with standard protocols (for example IMAP for mail) and the export tools in the product (for example vCard for contacts)." },
     ] },
     { id: "acceptable-use", title: "Acceptable use", blocks: [
       { p: "You and your Users must follow the [Acceptable Use Policy](/legal/acceptable-use). In short: no spam, phishing, malware or illegal content, and no attempts to break or overload the Service. We may limit sending or suspend a workspace that puts others or the Service at risk, as described in that policy." },
@@ -155,7 +155,7 @@ const privacy: LegalDoc = {
       { p: `For workspace content, contact your workspace admin first: they control it, and we help them answer. For anything else, write to ${PRIVACY_EMAIL}. We answer within one month, and tell you if we need longer.` },
     ] },
     { id: "deletion", title: "Deleting your account", blocks: [
-      { p: "A member’s mailbox is deleted by their workspace admin. A workspace owner can close the whole workspace; ask us at " + SUPPORT_EMAIL + " if you need help. Export anything you want to keep first, using IMAP, CalDAV and CardDAV or the export tools." },
+      { p: "A member’s mailbox is deleted by their workspace admin. A workspace owner can close the whole workspace; ask us at " + SUPPORT_EMAIL + " if you need help. Export anything you want to keep first, using IMAP or the export tools." },
     ] },
     { id: "security", title: "Security", blocks: [
       { p: "The measures we use are described on our [Security overview](/legal/security)." },
@@ -282,15 +282,16 @@ const dpa: LegalDoc = {
 
 const subprocessors: LegalDoc = {
   id: "subprocessors", title: "Subprocessors", short: "Subprocessors",
-  summary: "Third parties that process customer personal data for Fllare. Today Fllare runs its own mail engine; the only subprocessors are the infrastructure providers the operator chooses.",
+  summary: "Third parties that process customer personal data for Fllare. Fllare runs its own mail engine; the subprocessors are the infrastructure providers the operator chooses and Anthropic for the support assistant.",
   sections: [
     { id: "current", title: "Current subprocessors", blocks: [
-      { p: "Fllare runs its own mail, calendar and files engine and its own gateway. It doesn’t send your data to analytics, advertising or AI providers. The only third parties that process Customer Data are the infrastructure providers chosen for the production deployment, listed below." },
+      { p: "Fllare runs its own mail, calendar and files engine and its own gateway. It doesn’t send your data to analytics or advertising providers. The third parties that process Customer Data are the infrastructure providers chosen for the production deployment and Anthropic, whose model answers the “Need a hand?” support assistant. The assistant never reads mailboxes, calendars, contacts or files: it sees only what a person writes to it, the page they are on, and, if they choose to share one, a message’s subject and first line." },
       { callout: "Placeholder: the operator completes this table before launch with the providers actually used. Until then, no subprocessor is in use for customer data beyond the hosting chosen by the operator." },
       { table: { caption: "Subprocessors (to be completed)", head: ["Provider", "Purpose", "Data processed", "Where data is processed"], rows: [
         ["[HOSTING PROVIDER]", "Servers and storage that run the Service", "All workspace data (encrypted in transit)", "[LOCATION]"],
         ["[BACKUP STORAGE PROVIDER]", "Off-site storage of encrypted backup archives", "Encrypted backups of all workspace data", "[LOCATION]"],
         ["[OUTBOUND MAIL RELAY, if used]", "Delivery of outgoing mail to other servers", "Outgoing messages and their metadata", "[LOCATION]"],
+        ["Anthropic, PBC", "Support assistant (“Need a hand?”): answers questions about using the Service", "What people write to the assistant, the page and step they are on, and a shared message’s subject and first line when they choose to share one. No mail content, calendars, contacts or files", "United States"],
       ] } },
     ] },
     { id: "not-subprocessors", title: "Providers you choose", blocks: [

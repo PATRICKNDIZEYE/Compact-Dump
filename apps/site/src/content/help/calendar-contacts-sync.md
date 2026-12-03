@@ -15,7 +15,7 @@ The mail app guides (Apple Mail, iPhone and iPad, Outlook, Thunderbird, Android)
 
 ## CalDAV and CardDAV
 
-CalDAV (calendars) and CardDAV (contacts) are the standard protocols other apps use to sync calendars and contacts. {{brand}}'s terms list them among the service's standard protocols, but the step-by-step guides here do not cover them yet. Before you set up a calendar or contacts account in another app, ask your admin or [talk to a person](/help/contact-support) at {{brand}} to confirm the server details for your workspace. Do not guess a server address.
+CalDAV (calendars) and CardDAV (contacts) are the standard protocols other apps use to sync calendars and contacts. {{brand}} doesn't offer CalDAV or CardDAV sync today, so there is no server address to add in another calendar or contacts app. Your calendar and contacts are in the web app, which also has a phone layout. To move them, use the files below.
 
 ## Moving calendars and contacts with files
 
