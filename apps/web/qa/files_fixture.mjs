@@ -1,7 +1,7 @@
 // Tiny real files for the viewer tests and screenshots: a PDF, an XLSX, a PNG.
 import * as XLSX from 'xlsx';
 
-export function makePdf(lines = ['Fllare quarterly brief', 'Revenue is up, churn is down.']) {
+export function makePdf(lines = ['Compact quarterly brief', 'Revenue is up, churn is down.']) {
   const content = `BT /F1 26 Tf 72 700 Td (${lines[0]}) Tj ET\n` + lines.slice(1).map((l, i) => `BT /F1 14 Tf 72 ${660 - i * 24} Td (${l}) Tj ET\n`).join('');
   const objs = [
     '<</Type/Catalog/Pages 2 0 R>>',

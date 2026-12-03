@@ -1,4 +1,4 @@
-// Product imagery for the sign-in and signup brand panel: real screenshots of Fllare Mail and Calendar on the
+// Product imagery for the sign-in and signup brand panel: real screenshots of Compact Mail and Calendar on the
 // demo workspace, light and dark, encoded as AVIF + WebP + PNG at several widths into public/auth/.
 // Needs cwebp and avifenc (Homebrew: webp, libavif) and macOS sips.
 // Usage: node qa/auth_product_shots.mjs   (FLLARE_URL defaults to the gateway on :4000)
@@ -27,6 +27,15 @@ for (const theme of ['t-light', 't-dark']) {
   const tag = theme === 't-light' ? 'light' : 'dark';
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((t) => { localStorage.setItem('fllare.theme', t); localStorage.setItem('fllare.consent', JSON.stringify({ v: 1, necessary: true, preferences: true, analytics: false, at: new Date().toISOString(), policy: 'x' })); }, theme);
+  // Demo data only: the seeded mail calls the demo company by its old working name and lives on fllare.test; show
+  // the neutral demo company (Meridian, on a reserved .example domain) instead. The product UI is untouched.
+  await ctx.addInitScript(() => {
+    const rules = [[/Fllare dev/g, 'Meridian'], [/\bFllare\b/g, 'Meridian'], [/fllare\.test/g, 'meridian.example']];
+    const fix = (s) => rules.reduce((a, [re, to]) => a.replace(re, to), s);
+    const walk = () => { const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = tw.nextNode(); n; n = tw.nextNode()) { const v = fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } };
+    new MutationObserver(walk).observe(document, { childList: true, subtree: true, characterData: true });
+    document.addEventListener('DOMContentLoaded', walk);
+  });
   // The account's appearance pref would override the device theme: serve it with the theme being captured.
   await ctx.route('**/api/v1/prefs', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();

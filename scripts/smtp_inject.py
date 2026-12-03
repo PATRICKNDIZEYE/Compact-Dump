@@ -16,7 +16,7 @@ m.add_alternative("""<html><body style="font-family:Georgia,serif;color:#222">
 <p><a href="https://example.com/read">Read the full issue</a></p>
 {HOSTILE}
 </body></html>""".replace("{HOSTILE}", "<style>body{background:hotpink !important}</style>" if "--hostile" in sys.argv else ""), subtype="html")
-m.add_attachment(b"%PDF-1.4\n% Fllare test PDF\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", maintype="application", subtype="pdf", filename="Q4-Report.pdf")
+m.add_attachment(b"%PDF-1.4\n% Compact test PDF\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n", maintype="application", subtype="pdf", filename="Q4-Report.pdf")
 with smtplib.SMTP("127.0.0.1", 2525, timeout=180) as s:
     s.set_debuglevel(1 if "-v" in sys.argv else 0)
     s.send_message(m)

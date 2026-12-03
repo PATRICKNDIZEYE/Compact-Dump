@@ -40,7 +40,7 @@ async function toMethods(p, email) {
   await p.click('button[type=submit]');
   await p.waitForSelector('[data-signin-methods]');
 }
-/** Click "Continue with Mock company", approve at the IdP, and wait to land back in Fllare. */
+/** Click "Continue with Mock company", approve at the IdP, and wait to land back in Compact. */
 async function ssoSignIn(p, email) {
   await toMethods(p, email);
   const btn = p.locator('[data-sso-provider=oidc]');

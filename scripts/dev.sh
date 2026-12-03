@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the Fllare dev stack: Stalwart (Docker), the web build, and the gateway.
+# Start the Compact dev stack: Stalwart (Docker), the web build, and the gateway.
 # Usage: scripts/dev.sh   (from anywhere; Ctrl-C stops the gateway)
 set -euo pipefail
 

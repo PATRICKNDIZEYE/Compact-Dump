@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore a Fllare backup made by scripts/backup.sh.
+# Restore a Compact backup made by scripts/backup.sh.
 #
 #   scripts/restore.sh ARCHIVE [targets] [--dry-run] [--force]
 #

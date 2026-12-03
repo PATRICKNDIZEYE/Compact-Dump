@@ -165,7 +165,7 @@ def pdf_bytes(title, lines):
         y = 744 if pi == 0 else 780
         s += "BT /F1 11 Tf 56 %d Td 15 TL\n" % y
         for l in pl: s += "(%s) Tj T*\n" % esc(l)
-        s += "ET\nBT /F1 9 Tf 56 36 Td (Fllare - confidential - page %d of %d) Tj ET\n" % (pi + 1, len(pages))
+        s += "ET\nBT /F1 9 Tf 56 36 Td (Meridian - confidential - page %d of %d) Tj ET\n" % (pi + 1, len(pages))
         sb = s.encode("latin-1", "replace")
         c = add(b"<< /Length %d >>\nstream\n" % len(sb) + sb + b"endstream")
         p = add(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R /Resources << /Font << /F1 %d 0 R /F2 %d 0 R >> >> >>" % (c, font, bold)).encode())
@@ -264,7 +264,7 @@ def generate(name):
     ext = name.rsplit(".", 1)[1]; title = name.rsplit(".", 1)[0]; seed = int(hashlib.md5(name.encode()).hexdigest()[:8], 16)
     if ext == "pdf" and title.startswith(("Receipt", "Cloudway invoice", "Invoice", "Itinerary", "Hotel", "Train")):
         r = random.Random(seed); amt = r.uniform(120, 4900)
-        lines = ["Fllare Ltd - Elena Marsh", "", "Document: " + title, "Date: see email", "", "Description                         Qty      Amount",
+        lines = ["Meridian Ltd - Elena Marsh", "", "Document: " + title, "Date: see email", "", "Description                         Qty      Amount",
                  "Service fee                         1        $%.2f" % (amt * 0.85), "Taxes                               1        $%.2f" % (amt * 0.15), "", "Total                                        $%.2f" % amt, "",
                  "Payment method: Visa ending 4417", "Thank you for your business."]
         b = pdf_bytes(title, lines)
@@ -442,7 +442,7 @@ EXT_THREADS = [
         "Hi Elena, ahead of our QBR I've attached the usage summary. Active users are up 22% and ticket volume is down 15%. We'd like to talk about the roadmap for integrations and reporting.",
         "Thanks {n}. Those numbers are great. I'll bring Sofia to cover the roadmap. Does Thursday at 15:00 still work?",
         "Thursday works. See you then."]),
-    ("Introduction: {co} and Fllare", "Clients", [], [
+    ("Introduction: {co} and Meridian", "Clients", [], [
         "Dear Elena,\n\nOliver Grant suggested I get in touch. We're evaluating options for our team email and workspace and your approach to privacy caught our attention. Would you have time for a 30-minute call next week?",
         "Hi {n}, nice to hear from you and thank you to Oliver. I'd be happy to talk. Tom Becker will join to cover pricing. Would Tuesday at 11:00 work?",
         "Tuesday at 11:00 is perfect. I'll send a short list of requirements beforehand."]),
@@ -597,7 +597,7 @@ else:
             body = fm(body, params)
             if mine:
                 body = greeting(body, "elena", other["name"].split()[0] if not other["name"].startswith("Dr.") else other["name"].split()[1])
-                sig = "\n\nBest,\nElena Marsh\nChief Operating Officer, Fllare" if "co" in other else rng.choice(["\n\nElena", "\n\nThanks,\nElena", ""])
+                sig = "\n\nBest,\nElena Marsh\nChief Operating Officer, Meridian" if "co" in other else rng.choice(["\n\nElena", "\n\nThanks,\nElena", ""])
             else:
                 body = greeting(body, other["name"], "Elena")
                 sig = other["sig"]
@@ -689,7 +689,7 @@ else:
         amt = rng.choice([49, 129, 249, 480, 899, 1250, 36.5, 72]); no = f"{rng.randint(1000, 9999)}-{rng.randint(1000, 9999)}"
         if i % 3 == 2: notif(ST, f"Your payout of ${amt * 7:,.2f} is on the way", f"A payout of ${amt * 7:,.2f} has been initiated to your bank account ending 4417. It should arrive within 2 business days.\n\nView payout details: https://streamline.example/payouts", "Finance")
         else: notif(ST, f"Receipt #{no} from {rng.choice(['Cloudway', 'Costa Design', 'Orbis Logistics', 'Studio Supplies'])}", f"Amount paid: ${amt:,.2f}\nDate paid: see receipt\nPayment method: Visa ending 4417\n\nThis is a receipt for your records. If you have questions about this payment, contact the merchant.", "Finance", att=f"Receipt {no}.pdf")
-    CALN = {"name": "Fllare Calendar", "email": f"calendar-noreply@{DOMAIN}"}
+    CALN = {"name": "Compact Calendar", "email": f"calendar-noreply@{DOMAIN}"}
     for i, t in enumerate(["Board meeting", "Weekly leadership", "Customer call: Northwind", "Budget review with Priya", "1:1 with Marcus", "Product leadership sync", "Interview: Backend Engineer", "Investor call", "Design review: onboarding", "All-hands"]):
         notif(CALN, f"Reminder: {t} starts in 15 minutes", f"{t}\nStarts in 15 minutes.\n\nOpen your calendar to join or reschedule.", None)
     CW = {"name": "Cloudway Billing", "email": "billing@cloudway.example"}
@@ -702,7 +702,7 @@ else:
                                  ({"name": "Railgo", "email": "tickets@railgo.example"}, "Your train tickets for Thursday", "Your tickets for Thursday 07:45 are attached. Please show the QR code at the gate.", "Train tickets.pdf")]:
         notif(frm, subj, body, "Travel", att=att)
     for i in range(3):
-        notif({"name": "Fllare Security", "email": f"noreply@{DOMAIN}"}, rng.choice(["New sign-in to your Fllare account", "Your weekly security summary"]), "We noticed a new sign-in to your account from a laptop. If this was you, no action is needed. If not, change your password and review your sessions in Settings.", None)
+        notif({"name": "Compact Security", "email": f"noreply@{DOMAIN}"}, rng.choice(["New sign-in to your Compact account", "Your weekly security summary"]), "We noticed a new sign-in to your account from a laptop. If this was you, no action is needed. If not, change your password and review your sessions in Settings.", None)
 
     # calendar invitations (text/calendar part)
     for i, (title, label, who) in enumerate(INVITES):
@@ -714,7 +714,7 @@ else:
         t = place(1)[0]; THREAD_SEQ[0] += 1
         start = (t + dt.timedelta(days=rng.randint(2, 9))).replace(hour=rng.randint(9, 16), minute=rng.choice([0, 30]))
         end = start + dt.timedelta(minutes=rng.choice([30, 45, 60]))
-        ics = "\r\n".join(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Fllare//Calendar//EN", "METHOD:REQUEST", "BEGIN:VEVENT", f"UID:{uuid.uuid4()}@{DOMAIN}",
+        ics = "\r\n".join(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Compact//Calendar//EN", "METHOD:REQUEST", "BEGIN:VEVENT", f"UID:{uuid.uuid4()}@{DOMAIN}",
                            "DTSTAMP:" + utc(t).strftime("%Y%m%dT%H%M%SZ"), "DTSTART:" + utc(start).strftime("%Y%m%dT%H%M%SZ"), "DTEND:" + utc(end).strftime("%Y%m%dT%H%M%SZ"),
                            f"SUMMARY:{title}", f"ORGANIZER;CN={other['name']}:mailto:{other['email']}", f"ATTENDEE;CN=Elena Marsh;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{USER}",
                            "LOCATION:Video call", "END:VEVENT", "END:VCALENDAR", ""])

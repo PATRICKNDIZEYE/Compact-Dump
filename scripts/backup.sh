@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fllare backup: Stalwart data + gateway SQLite + audit log + config, in one timestamped archive.
+# Compact backup: Stalwart data + gateway SQLite + audit log + config, in one timestamped archive.
 #
 #   scripts/backup.sh [options]          (run from anywhere; defaults match the dev stack)
 #

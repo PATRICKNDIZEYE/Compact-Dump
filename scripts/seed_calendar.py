@@ -12,7 +12,7 @@ acct = s["primaryAccounts"]["urn:ietf:params:jmap:calendars"]
 cal = next(c["id"] for c in post([["Calendar/get", {"accountId": acct}, "c"]])["methodResponses"][0][1]["list"] if c.get("isDefault")) 
 today = datetime.date.today(); monday = today - datetime.timedelta(days=today.weekday())
 plan = [(0, "09:00", "PT1H", "Weekly leadership", "Board room"), (1, "11:00", "PT1H30M", "Lagos data centre vendor call", "Video call"),
-        (2, "14:00", "PT1H", "MoMo integration review", "Fllare HQ, Kigali"), (3, "09:30", "PT30M", "Engineering stand-up", ""),
+        (2, "14:00", "PT1H", "MoMo integration review", "Meridian HQ"), (3, "09:30", "PT30M", "Engineering stand-up", ""),
         (3, "09:45", "PT1H15M", "Ministry of ICT onboarding", "Ministry of ICT"), (4, "16:00", "PT1H", "Sprint retro", ""),
         (today.weekday(), "15:00", "PT1H", "Deliverability check-in", "Video call")]
 create = {f"e{i}": {"@type": "Event", "calendarIds": {cal: True}, "title": t, "start": f"{monday + datetime.timedelta(days=d)}T{h}:00", "timeZone": "Africa/Kigali", "duration": dur, "location": loc or None}

@@ -89,7 +89,7 @@ try {
   await p.waitForSelector('[data-assistant] [data-message=assistant]:has-text("I can\'t show that answer")', { timeout: 15000 });
   if (/evil\.example/.test((await p.locator('[data-assistant] [data-message=assistant]').allTextContents()).join(' '))) fail('the blocked link is still in an answer');
   await shot(p, 'desktop-light-02b-blocked-answer');
-  console.log('2b. An answer with a non-Fllare link is dropped on screen and the team is offered');
+  console.log('2b. An answer with a non-Compact link is dropped on screen and the team is offered');
 
   // Escape closes and returns focus to the launcher.
   await p.locator('#assistant-input').focus();
@@ -173,7 +173,7 @@ try {
   for (let i = 0; i < 10 && !opened; i++) {
     await p.click('button[aria-label=Refresh]').catch(() => undefined);
     await p.waitForTimeout(800);
-    if (await p.locator(`.mail-item:has-text("Fllare support")`).count()) { await p.click(`.mail-item:has-text("Fllare support") >> nth=0`); opened = true; }
+    if (await p.locator(`.mail-item:has-text("Compact support")`).count()) { await p.click(`.mail-item:has-text("Compact support") >> nth=0`); opened = true; }
   }
   if (!opened) await p.click('.mail-item >> nth=0');
   await p.waitForSelector('[data-reading] article', { timeout: 10000 });

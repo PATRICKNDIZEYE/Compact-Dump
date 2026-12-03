@@ -43,7 +43,7 @@ await a.keyboard.type('second point');
 await a.setInputFiles('[role=toolbar] input[type=file]', { name: 'dot.png', mimeType: 'image/png', buffer: PNG });
 await a.waitForSelector('.sheet-body img', { timeout: 15000 }).catch(() => fail('inline image not inserted'));
 await a.setInputFiles('.sheet input[type=file] >> nth=-1', [
-  { name: 'Fllare-brief.pdf', mimeType: 'application/pdf', buffer: makePdf() },
+  { name: 'Compact-brief.pdf', mimeType: 'application/pdf', buffer: makePdf() },
   { name: 'revenue.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: makeXlsx() },
 ]);
 await a.waitForFunction(() => document.querySelectorAll('.sheet-files li.done').length === 2, null, { timeout: 15000 }).catch(() => fail('attachments did not upload'));
@@ -85,9 +85,9 @@ const frame = k.frameLocator('iframe[title="Message content"]').first();
 await frame.locator('strong, b').first().waitFor({ timeout: 8000 }).catch(() => fail('bold not rendered in the reader'));
 await k.waitForFunction(() => { const d = document.querySelector('iframe[title="Message content"]')?.contentDocument; const i = d?.querySelector('img'); return i && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(async () => fail('inline image did not render in the reader: ' + await k.evaluate(() => document.querySelector('iframe[title="Message content"]')?.contentDocument?.body.innerHTML.slice(0, 600))));
 console.log('3. Reader shows bold text and the inline image');
-await k.waitForSelector('.mail-files li:has-text("Fllare-brief.pdf") img[src^="data:"]', { timeout: 15000 }).catch(() => fail('no PDF thumbnail on the attachment chip'));
+await k.waitForSelector('.mail-files li:has-text("Compact-brief.pdf") img[src^="data:"]', { timeout: 15000 }).catch(() => fail('no PDF thumbnail on the attachment chip'));
 console.log('3a. PDF attachment chip has a first-page thumbnail');
-await k.click('button[aria-label="Preview Fllare-brief.pdf"]');
+await k.click('button[aria-label="Preview Compact-brief.pdf"]');
 await k.waitForSelector('[data-viewer] canvas[aria-label^="Page 1 of 1"][data-painted="1"]', { timeout: 15000 }).catch(() => fail('PDF viewer did not open'));
 const painted = await k.evaluate(() => { const c = document.querySelector('[data-viewer] canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) dark++; return dark; });
 if (painted < 50) fail('PDF page rendered blank');

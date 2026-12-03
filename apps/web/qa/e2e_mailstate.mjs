@@ -22,7 +22,7 @@ async function login(user, setup) {
   await page.fill('#email', user); await page.click('button[type=submit]'); await page.waitForSelector('#password'); await page.fill('#password', 'fllare-dev-1');
   await page.click('button[type=submit]')
   // Stalwart answers 429 when other suites share the dev accounts; the login form then says
-  // "Fllare is having trouble". Try again a few times before failing.
+  // "Compact is having trouble". Try again a few times before failing.
   let ready = false
   for (let i = 0; i < 6 && !ready; i++) {
     ready = await page.waitForSelector('.mail-list-head h1', { timeout: 10000 }).then(() => true).catch(() => false)

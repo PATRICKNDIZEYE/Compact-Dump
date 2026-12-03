@@ -138,7 +138,7 @@ try {
   // 7. Help sheet and What's new
   await page.click('button[aria-label=Help]');
   await page.waitForSelector('[role=dialog] :text("Getting started")');
-  if (!(await page.locator('[role=dialog] a[href="mailto:support@fllare.com"]').count())) fail('no support link');
+  if (!(await page.locator('[role=dialog] a[href="mailto:support@compact.so"]').count())) fail('no support link');
   if (!(await page.locator('[role=dialog] kbd').count())) fail('no shortcuts');
   await page.click('[role=dialog] button:has-text("What’s new")');
   await page.waitForSelector('[role=dialog] :text("Write better, read anything")');
