@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fllare architecture</title>
+<link rel="stylesheet" href="fllare.css">
+<style>
+body{margin:0;background:#0B0B0C}
+.wrap{width:1400px;padding:48px 56px;background:radial-gradient(70% 60% at 100% 0%,#3d1206 0%,#140906 40%,#0B0B0C 70%);color:#EDEDED;font-family:Geist}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:34px}
+.hd h1{font:800 44px 'Inter Tight';letter-spacing:-1.8px}
+.hd p{color:#8A8F98;font:500 13px 'Geist Mono'}
+.layer{border:1px solid #26262a;border-radius:18px;padding:18px 20px;margin-bottom:14px;background:#111113}
+.lt{font:500 11px 'Geist Mono';letter-spacing:1.2px;text-transform:uppercase;color:#8A8F98;margin-bottom:12px;display:flex;justify-content:space-between}
+.row{display:flex;gap:12px}
+.box{flex:1;background:#17181B;border:1px solid #2A2A2E;border-radius:12px;padding:12px 14px}
+.box b{display:block;font:600 14px Geist;margin-bottom:4px}
+.box span{font-size:12px;color:#B4B7BD;line-height:1.45}
+.rust{border-color:#FF5A1F55;box-shadow:inset 3px 0 0 #FF5A1F}
+.tag{font:600 10px Geist;padding:2px 7px;border-radius:99px;background:#FF5A1F;color:#0B0B0C;margin-left:6px;vertical-align:middle}
+.tag.v{background:#C6F432;color:#0A0A0A}.tag.g{background:#2A2A2E;color:#B4B7BD}
+.arrow{text-align:center;color:#8A8F98;font:500 12px 'Geist Mono';margin:-4px 0 10px}
+.regions{display:flex;gap:12px}
+.reg{flex:1;border:1px dashed #3a3a3f;border-radius:14px;padding:12px 14px;font-size:12.5px;color:#B4B7BD}
+.reg b{color:#EDEDED;font-weight:600}
+.legend{display:flex;gap:18px;margin-top:20px;font-size:12px;color:#8A8F98}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+</style></head><body><div class="wrap">
+<div class="hd"><div><img src="logo_svg/fllare_wordmark_dark.svg" style="height:34px;margin-bottom:14px"><h1>Platform architecture</h1></div><p>v1 · 28 NOV 2026 · RUST BACKEND</p></div>
+
+<div class="layer"><div class="lt"><span>Clients</span><span>one shared Rust core: JMAP sync · offline store · MIME</span></div><div class="row">
+<div class="box"><b>Web PWA <span class="tag g">React + TS</span></b><span>Rust core via WebAssembly · IndexedDB · works offline · lite mode</span></div>
+<div class="box"><b>Android <span class="tag g">Kotlin + Compose</span></b><span>Rust core via UniFFI · under 15 MB · built for low-end phones</span></div>
+<div class="box rust"><b>Desktop <span class="tag">Tauri · Rust</span></b><span>Web app in a Rust shell · native notifications</span></div>
+<div class="box"><b>Any mail app</b><span>Outlook, Apple Mail, Thunderbird via IMAP · ActiveSync · CalDAV</span></div></div></div>
+<div class="arrow">JMAP · HTTPS · WebSocket push · OIDC</div>
+
+<div class="layer"><div class="lt"><span>Fllare platform services</span><span>axum · tokio · sqlx — the product layer we own</span></div>
+<div class="row" style="margin-bottom:12px"><div class="box rust" style="flex:3"><b>fllare-gateway <span class="tag">Rust</span></b><span>Single entry point · authentication · rate limits · routing per region · audit log</span></div></div>
+<div class="row">
+<div class="box rust"><b>tenants <span class="tag">Rust</span></b><span>Organisations, domains, users, plans, admin API</span></div>
+<div class="box rust"><b>billing <span class="tag">Rust</span></b><span>MTN MoMo, M-Pesa Ratiba, Airtel Money, cards, VAT invoices</span></div>
+<div class="box rust"><b>migrate <span class="tag">Rust</span></b><span>Microsoft Graph, Gmail, IMAP import with resume</span></div>
+<div class="box rust"><b>deliver <span class="tag">Rust</span></b><span>DNS wizard, DKIM rotation, outbound policy, abuse desk</span></div>
+<div class="box rust"><b>ai <span class="tag">Rust</span> <span class="tag v">AI</span></b><span>Summaries, translation, replies · in-region models for government</span></div>
+<div class="box rust"><b>notify <span class="tag">Rust</span></b><span>WhatsApp, SMS, web push, digests</span></div></div></div>
+<div class="arrow">events · state</div>
+
+<div class="layer"><div class="lt"><span>Shared data</span><span>per region</span></div><div class="row">
+<div class="box"><b>NATS JetStream</b><span>Events between services: mailbox created, payment received, import done</span></div>
+<div class="box"><b>PostgreSQL</b><span>Tenants, billing, audit · compile-time checked queries with sqlx</span></div>
+<div class="box"><b>Valkey</b><span>Sessions, rate limits, short-lived state</span></div>
+<div class="box"><b>OpenBao</b><span>Per-tenant encryption keys · DKIM keys · secrets</span></div></div></div>
+<div class="arrow">management API · JMAP · OIDC</div>
+
+<div class="layer"><div class="lt"><span>Mail engine</span><span>Stalwart — AGPL-3.0 / enterprise licence · kept behind our APIs</span></div><div class="row">
+<div class="box rust" style="flex:2"><b>Stalwart cluster <span class="tag">Rust</span></b><span>SMTP in and out · JMAP · IMAP · CalDAV · CardDAV · ActiveSync · spam filter · full-text search</span></div>
+<div class="box"><b>Metadata store</b><span>FoundationDB or PostgreSQL</span></div>
+<div class="box"><b>Blob store</b><span>S3-compatible, self-hosted in-country</span></div></div></div>
+
+<div class="regions">
+<div class="reg"><b>Region KGL · Kigali</b><br>Launch region · Rwanda residency · full stack</div>
+<div class="reg"><b>Region JNB · Johannesburg</b><br>South Africa customers · disaster recovery</div>
+<div class="reg"><b>Regions LOS · NBO</b><br>Lagos and Nairobi when government contracts require</div>
+<div class="reg"><b>Outbound relay pool</b><br>Warmed IP pools for paid, free and bulk mail</div></div>
+<div class="legend"><span><i style="background:#FF5A1F"></i>Written in Rust</span><span><i style="background:#2A2A2E"></i>Other language or infrastructure</span><span><i style="background:#C6F432"></i>AI feature</span></div>
+</div></body></html>

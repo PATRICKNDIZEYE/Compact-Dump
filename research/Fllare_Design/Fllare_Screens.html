@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fllare screens</title>
+<link rel="stylesheet" href="fllare.css">
+<style>
+body{background:#E9E8E5;font-family:Geist,system-ui,sans-serif}
+.page{max-width:1440px;margin:0 auto;padding:40px;display:flex;flex-direction:column;gap:28px}
+.stage{border-radius:28px;padding:48px;position:relative;overflow:hidden}
+.stage.t-dark{background:radial-gradient(80% 90% at 100% 0%,#4a1407 0%,#1a0b07 35%,#0B0B0C 70%)}
+.stage.t-light{background:radial-gradient(80% 100% at 0% 0%,#eefbc4 0%,#f4f7ea 38%,#F1F1EE 75%)}
+.lab{font:500 12px 'Geist Mono';letter-spacing:1px;text-transform:uppercase;color:var(--text-3);margin-bottom:18px}
+/* desktop */
+.app{display:grid;grid-template-columns:232px 380px 1fr;height:760px;background:var(--surface);border:1px solid var(--line-2);border-radius:16px;overflow:hidden;box-shadow:var(--shadow)}
+.side{background:var(--sunk);border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 6px 14px}
+.brand .wm{font-size:22px}
+.side .btn-primary{justify-content:center;margin-bottom:14px}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;color:var(--text-2)}
+.nav i{width:16px;height:16px;border-radius:4px;border:1.5px solid currentColor;opacity:.7}
+.nav .n{margin-left:auto;font:500 11px 'Geist Mono';color:var(--text-3)}
+.nav.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.t-dark .nav.on{background:var(--surface-2);box-shadow:none}
+.nav.on .n{color:var(--accent-text)}
+.grp{font:500 11px 'Geist Mono';color:var(--text-3);letter-spacing:.5px;padding:16px 8px 6px;text-transform:uppercase}
+.lbl{width:8px;height:8px;border-radius:3px}
+.foot{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;color:var(--text-2);line-height:1.5;background:var(--surface)}
+.foot b{color:var(--text);font-weight:600}
+.list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.lh{padding:14px 16px 10px;display:flex;flex-direction:column;gap:10px}
+.lh .t{display:flex;justify-content:space-between;align-items:center}
+.lh h3{font:700 18px 'Inter Tight';letter-spacing:-.5px}
+.read{display:flex;flex-direction:column;min-width:0}
+.tb{display:flex;gap:6px;padding:12px 20px;border-bottom:1px solid var(--line);align-items:center}
+.ib{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;color:var(--text-3);font-size:13px}
+.rb{padding:26px 34px;overflow:hidden}
+.rb h1{font:600 24px/1.25 Geist;letter-spacing:-.5px}
+.who{display:flex;align-items:center;gap:10px;margin:16px 0 18px;font-size:13px;color:var(--text-2)}
+.who b{color:var(--text);font-weight:600}
+.ver{font:600 11px Geist;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);padding:3px 8px;border-radius:99px}
+.mail{font-size:14px;line-height:1.7;color:var(--text-2);margin-top:18px}
+.att{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px;margin-top:18px}
+.att .f{background:var(--flare);color:#0B0B0C;font:700 10px Geist;padding:5px 6px;border-radius:6px}
+.replybox{margin:22px 34px 26px;border:1px solid var(--line-2);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:10px;color:var(--text-3);font-size:13px;margin-top:auto}
+.replybox .grow{flex:1}
+.res{display:flex;align-items:center;gap:6px;font:500 11px 'Geist Mono';color:var(--text-3)}
+.res i{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+/* phones */
+.phones{display:flex;gap:28px;flex-wrap:wrap}
+.ph{width:330px;height:690px;border-radius:44px;padding:10px;background:#000;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.scr{width:100%;height:100%;border-radius:35px;overflow:hidden;background:var(--bg);position:relative;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;padding:14px 26px 6px;font:600 13px Geist}
+.ptop{padding:8px 18px 10px;display:flex;justify-content:space-between;align-items:center}
+.ptop .wm{font-size:26px}
+.lite{font:600 10.5px Geist;background:var(--volt);color:#0A0A0A;padding:4px 8px;border-radius:99px}
+.pl{background:var(--surface);flex:1;border-top:1px solid var(--line)}
+.pl .row{padding:12px 16px}
+.tabbar{display:flex;justify-content:space-around;padding:10px 0 22px;border-top:1px solid var(--line);background:var(--surface);font-size:10.5px;color:var(--text-3)}
+.tabbar span{display:flex;flex-direction:column;align-items:center;gap:4px}
+.tabbar i{width:20px;height:20px;border-radius:6px;border:1.6px solid currentColor}
+.tabbar .on{color:var(--text);font-weight:600}.tabbar .on i{border-color:var(--flare);background:var(--flare)}
+.fab{position:absolute;right:16px;bottom:84px;width:54px;height:54px;border-radius:18px;background:var(--flare);display:grid;place-items:center;box-shadow:0 10px 24px rgba(255,90,31,.35);font:600 26px Geist;color:#0B0B0C}
+.pay{padding:8px 20px;display:flex;flex-direction:column;gap:12px;flex:1}
+.pay h2{font:800 28px/1.05 'Inter Tight';letter-spacing:-1px}
+.amt{font:800 40px 'Inter Tight';letter-spacing:-1.5px}
+.amt small{font:500 13px Geist;color:var(--text-3);letter-spacing:0;margin-left:6px}
+.opt{display:flex;align-items:center;gap:12px;background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:12px}
+.opt.on{border-color:var(--flare)}
+.opt .lg{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font:800 10px Geist}
+.opt .ra{margin-left:auto;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line-2)}
+.opt.on .ra{border:5px solid var(--flare)}
+.field{background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;font:500 15px 'Geist Mono'}
+.wait{border-radius:14px;padding:12px 14px;background:var(--surface);border:1px dashed var(--line-2);font-size:12.5px;color:var(--text-2);line-height:1.5}
+.bar{height:4px;border-radius:9px;background:var(--line-2);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:62%;background:var(--flare)}
+.big{justify-content:center;padding:15px;font-size:15px}
+</style><style>.wmd{display:none}.t-dark .wml{display:none}.t-dark .wmd{display:inline}</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="mark" viewBox="0 0 1650 1650"><g transform="translate(439 1570) scale(1 -1)"><path d="M0 0 L356 0 L356 1150 L16 1490 L0 1490 Z" style="fill:var(--m1)"/><path d="M416 0 L772 0 L772 1186 L416 830 Z" style="fill:var(--m1)"/><path d="M416 870 L416 1150 L756 1490 L772 1490 L772 1226 Z" fill="#FF5A1F"/></g></symbol></defs></svg>
+<div class="page">
+
+<!-- DESKTOP DARK + LIGHT generated identically -->
+<template id="desk"><div class="app">
+<aside class="side"><div class="brand"><img class="wml" src="logo_svg/fllare_wordmark_light.svg" style="height:22px"><img class="wmd" src="logo_svg/fllare_wordmark_dark.svg" style="height:22px"></div>
+<span class="btn btn-primary">+ Compose <span class="kbd" style="background:transparent;border-color:rgba(0,0,0,.25);color:#0B0B0C">C</span></span>
+<div class="nav on"><i></i>Inbox<span class="n">12</span></div><div class="nav"><i></i>Screener<span class="n">3</span></div><div class="nav"><i></i>Later</div><div class="nav"><i></i>Receipts<span class="n">4</span></div><div class="nav"><i></i>Sent</div><div class="nav"><i></i>Drafts<span class="n">2</span></div>
+<div class="grp">Labels</div><div class="nav"><span class="lbl" style="background:#FF5A1F"></span>Government</div><div class="nav"><span class="lbl" style="background:#C6F432"></span>Finance</div><div class="nav"><span class="lbl" style="background:#8A8F98"></span>Lagos team</div>
+<div class="foot"><b>Data stays in Kigali</b><br>Stored in Rwanda only. Billed in RWF.<div class="res" style="margin-top:8px"><i></i>All systems normal</div></div></aside>
+<section class="list"><div class="lh"><div class="t"><h3>Inbox</h3><span class="chip chip-new">3 new</span></div>
+<div class="search"><span>⌕</span><span class="grow">Search mail, people, files</span><span class="kbd">⌘K</span></div>
+<div class="seg"><span class="on">Priority</span><span>Other</span><span>Receipts</span></div></div>
+<div class="row unread sel"><div class="av" style="background:#0A0A0A;border:1px solid var(--line-2)">M</div><div class="c"><div class="t"><span class="from">Ministry of ICT</span><span class="time">09:41</span></div><div class="subj">Contract signed: 4,200 seats go live Monday</div><div class="prev">Please confirm the migration window by Friday.</div></div></div>
+<div class="row unread"><div class="av" style="background:#C93A06">AO</div><div class="c"><div class="t"><span class="from">Amara Okafor</span><span class="time">09:12</span></div><div class="subj">Q4 board pack, final draft</div><div class="prev">Can you check the revenue slide before 3pm?</div></div></div>
+<div class="row"><div class="av" style="background:#E0B100;color:#0A0A0A">M</div><div class="c"><div class="t"><span class="from">MTN MoMo</span><span class="time">08:30</span></div><div class="subj">Receipt · RWF 18,500 paid</div><div class="prev">Workspace subscription for 5 users.</div></div></div>
+<div class="row unread"><div class="av" style="background:#16A34A">KM</div><div class="c"><div class="t"><span class="from">Kwame Mensah</span><span class="time">Yest</span></div><div class="subj">Lagos data centre visit</div><div class="prev">Rack Centre confirmed Thursday 10:00. Car booked.</div></div></div>
+<div class="row"><div class="av" style="background:#4B3BBF">FB</div><div class="c"><div class="t"><span class="from">Fatima Benali</span><span class="time">Yest</span></div><div class="subj">Re: Arabic interface review</div><div class="prev">Right-to-left looks right now. Two labels overflow.</div></div></div>
+<div class="row"><div class="av" style="background:#55555A">NB</div><div class="c"><div class="t"><span class="from">Nairobi Board</span><span class="time">Tue</span></div><div class="subj">Minutes from the strategy session</div><div class="prev">Attached are the minutes and next steps.</div></div></div>
+</section>
+<section class="read"><div class="tb"><span class="ib">←</span><span class="ib">⌫</span><span class="ib">⟲</span><span class="ib">⚑</span><span style="margin-left:auto" class="kbd">E archive</span><span class="kbd">R reply</span></div>
+<div class="rb"><h1>Contract signed: 4,200 seats go live Monday</h1>
+<div class="who"><div class="av" style="background:#0A0A0A;border:1px solid var(--line-2);width:34px;height:34px">M</div><span><b>Ministry of ICT</b> · procurement@minict.gov.rw</span><span class="ver">Verified</span><span style="margin-left:auto;font:500 12px 'Geist Mono';color:var(--text-3)">09:41</span></div>
+<div class="ai"><div class="h">◆ Summary</div>The ministry signed for 4,200 seats. You need to confirm the migration window and the admin training schedule by Friday. Go-live is Monday 1 December.
+<div class="line" style="margin-top:10px"><span class="chip">Translate to French</span><span class="chip">List actions</span><span class="chip">Draft reply</span></div></div>
+<div class="mail">Hello team,<br><br>Please find the signed agreement attached. All departments will move on Monday. Kindly confirm the migration window and the training schedule for administrators by Friday.<br><br>Regards,<br>Procurement Office</div>
+<div class="att"><span class="f">PDF</span>Signed_Agreement.pdf <span style="color:var(--text-3)">240 KB</span></div></div>
+<div class="replybox"><span class="grow">Reply to Ministry of ICT…</span><span class="kbd">⌘ ↵</span><span class="btn btn-primary btn-sm">Send</span></div></section></div></template>
+
+<section class="stage t-dark"><div class="lab">Desktop · Dark · Signal</div><div id="d1"></div></section>
+<section class="stage t-light"><div class="lab">Desktop · Light · Daylight</div><div id="d2"></div></section>
+
+<template id="phinbox"><div class="ph"><div class="scr"><div class="sb"><span>9:41</span><span>●●● 4G</span></div>
+<div class="ptop"><span style="display:flex;align-items:center;gap:6px"><img class="wml" src="logo_svg/fllare_wordmark_light.svg" style="height:24px"><img class="wmd" src="logo_svg/fllare_wordmark_dark.svg" style="height:24px"></span><span class="lite">Lite mode</span></div>
+<div style="padding:0 16px 12px"><div class="seg"><span class="on">Priority</span><span>Other</span><span>Receipts</span></div></div>
+<div class="pl">
+<div class="row unread" style="border-top:0"><div class="av" style="background:#0A0A0A;border:1px solid var(--line-2)">M</div><div class="c"><div class="t"><span class="from">Ministry of ICT</span><span class="time">09:41</span></div><div class="subj">Contract signed: 4,200 seats</div><div class="prev">Please confirm the migration window.</div></div></div>
+<div class="row unread"><div class="av" style="background:#C93A06">AO</div><div class="c"><div class="t"><span class="from">Amara Okafor</span><span class="time">09:12</span></div><div class="subj">Q4 board pack, final draft</div><div class="prev">Can you check the revenue slide?</div></div></div>
+<div class="row"><div class="av" style="background:#E0B100;color:#0A0A0A">M</div><div class="c"><div class="t"><span class="from">MTN MoMo</span><span class="time">08:30</span></div><div class="subj">Receipt · RWF 18,500 paid</div><div class="prev">Workspace subscription, 5 users.</div></div></div>
+<div class="row"><div class="av" style="background:#16A34A">KM</div><div class="c"><div class="t"><span class="from">Kwame Mensah</span><span class="time">Yest</span></div><div class="subj">Lagos data centre visit</div><div class="prev">Rack Centre confirmed Thursday.</div></div></div>
+<div class="row"><div class="av" style="background:#4B3BBF">FB</div><div class="c"><div class="t"><span class="from">Fatima Benali</span><span class="time">Yest</span></div><div class="subj">Re: Arabic interface review</div><div class="prev">Two labels still overflow.</div></div></div></div>
+<div class="fab">+</div>
+<div class="tabbar"><span class="on"><i></i>Mail</span><span><i></i>Calendar</span><span><i></i>Chat</span><span><i></i>Search</span><span><i></i>You</span></div></div></div></template>
+
+<template id="phpay"><div class="ph"><div class="scr"><div class="sb"><span>9:41</span><span>●●● 4G</span></div>
+<div class="pay"><span style="font:500 12px 'Geist Mono';color:var(--text-3);text-transform:uppercase;letter-spacing:1px">Billing</span><h2>Pay for your workspace</h2>
+<div><div class="amt">18,500<small>RWF / month</small></div><div style="font-size:12.5px;color:var(--text-3);margin-top:4px">Business · 5 users · VAT included · no card needed</div></div>
+<div class="opt on"><span class="lg" style="background:#FFCB05;color:#000">MoMo</span><div><b style="font-size:14px">MTN MoMo</b><div style="font-size:12px;color:var(--text-3)">Approve with your PIN</div></div><span class="ra"></span></div>
+<div class="opt"><span class="lg" style="background:#E40000;color:#fff">airtel</span><div><b style="font-size:14px">Airtel Money</b></div><span class="ra"></span></div>
+<div class="opt"><span class="lg" style="background:var(--sunk);color:var(--text-2);border:1px solid var(--line)">CARD</span><div><b style="font-size:14px">Card or bank</b></div><span class="ra"></span></div>
+<div class="field">078 123 4567</div>
+<div class="wait"><b style="color:var(--text)">Check your phone.</b> Enter your MoMo PIN to approve. Waiting 38s.<div class="bar"><i></i></div></div>
+<span class="btn btn-primary big" style="margin-top:auto;margin-bottom:22px">Send payment request</span></div></div></div></template>
+
+<section class="stage t-dark"><div class="lab">Phone · Dark</div><div class="phones" id="p1"></div></section>
+<section class="stage t-light"><div class="lab">Phone · Light</div><div class="phones" id="p2"></div></section>
+</div>
+<script>
+const put=(id,tpl,m1)=>{const n=document.getElementById(tpl).content.cloneNode(true);document.getElementById(id).appendChild(n);document.getElementById(id).style.setProperty('--m1',m1)};
+put('d1','desk','#EDEDED');put('d2','desk','#0A0A0A');
+put('p1','phinbox','#EDEDED');put('p1','phpay','#EDEDED');put('p2','phinbox','#0A0A0A');put('p2','phpay','#0A0A0A');
+</script></body></html>

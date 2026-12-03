@@ -1,0 +1,3947 @@
+{
+ "vercel": {
+  "ok": true,
+  "title": "Agentic Infrastructure - Vercel",
+  "h1": {
+   "tag": "H1",
+   "text": "Agentic Infrastructure",
+   "fontSize": "64px",
+   "fontWeight": "400",
+   "letterSpacing": "-3.84px",
+   "lineHeight": "64px",
+   "fontFamily": "GeistSans, \"GeistSans Fallback\"",
+   "color": "rgb(23, 23, 23)",
+   "width": 444,
+   "top": 328
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Build agents on infrastructure that thinks like them",
+    "fs": "56px",
+    "fw": "450",
+    "ls": "-3.36px"
+   },
+   {
+    "text": "Ship apps that scale from zero to millions instantly",
+    "fs": "56px",
+    "fw": "450",
+    "ls": "-3.36px"
+   },
+   {
+    "text": "",
+    "fs": "56px",
+    "fw": "450",
+    "ls": "-3.36px"
+   },
+   {
+    "text": "",
+    "fs": "56px",
+    "fw": "450",
+    "ls": "-3.36px"
+   },
+   {
+    "text": "",
+    "fs": "56px",
+    "fw": "450",
+    "ls": "-3.36px"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 64,
+   "pos": "sticky",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Products",
+    "Resources",
+    "Enterprise",
+    "Pricing",
+    "Get a Demo",
+    "Log In",
+    "Sign Up"
+   ]
+  },
+  "bodyBg": "rgb(250, 250, 250)",
+  "htmlBg": "rgb(250, 250, 250)",
+  "shadows": 20,
+  "bgImageEls": 10,
+  "bgSamples": [
+   "url(\"https://vercel.com/vc-ap-vercel-marketing/_next/static/immutable/media/fallback-dark-noise.1g4qc_ge4kn9s.webp\")",
+   "linear-gradient(to top in oklab, rgb(250, 250, 250) 0%, rgba(0, 0, 0, 0) 100%)"
+  ],
+  "canvas": 1,
+  "video": 0,
+  "svg": 46,
+  "masks": 1,
+  "blend": 3,
+  "blurFilters": 4,
+  "maxWidths": [
+   [
+    "1448px",
+    5
+   ],
+   [
+    "1408px",
+    1
+   ],
+   [
+    "1080px",
+    1
+   ],
+   [
+    "364px",
+    1
+   ]
+  ],
+  "fonts": [
+   "GeistSans",
+   "\"Geist Mono\""
+  ],
+  "docH": 5333,
+  "h2sAfter": [
+   "Build agents on infrastructure that thinks like them | 56px/450/-3.36px",
+   "Ship apps that scale from zero to millions instantly | 56px/450/-3.36px",
+   " | 56px/450/-3.36px",
+   " | 56px/450/-3.36px",
+   " | 56px/450/-3.36px",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal",
+   " | 14px/500/normal"
+  ],
+  "finalUrl": "https://vercel.com/"
+ },
+ "linear": {
+  "ok": true,
+  "title": "Linear – The system for product development",
+  "h1": {
+   "tag": "H1",
+   "text": "The product development system for teams and agents The product development system for teams and agents",
+   "fontSize": "64px",
+   "fontWeight": "510",
+   "letterSpacing": "-1.408px",
+   "lineHeight": "64px",
+   "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Robo",
+   "color": "rgb(247, 248, 248)",
+   "width": 1282,
+   "top": 272
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Purpose-built for planning and building products. Designed for the AI era.",
+   "fontSize": "15px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.165px",
+   "lineHeight": "24px",
+   "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Robo",
+   "color": "rgb(138, 143, 152)",
+   "width": 505,
+   "top": 432
+  },
+  "h2s": [
+   {
+    "text": "A new species of product tool. Purpose-built for modern teams with AI workflows at its core, Linear sets a new standard ",
+    "fs": "48px",
+    "fw": "510",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "Intake and integrations",
+    "fs": "48px",
+    "fw": "510",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "Planning and monitoring",
+    "fs": "48px",
+    "fw": "510",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "AI and automations",
+    "fs": "48px",
+    "fw": "510",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "Build, review, and ship",
+    "fs": "48px",
+    "fw": "510",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "Changelog",
+    "fs": "48px",
+    "fw": "510",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "Built for the future. Available today.",
+    "fs": "72px",
+    "fw": "510",
+    "ls": "-1.584px"
+   }
+  ],
+  "navInfo": {
+   "h": 73,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "blur(20px)",
+   "links": [
+    "Product",
+    "Resources",
+    "Customers",
+    "Pricing",
+    "Now",
+    "Contact",
+    "Log in",
+    "Sign up"
+   ]
+  },
+  "bodyBg": "rgb(8, 9, 10)",
+  "htmlBg": "rgb(8, 9, 10)",
+  "shadows": 39,
+  "bgImageEls": 64,
+  "bgSamples": [
+   "linear-gradient(rgba(11, 11, 11, 0.8) 0%, oklab(0.149576 0.00000680983 0.00000298768 / 0.761905) 100%)",
+   "radial-gradient(52.53% 57.5% at 50% 100%, rgba(8, 9, 10, 0) 0%, rgba(8, 9, 10, 0.5) 100%), linear-gradient(rgb(8, 9, 10) 10%, rgb(208, 214, 224) 100%)",
+   "radial-gradient(50% 50%, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 90%)",
+   "linear-gradient(rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.03)), none",
+   "url(\"https://linear.app/cdn-cgi/imagedelivery/fO02fVwohEs9s9UHFwon6A/cd9c3c96-fbba-4687-8e50-da703a608000/f=auto,fit=scale-down,metadata=none\")",
+   "linear-gradient(0deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.4) 100%), linear-gradient(rgb(178, 213, 255) 0%, rgb(223, 209, 255) 100%)"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 219,
+  "masks": 23,
+  "blend": 16,
+  "blurFilters": 9,
+  "maxWidths": [
+   [
+    "1436px",
+    8
+   ],
+   [
+    "1416px",
+    1
+   ],
+   [
+    "480px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Inter Variable\"",
+   "\"Berkeley Mono\""
+  ],
+  "docH": 9990,
+  "h2sAfter": [
+   "A new species of product tool. Purpose-built for modern teams with AI workflows at its core, Linear sets a new | 48px/510/-1.056px",
+   "Intake and integrations | 48px/510/-1.056px",
+   "Planning and monitoring | 48px/510/-1.056px",
+   "AI and automations | 48px/510/-1.056px",
+   "Build, review, and ship | 48px/510/-1.056px",
+   "Changelog | 48px/510/-1.056px",
+   "Built for the future. Available today. | 72px/510/-1.584px"
+  ],
+  "finalUrl": "https://linear.app/"
+ },
+ "perplexity": {
+  "ok": true,
+  "title": "Perplexity",
+  "h1": {
+   "tag": "H1",
+   "text": "What do you want to know? What should we work on? What do you want to know?",
+   "fontSize": "26px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.13px",
+   "lineHeight": "39px",
+   "fontFamily": "pplxSans, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Robo",
+   "color": "rgb(11, 40, 51)",
+   "width": 320,
+   "top": 285
+  },
+  "sub": {
+   "tag": "P",
+   "text": "We and our partners use cookies, pixels, SDKs, APIs, and server-to-server integrations. Perplexity does not use these technologies to sell third party ads on our services. Perplexity uses them to meas",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24px",
+   "fontFamily": "pplxSans, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Robo",
+   "color": "rgb(0, 0, 0)",
+   "width": 1,
+   "top": 794
+  },
+  "h2s": [
+   {
+    "text": "Teammates",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Projects",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Sessions",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Cookie Policy",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 900,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "New",
+    "Automations",
+    "Artifacts",
+    "Plugins",
+    "More",
+    "Teammates",
+    "Create new teammate",
+    "Projects",
+    "Sessions",
+    "Sign In",
+    "View plans"
+   ]
+  },
+  "bodyBg": "color(srgb 0.984314 0.984314 0.984314)",
+  "htmlBg": "rgb(252, 252, 249)",
+  "shadows": 2,
+  "bgImageEls": 4,
+  "bgSamples": [
+   "linear-gradient(rgb(251, 251, 251), rgba(0, 0, 0, 0))",
+   "linear-gradient(color(srgb 0.0588235 0.211765 0.223529 / 0.07), color(srgb 0.0588235 0.211765 0.223529 / 0.07))",
+   "radial-gradient(110.21% 173.1% at 0% -79.81%, rgba(61, 149, 149, 0.1) 0%, rgba(61, 149, 149, 0) 100%), none",
+   "radial-gradient(120.49% 162.23% at 150.32% -44.82%, rgba(61, 149, 149, 0.15) 0%, rgba(61, 149, 149, 0) 100%), none"
+  ],
+  "canvas": 3,
+  "video": 0,
+  "svg": 36,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 6,
+  "maxWidths": [
+   [
+    "768px",
+    1
+   ],
+   [
+    "448px",
+    1
+   ]
+  ],
+  "fonts": [
+   "pplxSans"
+  ],
+  "docH": 900,
+  "h2sAfter": [
+   "Teammates | 16px/400/normal",
+   "Projects | 16px/400/normal",
+   "Sessions | 16px/400/normal",
+   "Cookie Policy | 16px/400/normal"
+  ],
+  "finalUrl": "https://www.perplexity.ai/"
+ },
+ "raycast": {
+  "ok": true,
+  "title": "Raycast - Your shortcut to everything",
+  "h1": {
+   "tag": "H1",
+   "text": "Your shortcut to everything.",
+   "fontSize": "64px",
+   "fontWeight": "600",
+   "letterSpacing": "-1.28px",
+   "lineHeight": "64px",
+   "fontFamily": "Inter, \"Inter Fallback\", sans-serif",
+   "color": "rgb(255, 255, 255)",
+   "width": 540,
+   "top": 370
+  },
+  "sub": {
+   "tag": "P",
+   "text": "A collection of powerful productivity tools all within an extendable launcher. Fast, ergonomic and reliable.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "0.2px",
+   "lineHeight": "normal",
+   "fontFamily": "Inter, \"Inter Fallback\", sans-serif",
+   "color": "rgb(255, 255, 255)",
+   "width": 786,
+   "top": 530
+  },
+  "h2s": [
+   {
+    "text": "Take shortcuts, not detours.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   },
+   {
+    "text": "It’s not about saving time.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   },
+   {
+    "text": "There’s an extension for that.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   },
+   {
+    "text": "Meet your new virtual assistant",
+    "fs": "32px",
+    "fw": "500",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "Built for professionals like you.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   },
+   {
+    "text": "Don't repeat yourself.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   },
+   {
+    "text": "Task list",
+    "fs": "18px",
+    "fw": "600",
+    "ls": "-0.12px"
+   },
+   {
+    "text": "Stay in the loop.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   },
+   {
+    "text": "Take the short way.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.2px"
+   }
+  ],
+  "navInfo": null,
+  "bodyBg": "rgb(7, 8, 10)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 370,
+  "bgImageEls": 251,
+  "bgSamples": [
+   "linear-gradient(137deg, rgba(17, 18, 20, 0.75) 4.87%, rgba(12, 13, 15, 0.9) 75.88%)",
+   "conic-gradient(from 113.419deg at 20px 15px, rgba(0, 0, 0, 0) 0%, rgb(236, 165, 167) 20%, rgba(0, 0, 0, 0) 25%), none",
+   "radial-gradient(85.77% 49.97% at 51% 5.12%, rgba(255, 150, 150, 0.11) 0%, rgba(222, 226, 255, 0.08) 45.83%, rgba(241, 242, 255, 0.02) 100%), none",
+   "linear-gradient(color(srgb 0.0666667 0.0705882 0.0901961 / 0.96), color(srgb 0.0666667 0.0705882 0.0901961 / 0.98))"
+  ],
+  "canvas": 1,
+  "video": 0,
+  "svg": 195,
+  "masks": 21,
+  "blend": 24,
+  "blurFilters": 4,
+  "maxWidths": [
+   [
+    "1204px",
+    7
+   ],
+   [
+    "1440px",
+    5
+   ],
+   [
+    "320px",
+    3
+   ],
+   [
+    "450px",
+    3
+   ],
+   [
+    "400px",
+    3
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "GeistMono"
+  ],
+  "docH": 16028,
+  "h2sAfter": [
+   "Take shortcuts, not detours. | 20px/500/0.2px",
+   "It’s not about saving time. | 20px/500/0.2px",
+   "There’s an extension for that. | 20px/500/0.2px",
+   "Meet your new virtual assistant | 32px/500/-0.8px",
+   "Built for professionals like you. | 20px/500/0.2px",
+   "Don't repeat yourself. | 20px/500/0.2px",
+   "Task list | 18px/600/-0.12px",
+   "Stay in the loop. | 20px/500/0.2px",
+   "Take the short way. | 20px/500/0.2px"
+  ],
+  "finalUrl": "https://www.raycast.com/"
+ },
+ "cursor": {
+  "ok": true,
+  "title": "AI Coding Agent for Building Ambitious Software | Cursor",
+  "h1": {
+   "tag": "H1",
+   "text": "Grok Build",
+   "fontSize": "36px",
+   "fontWeight": "400",
+   "letterSpacing": "0.08px",
+   "lineHeight": "54px",
+   "fontFamily": "CursorGothic, \"CursorGothic Fallback\", system-ui, \"Helvetica Neue\", Helvetica, A",
+   "color": "rgb(10, 10, 10)",
+   "width": 265,
+   "top": 381
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Cursor is now Grok Build.",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "0.08px",
+   "lineHeight": "24px",
+   "fontFamily": "CursorGothic, \"CursorGothic Fallback\", system-ui, \"Helvetica Neue\", Helvetica, A",
+   "color": "rgb(10, 10, 10)",
+   "width": 420,
+   "top": 436
+  },
+  "h2s": [
+   {
+    "text": "Cursor is your coding agent for building ambitious software.",
+    "fs": "26px",
+    "fw": "400",
+    "ls": "-0.325px"
+   },
+   {
+    "text": "Trusted every day by teams that build world-class software",
+    "fs": "14px",
+    "fw": "400",
+    "ls": "0.14px"
+   },
+   {
+    "text": "The new way to build software.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Stay on the frontier",
+    "fs": "22px",
+    "fw": "400",
+    "ls": "-0.11px"
+   },
+   {
+    "text": "Changelog",
+    "fs": "22px",
+    "fw": "400",
+    "ls": "-0.11px"
+   },
+   {
+    "text": "Recent highlights",
+    "fs": "22px",
+    "fw": "400",
+    "ls": "-0.11px"
+   },
+   {
+    "text": "Try Cursor now.",
+    "fs": "72px",
+    "fw": "400",
+    "ls": "-2.16px"
+   }
+  ],
+  "navInfo": {
+   "h": 52,
+   "pos": "sticky",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": [
+    "Skip to content",
+    "Cursor",
+    "Models",
+    "Product",
+    "Enterprise",
+    "Pricing",
+    "Resources",
+    "Sign in",
+    "Contact sales",
+    "Download"
+   ]
+  },
+  "bodyBg": "rgb(247, 247, 244)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 9,
+  "bgImageEls": 11,
+  "bgSamples": [
+   "",
+   "linear-gradient(rgba(0, 0, 0, 0), color(srgb 0.968627 0.968627 0.956863 / 0.2) 30%, color(srgb 0.968627 0.968627 0.956863 / 0.8) 70%, rgb(247, 247, 244))",
+   "linear-gradient(oklab(0.263084 -0.00230259 0.0124794 / 0.05) 0%, oklab(0.263084 -0.00230259 0.0124794 / 0.05) 100%), linear-gradient(rgb(242, 241, 237) 0%, rgb("
+  ],
+  "canvas": 0,
+  "video": 2,
+  "svg": 13,
+  "masks": 0,
+  "blend": 7,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1300px",
+    16
+   ],
+   [
+    "658.32px",
+    9
+   ],
+   [
+    "810.24px",
+    2
+   ],
+   [
+    "420px",
+    1
+   ],
+   [
+    "486.144px",
+    1
+   ]
+  ],
+  "fonts": [
+   "CursorGothic",
+   "berkeleyMono"
+  ],
+  "docH": 9047,
+  "h2sAfter": [
+   "Cursor is your coding agent for building ambitious software. | 26px/400/-0.325px",
+   "Mission Control Interface | 20px/700/normal",
+   "Trigger | 14px/600/normal",
+   "View Behavior | 14px/600/normal",
+   "Trusted every day by teams that build world-class software | 14px/400/0.14px",
+   "Mission Control Interface | 20px/700/normal",
+   "Trigger | 14px/600/normal",
+   "View Behavior | 14px/600/normal",
+   "#feature-realtime-sync | 16px/600/normal",
+   "The new way to build software. | 36px/400/-0.72px",
+   "Stay on the frontier | 22px/400/-0.11px",
+   "Changelog | 22px/400/-0.11px",
+   "Recent highlights | 22px/400/-0.11px",
+   "Try Cursor now. | 72px/400/-2.16px",
+   "Privacy Preference Center | 16px/700/normal"
+  ],
+  "finalUrl": "https://cursor.com/"
+ },
+ "posthog": {
+  "ok": true,
+  "title": "PostHog – Your product’s context layer",
+  "h1": {
+   "tag": "H1",
+   "text": "Your product's context layer",
+   "fontSize": "36px",
+   "fontWeight": "800",
+   "letterSpacing": "-0.9px",
+   "lineHeight": "40px",
+   "fontFamily": "RoundHog, sans-serif",
+   "color": "rgb(17, 24, 39)",
+   "width": 474,
+   "top": 201
+  },
+  "sub": {
+   "tag": "P",
+   "text": "PostHog ingests and stores your analytics, errors, replays, and business data so you and your agents can query and act on it.",
+   "fontSize": "17px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "25.5px",
+   "fontFamily": "RoundHog, sans-serif",
+   "color": "rgb(55, 65, 81)",
+   "width": 474,
+   "top": 263
+  },
+  "h2s": [
+   {
+    "text": "Ask PostHog anything",
+    "fs": "24px",
+    "fw": "700",
+    "ls": "-0.6px"
+   },
+   {
+    "text": "Social proof",
+    "fs": "30px",
+    "fw": "700",
+    "ls": "-0.75px"
+   },
+   {
+    "text": "How PostHog helps you build better products",
+    "fs": "30px",
+    "fw": "700",
+    "ls": "-0.75px"
+   },
+   {
+    "text": "Yesterday, we read 161 trillion rows",
+    "fs": "44px",
+    "fw": "700",
+    "ls": "normal"
+   },
+   {
+    "text": "Shameless CTA",
+    "fs": "30px",
+    "fw": "700",
+    "ls": "-0.75px"
+   }
+  ],
+  "navInfo": {
+   "h": 54,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(238, 239, 233)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 57,
+  "bgImageEls": 14,
+  "bgSamples": [
+   "linear-gradient(268.63deg, rgb(227, 225, 228), rgb(253, 253, 253) 80%, rgb(253, 253, 253))",
+   "linear-gradient(rgb(20, 30, 64), rgb(70, 54, 139))",
+   "url(\"https://res.cloudinary.com/dmukukwp6/image/upload/carpet_light_27d74f73b5.png\")",
+   "url(\"https://res.cloudinary.com/dmukukwp6/image/upload/carpet_dark_f1c9f5ce39.png\")",
+   "linear-gradient(rgb(253, 238, 205), rgb(255, 254, 244))",
+   "url(\"https://res.cloudinary.com/dmukukwp6/image/upload/9000_mobile_bg_light_95ed14e5a3.jpg\")",
+   "url(\"https://res.cloudinary.com/dmukukwp6/image/upload/9000_mobile_bg_dark_8a84515f2d.jpg\")",
+   "url(\"https://res.cloudinary.com/dmukukwp6/image/upload/9000_bg_light_07316896be.jpg\")",
+   "url(\"https://res.cloudinary.com/dmukukwp6/image/upload/9000_bg_dark_9a32796f77.jpg\")",
+   "radial-gradient(72% 72% at 50% 38%, rgba(247, 165, 1, 0.05), rgba(0, 0, 0, 0) 70%), radial-gradient(rgba(18, 18, 18, 0.055) 1.4px, rgba(0, 0, 0, 0) 0px)",
+   "linear-gradient(90deg, rgb(1, 67, 203), rgb(43, 111, 244) 24.04%, rgb(210, 52, 1) 46.63%, rgb(255, 101, 31) 65.87%, rgb(251, 160, 0) 83.17%, rgb(1, 67, 203))"
+  ],
+  "canvas": 4,
+  "video": 0,
+  "svg": 235,
+  "masks": 126,
+  "blend": 2,
+  "blurFilters": 48,
+  "maxWidths": [
+   [
+    "672px",
+    4
+   ],
+   [
+    "448px",
+    2
+   ],
+   [
+    "1024px",
+    2
+   ],
+   [
+    "1200px",
+    1
+   ],
+   [
+    "1152px",
+    1
+   ]
+  ],
+  "fonts": [
+   "RoundHog",
+   "\"Source Code Pro\"",
+   "ui-monospace"
+  ],
+  "docH": 900,
+  "h2sAfter": [
+   "Ask PostHog anything | 24px/700/-0.6px",
+   " | 24px/700/-0.6px",
+   " | 24px/700/-0.6px",
+   "Social proof | 30px/700/-0.75px",
+   "How PostHog helps you build better products | 30px/700/-0.75px",
+   "Yesterday at PostHog: | 30px/700/normal",
+   "Yesterday, we ingested 8.82 billion events | 44px/700/normal",
+   "We read 161 trillion rows | 20px/700/normal",
+   "We ingested 8.82 billion events | 20px/700/normal",
+   "We stored 21.7 billion log records | 20px/700/normal",
+   "We served 1.6 billion flag requests | 20px/700/normal",
+   "We answered 40.7 million MCP tool calls | 20px/700/normal",
+   "We wrote 11,650 self-driving reports | 20px/700/normal",
+   "We needed 0 quick calls | 20px/700/normal",
+   "Shameless CTA | 30px/700/-0.75px"
+  ],
+  "finalUrl": "https://posthog.com/"
+ },
+ "clerk": {
+  "ok": true,
+  "title": "Clerk | Authentication and User Management",
+  "h1": {
+   "tag": "H1",
+   "text": "Everything you need for authentication",
+   "fontSize": "56px",
+   "fontWeight": "700",
+   "letterSpacing": "-1.96px",
+   "lineHeight": "64px",
+   "fontFamily": "geistNumbers, suisse, \"suisse Fallback\"",
+   "color": "rgb(19, 19, 22)",
+   "width": 598,
+   "top": 190
+  },
+  "sub": {
+   "tag": "P",
+   "text": "More than APIs. The complete user layer for modern apps.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27.9px",
+   "fontFamily": "geistNumbers, suisse, \"suisse Fallback\"",
+   "color": "rgb(94, 95, 110)",
+   "width": 598,
+   "top": 334
+  },
+  "h2s": [
+   {
+    "text": "Account",
+    "fs": "17px",
+    "fw": "700",
+    "ls": "-0.17px"
+   },
+   {
+    "text": "Profile details",
+    "fs": "14px",
+    "fw": "700",
+    "ls": "-0.14px"
+   },
+   {
+    "text": "Create Organization",
+    "fs": "17px",
+    "fw": "700",
+    "ls": "-0.17px"
+   },
+   {
+    "text": "Account",
+    "fs": "17px",
+    "fw": "700",
+    "ls": "-0.17px"
+   },
+   {
+    "text": "Billing",
+    "fs": "14px",
+    "fw": "700",
+    "ls": "-0.14px"
+   },
+   {
+    "text": "Organization",
+    "fs": "17px",
+    "fw": "700",
+    "ls": "-0.17px"
+   },
+   {
+    "text": "Billing",
+    "fs": "14px",
+    "fw": "700",
+    "ls": "-0.14px"
+   },
+   {
+    "text": "Organization",
+    "fs": "17px",
+    "fw": "700",
+    "ls": "-0.17px"
+   },
+   {
+    "text": "General details",
+    "fs": "14px",
+    "fw": "700",
+    "ls": "-0.14px"
+   },
+   {
+    "text": "Organization",
+    "fs": "20px",
+    "fw": "700",
+    "ls": "normal"
+   },
+   {
+    "text": "Members",
+    "fs": "14px",
+    "fw": "700",
+    "ls": "-0.14px"
+   },
+   {
+    "text": "Organization",
+    "fs": "17px",
+    "fw": "700",
+    "ls": "-0.17px"
+   }
+  ],
+  "navInfo": {
+   "h": 42,
+   "pos": "sticky",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Products",
+    "Docs",
+    "Changelog",
+    "Company",
+    "AI",
+    "Pricing",
+    "Sign in",
+    "Sign up"
+   ]
+  },
+  "bodyBg": "rgb(247, 247, 248)",
+  "htmlBg": "rgb(247, 247, 248)",
+  "shadows": 424,
+  "bgImageEls": 156,
+  "bgSamples": [
+   "linear-gradient(rgb(224, 135, 106), rgb(217, 119, 87))",
+   "linear-gradient(rgb(255, 255, 255), rgb(237, 237, 237))",
+   "linear-gradient(rgb(38, 38, 38), rgb(0, 0, 0))",
+   "linear-gradient(to right in oklab, rgba(255, 255, 255, 0.24) 0%, rgb(255, 255, 255) 100%)",
+   "linear-gradient(oklab(0.999994 0.0000455678 0.0000200868 / 0.1) 0%, rgba(0, 0, 0, 0) 100%)",
+   "linear-gradient(to right in oklab, rgb(255, 255, 255) 0%, rgba(240, 235, 255, 0.5) 100%)",
+   "linear-gradient(rgba(58, 212, 253, 0.08) 0%, rgba(98, 72, 246, 0.15) 50.73%)",
+   "radial-gradient(79.87% 92.91% at 81.25% 12.5%, rgb(255, 255, 255) 0%, rgb(25, 25, 27) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%), none",
+   "linear-gradient(rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.03) 100%), none",
+   "linear-gradient(in oklab, rgb(238, 238, 240) 0%, rgb(247, 247, 248) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 67.19%)",
+   "radial-gradient(circle at 50% 0%, rgba(114, 233, 255, 0.2), rgba(114, 233, 255, 0))",
+   "linear-gradient(to top in oklab, rgb(33, 33, 38) 0%, rgba(0, 0, 0, 0) 100%)"
+  ],
+  "canvas": 1,
+  "video": 0,
+  "svg": 254,
+  "masks": 84,
+  "blend": 17,
+  "blurFilters": 35,
+  "maxWidths": [
+   [
+    "376px",
+    15
+   ],
+   [
+    "1264px",
+    12
+   ],
+   [
+    "720px",
+    2
+   ],
+   [
+    "1408px",
+    1
+   ],
+   [
+    "1280px",
+    1
+   ]
+  ],
+  "fonts": [
+   "geistNumbers",
+   "ui-sans-serif",
+   "soehneMono"
+  ],
+  "docH": 7695,
+  "h2sAfter": [
+   "Account | 17px/700/-0.17px",
+   "Profile details | 14px/700/-0.14px",
+   "Create Organization | 17px/700/-0.17px",
+   "Account | 17px/700/-0.17px",
+   "Billing | 14px/700/-0.14px",
+   "Organization | 17px/700/-0.17px",
+   "Billing | 14px/700/-0.14px",
+   "Organization | 17px/700/-0.17px",
+   "General details | 14px/700/-0.14px",
+   "Organization | 20px/700/normal",
+   "Members | 14px/700/-0.14px",
+   "Organization | 17px/700/-0.17px",
+   "Select your identity provider | 14px/700/-0.14px",
+   "User authentication | 13px/500/normal",
+   "Multi-tenancy | 13px/500/normal",
+   "Agents build faster and more securely with Clerk | 32px/600/-0.48px",
+   "Frameworks | 13px/500/normal",
+   "Integrations | 13px/500/normal",
+   "Frequently asked questions | 32px/600/-0.48px"
+  ],
+  "finalUrl": "https://clerk.com/"
+ },
+ "framer": {
+  "ok": true,
+  "title": "Framer: Free website builder and AI design agent",
+  "h1": {
+   "tag": "H1",
+   "text": "Framer is the pro website builder with a world-class design agent",
+   "fontSize": "54px",
+   "fontWeight": "400",
+   "letterSpacing": "-2.16px",
+   "lineHeight": "54px",
+   "fontFamily": "\"CUSTOMV2;GT Walsheim Medium\", sans-serif",
+   "color": "rgb(255, 255, 255)",
+   "width": 782,
+   "top": 164
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Build your website with agents and make it your own on an editable design canvas.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.2px",
+   "lineHeight": "24.3px",
+   "fontFamily": "\"Inter Variable\", \"Inter Variable Placeholder\", sans-serif",
+   "color": "rgba(255, 255, 255, 0.6)",
+   "width": 739,
+   "top": 287
+  },
+  "h2s": [
+   {
+    "text": "The website builder for shipping standout sites",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.76px"
+   },
+   {
+    "text": "Build your website together with agents",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.76px"
+   },
+   {
+    "text": "Not just vibes, a full platform",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.76px"
+   },
+   {
+    "text": "Shipped with Framer",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.76px"
+   },
+   {
+    "text": "Trusted by teams shipping big sites",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.76px"
+   },
+   {
+    "text": "Explore the marketplace",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.76px"
+   },
+   {
+    "text": "Your next idea starts here",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-2.16px"
+   }
+  ],
+  "navInfo": {
+   "h": 366,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Get started for free",
+    "Connect with",
+    "New:\n\nAgent-Friendly Comments"
+   ]
+  },
+  "bodyBg": "rgb(0, 0, 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 29,
+  "bgImageEls": 100,
+  "bgSamples": [
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 16 24%22 overflow=%22visible%2",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 78 78%22 overflow=%22visible%2",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 92.332 26.89%22 overflow=%22vi",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 90 18%22 overflow=%22visible%2",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 86 24%22><path d=%22M 20.149 1",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 109.552 25.254%22 overflow=%22",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 96.912 21.88%22 overflow=%22vi",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 99.227 26.285%22 overflow=%22v",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 85.411 31.205%22 overflow=%22v",
+   "url(\"data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 123.33 13.785%22 overflow=%22v"
+  ],
+  "canvas": 0,
+  "video": 1,
+  "svg": 186,
+  "masks": 41,
+  "blend": 5,
+  "blurFilters": 42,
+  "maxWidths": [
+   [
+    "1200px",
+    13
+   ],
+   [
+    "1240px",
+    2
+   ],
+   [
+    "660px",
+    1
+   ],
+   [
+    "320px",
+    1
+   ],
+   [
+    "340px",
+    1
+   ]
+  ],
+  "fonts": [
+   "sans-serif",
+   "\"Inter Variable\"",
+   "\"CUSTOMV2;GT Walsheim Medium\"",
+   "\"Stageshow Inter\"",
+   "Inter",
+   "\"Input Mono Bold\"",
+   "\"CUSTOMV2;Input Mono Bold\"",
+   "\"CUSTOMV2;Input Mono Regular\""
+  ],
+  "docH": 12411,
+  "h2sAfter": [
+   "The website builder for shipping standout sites | 44px/400/-1.76px",
+   "Build your website together with agents | 44px/400/-1.76px",
+   "Not just vibes, a full platform | 44px/400/-1.76px",
+   "Shipped with Framer | 44px/400/-1.76px",
+   "Trusted by teams shipping big sites | 44px/400/-1.76px",
+   "Explore the marketplace | 44px/400/-1.76px",
+   "Your next idea starts here | 54px/400/-2.16px"
+  ],
+  "finalUrl": "https://www.framer.com/"
+ },
+ "resend": {
+  "ok": true,
+  "title": "Resend · Email for developers",
+  "h1": {
+   "tag": "H1",
+   "text": "Email for developers",
+   "fontSize": "96px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.96px",
+   "lineHeight": "96px",
+   "fontFamily": "domaine, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Em",
+   "color": "rgb(240, 240, 240)",
+   "width": 480,
+   "top": 295
+  },
+  "sub": {
+   "tag": "P",
+   "text": "The best way to reach humans instead of spam folders. Deliver transactional and marketing emails at scale.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27px",
+   "fontFamily": "\"Inter Website\", ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Seg",
+   "color": "rgb(161, 164, 165)",
+   "width": 480,
+   "top": 507
+  },
+  "h2s": [
+   {
+    "text": "Integrate this morning",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   },
+   {
+    "text": "First-class developer experience",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   },
+   {
+    "text": "Test mode",
+    "fs": "20px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Modular webhooks",
+    "fs": "20px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Full email control through MCP",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   },
+   {
+    "text": "Write using a delightful editor",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   },
+   {
+    "text": "Go beyond editing",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   },
+   {
+    "text": "Contact management",
+    "fs": "20px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Broadcast analytics",
+    "fs": "20px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Develop emails using React",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   },
+   {
+    "text": "Welcome to ACME, user!",
+    "fs": "24px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Reach humans, not spam folders",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.8px"
+   }
+  ],
+  "navInfo": {
+   "h": 58,
+   "pos": "sticky",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Features",
+    "Company",
+    "Enterprise",
+    "Help",
+    "Docs",
+    "AI",
+    "Pricing",
+    "Log in",
+    "Get started"
+   ]
+  },
+  "bodyBg": "rgb(0, 0, 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 72,
+  "bgImageEls": 243,
+  "bgSamples": [
+   "linear-gradient(104deg, rgba(253, 253, 253, 0.05) 5%, rgba(240, 240, 228, 0.1) 100%)",
+   "linear-gradient(to right bottom, rgb(255, 255, 255) 30%, rgba(255, 255, 255, 0.5))",
+   "",
+   "linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(255, 255, 255, 0) 0%, rgba(143, 143, 143, 0.67) 50%, rgba(0, 0, 0, 0) 100%)",
+   "conic-gradient(from 90deg, rgba(0, 0, 0, 0) 50%, rgb(0, 0, 0) 50%), radial-gradient(rgba(200, 200, 200, 0.1) 0%, rgba(0, 0, 0, 0) 80%)",
+   "linear-gradient(rgba(255, 255, 255, 0) 0%, rgb(255, 255, 255) 50%, rgb(255, 255, 255) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0) 60%, rgb(255, 255, 255) 100%, rgb(255, 255, 255) 100%)"
+  ],
+  "canvas": 1,
+  "video": 5,
+  "svg": 128,
+  "masks": 20,
+  "blend": 3,
+  "blurFilters": 5,
+  "maxWidths": [
+   [
+    "1280px",
+    12
+   ],
+   [
+    "400px",
+    2
+   ],
+   [
+    "342.125px",
+    2
+   ],
+   [
+    "362.25px",
+    2
+   ],
+   [
+    "768px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Inter Website\"",
+   "domaine",
+   "aBCFavorit",
+   "\"Commit Mono Website\"",
+   "-apple-system",
+   "Helvetica"
+  ],
+  "docH": 13384,
+  "h2sAfter": [
+   "Integrate this morning | 56px/400/-2.8px",
+   "First-class developer experience | 56px/400/-2.8px",
+   "Test mode | 20px/400/normal",
+   "Modular webhooks | 20px/400/normal",
+   "Full email control through MCP | 56px/400/-2.8px",
+   "Write using a delightful editor | 56px/400/-2.8px",
+   "Go beyond editing | 56px/400/-2.8px",
+   "Contact management | 20px/400/normal",
+   "Broadcast analytics | 20px/400/normal",
+   "Develop emails using React | 56px/400/-2.8px",
+   "Welcome to ACME, user! | 24px/400/normal",
+   "Reach humans, not spam folders | 56px/400/-2.8px",
+   "Everything in your control | 56px/400/-2.8px",
+   "Beyond expectations | 56px/400/-2.8px",
+   "Email reimagined. Available today. | 76.8px/400/-0.768px"
+  ],
+  "finalUrl": "https://resend.com/"
+ },
+ "supabase": {
+  "ok": true,
+  "title": "Supabase | The Postgres Development Platform",
+  "h1": {
+   "tag": "H1",
+   "text": "Build in a weekend Scale to millions",
+   "fontSize": "46px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "46px",
+   "fontFamily": "Manrope, \"Manrope Fallback\", system-ui, \"Helvetica Neue\", Helvetica, Arial, sans",
+   "color": "oklch(0.1 0 337.5)",
+   "width": 536,
+   "top": 225
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Start your project with a Postgres database. Add Authentication, Data APIs, Edge Functions, Realtime Data, Storage, and Vector embeddings.",
+   "fontSize": "16px",
+   "fontWeight": "450",
+   "letterSpacing": "normal",
+   "lineHeight": "24px",
+   "fontFamily": "Inter, \"Inter Fallback\", system-ui, \"Helvetica Neue\", Helvetica, Arial, sans-ser",
+   "color": "oklch(0.52065 0 337.5)",
+   "width": 536,
+   "top": 245
+  },
+  "h2s": [
+   {
+    "text": "Postgres Database",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Authentication",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Edge Functions",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Storage",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Realtime",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Vector",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Data APIs",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Open source from day one",
+    "fs": "34px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Build in a weekend, scale to millions",
+    "fs": "34px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Footer",
+    "fs": "16px",
+    "fw": "600",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 386,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Start your project",
+    "Request a demo"
+   ]
+  },
+  "bodyBg": "oklch(0.995 0 337.5)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 36,
+  "bgImageEls": 17,
+  "bgSamples": [
+   "linear-gradient(rgba(255, 255, 255, 0.016), rgba(0, 0, 0, 0.01))",
+   "linear-gradient(oklch(0.1 0 337.5 / 0.0812725) 0px, oklab(0.1 0 0 / 0.0406362) 100%)",
+   "linear-gradient(to top, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 50%, oklch(1 0 337.5) 85%)",
+   "linear-gradient(rgb(253, 73, 168) 0%, rgb(253, 41, 128) 10%, rgb(252, 26, 88) 20%, rgb(250, 31, 65) 30%, rgb(250, 39, 51) 40%, rgb(251, 61, 38) 50%, rgb(252, 84"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 144,
+  "masks": 4,
+  "blend": 0,
+  "blurFilters": 6,
+  "maxWidths": [
+   [
+    "1280px",
+    13
+   ],
+   [
+    "250px",
+    1
+   ],
+   [
+    "200px",
+    1
+   ],
+   [
+    "512px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "Manrope",
+   "\"Source Code Pro\""
+  ],
+  "docH": 7691,
+  "h2sAfter": [
+   "Postgres Database | 16px/600/normal",
+   "Authentication | 16px/600/normal",
+   "Edge Functions | 16px/600/normal",
+   "Storage | 16px/600/normal",
+   "Realtime | 16px/600/normal",
+   "Vector | 16px/600/normal",
+   "Data APIs | 16px/600/normal",
+   "Open source from day one | 34px/600/normal",
+   "Build in a weekend, scale to millions | 34px/600/normal",
+   "Footer | 16px/600/normal"
+  ],
+  "finalUrl": "https://supabase.com/"
+ },
+ "calcom": {
+  "ok": true,
+  "title": "Cal.com | Scheduling Software for Online Bookings",
+  "h1": {
+   "tag": "H1",
+   "text": "Where people Intro call 30m 12:30 AM 12:30 AM Booked 12:30 AM 12:30 PM find KIG the time to meet",
+   "fontSize": "80px",
+   "fontWeight": "700",
+   "letterSpacing": "-0.8px",
+   "lineHeight": "86.4px",
+   "fontFamily": "calSans, \"calSans Fallback\", system-ui, sans-serif",
+   "color": "rgb(36, 36, 36)",
+   "width": 980,
+   "top": 300
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Making time for millions of people every month.",
+   "fontSize": "20px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "28px",
+   "fontFamily": "calSans, \"calSans Fallback\", system-ui, sans-serif",
+   "color": "rgb(106, 110, 120)",
+   "width": 1292,
+   "top": 493
+  },
+  "h2s": [
+   {
+    "text": "Finding a time took a week of emails. Now it's one link.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "One assistant, wherever you ask.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Bookings since September",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "One calendar for every way people meet.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "All your key tools in sync with your meetings.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Give your agents a calendar.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Trusted by teams that meet at scale.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "See why our users love Cal.com.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Hosting more than a meeting? Events takes the whole room.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Open time on your calendar? Discover shows it to people nearby.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Scheduling the whole company actually adopts.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   },
+   {
+    "text": "Frequently asked questions.",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-0.56px"
+   }
+  ],
+  "navInfo": {
+   "h": 38,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 217,
+  "bgImageEls": 6,
+  "bgSamples": [
+   "linear-gradient(rgba(0, 0, 0, 0), rgba(17, 17, 17, 0.55))"
+  ],
+  "canvas": 16,
+  "video": 0,
+  "svg": 308,
+  "masks": 37,
+  "blend": 0,
+  "blurFilters": 18,
+  "maxWidths": [
+   [
+    "1320px",
+    17
+   ],
+   [
+    "760px",
+    3
+   ],
+   [
+    "520px",
+    2
+   ],
+   [
+    "640px",
+    1
+   ],
+   [
+    "1040px",
+    1
+   ]
+  ],
+  "fonts": [
+   "calSans",
+   "-apple-system"
+  ],
+  "docH": 18245,
+  "h2sAfter": [
+   "Finding a time took a week of emails. Now it's one link. | 56px/700/-0.56px",
+   "One assistant, wherever you ask. | 56px/700/-0.56px",
+   "Bookings since September | 14px/600/normal",
+   "One calendar for every way people meet. | 56px/700/-0.56px",
+   "All your key tools in sync with your meetings. | 56px/700/-0.56px",
+   "Give your agents a calendar. | 56px/700/-0.56px",
+   "Trusted by teams that meet at scale. | 56px/700/-0.56px",
+   "See why our users love Cal.com. | 56px/700/-0.56px",
+   "Hosting more than a meeting? Events takes the whole room. | 56px/700/-0.56px",
+   "Open time on your calendar? Discover shows it to people nearby. | 56px/700/-0.56px",
+   "Scheduling the whole company actually adopts. | 56px/700/-0.56px",
+   "Frequently asked questions. | 56px/700/-0.56px",
+   "Scheduling for absolutely everyone. | 80px/700/-0.8px"
+  ],
+  "finalUrl": "https://cal.com/"
+ },
+ "rive": {
+  "ok": true,
+  "title": "Rive: agent-native 2D and 3D engine for games, apps, and UI",
+  "h1": {
+   "tag": "H1",
+   "text": "BUILD GAMES, APPS, AND INTERACTIVE UI",
+   "fontSize": "48px",
+   "fontWeight": "900",
+   "letterSpacing": "-1.44px",
+   "lineHeight": "48.96px",
+   "fontFamily": "Orbitron, \"Orbitron Placeholder\", sans-serif",
+   "color": "rgb(255, 255, 255)",
+   "width": 560,
+   "top": 446
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Make the whole thing in Rive, or add Rive to the products you already have. Build with your coding agent, by hand in the Rive Editor, or both.",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24px",
+   "fontFamily": "Inter, sans-serif",
+   "color": "rgba(255, 255, 255, 0.8)",
+   "width": 560,
+   "top": 564
+  },
+  "h2s": [
+   {
+    "text": "PLAY. MAKE. EARN ROYALTIES.",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "DIRECT YOUR AGENT. THEN SHAPE IT BY HAND.",
+    "fs": "24px",
+    "fw": "700",
+    "ls": "normal"
+   },
+   {
+    "text": "PRO TOOLS TO DRAW, RIG, AND ANIMATE",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "RIVE, WRITTEN IN PLAIN TEXT",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "SCRIPTS YOUR ENGINEERS CAN SIGN OFF ON",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "TURN YOUR FIGMA FILE INTO A WORKING APP",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "WHAT YOU DESIGN IS WHAT SHIPS",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "USE THE RIGHT TOOL FOR THE JOB",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "SHIP FASTER, SPEND LESS, BUILD BETTER",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "PRODUCTS BUILT WITH RIVE REACH OVER 2 BILLION USERS",
+    "fs": "34px",
+    "fw": "900",
+    "ls": "-0.34px"
+   },
+   {
+    "text": "JOIN OUR NEWSLETTER",
+    "fs": "20px",
+    "fw": "700",
+    "ls": "0.2px"
+   }
+  ],
+  "navInfo": {
+   "h": 63,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "PRODUCTS",
+    "USE CASES",
+    "RESOURCES",
+    "PRICING",
+    "DOWNLOADS",
+    "RIVE REALM\nNEW"
+   ]
+  },
+  "bodyBg": "rgb(0, 0, 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 46,
+  "bgImageEls": 92,
+  "bgSamples": [
+   "url(\"https://framerusercontent.com/images/A2gF88glWAdSkFMMijQF873Fbnc.jpg\")",
+   "url(\"https://framerusercontent.com/images/L2jTbRmMnnG41govH1WQtlqk0.jpg\")",
+   "url(\"https://framerusercontent.com/images/4kTmQFLqlE5AAEh60Lz5HcLcWw.jpg\")",
+   "url(\"https://framerusercontent.com/images/4ftuTykP4vxRc9e1fh0wcwJwg.jpg\")",
+   "url(\"https://framerusercontent.com/images/Q57T8uXULXCCmRCpuZgypV1r4.jpg\")",
+   "url(\"https://framerusercontent.com/images/T1hL9wbWJDOQzIOnHQI9fhVNufU.jpg\")",
+   "url(\"https://framerusercontent.com/images/RxkZwDqxt8vmnT990gNZaeujjs.jpg\")",
+   "url(\"https://framerusercontent.com/images/J0iHGHH14MYtqKinWEjM4ZrExU.jpg\")",
+   "url(\"https://framerusercontent.com/images/5IItXR683AfZ8uq0Ph1tNlEy3w.jpg\")",
+   "linear-gradient(rgba(0, 0, 0, 0) 11%, rgba(0, 0, 0, 0.45) 56%, rgba(0, 0, 0, 0.85) 76%, rgb(0, 0, 0) 100%)",
+   "conic-gradient(rgb(243, 0, 88), rgb(255, 72, 60), rgb(255, 164, 28), rgb(113, 255, 25), rgb(25, 242, 255), rgb(48, 132, 255), rgb(243, 0, 88))",
+   "linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.2))",
+   "linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0) 100%)"
+  ],
+  "canvas": 31,
+  "video": 10,
+  "svg": 51,
+  "masks": 25,
+  "blend": 0,
+  "blurFilters": 20,
+  "maxWidths": [
+   [
+    "1200px",
+    18
+   ],
+   [
+    "380px",
+    4
+   ],
+   [
+    "1280px",
+    1
+   ],
+   [
+    "560px",
+    1
+   ],
+   [
+    "440px",
+    1
+   ]
+  ],
+  "fonts": [
+   "sans-serif",
+   "Inter",
+   "\"PragmataPro VF Variable Regular\"",
+   "Orbitron",
+   "Tomorrow"
+  ],
+  "docH": 20871,
+  "h2sAfter": [
+   "PLAY. MAKE. EARN ROYALTIES. | 34px/900/-0.34px",
+   "DIRECT YOUR AGENT. THEN SHAPE IT BY HAND. | 24px/700/normal",
+   "PRO TOOLS TO DRAW, RIG, AND ANIMATE | 34px/900/-0.34px",
+   "RIVE, WRITTEN IN PLAIN TEXT | 34px/900/-0.34px",
+   "SCRIPTS YOUR ENGINEERS CAN SIGN OFF ON | 34px/900/-0.34px",
+   "TURN YOUR FIGMA FILE INTO A WORKING APP | 34px/900/-0.34px",
+   "WHAT YOU DESIGN IS WHAT SHIPS | 34px/900/-0.34px",
+   "USE THE RIGHT TOOL FOR THE JOB | 34px/900/-0.34px",
+   "SHIP FASTER, SPEND LESS, BUILD BETTER | 34px/900/-0.34px",
+   "PRODUCTS BUILT WITH RIVE REACH OVER 2 BILLION USERS | 34px/900/-0.34px",
+   "JOIN OUR NEWSLETTER | 20px/700/0.2px"
+  ],
+  "finalUrl": "https://rive.app/"
+ },
+ "dub": {
+  "ok": true,
+  "title": "Dub - The Modern Link Attribution Platform",
+  "h1": {
+   "tag": "H1",
+   "text": "Turn clicks into revenue",
+   "fontSize": "48px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "55.2px",
+   "fontFamily": "satoshi, \"satoshi Fallback\", system-ui, sans-serif",
+   "color": "lab(7.78201 -0.0000149012 0)",
+   "width": 509,
+   "top": 170
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Dub is the modern link attribution platform for short links, conversion tracking, and affiliate programs.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "28px",
+   "fontFamily": "Inter, \"Inter Fallback\", system-ui, sans-serif",
+   "color": "lab(34.924 0 0)",
+   "width": 640,
+   "top": 245
+  },
+  "h2s": [
+   {
+    "text": "It starts with a link",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Measure what matters",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Connect with your favorite tools",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Grow with partnerships",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Built to scale",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Enterprise-grade link infrastructure",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Trusted by startups and enterprises",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "We ship fast",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Supercharge your marketing efforts",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 0,
+   "pos": "fixed",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(250, 250, 250)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 64,
+  "bgImageEls": 190,
+  "bgSamples": [
+   "conic-gradient(from -81deg, rgb(255, 0, 0), rgb(234, 179, 8) 99deg, rgb(92, 255, 128) 162deg, rgb(0, 255, 249) 216deg, rgb(58, 139, 253) 288deg, rgb(133, 90, 25",
+   "radial-gradient(closest-side, lab(64.272 57.1788 90.3583), rgb(0, 0, 0))",
+   "radial-gradient(closest-side, lab(78.503 -64.9265 39.7492), rgb(0, 0, 0))",
+   "radial-gradient(closest-side, lab(43.0295 75.21 -86.5669), rgb(0, 0, 0))",
+   "linear-gradient(to top, lab(96.52 -0.0000298023 0.0000119209) 0%, rgba(0, 0, 0, 0) 100%)",
+   "url(\"https://assets.dub.co/partners/partner-images.jpg\")",
+   ""
+  ],
+  "canvas": 1,
+  "video": 0,
+  "svg": 358,
+  "masks": 61,
+  "blend": 14,
+  "blurFilters": 24,
+  "maxWidths": [
+   [
+    "1080px",
+    14
+   ],
+   [
+    "144px",
+    12
+   ],
+   [
+    "800px",
+    8
+   ],
+   [
+    "530px",
+    4
+   ],
+   [
+    "1024px",
+    3
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "satoshi",
+   "GeistMono"
+  ],
+  "docH": 12282,
+  "h2sAfter": [
+   "It starts with a link | 48px/500/normal",
+   "Measure what matters | 48px/500/normal",
+   "Connect with your favorite tools | 40px/500/normal",
+   "Grow with partnerships | 48px/500/normal",
+   "Built to scale | 36px/500/normal",
+   "Enterprise-grade link infrastructure | 48px/500/normal",
+   "Trusted by startups and enterprises | 48px/500/normal",
+   "We ship fast | 36px/500/normal",
+   "Supercharge your marketing efforts | 48px/500/normal"
+  ],
+  "finalUrl": "https://dub.co/"
+ },
+ "plain": {
+  "ok": true,
+  "title": "Plain — Support infrastructure for humans & agents",
+  "h1": {
+   "tag": "H1",
+   "text": "Support infrastructure for humans & agents",
+   "fontSize": "48px",
+   "fontWeight": "500",
+   "letterSpacing": "-1px",
+   "lineHeight": "52.8px",
+   "fontFamily": "\"ABC Favorit Medium\", \"ABC Favorit Medium Placeholder\", sans-serif",
+   "color": "rgb(37, 45, 42)",
+   "width": 576,
+   "top": 357
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Plain is the agentic platform to orchestrate customer work. Turn every conversation into faster answers, better products, and customers who stay.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24px",
+   "fontFamily": "\"ABC Favorit Regular\", \"ABC Favorit Regular Placeholder\", sans-serif",
+   "color": "rgb(37, 45, 42)",
+   "width": 576,
+   "top": 479
+  },
+  "h2s": [
+   {
+    "text": "One place where your team and agents work together.",
+    "fs": "38px",
+    "fw": "500",
+    "ls": "-0.75px"
+   },
+   {
+    "text": "Let agents do the work, yours or ours.",
+    "fs": "38px",
+    "fw": "500",
+    "ls": "-0.75px"
+   },
+   {
+    "text": "What happens when teams switch to Plain.",
+    "fs": "38px",
+    "fw": "500",
+    "ls": "-0.75px"
+   },
+   {
+    "text": "Get your support running on Plain in minutes.",
+    "fs": "38px",
+    "fw": "500",
+    "ls": "-0.75px"
+   }
+  ],
+  "navInfo": {
+   "h": 57,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 32,
+  "bgImageEls": 3,
+  "bgSamples": [
+   "url(\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iOTAiIGhlaWdodD0iOTAiIHZpZXdCb3g9IjAgMCA5MCA5MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KI"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 55,
+  "masks": 7,
+  "blend": 0,
+  "blurFilters": 9,
+  "maxWidths": [
+   [
+    "1200px",
+    12
+   ],
+   [
+    "460px",
+    10
+   ],
+   [
+    "600px",
+    4
+   ],
+   [
+    "640px",
+    3
+   ],
+   [
+    "525px",
+    3
+   ]
+  ],
+  "fonts": [
+   "sans-serif",
+   "\"ABC Favorit Regular\"",
+   "\"Geist Mono\"",
+   "\"ABC Favorit Medium\""
+  ],
+  "docH": 8831,
+  "h2sAfter": [
+   "One place where your team and agents work together. | 38px/500/-0.75px",
+   "Let agents do the work, yours or ours. | 38px/500/-0.75px",
+   "What happens when teams switch to Plain. | 38px/500/-0.75px",
+   "Get your support running on Plain in minutes. | 38px/500/-0.75px"
+  ],
+  "finalUrl": "https://www.plain.com/"
+ },
+ "liveblocks": {
+  "ok": true,
+  "title": "Liveblocks | Realtime and sync for the agentic web",
+  "h1": {
+   "tag": "H1",
+   "text": "Realtime sync for collaborative Alicia apps",
+   "fontSize": "60px",
+   "fontWeight": "500",
+   "letterSpacing": "-1.2px",
+   "lineHeight": "66px",
+   "fontFamily": "suisse, \"suisse Fallback\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxyge",
+   "color": "rgb(255, 255, 255)",
+   "width": 1344,
+   "top": 190
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Keep your application data in sync as people and AI agents work together, with automatic conflict resolution built in.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "0.08px",
+   "lineHeight": "27.5px",
+   "fontFamily": "suisse, \"suisse Fallback\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxyge",
+   "color": "rgb(183, 180, 180)",
+   "width": 1792,
+   "top": 486
+  },
+  "h2s": [
+   {
+    "text": "Unlock the secret sauce behind world‑class products. In just a few lines of code.",
+    "fs": "52px",
+    "fw": "500",
+    "ls": "-1.04px"
+   },
+   {
+    "text": "Realtime infrastructure for collaborative AI.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.08px"
+   },
+   {
+    "text": "Build engaging agentic apps.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.08px"
+   },
+   {
+    "text": "First‑class developer experience.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.08px"
+   },
+   {
+    "text": "A platform you can trust at scale.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "0.08px"
+   },
+   {
+    "text": "Turn your product into the space where people and AI collaborate",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 80,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Product",
+    "Use cases",
+    "Solutions",
+    "Resources",
+    "Docs",
+    "Pricing",
+    "Sign in",
+    "Get started"
+   ]
+  },
+  "bodyBg": "rgb(0, 0, 0)",
+  "htmlBg": "rgb(0, 0, 0)",
+  "shadows": 69,
+  "bgImageEls": 31,
+  "bgSamples": [
+   "radial-gradient(100px, rgba(247, 247, 248, 0.12), rgba(247, 247, 248, 0))",
+   "radial-gradient(100px, rgb(247, 247, 248), rgba(247, 247, 248, 0))",
+   "radial-gradient(100px, rgba(247, 247, 248, 0.08), rgba(247, 247, 248, 0))",
+   "linear-gradient(to right in oklab, rgb(255, 255, 255) 0%, rgb(242, 239, 200) 50%, rgb(71, 120, 180) 100%)",
+   "url(\"https://liveblocks.io/images/homepage/hero-3d/content-reflection-atlas.webp\")"
+  ],
+  "canvas": 2,
+  "video": 0,
+  "svg": 57,
+  "masks": 11,
+  "blend": 2,
+  "blurFilters": 4,
+  "maxWidths": [
+   [
+    "1280px",
+    15
+   ],
+   [
+    "768px",
+    14
+   ],
+   [
+    "320px",
+    8
+   ],
+   [
+    "576px",
+    5
+   ],
+   [
+    "240px",
+    4
+   ]
+  ],
+  "fonts": [
+   "suisse"
+  ],
+  "docH": 9378,
+  "h2sAfter": [
+   "Unlock the secret sauce behind world‑class products. In just a few lines of code. | 52px/500/-1.04px",
+   "Realtime infrastructure for collaborative AI. | 20px/500/0.08px",
+   "Build engaging agentic apps. | 20px/500/0.08px",
+   "First‑class developer experience. | 20px/500/0.08px",
+   "A platform you can trust at scale. | 20px/500/0.08px",
+   "Turn your product into the space where people and AI collaborate | 16px/400/normal"
+  ],
+  "finalUrl": "https://liveblocks.io/"
+ },
+ "inngest": {
+  "ok": true,
+  "title": "Durable Execution for Workflows & AI | Inngest",
+  "h1": {
+   "tag": "H1",
+   "text": "MAKE EVERY BACKEND UNBREAKABLE.",
+   "fontSize": "72px",
+   "fontWeight": "400",
+   "letterSpacing": "-1.44px",
+   "lineHeight": "68.4px",
+   "fontFamily": "WhyteV1, Whyte, Inter, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-seri",
+   "color": "rgb(255, 255, 255)",
+   "width": 576,
+   "top": 208
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Inngest is the fastest way to orchestrate all your async code. Wrap functions in steps to handle any event, at any scale. Pause, fan-out, defer, retry, and A/B test—one SDK, zero infra.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.2px",
+   "lineHeight": "30px",
+   "fontFamily": "CircularXX, Inter, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, sans-serif",
+   "color": "rgb(179, 179, 179)",
+   "width": 560,
+   "top": 427
+  },
+  "h2s": [
+   {
+    "text": "Stuff your CISO needs to see",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "Platform",
+    "fs": "26px",
+    "fw": "400",
+    "ls": "-0.26px"
+   },
+   {
+    "text": "Use cases",
+    "fs": "26px",
+    "fw": "400",
+    "ls": "-0.26px"
+   },
+   {
+    "text": "Resources",
+    "fs": "26px",
+    "fw": "400",
+    "ls": "-0.26px"
+   },
+   {
+    "text": "Company",
+    "fs": "26px",
+    "fw": "400",
+    "ls": "-0.26px"
+   },
+   {
+    "text": "Community",
+    "fs": "26px",
+    "fw": "400",
+    "ls": "-0.26px"
+   }
+  ],
+  "navInfo": {
+   "h": 88,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "PLATFORM",
+    "USE CASES",
+    "CUSTOMERS",
+    "RESOURCES",
+    "DOCS",
+    "PRICING",
+    "SIGN IN",
+    "START FREE"
+   ]
+  },
+  "bodyBg": "rgb(12, 10, 9)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 43,
+  "bgImageEls": 109,
+  "bgSamples": [
+   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequenc",
+   "linear-gradient(rgb(246, 92, 79), rgb(246, 92, 79)), linear-gradient(rgb(232, 234, 237), rgb(232, 234, 237))",
+   "radial-gradient(360px, rgba(255, 210, 195, 0.09), rgba(255, 210, 195, 0.02) 45%, rgba(0, 0, 0, 0) 70%)",
+   "url(\"https://www.inngest.com/assets/v1/page/.compressed/grain-bg.webp\")",
+   "linear-gradient(297deg, rgba(33, 33, 33, 0) -2.25%, rgb(2, 2, 2) 46.83%)",
+   "linear-gradient(135deg, rgba(124, 124, 124, 0.35) 0%, rgba(124, 124, 124, 0.55) 32%, rgba(124, 124, 124, 0.02) 72%, rgba(124, 124, 124, 0.5) 100%)",
+   "linear-gradient(295deg, rgba(2, 2, 2, 0) 1.46%, rgb(33, 33, 33) 50.43%)"
+  ],
+  "canvas": 3,
+  "video": 9,
+  "svg": 26,
+  "masks": 24,
+  "blend": 1,
+  "blurFilters": 1,
+  "maxWidths": [
+   [
+    "1440px",
+    11
+   ],
+   [
+    "480px",
+    4
+   ],
+   [
+    "1280px",
+    1
+   ],
+   [
+    "576px",
+    1
+   ],
+   [
+    "640px",
+    1
+   ]
+  ],
+  "fonts": [
+   "WhyteV1",
+   "CircularXX",
+   "WhyteMonoV1",
+   "CircularXXMono",
+   "Whyte",
+   "\"Whyte Inktrap\""
+  ],
+  "docH": 11553,
+  "h2sAfter": [
+   "The DX in durable execution | 64px/400/-2.24px",
+   "Everything queues can’t do; everything you don’t want to do. | 64px/400/-2.24px",
+   "Stories from production | 64px/400/-2.24px",
+   "Make any code durable, observable, and improvable. | 64px/400/-2.24px",
+   "It doesn’t have to be hard | 64px/400/-2.24px",
+   "Scale instantly, improve constantly | 64px/400/-2.24px",
+   "Stuff your CISO needs to see | 40px/400/-0.4px",
+   "Start Building | 64px/400/-2.24px",
+   "Platform | 26px/400/-0.26px",
+   "Use cases | 26px/400/-0.26px",
+   "Resources | 26px/400/-0.26px",
+   "Company | 26px/400/-0.26px",
+   "Community | 26px/400/-0.26px"
+  ],
+  "finalUrl": "https://www.inngest.com/"
+ },
+ "ramp": {
+  "ok": true,
+  "title": "Spend Management, Corporate Cards & Accounts Payable Solutions | Ramp",
+  "h1": {
+   "tag": "H1",
+   "text": "Time is money. Save both.",
+   "fontSize": "64px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.01px",
+   "lineHeight": "64px",
+   "fontFamily": "Lausanne, Arial, sans-serif",
+   "color": "lab(2.83994 0.367254 0.969091)",
+   "width": 1050,
+   "top": 189
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Join 85,000 of the world’s most ambitious companies growing 3.2x faster than the average American business.",
+    "fs": "28px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "One platform for all of finance. Agents for every workflow, working 24/7.",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.005px"
+   },
+   {
+    "text": "See recommendations for your business.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.01px"
+   },
+   {
+    "text": "Systems that never spoke",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.01px"
+   },
+   {
+    "text": "Built on the intelligence of 85k+ finance teams. One platform for the agentic era.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.01px"
+   },
+   {
+    "text": "Introducing Stack by Ramp. The AI operating system built for today’s top finance teams.",
+    "fs": "28px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Keep your finance team focused on strategy. Let agents handle the busywork.",
+    "fs": "28px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "AI that learns from your team. And gets smarter with every team that joins.",
+    "fs": "28px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Scale the team. Shrink the paperwork.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.01px"
+   },
+   {
+    "text": "Set user access on autopilot.",
+    "fs": "28px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "One platform for all your global spend.",
+    "fs": "28px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "We've got the receipts.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.01px"
+   }
+  ],
+  "navInfo": {
+   "h": 62,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Products",
+    "Customers",
+    "Partners",
+    "Resources",
+    "Pricing",
+    "Sign in",
+    "Sign in",
+    "See a demo",
+    "Get started"
+   ]
+  },
+  "bodyBg": "lab(100 0 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 7,
+  "bgImageEls": 15,
+  "bgSamples": [
+   "linear-gradient(in oklab, rgba(0, 0, 0, 0) 0%, rgba(33, 33, 33, 0.7) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0) 55%, rgb(255, 255, 255) 89.09%)",
+   "",
+   "linear-gradient(90deg, rgb(255, 255, 255) 0%, rgba(0, 0, 0, 0) 71%)",
+   "linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgb(255, 255, 255) 71%)",
+   "linear-gradient(rgba(23, 18, 14, 0.2) 0%, rgba(23, 18, 14, 0.6) 60%, rgba(23, 18, 14, 0.82) 100%)"
+  ],
+  "canvas": 9,
+  "video": 3,
+  "svg": 31,
+  "masks": 166,
+  "blend": 5,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1440px",
+    12
+   ],
+   [
+    "120px",
+    10
+   ],
+   [
+    "500px",
+    4
+   ],
+   [
+    "680px",
+    2
+   ],
+   [
+    "533px",
+    2
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "Lausanne"
+  ],
+  "docH": 13795,
+  "h2sAfter": [
+   "Join 85,000 of the world’s most ambitious companies growing 3.2x faster than the average American business. | 28px/400/normal",
+   "One platform for all of finance. Agents for every workflow, working 24/7. | 40px/400/-0.005px",
+   "See recommendations for your business. | 48px/400/-0.01px",
+   "Systems that never spoke | 48px/400/-0.01px",
+   "Built on the intelligence of 85k+ finance teams. One platform for the agentic era. | 48px/400/-0.01px",
+   "Introducing Stack by Ramp. The AI operating system built for today’s top finance teams. | 28px/400/normal",
+   "Keep your finance team focused on strategy. Let agents handle the busywork. | 28px/400/normal",
+   "AI that learns from your team. And gets smarter with every team that joins. | 28px/400/normal",
+   "Scale the team. Shrink the paperwork. | 48px/400/-0.01px",
+   "Set user access on autopilot. | 28px/400/normal",
+   "One platform for all your global spend. | 28px/400/normal",
+   "We've got the receipts. | 48px/400/-0.01px",
+   "Time is money. Save both. | 24px/400/normal"
+  ],
+  "finalUrl": "https://ramp.com/"
+ },
+ "anthropic": {
+  "ok": true,
+  "title": "Home \\ Anthropic",
+  "h1": {
+   "tag": "H1",
+   "text": "AI research and products that put safety at the frontier. AI will have a vast impact on the world. Anthropic is a public benefit corporation dedicated to securing its benefits and mitigating its risks",
+   "fontSize": "40.7843px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.407843px",
+   "lineHeight": "50.9804px",
+   "fontFamily": "anthropicSerif, \"anthropicSerif Fallback\", serif",
+   "color": "rgb(20, 20, 19)",
+   "width": 1280,
+   "top": 132
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Our most capable models for daunting technical work, setting a new bar in coding, finance, and the sciences.",
+   "fontSize": "21.3725px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "30.9902px",
+   "fontFamily": "anthropicSans, \"anthropicSans Fallback\", sans-serif",
+   "color": "rgb(250, 249, 245)",
+   "width": 518,
+   "top": 761
+  },
+  "h2s": [
+   {
+    "text": " Claude Fable 5.2 and Mythos 5.2",
+    "fs": "69.9608px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Learn more Learn more",
+    "fs": "13px",
+    "fw": "700",
+    "ls": "0.13px"
+   }
+  ],
+  "navInfo": {
+   "h": 84,
+   "pos": "sticky",
+   "bg": "rgb(250, 249, 245)",
+   "backdrop": "none",
+   "links": [
+    "News",
+    "Research",
+    "Policy",
+    "Commitments",
+    "Company",
+    "Try Claude"
+   ]
+  },
+  "bodyBg": "rgb(250, 249, 245)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 3,
+  "bgImageEls": 2,
+  "bgSamples": [
+   ""
+  ],
+  "canvas": 0,
+  "video": 1,
+  "svg": 55,
+  "masks": 0,
+  "blend": 2,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1920px",
+    6
+   ],
+   [
+    "588.9px",
+    2
+   ],
+   [
+    "517.998px",
+    1
+   ]
+  ],
+  "fonts": [
+   "anthropicSans",
+   "anthropicSerif"
+  ],
+  "docH": 3243,
+  "h2sAfter": [
+   " Claude Fable 5.2 and Mythos 5.2 | 69.9608px/500/normal",
+   "Learn more Learn more | 13px/700/0.13px"
+  ],
+  "finalUrl": "https://www.anthropic.com/"
+ },
+ "retool": {
+  "ok": true,
+  "title": "Build internal software better, with AI. | Retool",
+  "h1": {
+   "tag": "H1",
+   "text": "Secure your vibe-coded apps",
+   "fontSize": "72px",
+   "fontWeight": "300",
+   "letterSpacing": "-1.584px",
+   "lineHeight": "75.6px",
+   "fontFamily": "saansFont, \"saansFont Fallback\", sans-serif",
+   "color": "rgb(233, 235, 223)",
+   "width": 967,
+   "top": 240
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Apps that mean business",
+    "fs": "48px",
+    "fw": "300",
+    "ls": "-0.48px"
+   },
+   {
+    "text": "",
+    "fs": "48px",
+    "fw": "300",
+    "ls": "-0.48px"
+   },
+   {
+    "text": "",
+    "fs": "18px",
+    "fw": "300",
+    "ls": "0.18px"
+   },
+   {
+    "text": "Start today",
+    "fs": "60px",
+    "fw": "300",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "",
+    "fs": "32px",
+    "fw": "300",
+    "ls": "-0.32px"
+   }
+  ],
+  "navInfo": {
+   "h": 120,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Solution",
+    "Resources",
+    "Use cases",
+    "App gallery",
+    "Pricing",
+    "Ask AI\n⌘K",
+    "Sign in",
+    "Book a demo",
+    "Start for free",
+    "Build",
+    "Launch",
+    "Scale",
+    "Govern",
+    "Agents",
+    "App builder",
+    "AI primitives"
+   ]
+  },
+  "bodyBg": "rgb(21, 21, 21)",
+  "htmlBg": "rgb(21, 21, 21)",
+  "shadows": 26,
+  "bgImageEls": 13,
+  "bgSamples": [
+   "linear-gradient(90deg, rgb(121, 51, 37) 0%, rgb(45, 76, 113) 20%, rgb(61, 22, 61) 100%)",
+   "radial-gradient(at 0% 100%, color(srgb 0.176471 0.298039 0.443137 / 0.75) 0%, rgba(0, 0, 0, 0) 55%), radial-gradient(at 100% 100%, color(srgb 0.47451 0.2 0.1450",
+   "radial-gradient(80% 50% at 0% 100%, color(srgb 0.176471 0.298039 0.443137 / 0.75) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(80% 45% at 100% 100%, color(srgb 0",
+   "linear-gradient(rgb(21, 21, 21) 25%, rgba(21, 21, 21, 0.9) 31.25%, rgba(21, 21, 21, 0.8) 37.5%, rgba(21, 21, 21, 0.7) 43.75%, rgba(21, 21, 21, 0.6) 50%, rgba(21",
+   "linear-gradient(103deg, color(srgb 0.690196 0.8 0.917647 / 0.5) 12.9%, color(srgb 0.964706 0.839216 0.627451 / 0.5) 49.6%, color(srgb 0.909804 0.462745 0.368627",
+   "linear-gradient(90deg, rgb(21, 21, 21) 0%, rgba(21, 21, 21, 0.6) 50%, rgb(21, 21, 21) 100%)"
+  ],
+  "canvas": 2,
+  "video": 1,
+  "svg": 144,
+  "masks": 8,
+  "blend": 0,
+  "blurFilters": 8,
+  "maxWidths": [
+   [
+    "1440px",
+    11
+   ],
+   [
+    "640px",
+    3
+   ],
+   [
+    "540px",
+    3
+   ],
+   [
+    "2240px",
+    1
+   ],
+   [
+    "1360px",
+    1
+   ]
+  ],
+  "fonts": [
+   "ui-sans-serif",
+   "pxGroteskFont",
+   "saansFont"
+  ],
+  "docH": 11891,
+  "h2sAfter": [
+   "Apps that mean business | 48px/300/-0.48px",
+   " | 48px/300/-0.48px",
+   " | 18px/300/0.18px",
+   "Start today | 60px/300/-1.2px",
+   " | 32px/300/-0.32px"
+  ],
+  "finalUrl": "https://retool.com/"
+ },
+ "mercury": {
+  "ok": true,
+  "title": "Online Business Banking For Startups, Small Businesses & Scaling Companies",
+  "h1": {
+   "tag": "H1",
+   "text": "Radically different banking",
+   "fontSize": "49.3472px",
+   "fontWeight": "480",
+   "letterSpacing": "normal",
+   "lineHeight": "54.2819px",
+   "fontFamily": "arcadiaDisplay, \"arcadiaDisplay Fallback\"",
+   "color": "rgb(237, 237, 243)",
+   "width": 672,
+   "top": 144
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Mercury will occasionally send you emails with offers, news, and promotions. Check this box if you do not want to receive them.",
+   "fontSize": "12px",
+   "fontWeight": "400",
+   "letterSpacing": "0.24px",
+   "lineHeight": "16.8px",
+   "fontFamily": "arcadia, \"arcadia Fallback\"",
+   "color": "rgb(244, 245, 249)",
+   "width": 387,
+   "top": 377
+  },
+  "h2s": [
+   {
+    "text": "Loved by 450K+ of the most ambitious entrepreneurs on the planet",
+    "fs": "42px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "You’re creating something to stand the test of time. So are we.",
+    "fs": "42px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "$1B in annualized revenue and 4+ years profitable",
+    "fs": "28px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "Building banking for the agentic era",
+    "fs": "28px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "Mercury hits $5.2B valuation",
+    "fs": "28px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "Banking – redesigned from the ground up.",
+    "fs": "42px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "Mercury for business",
+    "fs": "28px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "Mercury for personal",
+    "fs": "28px",
+    "fw": "480",
+    "ls": "0.42px"
+   },
+   {
+    "text": "Disclaimers and footnotes",
+    "fs": "12px",
+    "fw": "400",
+    "ls": "0.24px"
+   }
+  ],
+  "navInfo": {
+   "h": 72,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Business",
+    "Personal",
+    "Solutions",
+    "Resources",
+    "About",
+    "Pricing",
+    "Log in",
+    "Open account"
+   ]
+  },
+  "bodyBg": "rgba(0, 0, 0, 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 6,
+  "bgImageEls": 29,
+  "bgSamples": [
+   "linear-gradient(rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.3) 40%, rgba(0, 0, 0, 0) 100%)",
+   "url(\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD/wAARCAAIAAgDAREAAhEBAxEB/9sAQwAKBwcIBwYKCAgICwoKCw4YEA4NDQ4dFRYRGCMfJSQiHyIhJis3LyYpNCkhIjBBMTQ5Oz4+PiUu",
+   "",
+   "url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAZCAIAAACO+YilAAAB/klEQVR42kWT63LbIBBGuSxoPE76/s/XH83UdVq349gS7KXfgpQgzBjp+PBpwfT247v03tbH9nHf7neMfV2Fu",
+   "url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA0AAAAYCAMAAAAWLodmAAABNVBMVEWGgoCHg4GIhIKJhIKJhYOKhoSLh4WMh4WMiIaNiYeOiYeOioeOioiPi4mQjIqRjYuSjYuSjoyTj4yTj",
+   "url(\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAZCAIAAACO+YilAAACHklEQVR42kWSCZbbMAxDSUnN9P5H7AG6zHiRxa2Anb4mjKJnf1EgyPFjrwyJFT53m7tfh6/LI1O02qv6hwyGt",
+   "url(\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAoHBwgHBgoIDggLEhYSGhMQDQ0NDhYNDg0NFxYZGBYfFhUaHysjHR0oHRUWJDUlKC0vMjIyGSI4PTcwPCsxMi8BCgsLDg0NFRAN",
+   "url(\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAoHBwgHBgoICAgLEwoLDhgQFQ0WGRIODQ0VFx8ZGBYVFhUdHysjGh0oHSEWJDUlKC0vMjIyHSI4PTcwPCsxMi8BCgsLDw0OHA4N",
+   "url(\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAoHBwgHBgoICAgLFgoVFxIVDhUZDh0VERwRFxUZGBYTFh0dHysjLiwoHhUiJDUxKC0vMjIyHSU4PTcwPCsxNS8BCgsLDg0OHRAN",
+   "url(\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAoHBwgHBgoICAgFCgoFBQwFBQUFBREJCgUMFxMZGBYTFhUaHysjGh0oHRUWJDUlKC0vMjIyGSI4PTcwPCsxMi8BCgsLBQUFEAUF"
+  ],
+  "canvas": 1,
+  "video": 1,
+  "svg": 88,
+  "masks": 7,
+  "blend": 3,
+  "blurFilters": 6,
+  "maxWidths": [
+   [
+    "1952px",
+    23
+   ],
+   [
+    "32px",
+    10
+   ],
+   [
+    "8px",
+    10
+   ],
+   [
+    "608px",
+    10
+   ],
+   [
+    "448px",
+    3
+   ]
+  ],
+  "fonts": [
+   "arcadia",
+   "arcadiaDisplay"
+  ],
+  "docH": 12984,
+  "h2sAfter": [
+   "Loved by 450K+ of the most ambitious entrepreneurs on the planet | 42px/480/0.42px",
+   "You’re creating something to stand the test of time. So are we. | 42px/480/0.42px",
+   "$1B in annualized revenue and 4+ years profitable | 28px/480/0.42px",
+   "Building banking for the agentic era | 28px/480/0.42px",
+   "Mercury hits $5.2B valuation | 28px/480/0.42px",
+   "Banking – redesigned from the ground up. | 42px/480/0.42px",
+   "Mercury for business | 28px/480/0.42px",
+   "Mercury for personal | 28px/480/0.42px",
+   "Disclaimers and footnotes | 12px/400/0.24px"
+  ],
+  "finalUrl": "https://mercury.com/"
+ },
+ "granola": {
+  "ok": true,
+  "title": "Granola — The AI Notepad for back-to-back meetings",
+  "h1": {
+   "tag": "H1",
+   "text": "The AI notepad for back-to-back meetings",
+   "fontSize": "86.4px",
+   "fontWeight": "400",
+   "letterSpacing": "-1.728px",
+   "lineHeight": "80.352px",
+   "fontFamily": "quadrant, \"quadrant Fallback\"",
+   "color": "rgb(41, 41, 41)",
+   "width": 562,
+   "top": 269
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Notes, actions and memory.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "28px",
+   "fontFamily": "melange, \"melange Fallback\"",
+   "color": "rgb(14, 15, 12)",
+   "width": 248,
+   "top": 623
+  },
+  "h2s": [
+   {
+    "text": "Effortless notes, enhanced instantly.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "For the doers",
+    "fs": "160px",
+    "fw": "400",
+    "ls": "-2.4px"
+   },
+   {
+    "text": "Granola helps you before, during and after your meetings.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Perfect meeting memory",
+    "fs": "108px",
+    "fw": "400",
+    "ls": "-2.16px"
+   },
+   {
+    "text": "Helping busy people through busy days",
+    "fs": "60px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Works everywhere you do, how you do",
+    "fs": "108px",
+    "fw": "400",
+    "ls": "-2.16px"
+   },
+   {
+    "text": "Use your meeting notes anywhere",
+    "fs": "108px",
+    "fw": "400",
+    "ls": "-2.16px"
+   },
+   {
+    "text": "Unlimited meeting notes for free",
+    "fs": "88px",
+    "fw": "400",
+    "ls": "-0.88px"
+   }
+  ],
+  "navInfo": {
+   "h": 56,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Enterprise",
+    "Pricing",
+    "Blog",
+    "Careers",
+    "Talk to sales",
+    "Download"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 49,
+  "bgImageEls": 126,
+  "bgSamples": [
+   "repeating-linear-gradient(rgb(222, 222, 222) 0px, rgb(222, 222, 222) 8px, rgba(0, 0, 0, 0) 8px, rgba(0, 0, 0, 0) 22px)",
+   "repeating-linear-gradient(rgb(222, 222, 222) 0px, rgb(222, 222, 222) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 80px)",
+   "linear-gradient(90deg, rgb(114, 114, 110) 0px, rgb(114, 114, 110) 33.33%, rgb(254, 190, 41) 40%, rgb(255, 145, 224) 45%, rgb(206, 190, 248) 50%, rgb(210, 228, 2",
+   "linear-gradient(90deg, rgb(41, 41, 41) 0px, rgb(41, 41, 41) 33.33%, rgb(254, 190, 41) 40%, rgb(255, 145, 224) 45%, rgb(206, 190, 248) 50%, rgb(210, 228, 248) 55",
+   "url(\"https://www.granola.ai/homepageAssets/call-videos/clem-call-512-poster.jpg\")",
+   "url(\"https://www.granola.ai/homepageAssets/call-videos/sean-call-512-poster.jpg\")",
+   "linear-gradient(147deg, rgb(255, 255, 255) 30%, rgb(250, 247, 245) 72%)"
+  ],
+  "canvas": 6,
+  "video": 0,
+  "svg": 79,
+  "masks": 13,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1280px",
+    13
+   ],
+   [
+    "384px",
+    3
+   ],
+   [
+    "1440px",
+    2
+   ],
+   [
+    "448px",
+    1
+   ],
+   [
+    "320px",
+    1
+   ]
+  ],
+  "fonts": [
+   "melange",
+   "quadrant"
+  ],
+  "docH": 14422,
+  "h2sAfter": [
+   "Effortless notes, enhanced instantly. | 48px/400/normal",
+   "Effortless notes, enhanced instantly. | 48px/400/normal",
+   "For the doers | 160px/400/-2.4px",
+   "Granola helps you before, during and after your meetings. | 48px/400/-0.72px",
+   "Perfect meeting memory | 108px/400/-2.16px",
+   "Helping busy people through busy days | 60px/400/-0.9px",
+   "Works everywhere you do, how you do | 108px/400/-2.16px",
+   "Use your meeting notes anywhere | 108px/400/-2.16px",
+   "Unlimited meeting notes for free | 88px/400/-0.88px",
+   "OK with Cookies? | 18px/400/normal"
+  ],
+  "finalUrl": "https://www.granola.ai/"
+ },
+ "superhuman": {
+  "ok": true,
+  "title": "Superhuman: Docs, Mail, and AI That Work Everywhere",
+  "h1": {
+   "tag": "H1",
+   "text": "Superpowers, everywhere you work",
+   "fontSize": "64px",
+   "fontWeight": "440",
+   "letterSpacing": "normal",
+   "lineHeight": "61.44px",
+   "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxyg",
+   "color": "rgb(255, 255, 255)",
+   "width": 900,
+   "top": 171
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Tailor this language for executives",
+   "fontSize": "14px",
+   "fontWeight": "360",
+   "letterSpacing": "normal",
+   "lineHeight": "21px",
+   "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxyg",
+   "color": "rgb(255, 255, 255)",
+   "width": 210,
+   "top": 570
+  },
+  "h2s": [
+   {
+    "text": "Mail, Docs, and AI that works in every app and tab",
+    "fs": "26px",
+    "fw": "360",
+    "ls": "normal"
+   },
+   {
+    "text": "Get help from agents right where you work",
+    "fs": "49px",
+    "fw": "360",
+    "ls": "-1.3475px"
+   },
+   {
+    "text": "“Go helps me stay in one tab and actually finish things. Before, I was always bouncing between tabs and tools, and it sl",
+    "fs": "39px",
+    "fw": "360",
+    "ls": "-1.0725px"
+   },
+   {
+    "text": "Save 4+ hours every week on email and scheduling",
+    "fs": "49px",
+    "fw": "360",
+    "ls": "-1.3475px"
+   },
+   {
+    "text": "Align your team with collaborative AI documents",
+    "fs": "49px",
+    "fw": "360",
+    "ls": "-1.3475px"
+   },
+   {
+    "text": "Designed for humans, built for enterprise",
+    "fs": "49px",
+    "fw": "360",
+    "ls": "-1.3475px"
+   },
+   {
+    "text": "Make it your best workday yet",
+    "fs": "49px",
+    "fw": "360",
+    "ls": "-1.3475px"
+   }
+  ],
+  "navInfo": {
+   "h": 67,
+   "pos": "sticky",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": [
+    "Products",
+    "Solutions",
+    "AI",
+    "Resources",
+    "Pricing",
+    "Love",
+    "Contact sales",
+    "Sign in"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 25,
+  "bgImageEls": 17,
+  "bgSamples": [
+   "url(\"https://superhumanstatic.com/super-funnel/main/public/images/v4/product-selector/go-product-icon-background.png\"), linear-gradient(135deg, rgb(136, 97, 202",
+   "url(\"https://superhumanstatic.com/super-funnel/main/public/images/v4/product-selector/mail-product-icon-background.png\"), linear-gradient(135deg, rgb(136, 97, 2",
+   "url(\"https://superhumanstatic.com/super-funnel/main/public/images/v4/product-selector/docs-product-icon-background.png\"), linear-gradient(135deg, rgb(136, 97, 2",
+   "linear-gradient(to left bottom, rgba(168, 164, 216, 0.5), rgba(107, 165, 232, 0.5), rgba(176, 112, 192, 0.6), rgba(144, 136, 208, 0.5)), linear-gradient(rgb(124",
+   "",
+   "linear-gradient(rgb(27, 25, 56) 0px, rgb(27, 25, 56) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0.12) 0px, rgba(255, 255, 255, 0) 100%), radial-gradient(circle at 68% 50%, rgba(133, 125, 250, 0.6) 0px, rgba(0, 0, 0, 0) 5",
+   "linear-gradient(210deg, color(srgb 1 1 1 / 0.15) 0px, rgba(0, 0, 0, 0) 30%), linear-gradient(color(srgb 0.156863 0.0862745 0.278431 / 0.3) 0px, color(srgb 0.156",
+   "linear-gradient(color(srgb 1 1 1 / 0.08) 0px, color(srgb 1 1 1 / 0.07) 100%)"
+  ],
+  "canvas": 1,
+  "video": 1,
+  "svg": 67,
+  "masks": 1,
+  "blend": 2,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "336px",
+    4
+   ],
+   [
+    "250px",
+    2
+   ],
+   [
+    "825.6px",
+    2
+   ],
+   [
+    "360px",
+    1
+   ],
+   [
+    "470px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Super Sans VF\""
+  ],
+  "docH": 7845,
+  "h2sAfter": [
+   "Mail, Docs, and AI that works in every app and tab | 26px/360/normal",
+   "Get help from agents right where you work | 49px/360/-1.3475px",
+   "“Go helps me stay in one tab and actually finish things. Before, I was always bouncing between tabs and tools, | 39px/360/-1.0725px",
+   "Save 4+ hours every week on email and scheduling | 49px/360/-1.3475px",
+   "Align your team with collaborative AI documents | 49px/360/-1.3475px",
+   "Designed for humans, built for enterprise | 49px/360/-1.3475px",
+   "Make it your best workday yet | 49px/360/-1.3475px"
+  ],
+  "finalUrl": "https://superhuman.com/"
+ },
+ "replit": {
+  "ok": true,
+  "title": "Transform your business and become a Self-Driving Company | Replit",
+  "h1": {
+   "tag": "H1",
+   "text": "What will you build?",
+   "fontSize": "64px",
+   "fontWeight": "400",
+   "letterSpacing": "-3.84px",
+   "lineHeight": "64px",
+   "fontFamily": "\"Replit Diatype\", sans-serif",
+   "color": "rgb(55, 56, 60)",
+   "width": 485,
+   "top": 353
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Meet Replit",
+    "fs": "68.92px",
+    "fw": "400",
+    "ls": "-4.1352px"
+   },
+   {
+    "text": "Powered by the Replit platform",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Start Small. Scale Fast.",
+    "fs": "64px",
+    "fw": "400",
+    "ls": "-3.84px"
+   },
+   {
+    "text": "What are you waiting for?",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-2.24px"
+   },
+   {
+    "text": "Product",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Resources",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Company",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Legal",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 80,
+   "pos": "sticky",
+   "bg": "rgb(250, 246, 241)",
+   "backdrop": "none",
+   "links": [
+    "Product",
+    "Solutions",
+    "Pricing",
+    "Enterprise",
+    "Resources",
+    "Contact sales",
+    "Log in",
+    "Sign up"
+   ]
+  },
+  "bodyBg": "rgb(246, 245, 244)",
+  "htmlBg": "rgb(246, 245, 244)",
+  "shadows": 10,
+  "bgImageEls": 7,
+  "bgSamples": [
+   "linear-gradient(90deg, rgb(230, 54, 0), rgb(245, 65, 0))",
+   "linear-gradient(100deg, rgba(29, 34, 27, 0.8) 0%, rgba(29, 34, 27, 0.45) 50%, rgba(29, 34, 27, 0.2) 100%)",
+   "radial-gradient(80% 80%, rgba(238, 197, 252, 0.9) 0%, rgba(249, 236, 254, 0.6) 100%), none",
+   "radial-gradient(100% 150% at 0% 50%, rgb(255, 118, 76) 0%, rgb(255, 118, 76) 72%, rgba(255, 118, 76, 0.82) 84%, rgba(255, 118, 76, 0.58) 94%, rgba(255, 118, 76,",
+   "radial-gradient(108% 60% at 0% 50%, rgb(255, 118, 76) 0%, rgb(255, 118, 76) 45%, rgba(255, 118, 76, 0.85) 65%, rgba(255, 118, 76, 0.65) 82%, rgba(255, 118, 76, ",
+   "radial-gradient(115% 54% at 0% 50%, rgb(255, 118, 76) 0%, rgb(255, 118, 76) 30%, rgba(255, 118, 76, 0.8) 58%, rgba(255, 118, 76, 0.55) 80%, rgba(255, 118, 76, 0"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 125,
+  "masks": 5,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "216px",
+    4
+   ],
+   [
+    "1380px",
+    3
+   ],
+   [
+    "290px",
+    2
+   ],
+   [
+    "1390px",
+    2
+   ],
+   [
+    "650px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Replit Diatype\"",
+   "\"Replit Diatype Mono\""
+  ],
+  "docH": 6431,
+  "h2sAfter": [
+   "Meet Replit | 68.92px/400/-4.1352px",
+   "Get started with templates | 32px/460/normal",
+   "Powered by the Replit platform | 48px/400/-2.88px",
+   "Start Small. Scale Fast. | 64px/400/-3.84px",
+   "What are you waiting for? | 56px/400/-2.24px",
+   "Product | 14px/600/normal",
+   "Resources | 14px/600/normal",
+   "Company | 14px/600/normal",
+   "Legal | 14px/600/normal"
+  ],
+  "finalUrl": "https://replit.com/"
+ },
+ "warp": {
+  "ok": true,
+  "title": "Warp — Open Infrastructure for Cloud Software Factories",
+  "h1": {
+   "tag": "H1",
+   "text": "The software factory infrastructure platform",
+   "fontSize": "54px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "63.72px",
+   "fontFamily": "azeretSemiMono, \"azeretSemiMono Fallback\", \"Azeret SemiMono\", ui-monospace, mono",
+   "color": "rgb(26, 21, 34)",
+   "width": 1084,
+   "top": 163
+  },
+  "sub": {
+   "tag": "P",
+   "text": "build on Warp: factories as code, any model or harness, with evals, benchmarks, and self-improvement built in.",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24.8px",
+   "fontFamily": "matter, \"matter Fallback\", Matter, system-ui, sans-serif",
+   "color": "rgba(26, 21, 34, 0.7)",
+   "width": 671,
+   "top": 306
+  },
+  "h2s": [
+   {
+    "text": "Define how your organization builds software.",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Your software factory, defined in code.",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Beyond CI/CD to automating the whole SDLC",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Baked-in measurement and self-improvement",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Cutting our cost per PR from $80 to $30",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Warp is enterprise ready",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Open at every layer",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Control your coding agent chaos",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Agents prove their work with computer use",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Use Warp everywhere",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Frequently asked questions",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Building a factory for your team?",
+    "fs": "34px",
+    "fw": "500",
+    "ls": "-1.7px"
+   }
+  ],
+  "navInfo": {
+   "h": 65,
+   "pos": "sticky",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": [
+    "PRODUCTS",
+    "ENTERPRISE",
+    "RESOURCES",
+    "PRICING",
+    "SIGN IN",
+    "BOOK A DEMO",
+    "GET STARTED"
+   ]
+  },
+  "bodyBg": "rgba(0, 0, 0, 0)",
+  "htmlBg": "oklch(0.992495 0.00178735 220)",
+  "shadows": 15,
+  "bgImageEls": 9,
+  "bgSamples": [
+   "radial-gradient(circle at 1px 1px, rgba(26, 21, 34, 0.07) 1px, rgba(0, 0, 0, 0) 0px)",
+   "radial-gradient(circle, rgba(26, 21, 34, 0.06) 1px, rgba(0, 0, 0, 0) 1px)",
+   "linear-gradient(rgb(255, 255, 255) 0px, rgba(0, 0, 0, 0) 420px)"
+  ],
+  "canvas": 1,
+  "video": 0,
+  "svg": 71,
+  "masks": 7,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1180px",
+    31
+   ],
+   [
+    "656.488px",
+    9
+   ]
+  ],
+  "fonts": [
+   "Matter",
+   "azeretSemiMono",
+   "matter"
+  ],
+  "docH": 9899,
+  "h2sAfter": [
+   "Define how your organization builds software. | 34px/400/normal",
+   "Your software factory, defined in code. | 34px/400/normal",
+   "Beyond CI/CD to automating the whole SDLC | 34px/400/normal",
+   "Baked-in measurement and self-improvement | 34px/400/normal",
+   "Cutting our cost per PR from $80 to $30 | 34px/400/normal",
+   "Warp is enterprise ready | 34px/400/normal",
+   "Open at every layer | 34px/400/normal",
+   "Control your coding agent chaos | 34px/400/normal",
+   "Agents prove their work with computer use | 34px/400/normal",
+   "Use Warp everywhere | 34px/400/normal",
+   "Frequently asked questions | 34px/400/normal",
+   "Building a factory for your team? | 34px/500/-1.7px",
+   "Product | 14px/400/normal",
+   "Resources | 14px/400/normal",
+   "Company | 14px/400/normal",
+   "Legal | 14px/400/normal",
+   "Connect | 14px/400/normal"
+  ],
+  "finalUrl": "https://www.warp.dev/"
+ },
+ "browserbase": {
+  "ok": true,
+  "title": "Browserbase",
+  "h1": {
+   "tag": "H2",
+   "text": "Give your agents access to the whole web.",
+   "fontSize": "45px",
+   "fontWeight": "500",
+   "letterSpacing": "-0.9px",
+   "lineHeight": "51.75px",
+   "fontFamily": "gtPlanar, \"gtPlanar Fallback\", system-ui, Arial, sans-serif",
+   "color": "rgb(0, 0, 0)",
+   "width": 555,
+   "top": 132
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Browserbase makes the web as reliable and programmable as APIs",
+   "fontSize": "20px",
+   "fontWeight": "500",
+   "letterSpacing": "0.4px",
+   "lineHeight": "23.2px",
+   "fontFamily": "plain, \"plain Fallback\", system-ui, Arial, sans-serif",
+   "color": "rgb(0, 0, 0)",
+   "width": 441,
+   "top": 274
+  },
+  "h2s": [
+   {
+    "text": "Give your agents access to the whole web.",
+    "fs": "45px",
+    "fw": "500",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "See what agents can do on the web.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "Use the whole web like it’s an API. Use the whole web like it’s an API.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "Anything you can do in a browser, your agent can too.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "Build agents that use the web as humans do.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "Zero setup. Real results.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "100% of the web at production scale.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   }
+  ],
+  "navInfo": {
+   "h": 52,
+   "pos": "sticky",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": [
+    "Skip to content",
+    "Browserbase",
+    "Platform",
+    "Solutions",
+    "Resources",
+    "Pricing",
+    "Docs",
+    "Log in",
+    "Sign up",
+    "Get a demo"
+   ]
+  },
+  "bodyBg": "rgba(0, 0, 0, 0)",
+  "htmlBg": "rgb(255, 255, 255)",
+  "shadows": 17,
+  "bgImageEls": 2,
+  "bgSamples": [
+   ""
+  ],
+  "canvas": 1,
+  "video": 5,
+  "svg": 77,
+  "masks": 0,
+  "blend": 2,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "224px",
+    2
+   ],
+   [
+    "1280px",
+    1
+   ],
+   [
+    "360px",
+    1
+   ],
+   [
+    "555px",
+    1
+   ],
+   [
+    "450px",
+    1
+   ]
+  ],
+  "fonts": [
+   "plain",
+   "gtPlanar",
+   "gtStandardMono"
+  ],
+  "docH": 7426,
+  "h2sAfter": [
+   "Give your agents access to the whole web. | 45px/500/-0.9px",
+   "See what agents can do on the web. | 36px/500/-0.36px",
+   "Use the whole web like it’s an API. Use the whole web like it’s an API. | 36px/500/-0.36px",
+   "Anything you can do in a browser, your agent can too. | 36px/500/-0.36px",
+   "Build agents that use the web as humans do. | 36px/500/-0.36px",
+   "Zero setup. Real results. | 36px/500/-0.36px",
+   "100% of the web at production scale. | 36px/500/-0.36px"
+  ],
+  "finalUrl": "https://www.browserbase.com/"
+ },
+ "attio": {
+  "ok": true,
+  "title": "Attio: The CRM for agentic revenue",
+  "h1": {
+   "tag": "H1",
+   "text": "Welcome to agentic revenue.",
+   "fontSize": "64px",
+   "fontWeight": "600",
+   "letterSpacing": "-1.28px",
+   "lineHeight": "60.8px",
+   "fontFamily": "interDisplay, \"interDisplay Fallback\"",
+   "color": "lab(10.7201 -0.0959039 -1.54182)",
+   "width": 805,
+   "top": 278
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Attio is the platform that builds pipeline, advances deals, and grows accounts around the clock.",
+   "fontSize": "18px",
+   "fontWeight": "500",
+   "letterSpacing": "-0.18px",
+   "lineHeight": "23.4px",
+   "fontFamily": "inter, \"inter Fallback\"",
+   "color": "lab(50.3787 -1.31875 -9.56043)",
+   "width": 486,
+   "top": 375
+  },
+  "h2s": [
+   {
+    "text": "The intelligent system that never sleeps. Picks up leads at 2am. Catches renewals before they slip. Hands you the answer",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "Live from day one. Connect your inbox and calendar. Attio learns your business and builds itself around it, before your ",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "All of the signals, none of the noise. Ready to act on.",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "SDK. API. MCP. Build anything on Attio.",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "Run at any scale. Production-grade for your team and agents.",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "Trusted by 30,000+ customers. From first agent to enterprise scale.",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "Better as you grow. New features every week to keep pace with you.",
+    "fs": "40px",
+    "fw": "500",
+    "ls": "-0.4px"
+   },
+   {
+    "text": "Agentic revenue runs on Attio.",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-0.84px"
+   },
+   {
+    "text": "Platform",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "-0.07px"
+   },
+   {
+    "text": "Company",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "-0.07px"
+   },
+   {
+    "text": "Import from",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "-0.07px"
+   },
+   {
+    "text": "Attio for",
+    "fs": "14px",
+    "fw": "500",
+    "ls": "-0.07px"
+   }
+  ],
+  "navInfo": {
+   "h": 116,
+   "pos": "static",
+   "bg": "oklab(0.999997 0.0000899732 0.000023365 / 0.95)",
+   "backdrop": "none",
+   "links": [
+    "Platform",
+    "Resources",
+    "Developers",
+    "Customers",
+    "Pricing",
+    "Sign in",
+    "Start for free"
+   ]
+  },
+  "bodyBg": "lab(99.9987 0.0337958 0.000309944)",
+  "htmlBg": "lab(0 0 0)",
+  "shadows": 89,
+  "bgImageEls": 145,
+  "bgSamples": [
+   "linear-gradient(lab(99.9987 0.0337958 0.000309944), lab(99.9987 0.0337958 0.000309944))",
+   "radial-gradient(at 50% -10%, lab(12.7212 0.103362 -2.22102) 0%, lab(12.7212 0.103362 -2.22102) 100%)",
+   "radial-gradient(90% 80% at 50% 100%, rgb(230, 236, 255) 0%, rgb(188, 203, 255) 45%, rgb(134, 160, 238) 100%)",
+   "repeating-linear-gradient(90deg, oklab(0.999997 0.0000899732 0.000023365 / 0.78) 0px, oklab(0.999997 0.0000899732 0.000023365 / 0.78) 1px, rgba(0, 0, 0, 0) 1px,",
+   "radial-gradient(70% 106.667% at 50% 0%, lab(99.9987 0.0337958 0.000309944) 32%, rgba(0, 0, 0, 0) 64%)",
+   "conic-gradient(from 10deg at 267.812px 14.1381px in oklch, rgba(163, 236, 233, 0), rgb(163, 236, 233) 20deg, rgb(112, 159, 245) 100deg, rgba(112, 159, 245, 0) 1",
+   "linear-gradient(rgba(35, 37, 41, 0) 0%, rgba(35, 37, 41, 0.75) 100%)",
+   "linear-gradient(to right, lab(98.2947 0.128329 -0.513124) 0%, rgba(0, 0, 0, 0) 100%)",
+   "linear-gradient(to left, lab(98.2947 0.128329 -0.513124) 0%, rgba(0, 0, 0, 0) 100%)",
+   "radial-gradient(at 50% -10%, lab(20.5697 -0.638425 -4.44436) 0%, lab(20.5697 -0.638425 -4.44436) 100%)"
+  ],
+  "canvas": 2,
+  "video": 0,
+  "svg": 442,
+  "masks": 50,
+  "blend": 41,
+  "blurFilters": 73,
+  "maxWidths": [
+   [
+    "1440px",
+    23
+   ],
+   [
+    "300px",
+    3
+   ],
+   [
+    "560px",
+    2
+   ],
+   [
+    "304px",
+    2
+   ],
+   [
+    "720px",
+    1
+   ]
+  ],
+  "fonts": [
+   "inter",
+   "interDisplay",
+   "\"JetBrains Mono\"",
+   "tiemposText"
+  ],
+  "docH": 17627,
+  "h2sAfter": [
+   "The intelligent system that never sleeps. Picks up leads at 2am. Catches renewals before they slip. Hands you  | 40px/500/-0.4px",
+   "Live from day one. Connect your inbox and calendar. Attio learns your business and builds itself around it, be | 40px/500/-0.4px",
+   "Universal Context™ | 96px/600/-2.304px",
+   "All of the signals, none of the noise. Ready to act on. | 40px/500/-0.4px",
+   "All of the signals, none of the noise. Ready to act on. | 40px/500/-0.4px",
+   "SDK. API. MCP. Build anything on Attio. | 40px/500/-0.4px",
+   "Run at any scale. Production-grade for your team and agents. | 40px/500/-0.4px",
+   "Trusted by 30,000+ customers. From first agent to enterprise scale. | 40px/500/-0.4px",
+   "Better as you grow. New features every week to keep pace with you. | 40px/500/-0.4px",
+   "Agentic revenue runs on Attio. | 56px/500/-0.84px",
+   "Platform | 14px/500/-0.07px",
+   "Company | 14px/500/-0.07px",
+   "Import from | 14px/500/-0.07px",
+   "Attio for | 14px/500/-0.07px",
+   "Apps | 14px/500/-0.07px",
+   "Resources | 14px/500/-0.07px"
+  ],
+  "finalUrl": "https://attio.com/"
+ },
+ "browsercompany": {
+  "ok": true,
+  "title": "The Browser Company",
+  "h1": {
+   "tag": "H1",
+   "text": "We're building better ways to use the internet with Dia and Arc.",
+   "fontSize": "28px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "33.6px",
+   "fontFamily": "\"EB Garamond\", serif",
+   "color": "rgba(0, 0, 0, 0.85)",
+   "width": 376,
+   "top": 420
+  },
+  "sub": {
+   "tag": "P",
+   "text": "We're building better ways to use the internet with Dia and Arc.",
+   "fontSize": "28px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "33.6px",
+   "fontFamily": "\"EB Garamond\", serif",
+   "color": "rgba(0, 0, 0, 0.85)",
+   "width": 376,
+   "top": 420
+  },
+  "h2s": [],
+  "navInfo": {
+   "h": 100,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(238, 238, 231)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 0,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 1,
+  "video": 0,
+  "svg": 13,
+  "masks": 11,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "700px",
+    1
+   ]
+  ],
+  "fonts": [
+   "IvarText",
+   "ABCDiatypeMono",
+   "\"EB Garamond\""
+  ],
+  "docH": 900,
+  "h2sAfter": [],
+  "finalUrl": "https://www.thebrowser.company/"
+ }
+}

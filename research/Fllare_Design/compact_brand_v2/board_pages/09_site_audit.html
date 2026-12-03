@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset='utf-8'><title>Compact v2 · 09_site_audit</title><style>
+@font-face{font-family:Geist;src:url('file:///Users/ndizeye/Documents/Crew Chats/Make me a research on building/Fllare_Design/compact_brand_v2/assets/fonts/Geist-Variable.ttf');font-weight:100 900}
+@font-face{font-family:'Geist Mono';src:url('file:///Users/ndizeye/Documents/Crew Chats/Make me a research on building/Fllare_Design/compact_brand_v2/assets/fonts/GeistMono-Variable.ttf');font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#FAF9F6;color:#111111;font-family:Geist,system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.sheet{width:1600px;padding:64px 72px}
+.eyebrow{font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6B6862}
+.eyebrow b{color:#0007CB;font-weight:500}
+h1{font-size:44px;line-height:1.08;letter-spacing:-.025em;font-weight:600;margin:10px 0 14px}
+h2{font-size:30px;line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:8px 0 10px}
+h3{font-size:18px;letter-spacing:-.01em;font-weight:600;margin:0 0 6px}
+p{max-width:860px;color:#33312D}
+.muted{color:#6B6862}
+.mono{font-family:'Geist Mono',monospace;font-size:12px}
+.card{background:#FFFFFF;border:1px solid #E4E1DA;border-radius:14px;padding:22px}
+.stone{background:#F1EFEA}
+.inkbg{background:#111111;color:#FAF9F6}
+.bluebg{background:#0007CB;color:#fff}
+.grid{display:grid;gap:16px}
+.row{display:flex;gap:16px;align-items:center}
+.cap{font-family:'Geist Mono',monospace;font-size:11px;color:#6B6862;margin-top:8px;letter-spacing:.02em}
+hr{border:0;border-top:1px solid #E4E1DA;margin:36px 0}
+ul{padding-left:18px} li{margin:3px 0;color:#33312D}
+.tag{display:inline-block;font-family:'Geist Mono',monospace;font-size:11px;border:1px solid #D9D5CC;border-radius:99px;padding:2px 9px;color:#4A4843}
+.tag.on{background:#0007CB;border-color:#0007CB;color:#fff}
+</style></head><body><div class="sheet">
+<div class="eyebrow"><b>07</b> &nbsp; marketing site visual audit (`Fllare_Design/landing/SITE_AUDIT.md`)</div>
+<h2>Honest audit of the 109-page site &amp; Gate 4 rollout plan</h2>
+<p style="max-width:1200px">Audited every page archetype in <span class="mono">compact-release/apps/site</span> against Linear, Vercel, Raycast, Cursor, Resend, Supabase, Clerk, PostHog, Ramp, Mercury, Anthropic, Attio, Granola and Warp. The content architecture and honesty are category-grade; below is what still looks template-like and how we fix it immediately once you pick the winning mark.</p>
+<h3 style="margin-top:24px">Six template &amp; regression issues caught in audit</h3>
+<div class="grid" style="grid-template-columns:1fr 1fr;margin-top:10px"><div class="card" style="border-left:3px solid #C82808"><h3 style="font-size:16px">Hardcoded Dernby leftovers in `/brand`</h3><p class="muted" style="font-size:13px;margin-top:4px">`src/pages/brand.astro` still renders `&lt;h1&gt;A front door, with a letterbox.&lt;/h1&gt;`, `&lt;Letterbox /&gt;`, and claims the wordmark is set in Inter Tight.</p></div><div class="card" style="border-left:3px solid #C82808"><h3 style="font-size:16px">Off-brief tone regression in `/manifesto`</h3><p class="muted" style="font-size:13px;margin-top:4px">Section 06 is titled 'Calm is a design decision' ('quiet, fast and exact')—directly contradicting the founder's rule against reading as a 'calm little email app'.</p></div><div class="card" style="border-left:3px solid #C82808"><h3 style="font-size:16px">Variant A pill wallpaper fights the H1</h3><p class="muted" style="font-size:13px;margin-top:4px">On dark heroes (`Home`, `Manifesto`, `Developers`), repeating horizontal letterbox slots read like highway lane dashes behind display type.</p></div><div class="card" style="border-left:3px solid #C82808"><h3 style="font-size:16px">Variant B halftone is mis-proportioned</h3><p class="muted" style="font-size:13px;margin-top:4px">`Halftone.astro` climbs only 576 px up a ~1,600 px hero, leaving the first 1440x900 viewport a flat blue wall with no dot-ramp horizon or anchored symbol.</p></div><div class="card" style="border-left:3px solid #C82808"><h3 style="font-size:16px">18 sub-pages look stamped from one JSON mould</h3><p class="muted" style="font-size:13px;margin-top:4px">`ContentPage.astro` repeats the exact 7-band skeleton on every Product, Solution and Security sub-page, floating white screenshots naked on white `#FAF9F6` paper.</p></div><div class="card" style="border-left:3px solid #C82808"><h3 style="font-size:16px">Prose walls on `/security` &amp; `/developers`</h3><p class="muted" style="font-size:13px;margin-top:4px">21 consecutive checkmark text cells on `/security` and plain README tables on `/developers` lack schematics, RFC spec chips and visual pacing.</p></div></div>
+<h3 style="margin-top:28px">Four structural upgrades ready for Gate 4 (Hero &amp; Flagship Screens first)</h3>
+<div class="grid" style="grid-template-columns:1fr 1fr;margin-top:10px"><div class="card stone" style="border-left:3px solid #0007CB"><h3 style="font-size:16px">Single-source mark swap (`brand.ts`)</h3><p class="muted" style="font-size:13px;margin-top:4px">Drop the approved v2 paths into `apps/site/src/brand.ts`, `apps/web/src/brand/brand.ts` (`BRAND.motion`) and `fllare-admin` `Logo.tsx`; regenerate all OG cards, favicons and manifest.</p></div><div class="card stone" style="border-left:3px solid #0007CB"><h3 style="font-size:16px">True `@kail_designs` duotone halftone hero</h3><p class="muted" style="font-size:13px;margin-top:4px">Orthogonal 2-ink dot-radius ramp on Home hero &amp; Closing band anchored by the cropped Compact symbol at bottom-right; upper-left 68% stays clean for 124 px display type.</p></div><div class="card stone" style="border-left:3px solid #0007CB"><h3 style="font-size:16px">Architectural page rails &amp; matted UI stages</h3><p class="muted" style="font-size:13px;margin-top:4px">Full-height `#DEDBD6` container column hairlines (Warp/Dub/Browserbase) + recessed `#F1EEE9` / `#18181A` stages with `[ FIG. 01 ]` captions and protocol spec strips under every UI shot.</p></div><div class="card stone" style="border-left:3px solid #0007CB"><h3 style="font-size:16px">Three bespoke sub-page choreographies</h3><p class="muted" style="font-size:13px;margin-top:4px">Split `ContentPage.astro` into distinct `product`, `solution` and `security` layouts + add a Zero-Downtime MX Cutover schematic on `/switch` and an Encryption Path diagram on `/security`.</p></div></div>
+<div class="card inkbg" style="margin-top:22px;padding:24px 30px;display:flex;justify-content:space-between;align-items:center">
+ <div><div class="mono" style="color:#8C91FF">NEXT APPROVAL GATE</div><div style="font-size:20px;font-weight:560;margin-top:4px">Pick A (Dispatch), B (Accord) or C (Chisel) &rarr; we prototype Home, Mega-menu, `/product/mail`, `/security` and `/switch` at 1440 &amp; 390 (light &amp; dark) before 109-page rollout.</div></div>
+</div>
+</div></body></html>

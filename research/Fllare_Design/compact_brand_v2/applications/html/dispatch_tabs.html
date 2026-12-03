@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset='utf-8'><title>04 Browser tabs</title><style>
+@font-face{font-family:Geist;src:url('file:///Users/ndizeye/Documents/Crew Chats/Make me a research on building/Fllare_Design/compact_brand_v2/assets/fonts/Geist-Variable.ttf');font-weight:100 900}
+@font-face{font-family:'Geist Mono';src:url('file:///Users/ndizeye/Documents/Crew Chats/Make me a research on building/Fllare_Design/compact_brand_v2/assets/fonts/GeistMono-Variable.ttf');font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#FAF9F6;color:#111111;font-family:Geist,system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.sheet{width:1600px;padding:64px 72px}
+.eyebrow{font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6B6862}
+.eyebrow b{color:#0007CB;font-weight:500}
+h1{font-size:44px;line-height:1.08;letter-spacing:-.025em;font-weight:600;margin:10px 0 14px}
+h2{font-size:30px;line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:8px 0 10px}
+h3{font-size:18px;letter-spacing:-.01em;font-weight:600;margin:0 0 6px}
+p{max-width:860px;color:#33312D}
+.muted{color:#6B6862}
+.mono{font-family:'Geist Mono',monospace;font-size:12px}
+.card{background:#FFFFFF;border:1px solid #E4E1DA;border-radius:14px;padding:22px}
+.stone{background:#F1EFEA}
+.inkbg{background:#111111;color:#FAF9F6}
+.bluebg{background:#0007CB;color:#fff}
+.grid{display:grid;gap:16px}
+.row{display:flex;gap:16px;align-items:center}
+.cap{font-family:'Geist Mono',monospace;font-size:11px;color:#6B6862;margin-top:8px;letter-spacing:.02em}
+hr{border:0;border-top:1px solid #E4E1DA;margin:36px 0}
+ul{padding-left:18px} li{margin:3px 0;color:#33312D}
+.tag{display:inline-block;font-family:'Geist Mono',monospace;font-size:11px;border:1px solid #D9D5CC;border-radius:99px;padding:2px 9px;color:#4A4843}
+.tag.on{background:#0007CB;border-color:#0007CB;color:#fff}
+
+@font-face{font-family:Hanken;src:url('file:///Users/ndizeye/Documents/Crew Chats/Make me a research on building/Fllare_Design/compact_brand_v2/assets/fonts/HankenGrotesk-Variable.ttf');font-weight:100 900}
+.disp{font-family:Hanken,Geist,sans-serif;letter-spacing:-.04em;font-weight:760}
+.frame{border:1px solid #DDD9D0;border-radius:14px;overflow:hidden;background:#fff}
+.chrome{height:42px;background:#EFECE6;border-bottom:1px solid #DDD9D0;display:flex;align-items:center;gap:10px;padding:0 14px}
+.dot3 i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#D6D2C9;margin-right:5px}
+.url{flex:1;height:26px;border-radius:7px;background:#fff;border:1px solid #DDD9D0;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:#4A4843;gap:8px;font-family:'Geist Mono',monospace}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 18px;border-radius:8px;font-weight:550;font-size:14px;gap:8px}
+.btn.pri{background:#111;color:#FAF9F6}.btn.sec{border:1px solid #D9D5CC;color:#111;background:#fff}
+.btn.blue{background:#0007CB;color:#fff}.btn.ghost-w{border:1px solid rgba(250,249,246,.32);color:#FAF9F6}
+.btn.paper{background:#FAF9F6;color:#0007CB;font-weight:600}
+.input{height:44px;border:1px solid #D9D5CC;border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 14px;color:#8A877F;font-size:14.5px}
+</style></head><body><div style="padding:40px;width:1600px">
+<div class="frame"><div style="background:#E6E3DC;padding:8px 10px 0;display:flex;gap:4px"><div style="height:36px;min-width:240px;padding:0 14px;display:flex;align-items:center;gap:9px;border-radius:9px 9px 0 0;background:#fff;border:1px solid #DDD9D0;border-bottom:0;font-size:13px"><svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000">
+<g transform="scale(1 -1)">
+<path d="M254.2 50H745.8C858.6 50 950 141.4 950 254.2V377.1L516.7 237.5V333.3H350C294.8 333.3 250 378.1 250 433.3V566.7C250 621.9 294.8 666.7 350 666.7H516.7V762.5L950 622.9V745.8C950 858.6 858.6 950 745.8 950H254.2C141.4 950 50 858.6 50 745.8V254.2C50 141.4 141.4 50 254.2 50Z" fill="#111111"/>
+</g>
+</svg><span>Inbox (12) · Compact Mail</span></div><div style="height:36px;min-width:240px;padding:0 14px;display:flex;align-items:center;gap:9px;border-radius:9px 9px 0 0;color:#55534E;font-size:13px"><svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000">
+<g transform="scale(1 -1)">
+<path d="M254.2 50H745.8C858.6 50 950 141.4 950 254.2V377.1L516.7 237.5V333.3H350C294.8 333.3 250 378.1 250 433.3V566.7C250 621.9 294.8 666.7 350 666.7H516.7V762.5L950 622.9V745.8C950 858.6 858.6 950 745.8 950H254.2C141.4 950 50 858.6 50 745.8V254.2C50 141.4 141.4 50 254.2 50Z" fill="#111111"/>
+</g>
+</svg><span>Calendar · Compact Workspace</span></div><div style="height:36px;min-width:200px;padding:0 14px;display:flex;align-items:center;font-size:13px;color:#55534E">Linear &middot; Issues</div></div>
+<div style="padding:10px 14px;display:flex;gap:10px;border-bottom:1px solid #EEE"><div class="url">app.compact.so/mail/inbox</div></div><div style="height:44px"></div></div>
+<div class="frame" style="margin-top:16px;background:#1C1C1C;border-color:#333"><div style="background:#111;padding:8px 10px 0;display:flex;gap:4px"><div style="height:36px;min-width:240px;padding:0 14px;display:flex;align-items:center;gap:9px;border-radius:9px 9px 0 0;background:#262626;font-size:13px;color:#E8E6E1"><svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000">
+<g transform="scale(1 -1)">
+<path d="M254.2 50H745.8C858.6 50 950 141.4 950 254.2V377.1L516.7 237.5V333.3H350C294.8 333.3 250 378.1 250 433.3V566.7C250 621.9 294.8 666.7 350 666.7H516.7V762.5L950 622.9V745.8C950 858.6 858.6 950 745.8 950H254.2C141.4 950 50 858.6 50 745.8V254.2C50 141.4 141.4 50 254.2 50Z" fill="#FAF9F6"/>
+</g>
+</svg><span>Inbox (12) · Compact Mail</span></div><div style="height:36px;min-width:240px;padding:0 14px;display:flex;align-items:center;gap:9px;border-radius:9px 9px 0 0;color:#999;font-size:13px;color:#E8E6E1"><svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 -1000 1000 1000">
+<g transform="scale(1 -1)">
+<path d="M254.2 50H745.8C858.6 50 950 141.4 950 254.2V377.1L516.7 237.5V333.3H350C294.8 333.3 250 378.1 250 433.3V566.7C250 621.9 294.8 666.7 350 666.7H516.7V762.5L950 622.9V745.8C950 858.6 858.6 950 745.8 950H254.2C141.4 950 50 858.6 50 745.8V254.2C50 141.4 141.4 50 254.2 50Z" fill="#FAF9F6"/>
+</g>
+</svg><span>Files · Compact Workspace</span></div></div><div style="height:44px;background:#262626"></div></div>
+<div class="cap" style="margin-top:10px">04 · Browser tabs — dedicated 16 px optical favicon cut in light and dark `prefers-color-scheme`</div></div></body></html>

@@ -1,0 +1,554 @@
+{
+  "stripe": {
+    "url": "https://stripe.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://stripe.com/",
+    "cookie": null,
+    "title": "Stripe | Financial Infrastructure to Grow Your Revenue",
+    "description": "Stripe is a financial services platform that helps all types of businesses accept payments, build flexible billing models, and manage money movement.",
+    "ogTitle": "Stripe | Financial Infrastructure to Grow Your Revenue",
+    "h1": {
+      "text": "Financial infrastructure to grow your revenue. Accept payments, handle business banking,1 and implement custom revenue models—from your first transaction to your billionth.",
+      "fontFamily": "sohne-var, \"SF Pro Display\", sans-serif",
+      "fontSize": "48px",
+      "fontWeight": "300",
+      "lineHeight": "55.2px",
+      "letterSpacing": "-0.96px",
+      "color": "rgb(129, 184, 26)"
+    },
+    "largestAboveFold": {
+      "text": "Financial infrastructure to grow your revenue. Accept payments, handle business banking,1 and implement custom revenue models—from your first transaction to your billionth.",
+      "fontFamily": "sohne-var, \"SF Pro Display\", sans-serif",
+      "fontSize": "48px",
+      "fontWeight": "300",
+      "lineHeight": "55.2px",
+      "letterSpacing": "-0.96px",
+      "color": "rgb(129, 184, 26)"
+    },
+    "h2s": [
+      "Flexible solutions for every business model.",
+      "The backbone of global commerce",
+      "Powering businesses of all sizes.",
+      "Reliable, extensible infrastructure for every stack.",
+      "What’s happening"
+    ],
+    "pageHeight": 15077,
+    "bodyBg": "rgba(0, 0, 0, 0)"
+  },
+  "stripe_about": {
+    "url": "https://stripe.com/about",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://stripe.com/about",
+    "cookie": null,
+    "title": "About Us | Stripe",
+    "description": "Stripe is a financial services platform that helps all types of businesses accept payments, build flexible billing models, and manage money movement.",
+    "ogTitle": "About Us | Stripe",
+    "h1": null,
+    "largestAboveFold": {
+      "text": "Stripe is a technology company focused on improving the conditions for economic growth and prosperity.",
+      "fontFamily": "sohne-var, \"SF Pro Display\", sans-serif",
+      "fontSize": "19px",
+      "fontWeight": "300",
+      "lineHeight": "28.5px",
+      "letterSpacing": "-0.19px",
+      "color": "rgb(80, 97, 122)"
+    },
+    "h2s": [],
+    "pageHeight": 2122,
+    "bodyBg": "rgba(0, 0, 0, 0)"
+  },
+  "vercel": {
+    "url": "https://vercel.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://vercel.com/",
+    "cookie": null,
+    "title": "Agentic Infrastructure - Vercel",
+    "description": "The autonomous stack for every app and agent.",
+    "ogTitle": "Agentic Infrastructure - Vercel",
+    "h1": {
+      "text": "Agentic Infrastructure",
+      "fontFamily": "GeistSans, \"GeistSans Fallback\"",
+      "fontSize": "64px",
+      "fontWeight": "400",
+      "lineHeight": "64px",
+      "letterSpacing": "-3.84px",
+      "color": "rgb(23, 23, 23)"
+    },
+    "largestAboveFold": {
+      "text": "Agentic Infrastructure",
+      "fontFamily": "GeistSans, \"GeistSans Fallback\"",
+      "fontSize": "64px",
+      "fontWeight": "400",
+      "lineHeight": "64px",
+      "letterSpacing": "-3.84px",
+      "color": "rgb(23, 23, 23)"
+    },
+    "h2s": [
+      "Build agents on infrastructure that thinks like them",
+      "Ship apps that scale from zero to millions instantly",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "pageHeight": 5930,
+    "bodyBg": "rgb(250, 250, 250)"
+  },
+  "linear_method": {
+    "url": "https://linear.app/method",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://linear.app/method",
+    "cookie": null,
+    "title": "Linear Method – Practices for building",
+    "description": "The quality of a product is driven by both the talent of its creators and how they feel while they’re crafting it. To bring back the right focus, these are the foundational and evolving ideas Linear is built on.",
+    "ogTitle": "Linear Method – Practices for building",
+    "h1": {
+      "text": "Practices for building",
+      "fontFamily": "\"Tiempos Headline\", ui-serif, Georgia, Cambria, \"Times New Roman\", Times, serif",
+      "fontSize": "128px",
+      "fontWeight": "400",
+      "lineHeight": "128px",
+      "letterSpacing": "normal",
+      "color": "rgb(247, 248, 248)"
+    },
+    "largestAboveFold": {
+      "text": "Practices for building",
+      "fontFamily": "\"Tiempos Headline\", ui-serif, Georgia, Cambria, \"Times New Roman\", Times, serif",
+      "fontSize": "128px",
+      "fontWeight": "400",
+      "lineHeight": "128px",
+      "letterSpacing": "normal",
+      "color": "rgb(247, 248, 248)"
+    },
+    "h2s": [],
+    "pageHeight": 2731,
+    "bodyBg": "rgb(8, 9, 10)"
+  },
+  "linear_about": {
+    "url": "https://linear.app/about",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://linear.app/about",
+    "cookie": null,
+    "title": "About – Linear",
+    "description": "We’re bringing magic back to software.",
+    "ogTitle": "About – Linear",
+    "h1": {
+      "text": "Building tools for the next era of product development",
+      "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Open Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "510",
+      "lineHeight": "64px",
+      "letterSpacing": "-1.408px",
+      "color": "rgb(247, 248, 248)"
+    },
+    "largestAboveFold": {
+      "text": "Building tools for the next era of product development",
+      "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Open Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "510",
+      "lineHeight": "64px",
+      "letterSpacing": "-1.408px",
+      "color": "rgb(247, 248, 248)"
+    },
+    "h2s": [
+      "A new species of product tool",
+      "Meet the team behind Linear",
+      "Backed by the best",
+      "Built for the future. Available today."
+    ],
+    "pageHeight": 7529,
+    "bodyBg": "rgb(8, 9, 10)"
+  },
+  "notion_about": {
+    "url": "https://www.notion.com/about",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.notion.com/about",
+    "cookie": null,
+    "title": "Why we built Notion – About",
+    "description": "A story of tools, the future of work, and how we want to blend your workflow into an all-in-one workspace.",
+    "ogTitle": "Why we built Notion – About",
+    "h1": {
+      "text": "About Notion",
+      "fontFamily": "NotionInter, Inter, -apple-system, \"system-ui\", \"Segoe UI\", Helvetica, \"Apple Color Emoji\", Arial, sans-serif, \"Segoe UI Emoji\", \"Segoe UI Symbol\"",
+      "fontSize": "22px",
+      "fontWeight": "500",
+      "lineHeight": "33px",
+      "letterSpacing": "-0.25px",
+      "color": "rgba(0, 0, 0, 0.4)"
+    },
+    "largestAboveFold": {
+      "text": "A story of tools and the future of work",
+      "fontFamily": "NotionInter, Inter, -apple-system, \"system-ui\", \"Segoe UI\", Helvetica, \"Apple Color Emoji\", Arial, sans-serif, \"Segoe UI Emoji\", \"Segoe UI Symbol\"",
+      "fontSize": "54px",
+      "fontWeight": "700",
+      "lineHeight": "56px",
+      "letterSpacing": "-1.87501px",
+      "color": "rgba(0, 0, 0, 0.898)"
+    },
+    "h2s": [
+      "A story of tools and the future of work",
+      "Join us",
+      "In the news"
+    ],
+    "pageHeight": 6648,
+    "bodyBg": "rgb(255, 255, 255)"
+  },
+  "figma": {
+    "url": "https://www.figma.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.figma.com/",
+    "cookie": null,
+    "title": "Figma: The collaborative canvas for design, code, and AI",
+    "description": "Figma is the canvas where design, code, and AI come together. From first idea to shipped product — go from concept to production with your whole team, in one place.",
+    "ogTitle": "Figma: The collaborative canvas for design, code, and AI",
+    "h1": {
+      "text": "Build with the full-stack creative canvas",
+      "fontFamily": "figmaSans, \"figmaSans Fallback\", \"SF Pro Display\", system-ui, helvetica, sans-serif",
+      "fontSize": "72px",
+      "fontWeight": "400",
+      "lineHeight": "72px",
+      "letterSpacing": "-1.44px",
+      "color": "rgb(0, 0, 0)"
+    },
+    "largestAboveFold": {
+      "text": "Build with the full-stack creative canvas",
+      "fontFamily": "figmaSans, \"figmaSans Fallback\", \"SF Pro Display\", system-ui, helvetica, sans-serif",
+      "fontSize": "72px",
+      "fontWeight": "400",
+      "lineHeight": "72px",
+      "letterSpacing": "-1.44px",
+      "color": "rgb(0, 0, 0)"
+    },
+    "h2s": [
+      "Move fast in the right direction on an AI-native canvas.",
+      "One workspace for your entire product development process.",
+      "Powerfully expressive. Incredibly precise.",
+      "Start with design context. Build with consistency.",
+      "The products you love are designed in Figma",
+      "Ideas no longer have to wait their turn",
+      "Explore what you can do in Figma.",
+      "Figma Socials",
+      "PRODUCT",
+      "PLANS",
+      "USE CASES",
+      "RESOURCES",
+      "COMPANY"
+    ],
+    "pageHeight": 8900,
+    "bodyBg": "rgba(0, 0, 0, 0)"
+  },
+  "ramp": {
+    "url": "https://ramp.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://ramp.com/",
+    "cookie": null,
+    "title": "Spend Management, Corporate Cards & Accounts Payable Solutions | Ramp",
+    "description": "Make expense management easy with Ramp's spend management platform. Combine global corporate cards, travel, expenses and accounts payable to automate finance operations and improve efficiency.",
+    "ogTitle": "Spend Management, Corporate Cards & Accounts Payable Solutions | Ramp",
+    "h1": {
+      "text": "Time is money. Save both.",
+      "fontFamily": "Lausanne, Arial, sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "400",
+      "lineHeight": "64px",
+      "letterSpacing": "-0.01px",
+      "color": "lab(2.83994 0.367254 0.969091)"
+    },
+    "largestAboveFold": {
+      "text": "Time is money. Save both.",
+      "fontFamily": "Lausanne, Arial, sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "400",
+      "lineHeight": "64px",
+      "letterSpacing": "-0.01px",
+      "color": "lab(2.83994 0.367254 0.969091)"
+    },
+    "h2s": [
+      "Join 85,000 of the world’s most ambitious companies growing 3.2x faster than the average American business.",
+      "One platform for all of finance. Agents for every workflow, working 24/7.",
+      "See recommendations for your business.",
+      "Systems that never spoke",
+      "Built on the intelligence of 85k+ finance teams. One platform for the agentic era.",
+      "Introducing Stack by Ramp. The AI operating system built for today’s top finance teams.",
+      "Keep your finance team focused on strategy. Let agents handle the busywork.",
+      "AI that learns from your team. And gets smarter with every team that joins.",
+      "Scale the team. Shrink the paperwork.",
+      "Set user access on autopilot.",
+      "One platform for all your global spend.",
+      "We've got the receipts.",
+      "Time is money. Save both."
+    ],
+    "pageHeight": 13794,
+    "bodyBg": "lab(100 0 0)"
+  },
+  "rippling": {
+    "url": "https://www.rippling.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.rippling.com/",
+    "cookie": null,
+    "title": "Rippling: #1 Workforce Management System | HR, IT, Finance",
+    "description": "Rippling eliminates the friction from running a business, combining HR, IT, and Finance apps on a unified data platform.",
+    "ogTitle": "Rippling: #1 Workforce Management System | HR, IT, Finance",
+    "h1": {
+      "text": "Manage your entire workforce on one system",
+      "fontFamily": "__basel_e55247, __basel_Fallback_e55247, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "48px",
+      "fontWeight": "500",
+      "lineHeight": "51.9998px",
+      "letterSpacing": "-0.72px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "largestAboveFold": {
+      "text": "Manage your entire workforce on one system",
+      "fontFamily": "__basel_e55247, __basel_Fallback_e55247, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "48px",
+      "fontWeight": "500",
+      "lineHeight": "51.9998px",
+      "letterSpacing": "-0.72px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "Start with the apps you need, or run them all together",
+      "The workforce OS with intelligence built in",
+      "Go from prompt to productivity in seconds",
+      "Work moves faster when everything runs on one system",
+      "What’s new at Rippling",
+      "Get a demo—live or on demand",
+      "Request a demo to see Rippling in action"
+    ],
+    "pageHeight": 10609,
+    "bodyBg": "rgba(0, 0, 0, 0)"
+  },
+  "deel": {
+    "url": "https://www.deel.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.deel.com/",
+    "cookie": "Accept all",
+    "title": "Deel | Global Payroll, Compliance, HR Solutions | HRIS",
+    "description": "Hire, pay, and manage teams in 150+ countries with Deel. Run global payroll, ensure compliance, and streamline HR operations—all on one powerful platform.",
+    "ogTitle": "Deel | Global Payroll, Compliance, HR Solutions | HRIS",
+    "h1": {
+      "text": "Hire, manage, pay, & equip anyone, anywhere.",
+      "fontFamily": "BagossCondensedFont, \"BagossCondensedFont Fallback\", Arial, Helvetica, sans-serif",
+      "fontSize": "60px",
+      "fontWeight": "500",
+      "lineHeight": "63px",
+      "letterSpacing": "-0.19px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "largestAboveFold": {
+      "text": "Hire, manage, pay, & equip anyone, anywhere.",
+      "fontFamily": "BagossCondensedFont, \"BagossCondensedFont Fallback\", Arial, Helvetica, sans-serif",
+      "fontSize": "60px",
+      "fontWeight": "500",
+      "lineHeight": "63px",
+      "letterSpacing": "-0.19px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "The global people platform",
+      "Accomplish more in less time",
+      "See how AI-ready your org is",
+      "One modern experience for today's workforce",
+      "Our customer reviews"
+    ],
+    "pageHeight": 8124,
+    "bodyBg": "rgb(255, 255, 255)"
+  },
+  "mercury": {
+    "url": "https://mercury.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://mercury.com/",
+    "cookie": null,
+    "title": "Online Business Banking For Startups, Small Businesses & Scaling Companies",
+    "description": "Everything you do with money. All in one place. Apply in 10 minutes for business banking that transforms how you operate.",
+    "ogTitle": "Online Business Banking For Startups, Small Businesses & Scaling Companies",
+    "h1": {
+      "text": "Radically different banking",
+      "fontFamily": "arcadiaDisplay, \"arcadiaDisplay Fallback\"",
+      "fontSize": "49.3472px",
+      "fontWeight": "480",
+      "lineHeight": "54.2819px",
+      "letterSpacing": "normal",
+      "color": "rgb(237, 237, 243)"
+    },
+    "largestAboveFold": {
+      "text": "Radically different banking",
+      "fontFamily": "arcadiaDisplay, \"arcadiaDisplay Fallback\"",
+      "fontSize": "49.3472px",
+      "fontWeight": "480",
+      "lineHeight": "54.2819px",
+      "letterSpacing": "normal",
+      "color": "rgb(237, 237, 243)"
+    },
+    "h2s": [
+      "Loved by 450K+ of the most ambitious entrepreneurs on the planet",
+      "You’re creating something to stand the test of time. So are we.",
+      "$1B in annualized revenue and 4+ years profitable",
+      "Building banking for the agentic era",
+      "Mercury hits $5.2B valuation",
+      "Banking – redesigned from the ground up.",
+      "Mercury for business",
+      "Mercury for personal",
+      "Disclaimers and footnotes"
+    ],
+    "pageHeight": 11634,
+    "bodyBg": "rgba(0, 0, 0, 0)"
+  },
+  "anthropic": {
+    "url": "https://www.anthropic.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.anthropic.com/",
+    "cookie": null,
+    "title": "Home \\ Anthropic",
+    "description": "Anthropic is an AI safety and research company that's working to build reliable, interpretable, and steerable AI systems.",
+    "ogTitle": "Home",
+    "h1": {
+      "text": "AI research and products that put safety at the frontier. AI will have a vast impact on the world. Anthropic is a public benefit corporation dedicated to securing its benefits and mitigating its risks.",
+      "fontFamily": "anthropicSerif, \"anthropicSerif Fallback\", serif",
+      "fontSize": "40.7843px",
+      "fontWeight": "400",
+      "lineHeight": "50.9804px",
+      "letterSpacing": "-0.407843px",
+      "color": "rgb(20, 20, 19)"
+    },
+    "largestAboveFold": {
+      "text": " Claude Fable 5.2 and Mythos 5.2",
+      "fontFamily": "anthropicSerif, \"anthropicSerif Fallback\", serif",
+      "fontSize": "69.9608px",
+      "fontWeight": "500",
+      "lineHeight": "69.9608px",
+      "letterSpacing": "normal",
+      "color": "rgb(250, 249, 245)"
+    },
+    "h2s": [
+      " Claude Fable 5.2 and Mythos 5.2",
+      "Learn more Learn more"
+    ],
+    "pageHeight": 3243,
+    "bodyBg": "rgb(250, 249, 245)"
+  },
+  "openai": {
+    "url": "https://openai.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://openai.com/",
+    "cookie": null,
+    "title": "OpenAI | Research & Deployment",
+    "description": "We believe our research will eventually lead to artificial general intelligence, a system that can solve human-level problems.",
+    "ogTitle": "OpenAI | Research & Deployment",
+    "h1": null,
+    "largestAboveFold": {
+      "text": "(opens in a new window)",
+      "fontFamily": "\"OpenAI Sans\", \"OpenAI Sans Variable Scripts\", sans-serif",
+      "fontSize": "48px",
+      "fontWeight": "500",
+      "lineHeight": "55.68px",
+      "letterSpacing": "-1.44px",
+      "color": "rgb(0, 0, 0)"
+    },
+    "h2s": [
+      "Our latest Daybreak announcements",
+      "Recent news",
+      "Stories",
+      "Latest research",
+      "OpenAI for business",
+      "Get started with ChatGPT"
+    ],
+    "pageHeight": 6365,
+    "bodyBg": "rgb(255, 255, 255)"
+  },
+  "browsercompany": {
+    "url": "https://thebrowser.company",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.thebrowser.company/",
+    "cookie": null,
+    "title": "The Browser Company",
+    "description": "We’re building a better way to use the internet, starting with your browser.",
+    "ogTitle": "The Browser Company",
+    "h1": {
+      "text": "We're building better ways to use the internet with Dia and Arc.",
+      "fontFamily": "\"EB Garamond\", serif",
+      "fontSize": "28px",
+      "fontWeight": "400",
+      "lineHeight": "33.6px",
+      "letterSpacing": "normal",
+      "color": "rgba(0, 0, 0, 0.85)"
+    },
+    "largestAboveFold": {
+      "text": "We're building better ways to use the internet with Dia and Arc.",
+      "fontFamily": "\"EB Garamond\", serif",
+      "fontSize": "28px",
+      "fontWeight": "400",
+      "lineHeight": "33.6px",
+      "letterSpacing": "normal",
+      "color": "rgba(0, 0, 0, 0.85)"
+    },
+    "h2s": [],
+    "pageHeight": 900,
+    "bodyBg": "rgb(238, 238, 231)"
+  },
+  "superhuman": {
+    "url": "https://superhuman.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://superhuman.com/",
+    "cookie": null,
+    "title": "Superhuman: Docs, Mail, and AI That Work Everywhere",
+    "description": "Superhuman is the AI productivity suite that gives you superpowers everywhere you work. So you can be more creative, strategic, and impactful.",
+    "ogTitle": "Superhuman: Docs, Mail, and AI That Work Everywhere",
+    "h1": {
+      "text": "Superpowers, everywhere you work",
+      "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "440",
+      "lineHeight": "61.44px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "largestAboveFold": {
+      "text": "Superpowers, everywhere you work",
+      "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "440",
+      "lineHeight": "61.44px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "Mail, Docs, and AI that works in every app and tab",
+      "Get help from agents right where you work",
+      "“Go helps me stay in one tab and actually finish things. Before, I was always bouncing between tabs and tools, and it slowed me down.”",
+      "Save 4+ hours every week on email and scheduling",
+      "Align your team with collaborative AI documents",
+      "Designed for humans, built for enterprise",
+      "Make it your best workday yet"
+    ],
+    "pageHeight": 7846,
+    "bodyBg": "rgb(255, 255, 255)"
+  }
+}

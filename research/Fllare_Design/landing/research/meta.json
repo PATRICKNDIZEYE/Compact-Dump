@@ -1,0 +1,1341 @@
+{
+  "linear": {
+    "url": "https://linear.app",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://linear.app/",
+    "cookie": null,
+    "title": "Linear – The system for product development",
+    "description": "Purpose-built for planning and building products with AI agents.",
+    "ogTitle": "Linear – The system for product development",
+    "ogDescription": "Purpose-built for planning and building products with AI agents.",
+    "ogImage": "https://linear.app/api/og/main?title=Linear&v=4",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://linear.app/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "The product development\nsystem for teams and agents\nThe product development system for teams and agents",
+      "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Open Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "510",
+      "lineHeight": "64px",
+      "letterSpacing": "-1.408px",
+      "color": "rgb(247, 248, 248)"
+    },
+    "body": {
+      "text": "Purpose-built for planning and building products. Designed for the AI era.",
+      "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Open Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "15px",
+      "fontWeight": "400",
+      "lineHeight": "24px",
+      "letterSpacing": "-0.165px",
+      "color": "rgb(138, 143, 152)"
+    },
+    "bodyBase": {
+      "fontFamily": "\"Inter Variable\", \"SF Pro Display\", -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Open Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgb(8, 9, 10)"
+    },
+    "h2s": [
+      "A new species of product tool. Purpose-built for modern teams with AI workflows at its core, Linear sets a new standard for planning and bui",
+      "Intake and integrations",
+      "Planning and monitoring",
+      "AI and automations",
+      "Build, review, and ship",
+      "Changelog",
+      "Built for the future. Available today."
+    ],
+    "topLevelSections": 1,
+    "aboveFoldLinks": [
+      "Skip to content →",
+      "Product",
+      "Resources",
+      "Customers",
+      "Pricing",
+      "Now",
+      "Contact",
+      "Log in",
+      "Sign up",
+      "New Loops →",
+      "Linear",
+      "Pulse",
+      "Inbox",
+      "My issues",
+      "Reviews",
+      "Workspace",
+      "Initiatives",
+      "Projects",
+      "More",
+      "Favorites",
+      "Faster app launch"
+    ],
+    "pageHeight": 9990,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "38px",
+      "lineHeight": "41.8px",
+      "letterSpacing": "-0.836px"
+    }
+  },
+  "superhuman": {
+    "url": "https://superhuman.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://superhuman.com/",
+    "cookie": null,
+    "title": "Superhuman: Docs, Mail, and AI That Work Everywhere",
+    "description": "Superhuman is the AI productivity suite that gives you superpowers everywhere you work. So you can be more creative, strategic, and impactful.",
+    "ogTitle": "Superhuman: Docs, Mail, and AI That Work Everywhere",
+    "ogDescription": "Superhuman is the AI productivity suite that gives you superpowers everywhere you work. So you can be more creative, strategic, and impactful.",
+    "ogImage": "https://superhumanstatic.com/vwfkeyj6n9ac/70d5WBekIRRrA200BtyOob/7ecef93df6ed744b4e7df600140732e1/HP-Meta-Image-8-12-2026__1_.gif",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://superhuman.com/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Superpowers, everywhere you work",
+      "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "440",
+      "lineHeight": "61.44px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "body": {
+      "text": "Schedule 15 minutes for a quick meeting with Mike",
+      "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "14px",
+      "fontWeight": "360",
+      "lineHeight": "21px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "bodyBase": {
+      "fontFamily": "\"Super Sans VF\", system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "19.2px",
+      "bg": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "Mail, Docs, and AI that works in every app and tab",
+      "Get help from agents right where you work",
+      "“Go helps me stay in one tab and actually finish things. Before, I was always bouncing between tabs and tools, and it slowed me down.”",
+      "Save 4+ hours every week on email and scheduling",
+      "Align your team with collaborative AI documents",
+      "Designed for humans, built for enterprise",
+      "Make it your best workday yet"
+    ],
+    "topLevelSections": 8,
+    "aboveFoldLinks": [
+      "Products",
+      "Solutions",
+      "AI",
+      "Resources",
+      "Pricing",
+      "Love",
+      "Contact sales",
+      "Sign in",
+      "Learn more",
+      "Get Superhuman"
+    ],
+    "pageHeight": 7846,
+    "ogImageDims": {
+      "w": 900,
+      "h": 472
+    },
+    "phoneH1": {
+      "fontSize": "32px",
+      "lineHeight": "30.72px",
+      "letterSpacing": "normal"
+    }
+  },
+  "hey": {
+    "url": "https://www.hey.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.hey.com/",
+    "cookie": null,
+    "title": "HEY — A delightfully fresh take on email + calendar, from 37signals",
+    "description": "Gmail, Outlook, and Apple got complacent and took their eye off the ball. Then along came HEY.",
+    "ogTitle": "A delightfully fresh take on email + calendar, from 37signals",
+    "ogDescription": "Gmail, Outlook, and Apple got complacent and took their eye off the ball. Then along came HEY.",
+    "ogImage": "https://www.hey.com/assets/images/opengraph/hey.png?v=1.1.13",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.hey.com/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "We finally fixed your\nemail + calendar!",
+      "fontFamily": "\"Really Sans Large\", sans-serif",
+      "fontSize": "83.2px",
+      "fontWeight": "900",
+      "lineHeight": "91.52px",
+      "letterSpacing": "normal",
+      "color": "rgb(35, 28, 51)"
+    },
+    "body": {
+      "text": "Tens of thousands of people have already made the switch from Gmail, Yahoo Mail, Outlook, and other email + calendar services.",
+      "fontFamily": "Moniker, sans-serif",
+      "fontSize": "27.2px",
+      "fontWeight": "400",
+      "lineHeight": "38.08px",
+      "letterSpacing": "-0.34px",
+      "color": "rgb(35, 28, 51)"
+    },
+    "bodyBase": {
+      "fontFamily": "Moniker, sans-serif",
+      "fontSize": "32px",
+      "lineHeight": "44.8px",
+      "bg": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "Gmail, Outlook, and Apple got complacent and took their eye off the ball. Then along came HEY.",
+      "HEY has a calendar now!"
+    ],
+    "topLevelSections": 18,
+    "aboveFoldLinks": [
+      "Features",
+      "AI Agents & CLI",
+      "Calendar",
+      "For domains",
+      "Pricing",
+      "FAQs",
+      "Sign in",
+      "Try HEY free",
+      "Try HEY free for 30-days"
+    ],
+    "pageHeight": 11594,
+    "ogImageDims": {
+      "w": 2400,
+      "h": 1260
+    },
+    "phoneH1": {
+      "fontSize": "44px",
+      "lineHeight": "48.4px",
+      "letterSpacing": "normal"
+    }
+  },
+  "hey_world": {
+    "url": "https://www.hey.com/world/",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.hey.com/world/",
+    "cookie": null,
+    "title": "HEY — HEY World",
+    "description": "Now blogging is as easy as emailing. Personal publishing gets the HEY treatment. Write something wonderful to the World Wide Web today at world@hey.com.",
+    "ogTitle": "HEY World",
+    "ogDescription": "Now blogging is as easy as emailing. Personal publishing gets the HEY treatment. Write something wonderful to the World Wide Web today at world@hey.com.",
+    "ogImage": "https://www.hey.com/assets/images/opengraph/world.png?v=1.1.13",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.hey.com/world/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Email the web",
+      "fontFamily": "\"Really Sans Large\", sans-serif",
+      "fontSize": "83.2px",
+      "fontWeight": "900",
+      "lineHeight": "91.52px",
+      "letterSpacing": "normal",
+      "color": "rgb(35, 28, 51)"
+    },
+    "body": {
+      "text": "Personal publishing gets the HEY treatment. Write something wonderful to the World Wide Web today at world@hey.com.",
+      "fontFamily": "Moniker, sans-serif",
+      "fontSize": "35.2px",
+      "fontWeight": "400",
+      "lineHeight": "45.76px",
+      "letterSpacing": "-0.44px",
+      "color": "rgb(35, 28, 51)"
+    },
+    "bodyBase": {
+      "fontFamily": "Moniker, sans-serif",
+      "fontSize": "32px",
+      "lineHeight": "44.8px",
+      "bg": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "Now blogging is as easy as emailing world@hey.com.",
+      "HEY has a calendar now!"
+    ],
+    "topLevelSections": 12,
+    "aboveFoldLinks": [
+      "Features",
+      "AI Agents & CLI",
+      "Calendar",
+      "For domains",
+      "Pricing",
+      "FAQs",
+      "Sign in",
+      "Try HEY free"
+    ],
+    "pageHeight": 7730,
+    "ogImageDims": {
+      "w": 2400,
+      "h": 1260
+    },
+    "phoneH1": {
+      "fontSize": "44px",
+      "lineHeight": "48.4px",
+      "letterSpacing": "normal"
+    }
+  },
+  "proton_mail": {
+    "url": "https://proton.me/mail",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://proton.me/mail",
+    "cookie": null,
+    "title": "Proton Mail: Get a free email account with privacy and encryption | Proton",
+    "description": "Proton Mail is the world’s largest secure email service with over 100 million users. Available on Web, iOS, Android, and desktop. Protected by Swiss privacy law.",
+    "ogTitle": "Proton Mail: Get a free email account with privacy and encryption | Proton",
+    "ogDescription": "Proton Mail is the world’s largest secure email service with over 100 million users. Available on Web, iOS, Android, and desktop. Protected by Swiss privacy law.",
+    "ogImage": "https://proton.me/images/social/proton-mail-og.png",
+    "ogImageWidth": "1200",
+    "ogImageHeight": "630",
+    "twitterCard": null,
+    "canonical": "https://proton.me/mail",
+    "jsonLdTypes": [
+      "WebPage",
+      "Corporation",
+      "WebSite",
+      "SoftwareApplication",
+      "FAQPage"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Secure email that protects your privacy",
+      "fontFamily": "ProtonSerif, ProtonSerifFallback, ProtonScript, ui-serif, Georgia, Cambria, \"Times New Roman\", Times, serif",
+      "fontSize": "48px",
+      "fontWeight": "400",
+      "lineHeight": "54px",
+      "letterSpacing": "-1.92px",
+      "color": "rgb(55, 37, 128)"
+    },
+    "body": {
+      "text": "Keep your conversations private with Proton Mail, an encrypted email service based in Switzerland.",
+      "fontFamily": "ProtonSans, ProtonSansFallback, ProtonScript, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "16px",
+      "fontWeight": "400",
+      "lineHeight": "26px",
+      "letterSpacing": "normal",
+      "color": "oklch(0.446 0.03 256.802)"
+    },
+    "bodyBase": {
+      "fontFamily": "ProtonSans, ProtonSansFallback, ProtonScript, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgb(247, 245, 255)"
+    },
+    "h2s": [
+      "What makes encrypted email better?",
+      "Import your messages, calendars, and contacts in one click",
+      "Proton Mail plans for your privacy",
+      "Your favorite features, plus privacy",
+      "Keep your communications private",
+      "An easy alternative",
+      "Secure your business",
+      "Proton Mail FAQ"
+    ],
+    "topLevelSections": 18,
+    "aboveFoldLinks": [
+      "Personal",
+      "Business",
+      "Download",
+      "Discover Proton",
+      "Pricing",
+      "EN",
+      "Get Proton Mail",
+      "Sign in",
+      "Create a free account",
+      "Get Mail for Business"
+    ],
+    "pageHeight": 9278,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "36px",
+      "lineHeight": "39.96px",
+      "letterSpacing": "-1.44px"
+    }
+  },
+  "proton_business": {
+    "url": "https://proton.me/business",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://proton.me/business",
+    "cookie": null,
+    "title": "Secure business solutions | Proton for Business",
+    "description": "Advanced protection for your company’s emails, calendars, passwords, network, and more with our suite of secure business apps.",
+    "ogTitle": "Secure business solutions | Proton for Business",
+    "ogDescription": "Advanced protection for your company’s emails, calendars, passwords, network, and more with our suite of secure business apps.",
+    "ogImage": "https://proton.me/images/social/proton-for-business-og.png",
+    "ogImageWidth": "1200",
+    "ogImageHeight": "630",
+    "twitterCard": null,
+    "canonical": "https://proton.me/business",
+    "jsonLdTypes": [
+      "WebPage",
+      "Corporation",
+      "WebSite",
+      "FAQPage"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Full business protection. One encrypted suite.",
+      "fontFamily": "ProtonSerif, ProtonSerifFallback, ProtonScript, ui-serif, Georgia, Cambria, \"Times New Roman\", Times, serif",
+      "fontSize": "48px",
+      "fontWeight": "400",
+      "lineHeight": "54px",
+      "letterSpacing": "-1.92px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "body": {
+      "text": "Proton Workspace empowers your team to collaborate efficiently without ever putting your company's data at risk.",
+      "fontFamily": "ProtonSans, ProtonSansFallback, ProtonScript, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "16px",
+      "fontWeight": "400",
+      "lineHeight": "24px",
+      "letterSpacing": "normal",
+      "color": "oklch(0.872 0.01 258.338)"
+    },
+    "bodyBase": {
+      "fontFamily": "ProtonSans, ProtonSansFallback, ProtonScript, ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "A privacy-first collaborative workspace",
+      "Team collaboration tools you can trust",
+      "Where productivity meets privacy",
+      "Secure your business, end-to-end",
+      "Easy to set up, simple to manage",
+      "How businesses use Proton Workspace",
+      "Trusted by over 100,000 organizations worldwide",
+      "Protect your business and your client's data",
+      "Frequently asked questions"
+    ],
+    "topLevelSections": 23,
+    "aboveFoldLinks": [
+      "Personal",
+      "Business",
+      "Download",
+      "Discover Proton",
+      "Resources",
+      "Pricing",
+      "EN",
+      "Get started",
+      "Contact sales",
+      "View plans",
+      "Contact us"
+    ],
+    "pageHeight": 10407,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "36px",
+      "lineHeight": "39.96px",
+      "letterSpacing": "-1.44px"
+    }
+  },
+  "fastmail": {
+    "url": "https://www.fastmail.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.fastmail.com/",
+    "cookie": null,
+    "title": "Email and calendar made better | Fastmail",
+    "description": "Fast, private email hosting for you or your business. More productive, lightning fast, simple and built to save you time.",
+    "ogTitle": "Email and calendar made better",
+    "ogDescription": "Fast, private email hosting for you or your business. More productive, lightning fast, simple and built to save you time.",
+    "ogImage": "https://www.fastmail.com/assets/images/opengraph/Fastmail-OG.png",
+    "ogImageWidth": "1200",
+    "ogImageHeight": "630",
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.fastmail.com/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Email and calendar\nmade better",
+      "fontFamily": "roca, \"Georgia Roca Fallback\", \"Iowan Old Style\", \"Palatino Linotype\", \"URW Palladio L\", p052, serif",
+      "fontSize": "58.2274px",
+      "fontWeight": "400",
+      "lineHeight": "64.7488px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "body": {
+      "text": "Choose your primary data residency: EU or USA. Learn more",
+      "fontFamily": "\"Proxima Nova\", system-ui, -apple-system, \"Segoe UI\", arial, sans-serif",
+      "fontSize": "15.9389px",
+      "fontWeight": "400",
+      "lineHeight": "23.9083px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "bodyBase": {
+      "fontFamily": "\"Proxima Nova\", system-ui, -apple-system, \"Segoe UI\", arial, sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "h2s": [
+      "Better for staying on top of it all",
+      "Better isn’t easy to describe, but you know it when you see it",
+      "Better for your peace of mind",
+      "Better for everyone",
+      "Your inbox, anywhere — even offline",
+      "Footer navigation"
+    ],
+    "topLevelSections": 7,
+    "aboveFoldLinks": [
+      "Home",
+      "Product tour",
+      "For business",
+      "Pricing",
+      "Try for free",
+      "Log in",
+      "Learn more",
+      "Try free for 30 days",
+      "For business"
+    ],
+    "pageHeight": 10076,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "46.533px",
+      "lineHeight": "51.9448px",
+      "letterSpacing": "normal"
+    }
+  },
+  "notion": {
+    "url": "https://www.notion.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.notion.com/",
+    "cookie": null,
+    "title": "A shared brain for your team and agents | Notion",
+    "description": "Notion is where your company’s knowledge and context lives so your team and agents can get more done, faster.",
+    "ogTitle": "A shared brain for your team and agents | Notion",
+    "ogDescription": "Notion is where your company’s knowledge and context lives so your team and agents can get more done, faster.",
+    "ogImage": "https://www.notion.com/front-static/meta/homepage-dollywood.jpg",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.notion.com/",
+    "jsonLdTypes": [
+      "Organization",
+      "WebSite",
+      "SoftwareApplication"
+    ],
+    "htmlLang": "en-us",
+    "h1": {
+      "text": "A shared brain for your team and agents.",
+      "fontFamily": "\"Die Grotesk\", Inter, -apple-system, \"system-ui\", \"Segoe UI\", Helvetica, \"Apple Color Emoji\", Arial, sans-serif, \"Segoe UI Emoji\", \"Segoe UI Symbol\"",
+      "fontSize": "80px",
+      "fontWeight": "500",
+      "lineHeight": "80px",
+      "letterSpacing": "normal",
+      "color": "rgba(0, 0, 0, 0.95)"
+    },
+    "body": {
+      "text": "Notion turns your team’s knowledge into the context your AI is missing.",
+      "fontFamily": "\"Die Grotesk\", Inter, -apple-system, \"system-ui\", \"Segoe UI\", Helvetica, \"Apple Color Emoji\", Arial, sans-serif, \"Segoe UI Emoji\", \"Segoe UI Symbol\"",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "lineHeight": "28px",
+      "letterSpacing": "normal",
+      "color": "rgba(0, 0, 0, 0.898)"
+    },
+    "bodyBase": {
+      "fontFamily": "NotionInter, Inter, -apple-system, \"system-ui\", \"Segoe UI\", Helvetica, \"Apple Color Emoji\", Arial, sans-serif, \"Segoe UI Emoji\", \"Segoe UI Symbol\"",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgb(255, 255, 255)"
+    },
+    "h2s": [
+      "Scaling your ambitions",
+      "Notion knows what your agents don’t.",
+      "All your context, in one place.",
+      "The smartest teams already work this way.",
+      "Join the new way of working."
+    ],
+    "topLevelSections": 2,
+    "aboveFoldLinks": [
+      "Learn more",
+      "Product",
+      "How to",
+      "Enterprise",
+      "Resources",
+      "Pricing",
+      "Request a demo",
+      "Try Notion",
+      "Get Notion free",
+      "Request a demo",
+      "Scaling your ambitions",
+      "+200",
+      "Share"
+    ],
+    "pageHeight": 4820,
+    "ogImageDims": {
+      "w": 2400,
+      "h": 1260
+    },
+    "phoneH1": {
+      "fontSize": "40px",
+      "lineHeight": "40px",
+      "letterSpacing": "normal"
+    }
+  },
+  "attio": {
+    "url": "https://attio.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://attio.com/",
+    "cookie": null,
+    "title": "Attio: The CRM for agentic revenue",
+    "description": "The system for revenue teams to build pipeline, accelerate deals, and grow accounts around the clock.\t",
+    "ogTitle": "Attio: The CRM for agentic revenue",
+    "ogDescription": "The system for revenue teams to build pipeline, accelerate deals, and grow accounts around the clock.\t",
+    "ogImage": "https://a.storyblok.com/f/234930/2b22c9dfb2/attio-og-default.png",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": null,
+    "jsonLdTypes": [
+      "Organization",
+      "WebSite",
+      "SoftwareApplication"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Welcome to agentic revenue.",
+      "fontFamily": "interDisplay, \"interDisplay Fallback\"",
+      "fontSize": "64px",
+      "fontWeight": "600",
+      "lineHeight": "60.8px",
+      "letterSpacing": "-1.28px",
+      "color": "lab(10.7201 -0.0959039 -1.54182)"
+    },
+    "body": {
+      "text": "Attio is the platform that builds pipeline, advances deals, and grows accounts around the clock.",
+      "fontFamily": "inter, \"inter Fallback\"",
+      "fontSize": "18px",
+      "fontWeight": "500",
+      "lineHeight": "23.4px",
+      "letterSpacing": "-0.18px",
+      "color": "lab(50.3787 -1.31875 -9.56043)"
+    },
+    "bodyBase": {
+      "fontFamily": "inter, \"inter Fallback\"",
+      "fontSize": "16px",
+      "lineHeight": "22px",
+      "bg": "lab(99.9987 0.0337958 0.000309944)"
+    },
+    "h2s": [
+      "The intelligent system that never sleeps. Picks up leads at 2am. Catches renewals before they slip. Hands you the answer before you ask.",
+      "Live from day one. Connect your inbox and calendar. Attio learns your business and builds itself around it, before your first agent even get",
+      "Universal Context™",
+      "All of the signals, none of the noise. Ready to act on.",
+      "SDK. API. MCP. Build anything on Attio.",
+      "Run at any scale. Production-grade for your team and agents.",
+      "Trusted by 30,000+ customers. From first agent to enterprise scale.",
+      "Better as you grow. New features every week to keep pace with you.",
+      "Agentic revenue runs on Attio.",
+      "Platform",
+      "Company",
+      "Import from",
+      "Attio for",
+      "Apps",
+      "Resources"
+    ],
+    "topLevelSections": 11,
+    "aboveFoldLinks": [
+      "The new architecture for agentic revenue is here",
+      "Platform",
+      "Resources",
+      "Developers",
+      "Customers",
+      "Pricing",
+      "Sign in",
+      "Start for free",
+      "GTM lessons from Elena Verna and more",
+      "Talk to sales",
+      "Start for free",
+      "privacy policy",
+      "Continue",
+      "Reject"
+    ],
+    "pageHeight": 17627,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "40px",
+      "lineHeight": "38px",
+      "letterSpacing": "-0.4px"
+    }
+  },
+  "stripe": {
+    "url": "https://stripe.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://stripe.com/",
+    "cookie": null,
+    "title": "Stripe | Financial Infrastructure to Grow Your Revenue",
+    "description": "Stripe is a financial services platform that helps all types of businesses accept payments, build flexible billing models, and manage money movement.",
+    "ogTitle": "Stripe | Financial Infrastructure to Grow Your Revenue",
+    "ogDescription": "Stripe is a financial services platform that helps all types of businesses accept payments, build flexible billing models, and manage money movement.",
+    "ogImage": "https://b.stripecdn.com/mkt-ssr-statics/assets/_next/static/media/stripe.37119086.jpg",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://stripe.com/",
+    "jsonLdTypes": [
+      "WebSite",
+      "Organization"
+    ],
+    "htmlLang": "en-US",
+    "h1": {
+      "text": "Financial infrastructure to grow your revenue. Accept payments, handle business banking,1 and implement custom revenue models—from your first transaction to your billionth.",
+      "fontFamily": "sohne-var, \"SF Pro Display\", sans-serif",
+      "fontSize": "48px",
+      "fontWeight": "300",
+      "lineHeight": "55.2px",
+      "letterSpacing": "-0.96px",
+      "color": "rgb(129, 184, 26)"
+    },
+    "body": {
+      "text": "OpenRouter is now part of Stripe. Access, secure, and govern your AI workloads across every major model and provider. Learn more",
+      "fontFamily": "sohne-var, \"SF Pro Display\", sans-serif",
+      "fontSize": "14px",
+      "fontWeight": "300",
+      "lineHeight": "19.6px",
+      "letterSpacing": "normal",
+      "color": "rgb(255, 255, 255)"
+    },
+    "bodyBase": {
+      "fontFamily": "sohne-var, \"SF Pro Display\", sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "normal",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "h2s": [
+      "Flexible solutions for every business model.",
+      "The backbone of global commerce",
+      "Powering businesses of all sizes.",
+      "Reliable, extensible infrastructure for every stack.",
+      "What’s happening"
+    ],
+    "topLevelSections": 9,
+    "aboveFoldLinks": [
+      "Learn more",
+      "Products",
+      "Solutions",
+      "Developers",
+      "Resources",
+      "Pricing",
+      "Sign in Sign in",
+      "Contact sales",
+      "Get started",
+      "Sign up with Google",
+      "Chat now with sales"
+    ],
+    "pageHeight": 15077,
+    "ogImageDims": {
+      "w": 2048,
+      "h": 1024
+    },
+    "phoneH1": {
+      "fontSize": "34px",
+      "lineHeight": "35.02px",
+      "letterSpacing": "-0.34px"
+    }
+  },
+  "intercom": {
+    "url": "https://www.intercom.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.intercom.com/",
+    "cookie": null,
+    "title": "Intercom | A complete system for human and AI customer service",
+    "description": "Intercom is the only helpdesk with a natively integrated AI Agent, Fin, meaning every customer conversation improves the next one, enabling perfect experiences that were never possible before.",
+    "ogTitle": "Intercom | A complete system for human and AI customer service",
+    "ogDescription": "Intercom is the only helpdesk with a natively integrated AI Agent, Fin, meaning every customer conversation improves the next one, enabling perfect experiences that were never possible before.",
+    "ogImage": "https://cdn.sanity.io/images/4bgok82s/monorepo-static-assets/9d9c4802c510e9279b7525a4dd289dd793725b83-2400x1260.jpg",
+    "ogImageWidth": "1200",
+    "ogImageHeight": "630",
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.intercom.com/",
+    "jsonLdTypes": [
+      "WebSite",
+      "Organization",
+      "WebPage",
+      [
+        "Product",
+        "SoftwareApplication"
+      ],
+      [
+        "Product",
+        "SoftwareApplication"
+      ],
+      [
+        "Product",
+        "SoftwareApplication"
+      ],
+      "ItemList",
+      "BreadcrumbList"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "A complete system for\nAI and human\ncustomer service",
+      "fontFamily": "Saans, \"Saans Fallback\", \"Hiragino Kaku Gothic ProN\", \"Hiragino Sans\", \"Yu Gothic UI\", \"Yu Gothic\", Meiryo, \"Noto Sans JP\", ui-sans-serif, system-ui, sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "400",
+      "lineHeight": "64px",
+      "letterSpacing": "-2.4px",
+      "color": "rgb(17, 17, 17)"
+    },
+    "body": {
+      "text": "Intercom is the only helpdesk with a natively integrated AI Agent, Fin, meaning every customer conversation improves the next one, enabling perfect experiences that were never possible before.",
+      "fontFamily": "Serrif, \"Serrif Fallback\", \"Hiragino Mincho ProN\", \"Yu Mincho\", \"Noto Serif JP\", ui-serif, Georgia, serif",
+      "fontSize": "16px",
+      "fontWeight": "300",
+      "lineHeight": "22.4px",
+      "letterSpacing": "-0.16px",
+      "color": "rgb(17, 17, 17)"
+    },
+    "bodyBase": {
+      "fontFamily": "ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "h2s": [
+      "Two products, one seamless experience",
+      "Intercom is a fully-featured AI-powered helpdesk",
+      "Fin is the highest-performing AI agent",
+      "Together, they deliver better support experiences",
+      "Works with the tools you already use",
+      "Transparent pricing",
+      "Perfect customer experiences"
+    ],
+    "topLevelSections": 0,
+    "aboveFoldLinks": [
+      "Introducing Fin 4. A major step toward a fully agentic custo",
+      "Product",
+      "Customers",
+      "Resources",
+      "Pricing",
+      "Log in",
+      "Contact sales",
+      "View demo",
+      "Start free trial",
+      "Fin AI Agent →",
+      "Fin",
+      "Start free trial",
+      "View demo"
+    ],
+    "pageHeight": 9620,
+    "ogImageDims": {
+      "w": 2400,
+      "h": 1260
+    },
+    "phoneH1": {
+      "fontSize": "40px",
+      "lineHeight": "38px",
+      "letterSpacing": "-1.2px"
+    }
+  },
+  "browsercompany": {
+    "url": "https://thebrowser.company",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.thebrowser.company/",
+    "cookie": null,
+    "title": "The Browser Company",
+    "description": "We’re building a better way to use the internet, starting with your browser.",
+    "ogTitle": "The Browser Company",
+    "ogDescription": "We’re building a better way to use the internet, starting with your browser.",
+    "ogImage": "?auto=format&q=100&w=1200&format=png",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.thebrowser.company/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "We're building better ways to use the internet with Dia and Arc.",
+      "fontFamily": "\"EB Garamond\", serif",
+      "fontSize": "28px",
+      "fontWeight": "400",
+      "lineHeight": "33.6px",
+      "letterSpacing": "normal",
+      "color": "rgba(0, 0, 0, 0.85)"
+    },
+    "body": {
+      "text": "We're building better ways to use the internet with Dia and Arc.",
+      "fontFamily": "\"EB Garamond\", serif",
+      "fontSize": "28px",
+      "fontWeight": "400",
+      "lineHeight": "33.6px",
+      "letterSpacing": "normal",
+      "color": "rgba(0, 0, 0, 0.85)"
+    },
+    "bodyBase": {
+      "fontFamily": "IvarText, \"EB Garamond\", serif",
+      "fontSize": "10px",
+      "lineHeight": "15px",
+      "bg": "rgb(238, 238, 231)"
+    },
+    "h2s": [],
+    "topLevelSections": 1,
+    "aboveFoldLinks": [
+      "THEME",
+      "HOME",
+      "COMPANY VALUES",
+      "JOBS",
+      "NEWSLETTER",
+      "@BROWSERCOMPANY",
+      "MEET DIA BROWSER",
+      "GET ARC BROWSER",
+      "Dia",
+      "Arc",
+      "DIA BROWSER",
+      "ARC BROWSER",
+      "COMPANY VALUES",
+      "JOBS",
+      "NEWSLETTER",
+      "@BROWSERCOMPANY"
+    ],
+    "pageHeight": 900,
+    "ogImageDims": null,
+    "phoneH1": {
+      "fontSize": "28px",
+      "lineHeight": "33.6px",
+      "letterSpacing": "normal"
+    }
+  },
+  "arc": {
+    "url": "https://arc.net",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://arc.net/",
+    "cookie": null,
+    "title": "A farewell to Arc",
+    "description": "Arc is sunsetting on December 22, 2026. What happens next and the transition to Dia.",
+    "ogTitle": "A farewell to Arc",
+    "ogDescription": "Arc is sunsetting on December 22, 2026. What happens next and the transition to Dia.",
+    "ogImage": "https://arc.net/farewell/og.png",
+    "ogImageWidth": "1200",
+    "ogImageHeight": "630",
+    "twitterCard": "summary_large_image",
+    "canonical": "https://arc.net/",
+    "jsonLdTypes": [],
+    "htmlLang": "en",
+    "h1": {
+      "text": "A farewell to Arc",
+      "fontFamily": "\"Exposure VAR\", \"Iowan Old Style\", Georgia, serif",
+      "fontSize": "76px",
+      "fontWeight": "600",
+      "lineHeight": "86.64px",
+      "letterSpacing": "-4.332px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "body": {
+      "text": "Arc, the original browser by The Browser Company, is being shut down on December 22, 2026.\nScroll to read what’s happening and see what’s next.",
+      "fontFamily": "\"ABC Oracle\", -apple-system, system-ui, sans-serif",
+      "fontSize": "20px",
+      "fontWeight": "350",
+      "lineHeight": "28.4px",
+      "letterSpacing": "-0.6px",
+      "color": "rgba(255, 255, 255, 0.55)"
+    },
+    "bodyBase": {
+      "fontFamily": "Marlin, -apple-system, \"system-ui\", \"Segoe UI\", Roboto, Oxygen, Ubuntu, Cantarell, \"Fira Sans\", \"Droid Sans\", \"Helvetica Neue\", sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "normal",
+      "bg": "rgb(11, 11, 11)"
+    },
+    "h2s": [
+      "",
+      "Timeline",
+      "Bring your Arc setup to Dia",
+      "Questions"
+    ],
+    "topLevelSections": 5,
+    "aboveFoldLinks": [
+      "Read announcement",
+      "Learn more about Dia",
+      "Download Dia"
+    ],
+    "pageHeight": 5634,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "52px",
+      "lineHeight": "52.52px",
+      "letterSpacing": "-2.444px"
+    }
+  },
+  "vercel": {
+    "url": "https://vercel.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://vercel.com/",
+    "cookie": null,
+    "title": "Agentic Infrastructure - Vercel",
+    "description": "The autonomous stack for every app and agent.",
+    "ogTitle": "Agentic Infrastructure - Vercel",
+    "ogDescription": "The autonomous stack for every app and agent.",
+    "ogImage": "https://lishhsx6kmthaacj.public.blob.vercel-storage.com/og-home-not-x.png",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://vercel.com/",
+    "jsonLdTypes": [
+      "Organization",
+      "Service",
+      "SoftwareApplication"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Agentic Infrastructure",
+      "fontFamily": "GeistSans, \"GeistSans Fallback\"",
+      "fontSize": "64px",
+      "fontWeight": "400",
+      "lineHeight": "64px",
+      "letterSpacing": "-3.84px",
+      "color": "rgb(23, 23, 23)"
+    },
+    "body": {
+      "text": "Notion powers millions of agent conversations daily on Vercel.",
+      "fontFamily": "GeistSans, \"GeistSans Fallback\"",
+      "fontSize": "24px",
+      "fontWeight": "450",
+      "lineHeight": "32px",
+      "letterSpacing": "-0.96px",
+      "color": "rgb(77, 77, 77)"
+    },
+    "bodyBase": {
+      "fontFamily": "GeistSans, \"GeistSans Fallback\"",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgb(250, 250, 250)"
+    },
+    "h2s": [
+      "Build agents on infrastructure that thinks like them",
+      "Ship apps that scale from zero to millions instantly",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "topLevelSections": 1,
+    "aboveFoldLinks": [
+      "Skip to content",
+      "Products",
+      "Resources",
+      "Enterprise",
+      "Pricing",
+      "Get a Demo",
+      "Log In",
+      "Sign Up",
+      "Deploy now",
+      "Talk to sales"
+    ],
+    "pageHeight": 5930,
+    "ogImageDims": {
+      "w": 2400,
+      "h": 1350
+    },
+    "phoneH1": {
+      "fontSize": "48px",
+      "lineHeight": "56px",
+      "letterSpacing": "-2.88px"
+    }
+  },
+  "raycast": {
+    "url": "https://www.raycast.com",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.raycast.com/",
+    "cookie": null,
+    "title": "Raycast - Your shortcut to everything",
+    "description": "Raycast is your shortcut to everything on Mac. Launch apps, ask AI and run thousands of free extensions. Also on Windows, plus an AI keyboard for iPhone.",
+    "ogTitle": "Raycast - Your shortcut to everything",
+    "ogDescription": "A collection of powerful productivity tools all within an extendable launcher.",
+    "ogImage": "https://www.raycast.com/opengraph-image-pwu6ef.jpg?opengraph-image.1lt0n-zysh9lm.jpg",
+    "ogImageWidth": "1200",
+    "ogImageHeight": "630",
+    "twitterCard": "summary_large_image",
+    "canonical": "https://www.raycast.com/",
+    "jsonLdTypes": [
+      "Organization",
+      "WebSite"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Your shortcut to everything.",
+      "fontFamily": "Inter, \"Inter Fallback\", sans-serif",
+      "fontSize": "64px",
+      "fontWeight": "600",
+      "lineHeight": "64px",
+      "letterSpacing": "-1.28px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "body": {
+      "text": "A collection of powerful productivity tools all within an extendable launcher. Fast, ergonomic and reliable.",
+      "fontFamily": "Inter, \"Inter Fallback\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "400",
+      "lineHeight": "normal",
+      "letterSpacing": "0.2px",
+      "color": "rgb(255, 255, 255)"
+    },
+    "bodyBase": {
+      "fontFamily": "Inter, \"Inter Fallback\", sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "18.4px",
+      "bg": "rgb(7, 8, 10)"
+    },
+    "h2s": [
+      "It’s not about saving time.",
+      "There’s an extension for that.",
+      "Meet your new virtual assistant",
+      "Built for professionals like you.",
+      "Don't repeat yourself.",
+      "Task list",
+      "Stay in the loop.",
+      "Take the short way."
+    ],
+    "topLevelSections": 1,
+    "aboveFoldLinks": [
+      "Store",
+      "Pro",
+      "AI",
+      "iOS",
+      "Windows",
+      "Teams",
+      "Enterprise",
+      "Blog",
+      "Pricing",
+      "Log in",
+      "Download",
+      "Download for Mac",
+      "Install via Homebrew",
+      "Download V1"
+    ],
+    "pageHeight": 14661,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "36px",
+      "lineHeight": "36px",
+      "letterSpacing": "-0.72px"
+    }
+  },
+  "google_workspace": {
+    "url": "https://workspace.google.com/intl/en/business/",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://workspace.google.com/intl/en/business/",
+    "cookie": null,
+    "title": "Business Streamlining & Collaboration Solutions | Google Workspace",
+    "description": "Use Google Workspace for business solutions like email, chat, and more. Start streamlining with business collaboration solutions today.",
+    "ogTitle": "Business Streamlining & Collaboration Solutions | Google Workspace",
+    "ogDescription": null,
+    "ogImage": "https://lh3.googleusercontent.com/66ZwNKNW27IVXrmUlIDPurS92fcAsuq8V-HlMS4kMW59miOiVFb889XyYt5rn_bSjGjGxdFOcfnTPriDIhXSdIBGOVt4j1GseRk=w1200-e365",
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary_large_image",
+    "canonical": "https://workspace.google.com/business/",
+    "jsonLdTypes": [
+      "FAQPage"
+    ],
+    "htmlLang": "en",
+    "h1": {
+      "text": "Grow and run your business more efficiently",
+      "fontFamily": "\"Google Sans\", \"Google Sans Text\", Roboto, Arial, \"Noto Sans JP\", \"Noto Sans KR\", sans-serif",
+      "fontSize": "54px",
+      "fontWeight": "700",
+      "lineHeight": "64.0003px",
+      "letterSpacing": "-0.5px",
+      "color": "rgb(32, 33, 36)"
+    },
+    "body": {
+      "text": "Google Workspace smoothly integrates the business solutions your team needs in one place. And now with premium AI included in Workspace plans, you can boost your organization’s productivity and creati",
+      "fontFamily": "\"Google Sans Text\", \"Google Sans\", Roboto, Arial, \"Noto Sans JP\", \"Noto Sans KR\", sans-serif",
+      "fontSize": "16px",
+      "fontWeight": "400",
+      "lineHeight": "24px",
+      "letterSpacing": "0.1px",
+      "color": "rgb(95, 99, 104)"
+    },
+    "bodyBase": {
+      "fontFamily": "\"Google Sans Text\", \"Google Sans\", Roboto, Arial, \"Noto Sans JP\", \"Noto Sans KR\", sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgba(0, 0, 0, 0)"
+    },
+    "h2s": [
+      "Flexible, helpful business collaboration solutions for all the ways work is changing",
+      "Get even more from the apps you know and love",
+      "Top features for streamlining your business",
+      "Google Workspace is designed to support stringent privacy and security standards based on industry best practices.",
+      "Find the right plan for your business. Try it free for 14 days.",
+      "Solutions for business of all sizes",
+      "Move to Google Workspace",
+      "Learn more about the future of work.",
+      "Find the answers you need",
+      "Show the world how it's done.",
+      "Sign up for productivity, collaboration, and AI updates"
+    ],
+    "topLevelSections": 26,
+    "aboveFoldLinks": [
+      "Skip to main content",
+      "AI",
+      "Pricing",
+      "Admin console",
+      "Contact sales",
+      "Get started",
+      "Get started"
+    ],
+    "pageHeight": 10687,
+    "ogImageDims": {
+      "w": 1200,
+      "h": 630
+    },
+    "phoneH1": {
+      "fontSize": "36px",
+      "lineHeight": "43.9999px",
+      "letterSpacing": "-0.25px"
+    }
+  },
+  "microsoft365": {
+    "url": "https://www.microsoft.com/en-us/microsoft-365/business",
+    "ok": true,
+    "status": 200,
+    "finalUrl": "https://www.microsoft.com/en-us/microsoft-365/business",
+    "cookie": null,
+    "title": "Microsoft 365 for Work: Business Productivity Apps",
+    "description": "Explore Microsoft 365 business suites. Manage daily tasks, build your brand, and scale securely with AI tools and apps like Excel, Outlook, and SharePoint.",
+    "ogTitle": "Microsoft 365 for Work: Business Productivity Apps",
+    "ogDescription": "Explore Microsoft 365 business suites. Manage daily tasks, build your brand, and scale securely with AI tools and apps like Excel, Outlook, and SharePoint.",
+    "ogImage": null,
+    "ogImageWidth": null,
+    "ogImageHeight": null,
+    "twitterCard": "summary",
+    "canonical": "https://www.microsoft.com/en-us/microsoft-365/business",
+    "jsonLdTypes": [],
+    "htmlLang": "en-US",
+    "h1": {
+      "text": "Grow your business with Microsoft 365",
+      "fontFamily": "\"Segoe UI Variable Display\", \"Segoe UI\", segoeui, \"Helvetica Neue\", helvetica, arial, sans-serif",
+      "fontSize": "62px",
+      "fontWeight": "500",
+      "lineHeight": "72px",
+      "letterSpacing": "-1.55px",
+      "color": "rgb(14, 23, 38)"
+    },
+    "body": null,
+    "bodyBase": {
+      "fontFamily": "\"Segoe UI Variable Text\", \"Segoe UI\", segoeui, \"Helvetica Neue\", helvetica, arial, sans-serif",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "bg": "rgb(255, 253, 251)"
+    },
+    "h2s": [
+      "Do more of what you love with Microsoft 365",
+      "Find the Microsoft 365 plan that’s right for your team",
+      "Find out which Microsoft 365 Business plan is right for you",
+      "Discover features that support productivity and security—from anywhere",
+      "Get seamless integration with your favorite apps",
+      "Articles and insights",
+      "Get the most out of Microsoft 365",
+      "Get started with Microsoft 365",
+      "Frequently asked questions",
+      "Follow Microsoft Copilot",
+      "What's new",
+      "Microsoft Store",
+      "Education",
+      "Business",
+      "Developer & IT",
+      "Company"
+    ],
+    "topLevelSections": 5,
+    "aboveFoldLinks": [
+      "Microsoft 365 for business",
+      "Products",
+      "Plans and pricing",
+      "Resources",
+      "More",
+      "Search",
+      "Contact Sales",
+      "Try for free",
+      "Admin center",
+      "Sign in",
+      "ME",
+      "Compare plans and pricing",
+      "​ Try Copilot for free​"
+    ],
+    "pageHeight": 10002,
+    "ogImageDims": null,
+    "phoneError": "TimeoutError: page.screenshot: Timeout 30000ms exceeded.\nCall log:\n  - taking page screenshot\n  - waiting for fonts to load...\n"
+  },
+  "_capture": {
+    "date": "2026-12-02",
+    "desktopViewport": "1440x900",
+    "phoneViewport": "390x844 @2x, iPhone UA",
+    "fullPageCapPx": 12000,
+    "browser": "Chrome via Playwright (headless)",
+    "notes": {
+      "linear": "phone hero renders blank below nav in headless (entrance animation never fired, two attempts); H1 still measured at 38px",
+      "fastmail": "right-hand sticky media column renders blank in full-page shot (scroll-pinned content)",
+      "vercel": "lower half blank in full-page shot (scroll-triggered); extra viewport shots taken at scroll offsets for review only",
+      "raycast": "large empty hero area (likely WebGL/3D) and faded keyboard block in headless; page 14661px, capped at 12000",
+      "attio": "page 17627px, capped at 12000; cookie banner visible in hero (not dismissed)",
+      "stripe": "page 15077px, capped at 12000; the H1 element contains headline + subhead in one tag",
+      "microsoft365": "first phone attempt timed out on font loading; retaken successfully",
+      "arc": "arc.net currently serves an Arc shutdown/farewell page (Arc sunsetting 22 Dec 2026), not a product landing page",
+      "browsercompany": "single-screen page (900px), no sections",
+      "topLevelSections": "heuristic (direct children of <main>); unreliable on several sites - use h2s list instead"
+    }
+  }
+}

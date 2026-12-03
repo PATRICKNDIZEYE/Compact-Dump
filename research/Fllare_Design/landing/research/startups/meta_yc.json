@@ -1,0 +1,4267 @@
+{
+ "yc_championeffect_inc": {
+  "ok": true,
+  "title": "ChampionEffect",
+  "h1": {
+   "tag": "H1",
+   "text": "An AI coach for every sales rep, support agent, product manager, engineer, marketer and recruiter. An AI coach for every sales rep. support agent. product manager. engineer. marketer. recruiter.",
+   "fontSize": "66px",
+   "fontWeight": "600",
+   "letterSpacing": "-1.32px",
+   "lineHeight": "71.28px",
+   "fontFamily": "__Fraunces_f542a8, __Fraunces_Fallback_f542a8, Georgia, serif",
+   "color": "rgb(38, 33, 26)",
+   "width": 1056,
+   "top": 117
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Our coach helps everyone at your company with a new workflow, a new tool, or any creative use of AI. Coach suggestions are based on your company’s specific needs, the innovative work of your people, a",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27.9px",
+   "fontFamily": "__Hanken_Grotesk_44dbb5, __Hanken_Grotesk_Fallback_44dbb5, system-ui, sans-serif",
+   "color": "rgb(94, 86, 74)",
+   "width": 936,
+   "top": 204
+  },
+  "h2s": [
+   {
+    "text": "Coach walks you through the work. One step at a time.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "The best AI use cases from the industry, for your job.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "You set the AI strategy. The coach carries it out.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "We learn from your coworkers. And the recognition goes to them.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "The team",
+    "fs": "54px",
+    "fw": "600",
+    "ls": "-0.81px"
+   },
+   {
+    "text": "Ready to get started? Book a call",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.2px"
+   }
+  ],
+  "navInfo": {
+   "h": 73,
+   "pos": "sticky",
+   "bg": "rgba(246, 240, 228, 0.9)",
+   "backdrop": "blur(8px)",
+   "links": [
+    "ChampionEffect",
+    "Sign in",
+    "Book a call"
+   ]
+  },
+  "bodyBg": "rgb(246, 240, 228)",
+  "htmlBg": "rgb(246, 240, 228)",
+  "shadows": 7,
+  "bgImageEls": 6,
+  "bgSamples": [
+   "linear-gradient(160deg, rgb(251, 238, 196), rgb(248, 226, 213) 60%, rgb(234, 232, 219))"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 12,
+  "masks": 4,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1152px",
+    8
+   ],
+   [
+    "1180px",
+    2
+   ],
+   [
+    "1040px",
+    1
+   ],
+   [
+    "760px",
+    1
+   ],
+   [
+    "600px",
+    1
+   ]
+  ],
+  "fonts": [
+   "__Bricolage_Grotesque_a2c912",
+   "__Hanken_Grotesk_44dbb5",
+   "__Fraunces_f542a8"
+  ],
+  "docH": 5216,
+  "h2sAfter": [
+   "Coach walks you through the work. One step at a time. | 60px/600/-1.2px",
+   "The best AI use cases from the industry, for your job. | 60px/600/-1.2px",
+   "You set the AI strategy. The coach carries it out. | 60px/600/-1.2px",
+   "We learn from your coworkers. And the recognition goes to them. | 60px/600/-1.2px",
+   "The team | 54px/600/-0.81px",
+   "Ready to get started? Book a call | 60px/600/-1.2px"
+  ],
+  "finalUrl": "https://championeffect.com/"
+ },
+ "yc_proto": {
+  "ok": true,
+  "title": "Proto",
+  "h1": {
+   "tag": "H1",
+   "text": "The Designer's Coding Agent",
+   "fontSize": "72px",
+   "fontWeight": "700",
+   "letterSpacing": "-2.16px",
+   "lineHeight": "93.6px",
+   "fontFamily": "\"DM Sans\", \"DM Sans Fallback\"",
+   "color": "rgba(22, 22, 22, 0.92)",
+   "width": 1296,
+   "top": 180
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Proto is like Claude Code or Cursor, but with all the design features you wish they'd ship (like Midjourney's rapid ideation). It will unlock your full creative potential. See demo",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "26.4px",
+   "fontFamily": "\"DM Sans\", \"DM Sans Fallback\"",
+   "color": "rgba(22, 22, 22, 0.92)",
+   "width": 592,
+   "top": 302
+  },
+  "h2s": [],
+  "navInfo": {
+   "h": 0,
+   "pos": "fixed",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgb(255, 255, 255)",
+  "shadows": 21,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 1,
+  "video": 0,
+  "svg": 14,
+  "masks": 1,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "672px",
+    2
+   ],
+   [
+    "592px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"DM Sans\""
+  ],
+  "docH": 900,
+  "h2sAfter": [],
+  "finalUrl": "https://prototypes.fun/"
+ },
+ "yc_spacesheep": {
+  "ok": true,
+  "title": "spacesheep — Documents of the future",
+  "h1": {
+   "tag": "H1",
+   "text": "Documents of the future",
+   "fontSize": "68px",
+   "fontWeight": "800",
+   "letterSpacing": "-3.06px",
+   "lineHeight": "65.28px",
+   "fontFamily": "\"DM Sans\", -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+   "color": "rgb(58, 58, 66)",
+   "width": 403,
+   "top": 238
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Spaces are the place your teams and agents can be productive. Your AI makes the space; your team reads it, comments on it and builds on it.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "30px",
+   "fontFamily": "\"DM Sans\", -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+   "color": "rgb(58, 58, 66)",
+   "width": 403,
+   "top": 390
+  },
+  "h2s": [
+   {
+    "text": "AI writes faster than anyone can read.",
+    "fs": "42px",
+    "fw": "800",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "If you can imagine it, you can sheep it.",
+    "fs": "42px",
+    "fw": "800",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Jump on a space with your team and your AI.",
+    "fs": "42px",
+    "fw": "800",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Never lose a link.",
+    "fs": "42px",
+    "fw": "800",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Use your AI. Or ours.",
+    "fs": "42px",
+    "fw": "800",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Own your data. Take it anywhere.",
+    "fs": "42px",
+    "fw": "800",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Try it.",
+    "fs": "68px",
+    "fw": "800",
+    "ls": "-2.72px"
+   },
+   {
+    "text": "PRODUCT",
+    "fs": "11px",
+    "fw": "600",
+    "ls": "1.1px"
+   },
+   {
+    "text": "EXPLORE",
+    "fs": "11px",
+    "fw": "600",
+    "ls": "1.1px"
+   },
+   {
+    "text": "TRUST",
+    "fs": "11px",
+    "fw": "600",
+    "ls": "1.1px"
+   },
+   {
+    "text": "HELP",
+    "fs": "11px",
+    "fw": "600",
+    "ls": "1.1px"
+   }
+  ],
+  "navInfo": {
+   "h": 80,
+   "pos": "sticky",
+   "bg": "rgb(248, 247, 244)",
+   "backdrop": "none",
+   "links": [
+    "Sign in",
+    "Get started\n→"
+   ]
+  },
+  "bodyBg": "rgb(248, 247, 244)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 50,
+  "bgImageEls": 4,
+  "bgSamples": [
+   "linear-gradient(rgb(95, 179, 240), rgb(27, 111, 194) 70%)",
+   "linear-gradient(0deg, rgb(0, 0, 0), rgb(43, 10, 94) 16%, rgb(142, 26, 142), rgb(220, 47, 47) 56%, rgb(255, 138, 0) 74%, rgb(255, 225, 77) 90%, rgb(255, 255, 255"
+  ],
+  "canvas": 6,
+  "video": 0,
+  "svg": 41,
+  "masks": 5,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1160px",
+    8
+   ],
+   [
+    "704px",
+    3
+   ],
+   [
+    "560px",
+    1
+   ],
+   [
+    "1096px",
+    1
+   ],
+   [
+    "1100px",
+    1
+   ]
+  ],
+  "fonts": [
+   "-apple-system",
+   "\"DM Sans\"",
+   "ui-monospace",
+   "\"Courier Prime\""
+  ],
+  "docH": 5961,
+  "h2sAfter": [
+   "AI writes faster than anyone can read. | 42px/800/-1.68px",
+   "If you can imagine it, you can sheep it. | 42px/800/-1.68px",
+   "Jump on a space with your team and your AI. | 42px/800/-1.68px",
+   "Never lose a link. | 42px/800/-1.68px",
+   "Use your AI. Or ours. | 42px/800/-1.68px",
+   "Own your data. Take it anywhere. | 42px/800/-1.68px",
+   "Try it. | 68px/800/-2.72px",
+   "PRODUCT | 11px/600/1.1px",
+   "EXPLORE | 11px/600/1.1px",
+   "TRUST | 11px/600/1.1px",
+   "HELP | 11px/600/1.1px"
+  ],
+  "finalUrl": "https://spacesheep.dev/"
+ },
+ "yc_flashdrive": {
+  "ok": true,
+  "title": "FlashDrive | A shared drive for AI agents",
+  "h1": {
+   "tag": "H1",
+   "text": "Shared drives were built for people. This one’s built for agents.",
+   "fontSize": "70px",
+   "fontWeight": "500",
+   "letterSpacing": "-3.15px",
+   "lineHeight": "72.8px",
+   "fontFamily": "Inter, system-ui, sans-serif",
+   "color": "rgb(250, 250, 250)",
+   "width": 612,
+   "top": 296
+  },
+  "sub": {
+   "tag": "P",
+   "text": "And it lets your team and agents work together in real time.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "28.8px",
+   "fontFamily": "Inter, system-ui, sans-serif",
+   "color": "rgb(161, 161, 170)",
+   "width": 460,
+   "top": 516
+  },
+  "h2s": [
+   {
+    "text": "Get started. Grow your way.",
+    "fs": "60px",
+    "fw": "550",
+    "ls": "-3px"
+   },
+   {
+    "text": "Before you ask.",
+    "fs": "60px",
+    "fw": "550",
+    "ls": "-3px"
+   },
+   {
+    "text": "All you need is a FlashDrive.",
+    "fs": "72px",
+    "fw": "520",
+    "ls": "-3.96px"
+   },
+   {
+    "text": "Product",
+    "fs": "13px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Company",
+    "fs": "13px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Trust & Legal",
+    "fs": "13px",
+    "fw": "600",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 56,
+   "pos": "sticky",
+   "bg": "rgb(20, 20, 22)",
+   "backdrop": "none",
+   "links": [
+    "FlashDrive",
+    "Pricing",
+    "Roadmap",
+    "Blog",
+    "Team",
+    "Log in",
+    "Start free"
+   ]
+  },
+  "bodyBg": "rgb(11, 11, 12)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 87,
+  "bgImageEls": 85,
+  "bgSamples": [
+   "linear-gradient(145deg, rgb(22, 22, 24), rgb(15, 15, 17))",
+   "linear-gradient(160deg, rgb(38, 38, 42), rgb(23, 23, 26)), conic-gradient(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.16) 20%, rgba(255, 255, 255, 0.08) 32%",
+   "linear-gradient(160deg, rgb(38, 38, 42), rgb(23, 23, 26)), conic-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.07) 20%, rgba(255, 255, 255, 0.04) 32",
+   "linear-gradient(160deg, rgb(28, 28, 31), rgb(18, 18, 20)), conic-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.07) 20%, rgba(255, 255, 255, 0.04) 32",
+   "linear-gradient(rgb(255, 255, 255) 30%, rgba(255, 255, 255, 0.58))",
+   "linear-gradient(160deg, rgb(38, 38, 42), rgb(23, 23, 26)), conic-gradient(rgb(244, 245, 248) 0deg, rgb(169, 175, 187) 9%, rgb(212, 215, 223) 21%, rgb(133, 137, ",
+   "repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 2px), linear-gradient(rgb(24",
+   "radial-gradient(90% 60% at 50% 115%, rgba(255, 120, 31, 0.09), rgba(0, 0, 0, 0) 70%), none",
+   "radial-gradient(50% 60% at 50% 0px, rgba(214, 42, 92, 0.07), rgba(0, 0, 0, 0) 70%), none",
+   "linear-gradient(rgba(48, 50, 55, 0.96), rgba(24, 25, 28, 0.96))",
+   "linear-gradient(145deg, rgb(10, 10, 11), rgb(18, 18, 20))"
+  ],
+  "canvas": 10,
+  "video": 0,
+  "svg": 44,
+  "masks": 1,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1152px",
+    3
+   ],
+   [
+    "1200px",
+    2
+   ],
+   [
+    "640px",
+    2
+   ],
+   [
+    "430px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "JetBrains",
+   "-apple-system"
+  ],
+  "docH": 6868,
+  "h2sAfter": [
+   "Get started. Grow your way. | 60px/550/-3px",
+   "Before you ask. | 60px/550/-3px",
+   "All you need is a FlashDrive. | 72px/520/-3.96px",
+   "Product | 13px/600/normal",
+   "Company | 13px/600/normal",
+   "Trust & Legal | 13px/600/normal"
+  ],
+  "finalUrl": "https://flashdrive.com/"
+ },
+ "yc_gatherhq": {
+  "ok": true,
+  "title": "Gather | Buyer Intelligence In. Pipeline Out.",
+  "h1": {
+   "tag": "H1",
+   "text": "Buyer Intelligence In. Pipeline Out.",
+   "fontSize": "84px",
+   "fontWeight": "400",
+   "letterSpacing": "-5.04px",
+   "lineHeight": "88.2px",
+   "fontFamily": "Inter, Arial, Helvetica, sans-serif",
+   "color": "rgb(34, 34, 34)",
+   "width": 740,
+   "top": 196
+  },
+  "sub": {
+   "tag": "P",
+   "text": "What should your next campaign say? Gather interviews your buyers, finds the story in their answers, and turns it into marketing that gives sales a reason to reach out.",
+   "fontSize": "17px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27.2px",
+   "fontFamily": "Inter, Arial, Helvetica, sans-serif",
+   "color": "rgb(108, 106, 100)",
+   "width": 520,
+   "top": 395
+  },
+  "h2s": [
+   {
+    "text": "Brief in. Actionable insights out.",
+    "fs": "59px",
+    "fw": "400",
+    "ls": "-3.245px"
+   },
+   {
+    "text": "Data as Marketing.",
+    "fs": "59px",
+    "fw": "400",
+    "ls": "-3.245px"
+   },
+   {
+    "text": "Which ad should get the budget?",
+    "fs": "59px",
+    "fw": "400",
+    "ls": "-3.245px"
+   },
+   {
+    "text": "Managed VOC.",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-3.08px"
+   },
+   {
+    "text": "Start with a story. Build a growth engine.",
+    "fs": "59px",
+    "fw": "400",
+    "ls": "-3.245px"
+   },
+   {
+    "text": "What’s the next bet your marketing team needs to make?",
+    "fs": "55px",
+    "fw": "400",
+    "ls": "-3.025px"
+   },
+   {
+    "text": "RESEARCH & MARKETING",
+    "fs": "12px",
+    "fw": "600",
+    "ls": "0.84px"
+   },
+   {
+    "text": "BUILD WITH GATHER",
+    "fs": "12px",
+    "fw": "600",
+    "ls": "0.84px"
+   },
+   {
+    "text": "EXPLORE",
+    "fs": "12px",
+    "fw": "600",
+    "ls": "0.84px"
+   },
+   {
+    "text": "COMPANY",
+    "fs": "12px",
+    "fw": "600",
+    "ls": "0.84px"
+   }
+  ],
+  "navInfo": {
+   "h": 87,
+   "pos": "relative",
+   "bg": "rgb(252, 251, 248)",
+   "backdrop": "none",
+   "links": [
+    "gather",
+    "For GTM teams",
+    "For agents",
+    "Platform",
+    "About",
+    "Log in",
+    "Book a Demo\n↗"
+   ]
+  },
+  "bodyBg": "rgb(252, 251, 248)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 24,
+  "bgImageEls": 16,
+  "bgSamples": [
+   "url(\"https://www.gatherhq.com/gather-site-20261026-fast1/assets/customer-world-sage.webp\")",
+   ""
+  ],
+  "canvas": 0,
+  "video": 1,
+  "svg": 11,
+  "masks": 2,
+  "blend": 54,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1400px",
+    3
+   ],
+   [
+    "700px",
+    3
+   ],
+   [
+    "780px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "\"Gather Inter\"",
+   ""
+  ],
+  "docH": 6025,
+  "h2sAfter": [
+   "Brief in. Actionable insights out. | 59px/400/-3.245px",
+   "Data as Marketing. | 59px/400/-3.245px",
+   "Which ad should get the budget? | 59px/400/-3.245px",
+   "Managed VOC. | 56px/400/-3.08px",
+   "Start with a story. Build a growth engine. | 59px/400/-3.245px",
+   "What’s the next bet your marketing team needs to make? | 55px/400/-3.025px",
+   "RESEARCH & MARKETING | 12px/600/0.84px",
+   "BUILD WITH GATHER | 12px/600/0.84px",
+   "EXPLORE | 12px/600/0.84px",
+   "COMPANY | 12px/600/0.84px"
+  ],
+  "finalUrl": "https://www.gatherhq.com/"
+ },
+ "yc_jinko": {
+  "ok": true,
+  "title": "Jinko | The Travel Infrastructure for Personal Agents",
+  "h1": {
+   "tag": "H1",
+   "text": "The travel infrastructure built for agents",
+   "fontSize": "64px",
+   "fontWeight": "500",
+   "letterSpacing": "-1.28px",
+   "lineHeight": "70.4px",
+   "fontFamily": "\"Work Sans\", \"Work Sans Fallback\", sans-serif",
+   "color": "rgb(30, 30, 30)",
+   "width": 1280,
+   "top": 270
+  },
+  "sub": {
+   "tag": "P",
+   "text": "A single integration that enables agents to search, book and manage flights, hotels, car rentals",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "34px",
+   "fontFamily": "\"DM Mono\", \"DM Mono Fallback\"",
+   "color": "rgb(36, 31, 31)",
+   "width": 700,
+   "top": 472
+  },
+  "h2s": [
+   {
+    "text": "Access limitless travel inventory",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Supercharge your agent with travel",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Powering travel across every channel",
+    "fs": "44px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Built for agents",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Your agent, travel-smart",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Give your agent travel superpowers",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   }
+  ],
+  "navInfo": {
+   "h": 112,
+   "pos": "static",
+   "bg": "rgb(249, 249, 249)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(249, 249, 249)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 15,
+  "bgImageEls": 62,
+  "bgSamples": [
+   "linear-gradient(141deg, rgb(255, 99, 99) 2.4%, rgb(255, 206, 206) 45.4%, rgb(249, 249, 249) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.55) 25%, rgb(255, 255, 255) 100%)"
+  ],
+  "canvas": 8,
+  "video": 0,
+  "svg": 16,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1200px",
+    3
+   ],
+   [
+    "1440px",
+    2
+   ],
+   [
+    "1280px",
+    2
+   ],
+   [
+    "1400px",
+    1
+   ],
+   [
+    "900px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"DM Mono\"",
+   "\"Work Sans\"",
+   "-apple-system"
+  ],
+  "docH": 8207,
+  "h2sAfter": [
+   "Access limitless travel inventory | 48px/500/-0.96px",
+   "Supercharge your agent with travel | 48px/500/-0.96px",
+   "Powering travel across every channel | 44px/500/normal",
+   "Built for agents | 48px/500/-0.96px",
+   "Your agent, travel-smart | 48px/500/normal",
+   "Give your agenttravel superpowers | 32px/500/-0.32px",
+   "Give your agent travel superpowers | 48px/500/-0.96px"
+  ],
+  "finalUrl": "https://gojinko.com/"
+ },
+ "yc_boxesdev": {
+  "ok": true,
+  "title": "boxes.dev: Run Claude Code and Codex in the cloud",
+  "h1": {
+   "tag": "H1",
+   "text": "Give every agent its own cloud computer. Bring your Codex or Claude subscription, start agents from Slack and Linear, and manage them from your desktop, phone, or terminal.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.2px",
+   "lineHeight": "27.9px",
+   "fontFamily": "Inter, ui-sans-serif, system-ui, -apple-system, \"system-ui\", \"Segoe UI\", Roboto,",
+   "color": "rgb(196, 196, 200)",
+   "width": 600,
+   "top": 374
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Manage your agents from any surface.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "Linux machines in the cloud, not local worktrees.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "Start from anywhere. Slack, Linear, a schedule, or an API call.",
+    "fs": "44px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "From your laptop to the cloud in three steps.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "We couldn’t find an ADE with everything we wanted — so we built it.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "Get started for free. Pay only for compute.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "Cloud coding agents for the whole team.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1px"
+   },
+   {
+    "text": "FAQ .",
+    "fs": "128px",
+    "fw": "700",
+    "ls": "-3.5px"
+   },
+   {
+    "text": "Free your coding agents.",
+    "fs": "84px",
+    "fw": "700",
+    "ls": "-2.2px"
+   }
+  ],
+  "navInfo": {
+   "h": 61,
+   "pos": "sticky",
+   "bg": "rgba(10, 10, 11, 0.46)",
+   "backdrop": "blur(18px) saturate(1.5)",
+   "links": [
+    "Product",
+    "How it works",
+    "Compare",
+    "Pricing",
+    "For Teams",
+    "Sign in",
+    "Get started"
+   ]
+  },
+  "bodyBg": "oklch(1 0 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 47,
+  "bgImageEls": 17,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 2,
+  "svg": 53,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1200px",
+    12
+   ],
+   [
+    "660px",
+    10
+   ],
+   [
+    "720px",
+    6
+   ],
+   [
+    "1280px",
+    1
+   ],
+   [
+    "1920px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "ui-monospace"
+  ],
+  "docH": 12760,
+  "h2sAfter": [
+   "Manage your agents from any surface. | 48px/600/-1px",
+   "Linux machines in the cloud, not local worktrees. | 48px/600/-1px",
+   "Start from anywhere. Slack, Linear, a schedule, or an API call. | 44px/600/-1px",
+   "From your laptop to the cloud in three steps. | 48px/600/-1px",
+   "We couldn’t find an ADE with everything we wanted — so we built it. | 48px/600/-1px",
+   "Get started for free. Pay only for compute. | 48px/600/-1px",
+   "Cloud coding agents for the whole team. | 48px/600/-1px",
+   "FAQ . | 128px/700/-3.5px",
+   "Free your coding agents. | 84px/700/-2.2px"
+  ],
+  "finalUrl": "https://boxes.dev/"
+ },
+ "yc_adsideai": {
+  "ok": true,
+  "title": "Adside | A team of AI agents that manage paid ads for you",
+  "h1": {
+   "tag": "H1",
+   "text": "A team of specialized AI agents that manage paid ads for you",
+   "fontSize": "64px",
+   "fontWeight": "700",
+   "letterSpacing": "-1.28px",
+   "lineHeight": "67.84px",
+   "fontFamily": "\"Sharp Grotesk DB 25\", \"Sharp Grotesk DB\", Geist, Geist, \"Geist Fallback\", syste",
+   "color": "rgb(255, 255, 255)",
+   "width": 1032,
+   "top": 140
+  },
+  "sub": {
+   "tag": "P",
+   "text": "An AI team that researches your market, drafts a strategy, creates static and video ads, monitors your accounts, rotates creatives, and much more. Managed by you, or by one of our human experts.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "30px",
+   "fontFamily": "Geist, \"Geist Fallback\", Geist, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+   "color": "rgba(255, 255, 255, 0.9)",
+   "width": 760,
+   "top": 421
+  },
+  "h2s": [
+   {
+    "text": "STARTUPS AND BRANDS USE ADSIDE TO TURN PAID ADS INTO A PROFITABLE, SCALABLE, PREDICTABLE CHANNEL. AI AGENCY, OR DONE-FOR",
+    "fs": "68px",
+    "fw": "600",
+    "ls": "-1.36px"
+   },
+   {
+    "text": "Before & after Adside",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-1.12px"
+   },
+   {
+    "text": "One tool instead of five",
+    "fs": "56px",
+    "fw": "700",
+    "ls": "-1.12px"
+   },
+   {
+    "text": "A word from the founders",
+    "fs": "52px",
+    "fw": "700",
+    "ls": "-1.04px"
+   },
+   {
+    "text": "Questions, answered",
+    "fs": "48px",
+    "fw": "700",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Wanna try Adside today?",
+    "fs": "46px",
+    "fw": "700",
+    "ls": "-0.92px"
+   },
+   {
+    "text": "We're live on Product Hunt!",
+    "fs": "24px",
+    "fw": "600",
+    "ls": "-0.65px"
+   }
+  ],
+  "navInfo": null,
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 21,
+  "bgImageEls": 5,
+  "bgSamples": [
+   "url(\"https://www.adside.ai/assets/texture-contours.webp\")"
+  ],
+  "canvas": 2,
+  "video": 0,
+  "svg": 48,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1080px",
+    3
+   ],
+   [
+    "1240px",
+    3
+   ],
+   [
+    "1100px",
+    3
+   ],
+   [
+    "1040px",
+    2
+   ],
+   [
+    "780px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Geist",
+   "\"Sharp Grotesk DB\"",
+   "\"Sharp Grotesk DB 25\""
+  ],
+  "docH": 9949,
+  "h2sAfter": [
+   "STARTUPS AND BRANDS USE ADSIDE TO TURN PAID ADS INTO A PROFITABLE, SCALABLE, PREDICTABLE CHANNEL. AI AGENCY, O | 68px/600/-1.36px",
+   "Everything you need to make great ads, faster | 56px/700/-1.12px",
+   "Every brand's ads, in one place | 56px/700/-1.12px",
+   "Before & after Adside | 56px/700/-1.12px",
+   "One tool instead of five | 56px/700/-1.12px",
+   "Simple, transparent pricing | 56px/700/-1.12px",
+   "A word from the founders | 52px/700/-1.04px",
+   "Questions, answered | 48px/700/-0.96px",
+   "Wanna try Adside today? | 46px/700/-0.92px",
+   "We're live on Product Hunt! | 24px/600/-0.65px"
+  ],
+  "finalUrl": "https://www.adside.ai/"
+ },
+ "yc_phone_harness": {
+  "ok": true,
+  "title": "Phone Harness — let your agent use your phone",
+  "h1": {
+   "tag": "H1",
+   "text": "Let your agent use your phone.",
+   "fontSize": "89.28px",
+   "fontWeight": "700",
+   "letterSpacing": "-5.8032px",
+   "lineHeight": "88.3872px",
+   "fontFamily": "Arial, Helvetica, sans-serif",
+   "color": "rgb(32, 35, 30)",
+   "width": 640,
+   "top": 186
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Let your AI agent tap, type, and scroll through the apps on your iPhone or Android.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "28.8px",
+   "fontFamily": "Arial, Helvetica, sans-serif",
+   "color": "rgb(100, 105, 95)",
+   "width": 410,
+   "top": 391
+  },
+  "h2s": [
+   {
+    "text": "Tap. Type. Scroll.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "-0.6px"
+   },
+   {
+    "text": "Read the screen.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "-0.6px"
+   },
+   {
+    "text": "Bring your own agent.",
+    "fs": "20px",
+    "fw": "500",
+    "ls": "-0.6px"
+   },
+   {
+    "text": "Give your agent its own phone.",
+    "fs": "80px",
+    "fw": "700",
+    "ls": "-5.2px"
+   },
+   {
+    "text": "Pricing",
+    "fs": "40px",
+    "fw": "700",
+    "ls": "-1.8px"
+   },
+   {
+    "text": "PLATFORM",
+    "fs": "12px",
+    "fw": "400",
+    "ls": "1.3px"
+   },
+   {
+    "text": "DEVELOPERS",
+    "fs": "12px",
+    "fw": "400",
+    "ls": "1.3px"
+   },
+   {
+    "text": "COMMUNITY",
+    "fs": "12px",
+    "fw": "400",
+    "ls": "1.3px"
+   },
+   {
+    "text": "LEGAL",
+    "fs": "12px",
+    "fw": "400",
+    "ls": "1.3px"
+   }
+  ],
+  "navInfo": {
+   "h": 72,
+   "pos": "sticky",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "phone-harness",
+    "Platform",
+    "Pricing",
+    "Docs",
+    "Book a demo",
+    "Sign in"
+   ]
+  },
+  "bodyBg": "rgb(246, 247, 241)",
+  "htmlBg": "rgb(246, 247, 241)",
+  "shadows": 7,
+  "bgImageEls": 5,
+  "bgSamples": [
+   "",
+   "linear-gradient(to right, rgba(130, 134, 125, 0.1) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(rgba(130, 134, 125, 0.1) 1px, rgba(0, 0, 0, 0) 1px)"
+  ],
+  "canvas": 3,
+  "video": 5,
+  "svg": 19,
+  "masks": 0,
+  "blend": 6,
+  "blurFilters": 0,
+  "maxWidths": [],
+  "fonts": [
+   "Arial",
+   "SFMono-Regular"
+  ],
+  "docH": 7019,
+  "h2sAfter": [
+   "Tap. Type. Scroll. | 20px/500/-0.6px",
+   "Read the screen. | 20px/500/-0.6px",
+   "Bring your own agent. | 20px/500/-0.6px",
+   "Give your agent its own phone. | 80px/700/-5.2px",
+   "Pricing | 40px/700/-1.8px",
+   "PLATFORM | 12px/400/1.3px",
+   "DEVELOPERS | 12px/400/1.3px",
+   "COMMUNITY | 12px/400/1.3px",
+   "LEGAL | 12px/400/1.3px"
+  ],
+  "finalUrl": "https://phone-harness.com/"
+ },
+ "yc_deepmark": {
+  "ok": true,
+  "title": "DeepMark | Verified Calls for the AI Voice Era",
+  "h1": {
+   "tag": "H1",
+   "text": "Verified calls for the AI voice era",
+   "fontSize": "60px",
+   "fontWeight": "600",
+   "letterSpacing": "-2%",
+   "lineHeight": "66px",
+   "fontFamily": "\"Space Grotesk\", sans-serif",
+   "color": "rgb(255, 255, 255)",
+   "width": 889,
+   "top": 208
+  },
+  "sub": {
+   "tag": "P",
+   "text": "DeepMark embeds an imperceptible, machine-readable identity directly into AI-generated media",
+   "fontSize": "16px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "24.8px",
+   "fontFamily": "Geist, sans-serif",
+   "color": "oklab(0.999994 0.0000455677 0.0000200868 / 0.6)",
+   "width": 520,
+   "top": 290
+  },
+  "h2s": [
+   {
+    "text": "Mark AI-generated audio, image, and video",
+    "fs": "42px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Embed a verifiable, authorized-agent identity",
+    "fs": "42px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Embed once and verify anywhere",
+    "fs": "42px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Where verifiable media matters most.",
+    "fs": "42px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Real-time watermarking has tradeoffs. We balance them all.",
+    "fs": "42px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Developer-first SDKs and a REST API.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "On a mission to make synthetic media verifiable by design",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Your content never leaves your network.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Built for Article 50 marking your customers can verify.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Hear from clients who trust us",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Insights & updates from our blog",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-2%"
+   },
+   {
+    "text": "Frequently asked questions",
+    "fs": "42px",
+    "fw": "600",
+    "ls": "-2%"
+   }
+  ],
+  "navInfo": {
+   "h": 0,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(21, 21, 23)",
+  "htmlBg": "rgb(21, 21, 23)",
+  "shadows": 6,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 0,
+  "svg": 29,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1376px",
+    13
+   ],
+   [
+    "574px",
+    2
+   ],
+   [
+    "1280px",
+    1
+   ]
+  ],
+  "fonts": [
+   "-apple-system",
+   "Geist",
+   "\"Space Grotesk\""
+  ],
+  "docH": 10764,
+  "h2sAfter": [
+   "Mark AI-generated audio, image, and video | 42px/600/-2%",
+   "Embed a verifiable, authorized-agent identity | 42px/600/-2%",
+   "Embed once and verify anywhere | 42px/600/-2%",
+   "Where verifiable media matters most. | 42px/600/-2%",
+   "Real-time watermarking has tradeoffs. We balance them all. | 42px/600/-2%",
+   "Developer-first SDKs and a REST API. | 36px/600/-2%",
+   "On a mission to make synthetic media verifiable by design | 36px/600/-2%",
+   "Your content never leaves your network. | 36px/600/-2%",
+   "Built for Article 50 marking your customers can verify. | 36px/600/-2%",
+   "Hear from clients who trust us | 36px/600/-2%",
+   "Insights & updates from our blog | 36px/600/-2%",
+   "Frequently asked questions | 42px/600/-2%"
+  ],
+  "finalUrl": "https://www.deepmark.me/"
+ },
+ "yc_maritime": {
+  "ok": true,
+  "title": "Maritime | The cloud for AI agents",
+  "h1": {
+   "tag": "H1",
+   "text": "The cloud for AI agents.",
+   "fontSize": "104px",
+   "fontWeight": "400",
+   "letterSpacing": "-5.2px",
+   "lineHeight": "98.8px",
+   "fontFamily": "geist, \"geist Fallback\", Geist, sans-serif",
+   "color": "rgb(11, 18, 32)",
+   "width": 1216,
+   "top": 278
+  },
+  "sub": {
+   "tag": "P",
+   "text": "A fully managed platform for the full lifecycle of AI agents, built to scale to billions.",
+   "fontSize": "22px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "30.25px",
+   "fontFamily": "Geist, ui-sans-serif, system-ui, sans-serif",
+   "color": "oklab(0.18311 -0.0035518 -0.0306818 / 0.8)",
+   "width": 768,
+   "top": 508
+  },
+  "h2s": [
+   {
+    "text": "Agents are not web apps. The cloud was not built for them.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "A VM is just 10% of the infrastructure. Maritime runs 100% of what you need to run an agent product.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "You ship the agent. We run everything under it.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Deploy in one command. From the dashboard, the CLI or the SDK.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "$1 a month per agent. Because most agents are asleep most of the time.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Built for every kind of agent. And every computer it needs.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "When your agent needs more. Virtual machines, desktops and phones, on the same API and bill.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Add-ons. For any machine.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Building an agent startup? Get up to $10,000 in credits.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.9px"
+   }
+  ],
+  "navInfo": {
+   "h": 58,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "maritime",
+    "Products",
+    "Solutions",
+    "Pricing",
+    "Docs",
+    "Blog",
+    "Log in",
+    "Sign up"
+   ]
+  },
+  "bodyBg": "rgb(244, 245, 247)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 232,
+  "bgImageEls": 9,
+  "bgSamples": [
+   "",
+   "url(\"https://maritime.sh/images/marketing/tile-dither.png\")",
+   "radial-gradient(70% 90% at 0% 60%, rgb(244, 245, 247) 0%, rgb(244, 245, 247) 35%, rgba(0, 0, 0, 0) 75%)",
+   "linear-gradient(100deg, rgba(0, 0, 0, 0) 30%, rgb(22, 49, 138) 100%)"
+  ],
+  "canvas": 33,
+  "video": 4,
+  "svg": 69,
+  "masks": 5,
+  "blend": 12,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1280px",
+    12
+   ]
+  ],
+  "fonts": [
+   "Geist",
+   "geist",
+   "\"Latin Modern Roman\""
+  ],
+  "docH": 11067,
+  "h2sAfter": [
+   "Agents are not web apps. The cloud was not built for them. | 36px/400/-0.9px",
+   "A VM is just 10% of the infrastructure. Maritime runs 100% of what you need to run an agent product. | 36px/400/-0.9px",
+   "You ship the agent. We run everything under it. | 36px/400/-0.9px",
+   "Deploy in one command. From the dashboard, the CLI or the SDK. | 36px/400/-0.9px",
+   "$1 a month per agent. Because most agents are asleep most of the time. | 36px/400/-0.9px",
+   "Built for every kind of agent. And every computer it needs. | 36px/400/-0.9px",
+   "When your agent needs more. Virtual machines, desktops and phones, on the same API and bill. | 36px/400/-0.9px",
+   "Add-ons. For any machine. | 36px/400/-0.9px",
+   "Building an agent startup? Get up to $10,000 in credits. | 36px/400/-0.9px"
+  ],
+  "finalUrl": "https://maritime.sh/"
+ },
+ "yc_mnemonic_labs": {
+  "ok": true,
+  "title": "Mnemonic Labs",
+  "h1": {
+   "tag": "H1",
+   "text": "MNEMONIC LABS",
+   "fontSize": "12.96px",
+   "fontWeight": "600",
+   "letterSpacing": "1.944px",
+   "lineHeight": "12.96px",
+   "fontFamily": "Arial, Helvetica, sans-serif",
+   "color": "rgb(244, 240, 231)",
+   "width": 136,
+   "top": 50
+  },
+  "sub": null,
+  "h2s": [],
+  "navInfo": null,
+  "bodyBg": "rgb(8, 8, 6)",
+  "htmlBg": "rgb(8, 8, 6)",
+  "shadows": 0,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 0,
+  "svg": 0,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [],
+  "fonts": [
+   "Arial"
+  ],
+  "docH": 900,
+  "h2sAfter": [],
+  "finalUrl": "https://mnemoniclabs.ai/"
+ },
+ "yc_openhack": {
+  "ok": true,
+  "title": "OpenHack | Your persistent AI security engineer",
+  "h1": {
+   "tag": "H1",
+   "text": "Always on AI Security Engineer.",
+   "fontSize": "54px",
+   "fontWeight": "400",
+   "letterSpacing": "-2px",
+   "lineHeight": "55.35px",
+   "fontFamily": "Geist, \"Geist Fallback\", Arial, sans-serif",
+   "color": "lab(93.62 -0.0000298023 0)",
+   "width": 760,
+   "top": 213
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Works 24×7×365 like a full-time security hire. OpenHack picks up tasks automatically as your code, infrastructure, and threats change. It prioritizes business impact and automates patching with verifi",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "26.4px",
+   "fontFamily": "Geist, \"Geist Fallback\", Arial, sans-serif",
+   "color": "lab(65.2 0 0)",
+   "width": 540,
+   "top": 349
+  },
+  "h2s": [
+   {
+    "text": "Your most intelligent, context-aware security engineer.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Understands your code and infrastructure alongside the business context behind every risk.",
+    "fs": "44px",
+    "fw": "500",
+    "ls": "-1.98px"
+   },
+   {
+    "text": "Prioritizes vulnerabilities by real business impact, connecting exploitability to your customers, revenue, and critical ",
+    "fs": "44px",
+    "fw": "500",
+    "ls": "-1.98px"
+   },
+   {
+    "text": "Delivers reliable automated patching with controlled rollouts, health checks, and verified resolution.",
+    "fs": "44px",
+    "fw": "500",
+    "ls": "-1.98px"
+   }
+  ],
+  "navInfo": {
+   "h": 65,
+   "pos": "relative",
+   "bg": "rgb(0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "OpenHack",
+    "Product",
+    "Solutions",
+    "Company",
+    "Pricing",
+    "Docs",
+    "Sign in",
+    "Book a demo"
+   ]
+  },
+  "bodyBg": "rgb(0, 0, 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 9,
+  "bgImageEls": 11,
+  "bgSamples": [
+   "linear-gradient(105deg, rgb(227, 206, 156), rgb(211, 175, 98) 65%, rgb(197, 160, 79))",
+   "radial-gradient(55% 70% at 0px -8%, rgba(191, 202, 211, 0.3), rgba(0, 0, 0, 0) 75%), radial-gradient(60% 72% at 50% -4%, rgba(132, 189, 209, 0.33), rgba(0, 0, 0",
+   "linear-gradient(120deg, oklab(0.858501 0.004589 0.0774909) 0%, lab(77.0057 10.1238 62.6808) 45%, oklab(0.624002 0.00951209 0.108791) 100%)",
+   ""
+  ],
+  "canvas": 2,
+  "video": 1,
+  "svg": 66,
+  "masks": 0,
+  "blend": 2,
+  "blurFilters": 46,
+  "maxWidths": [
+   [
+    "1088px",
+    3
+   ],
+   [
+    "1160px",
+    1
+   ],
+   [
+    "760px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Geist",
+   ""
+  ],
+  "docH": 7189,
+  "h2sAfter": [
+   "Trusted by leading engineering teams. | 24px/500/-0.24px",
+   "Your most intelligent, context-aware security engineer. | 36px/500/-0.72px",
+   "Understands your code and infrastructure alongside the business context behind every risk. | 44px/500/-1.98px",
+   "Prioritizes vulnerabilities by real business impact, connecting exploitability to your customers, revenue, and | 44px/500/-1.98px",
+   "Delivers reliable automated patching with controlled rollouts, health checks, and verified resolution. | 44px/500/-1.98px",
+   "Fix what puts your business at risk. | 36px/500/-0.72px",
+   "Reliable automated patching. Verified at every step. | 36px/500/-0.72px",
+   "Something changes. Your agent gets to work. | 36px/500/-0.72px",
+   "One engineer. A full security toolkit. | 36px/500/-0.72px",
+   "A few things to know. | 32px/500/-0.64px",
+   "Your persistent AI Security Engineer | 28px/500/-0.6px"
+  ],
+  "finalUrl": "https://openhack.com/"
+ },
+ "yc_kiwi": {
+  "ok": true,
+  "title": "Kiwi · your GTM agent's favorite data engineer",
+  "h1": {
+   "tag": "H1",
+   "text": "Your GTM agent's favorite data engineer",
+   "fontSize": "51.84px",
+   "fontWeight": "700",
+   "letterSpacing": "-1.8144px",
+   "lineHeight": "53.9136px",
+   "fontFamily": "archivo, \"archivo Fallback\"",
+   "color": "rgb(25, 25, 22)",
+   "width": 997,
+   "top": 208
+  },
+  "sub": {
+   "tag": "P",
+   "text": "With Kiwi, your team can build self-improving agents they can trust.",
+   "fontSize": "17px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27.2px",
+   "fontFamily": "archivo, \"archivo Fallback\"",
+   "color": "rgb(95, 94, 86)",
+   "width": 498,
+   "top": 300
+  },
+  "h2s": [
+   {
+    "text": "Agents that you can trust",
+    "fs": "42px",
+    "fw": "700",
+    "ls": "-1.26px"
+   },
+   {
+    "text": "Build self-improving GTM workflows",
+    "fs": "42px",
+    "fw": "700",
+    "ls": "-1.26px"
+   },
+   {
+    "text": "What Kiwi takes off your plate",
+    "fs": "42px",
+    "fw": "700",
+    "ls": "-1.26px"
+   }
+  ],
+  "navInfo": {
+   "h": 55,
+   "pos": "sticky",
+   "bg": "rgba(253, 246, 225, 0.9)",
+   "backdrop": "blur(6px)",
+   "links": [
+    "Documentation",
+    "Solutions",
+    "Blog",
+    "About",
+    "Log In"
+   ]
+  },
+  "bodyBg": "rgb(250, 250, 248)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 12,
+  "bgImageEls": 2,
+  "bgSamples": [
+   "radial-gradient(46% 42% at 50% 42%, rgb(253, 246, 225) 40%, rgba(253, 246, 225, 0) 100%)",
+   "linear-gradient(rgba(0, 0, 0, 0) 62%, rgb(245, 200, 75) 62%, rgb(245, 200, 75) 92%, rgba(0, 0, 0, 0) 92%)"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 16,
+  "masks": 1,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1120px",
+    8
+   ],
+   [
+    "1000px",
+    1
+   ]
+  ],
+  "fonts": [
+   "archivo",
+   "plexMono"
+  ],
+  "docH": 3930,
+  "h2sAfter": [
+   "Agents that you can trust | 42px/700/-1.26px",
+   "Build self-improving GTM workflows | 42px/700/-1.26px",
+   "What Kiwi takes off your plate | 42px/700/-1.26px"
+  ],
+  "finalUrl": "https://withkiwi.ai/"
+ },
+ "yc_graypass": {
+  "ok": true,
+  "title": "GrayPass",
+  "h1": {
+   "tag": "H1",
+   "text": "Know who's still in control.",
+   "fontSize": "64.08px",
+   "fontWeight": "400",
+   "letterSpacing": "-3.8448px",
+   "lineHeight": "64.08px",
+   "fontFamily": "geist, \"geist Fallback\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgb(23, 23, 23)",
+   "width": 425,
+   "top": 275
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Login proves who entered. Before a sensitive action executes, GrayPass checks whether the expected person is still in control and returns a decision your application can enforce.",
+   "fontSize": "21px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "31.5px",
+   "fontFamily": "geist, \"geist Fallback\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgb(67, 71, 79)",
+   "width": 569,
+   "top": 428
+  },
+  "h2s": [
+   {
+    "text": "Every interaction has a rhythm.",
+    "fs": "47.52px",
+    "fw": "400",
+    "ls": "-2.376px"
+   },
+   {
+    "text": "Login was earlier. The action is now.",
+    "fs": "47.52px",
+    "fw": "400",
+    "ls": "-2.376px"
+   },
+   {
+    "text": "Keep your stack. Add fresh assurance.",
+    "fs": "47.52px",
+    "fw": "400",
+    "ls": "-2.376px"
+   },
+   {
+    "text": "Research on human control in digital systems.",
+    "fs": "47.52px",
+    "fw": "400",
+    "ls": "-2.376px"
+   },
+   {
+    "text": "Protect the action that matters most.",
+    "fs": "57.6px",
+    "fw": "400",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Frequently Asked Questions",
+    "fs": "40.32px",
+    "fw": "400",
+    "ls": "-1.8144px"
+   },
+   {
+    "text": "Product",
+    "fs": "14.4px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Legal",
+    "fs": "14.4px",
+    "fw": "500",
+    "ls": "normal"
+   },
+   {
+    "text": "Connect",
+    "fs": "14.4px",
+    "fw": "500",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 65,
+   "pos": "sticky",
+   "bg": "rgb(255, 255, 255)",
+   "backdrop": "none",
+   "links": [
+    "GrayPass",
+    "Platform",
+    "Research",
+    "Company",
+    "Demo",
+    "Console",
+    "Request Evaluation"
+   ]
+  },
+  "bodyBg": "rgb(244, 244, 241)",
+  "htmlBg": "rgb(244, 244, 241)",
+  "shadows": 0,
+  "bgImageEls": 4,
+  "bgSamples": [
+   "repeating-linear-gradient(125deg, rgb(226, 226, 226) 0px, rgb(226, 226, 226) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 5px)"
+  ],
+  "canvas": 7,
+  "video": 0,
+  "svg": 17,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 2,
+  "maxWidths": [
+   [
+    "1296px",
+    9
+   ],
+   [
+    "1620px",
+    1
+   ],
+   [
+    "1280px",
+    1
+   ],
+   [
+    "612px",
+    1
+   ],
+   [
+    "760px",
+    1
+   ]
+  ],
+  "fonts": [
+   "geist"
+  ],
+  "docH": 6561,
+  "h2sAfter": [
+   "Every interaction has a rhythm. | 47.52px/400/-2.376px",
+   "Login was earlier. The action is now. | 47.52px/400/-2.376px",
+   "Keep your stack. Add fresh assurance. | 47.52px/400/-2.376px",
+   "Research on human control in digital systems. | 47.52px/400/-2.376px",
+   "Protect the action that matters most. | 57.6px/400/-2.88px",
+   "Frequently Asked Questions | 40.32px/400/-1.8144px",
+   "Product | 14.4px/500/normal",
+   "Legal | 14.4px/500/normal",
+   "Connect | 14.4px/500/normal"
+  ],
+  "finalUrl": "https://graypass.com/"
+ },
+ "yc_aucert": {
+  "ok": true,
+  "title": "Aucert - Mobile app verification for every build",
+  "h1": {
+   "tag": "H1",
+   "text": "Autonomous testing for mobile apps.",
+   "fontSize": "42.2047px",
+   "fontWeight": "700",
+   "letterSpacing": "-1.26614px",
+   "lineHeight": "48.1134px",
+   "fontFamily": "Inter, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+   "color": "oklch(0.148 0.004 228.8)",
+   "width": 396,
+   "top": 235
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Aucert agents explore your app, test critical flows, and explain every result.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "32px",
+   "fontFamily": "Inter, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+   "color": "oklch(0.44 0.021 213.5)",
+   "width": 559,
+   "top": 391
+  },
+  "h2s": [
+   {
+    "text": "A bench of experts.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "What makes Aucert different.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Three steps. Every build.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "It learns your product.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "It learns your standards.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "It holds every build to them.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Everyone ships with more confidence.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "What verification is costing you.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Operators who have lived this problem.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Book a demo.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Get your first scan on us.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   }
+  ],
+  "navInfo": {
+   "h": 69,
+   "pos": "sticky",
+   "bg": "rgba(255, 255, 255, 0.85)",
+   "backdrop": "blur(12px)",
+   "links": [
+    "aucert.ai",
+    "Product",
+    "Platform",
+    "ROI",
+    "Team",
+    "Contact",
+    "◐",
+    "Book time with the founders"
+   ]
+  },
+  "bodyBg": "oklch(1 0 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 26,
+  "bgImageEls": 8,
+  "bgSamples": [
+   "radial-gradient(40% 45% at 70% 25%, rgba(21, 128, 61, 0.06), rgba(0, 0, 0, 0) 70%)",
+   "linear-gradient(rgba(0, 0, 0, 0), rgba(21, 128, 61, 0.9))"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 25,
+  "masks": 4,
+  "blend": 0,
+  "blurFilters": 1,
+  "maxWidths": [
+   [
+    "1200px",
+    16
+   ],
+   [
+    "1040px",
+    1
+   ],
+   [
+    "760px",
+    1
+   ],
+   [
+    "860px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "ui-monospace"
+  ],
+  "docH": 7484,
+  "h2sAfter": [
+   "A bench of experts. | 36px/600/-0.9px",
+   "What makes Aucert different. | 36px/600/-0.9px",
+   "Three steps. Every build. | 36px/600/-0.9px",
+   "It learns your product. | 36px/600/-0.9px",
+   "It learns your standards. | 36px/600/-0.9px",
+   "It holds every build to them. | 36px/600/-0.9px",
+   "Everyone ships with more confidence. | 36px/600/-0.9px",
+   "What verification is costing you. | 36px/600/-0.9px",
+   "Operators who have lived this problem. | 36px/600/-0.9px",
+   "Book a demo. | 36px/600/-0.9px",
+   "Get your first scan on us. | 36px/600/-0.9px"
+  ],
+  "finalUrl": "https://www.aucert.ai/"
+ },
+ "yc_superserve": {
+  "ok": true,
+  "title": "Superserve | Virtual machines for long-running agents",
+  "h1": {
+   "tag": "SPAN",
+   "text": "for long-running agents",
+   "fontSize": "95.04px",
+   "fontWeight": "500",
+   "letterSpacing": "-4.2768px",
+   "lineHeight": "91.2384px",
+   "fontFamily": "\"Instrument Sans\", \"Instrument Sans Fallback\"",
+   "color": "rgb(178, 250, 180)",
+   "width": 968,
+   "top": 358
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Machines that start really fast",
+    "fs": "72px",
+    "fw": "500",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Hear it from our customers",
+    "fs": "72px",
+    "fw": "500",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Everything an agent needs",
+    "fs": "72px",
+    "fw": "500",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Bring any harness, drive it from code",
+    "fs": "72px",
+    "fw": "500",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Enterprise-grade security and controls",
+    "fs": "72px",
+    "fw": "500",
+    "ls": "-2.88px"
+   },
+   {
+    "text": "Good to know",
+    "fs": "72px",
+    "fw": "500",
+    "ls": "-2.88px"
+   }
+  ],
+  "navInfo": {
+   "h": 72,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Docs",
+    "Pricing",
+    "Blog",
+    "527",
+    "Login\nLogin",
+    "Book a demo\nBook a demo"
+   ]
+  },
+  "bodyBg": "rgb(20, 20, 20)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 3,
+  "bgImageEls": 20,
+  "bgSamples": [
+   "radial-gradient(circle, rgba(255, 255, 255, 0.07) 0.7px, rgba(0, 0, 0, 0) 1px), radial-gradient(at 50% 35%, rgba(255, 255, 255, 0.024), rgba(0, 0, 0, 0) 70%)",
+   "linear-gradient(in oklab, rgba(0, 0, 0, 0) 0%, rgb(20, 20, 20) 100%)",
+   "linear-gradient(105deg, rgb(178, 250, 180) 10%, rgb(234, 234, 234) 90%)",
+   "linear-gradient(rgb(178, 250, 180), rgb(178, 250, 180))"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 38,
+  "masks": 1,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1280px",
+    11
+   ],
+   [
+    "1024px",
+    2
+   ],
+   [
+    "896px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Instrument Sans\"",
+   "\"Geist Mono\""
+  ],
+  "docH": 8678,
+  "h2sAfter": [
+   "The cloud was built for requests. Agents need machines that remember_ | 72px/500/-2.88px",
+   "Machines that start really fast | 72px/500/-2.88px",
+   "Hear it from our customers | 72px/500/-2.88px",
+   "Everything an agent needs | 72px/500/-2.88px",
+   "Bring any harness, drive it from code | 72px/500/-2.88px",
+   "Enterprise-grade security and controls | 72px/500/-2.88px",
+   "Good to know | 72px/500/-2.88px",
+   "Give your agent a computer | 95.04px/500/-4.2768px"
+  ],
+  "finalUrl": "https://www.superserve.ai/"
+ },
+ "yc_tilo": {
+  "ok": true,
+  "title": "tilo — the AI-native operating system for agents and people",
+  "h1": {
+   "tag": "H1",
+   "text": "tilo",
+   "fontSize": "32px",
+   "fontWeight": "700",
+   "letterSpacing": "normal",
+   "lineHeight": "48px",
+   "fontFamily": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif",
+   "color": "rgb(20, 20, 18)",
+   "width": 1,
+   "top": 179
+  },
+  "sub": {
+   "tag": "P",
+   "text": "A distributed, collaborative computing environment.",
+   "fontSize": "20.8px",
+   "fontWeight": "700",
+   "letterSpacing": "-0.208px",
+   "lineHeight": "24.96px",
+   "fontFamily": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif",
+   "color": "rgb(248, 242, 228)",
+   "width": 399,
+   "top": 714
+  },
+  "h2s": [
+   {
+    "text": "Premise",
+    "fs": "20px",
+    "fw": "700",
+    "ls": "-0.2px"
+   },
+   {
+    "text": "Beliefs",
+    "fs": "20px",
+    "fw": "700",
+    "ls": "-0.2px"
+   },
+   {
+    "text": "Index",
+    "fs": "20px",
+    "fw": "700",
+    "ls": "-0.2px"
+   }
+  ],
+  "navInfo": {
+   "h": 84,
+   "pos": "relative",
+   "bg": "rgb(240, 233, 216)",
+   "backdrop": "none",
+   "links": [
+    "BLOG",
+    "ABOUT",
+    "OS",
+    "OPEN NOW ↗"
+   ]
+  },
+  "bodyBg": "rgb(240, 233, 216)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 0,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 8,
+  "video": 0,
+  "svg": 3,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [],
+  "fonts": [
+   "\"Atkinson Hyperlegible Next\"",
+   "\"Atkinson Hyperlegible Mono\""
+  ],
+  "docH": 2341,
+  "h2sAfter": [
+   "Premise | 20px/700/-0.2px",
+   "Beliefs | 20px/700/-0.2px",
+   "Index | 20px/700/-0.2px"
+  ],
+  "finalUrl": "https://tilo.so/"
+ },
+ "yc_frontrunner": {
+  "ok": true,
+  "title": "Frontrunner - Put your GTM stack to work.",
+  "h1": {
+   "tag": "H1",
+   "text": "[ DEMAND INDEX ] company’s [ SIGNALS ] your knowledge [ AGENTS ] Connect",
+   "fontSize": "48px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.48px",
+   "lineHeight": "56px",
+   "fontFamily": "arial, helvetica, sans-serif",
+   "color": "rgb(10, 10, 10)",
+   "width": 1356,
+   "top": 350
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Put your GTM stack to work.",
+   "fontSize": "13px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "15.6px",
+   "fontFamily": "arial, helvetica, sans-serif",
+   "color": "rgba(181, 181, 181, 0.9)",
+   "width": 1051,
+   "top": 804
+  },
+  "h2s": [
+   {
+    "text": "PipelineBench",
+    "fs": "24px",
+    "fw": "400",
+    "ls": "-0.24px"
+   },
+   {
+    "text": "Outrun your competition with specialized GTM agents",
+    "fs": "32px",
+    "fw": "400",
+    "ls": "-0.16px"
+   },
+   {
+    "text": "COMPANY",
+    "fs": "10px",
+    "fw": "400",
+    "ls": "1.2px"
+   },
+   {
+    "text": "RESOURCES",
+    "fs": "10px",
+    "fw": "400",
+    "ls": "1.2px"
+   },
+   {
+    "text": "SOCIAL",
+    "fs": "10px",
+    "fw": "400",
+    "ls": "1.2px"
+   },
+   {
+    "text": "LEGAL",
+    "fs": "10px",
+    "fw": "400",
+    "ls": "1.2px"
+   }
+  ],
+  "navInfo": {
+   "h": 48,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "ABOUT",
+    "AGENTS",
+    "RESEARCH"
+   ]
+  },
+  "bodyBg": "rgb(249, 248, 246)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 47,
+  "bgImageEls": 51,
+  "bgSamples": [
+   "url(\"https://usefr.com/images/brand/gallop.webp\")",
+   "repeating-linear-gradient(135deg, rgb(181, 181, 181) 0px, rgb(181, 181, 181) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 7px)",
+   "url(\"https://usefr.com/images/hero/background.webp\")",
+   "linear-gradient(90deg, rgb(241, 239, 237) 30%, rgb(248, 247, 246) 50%, rgb(241, 239, 237) 70%)",
+   "linear-gradient(rgb(255, 255, 255), rgba(255, 255, 255, 0))",
+   ""
+  ],
+  "canvas": 11,
+  "video": 0,
+  "svg": 158,
+  "masks": 1,
+  "blend": 23,
+  "blurFilters": 13,
+  "maxWidths": [
+   [
+    "1356px",
+    8
+   ],
+   [
+    "588px",
+    6
+   ]
+  ],
+  "fonts": [
+   "arial",
+   "SFMono-Regular",
+   "-apple-system",
+   "\"Frontrunner Inter\""
+  ],
+  "docH": 900,
+  "h2sAfter": [
+   "From first signal to booked meeting. Find the right accounts, run outreach, and fine-tune your agents to grow  | 32px/400/-0.64px",
+   "Describe a task once and delegate it forever | 32px/400/-0.24px",
+   "Your playbook is what makes it yours. Give agents the context, criteria, and tools behind the way your team wo | 32px/400/-0.08px",
+   "PipelineBench | 24px/400/-0.24px",
+   "Outrun your competition with specialized GTM agents | 32px/400/-0.16px",
+   "COMPANY | 10px/400/1.2px",
+   "RESOURCES | 10px/400/1.2px",
+   "SOCIAL | 10px/400/1.2px",
+   "LEGAL | 10px/400/1.2px"
+  ],
+  "finalUrl": "https://usefr.com/"
+ },
+ "yc_elithia": {
+  "ok": true,
+  "title": "Elithia | Your Medical Record Analyst",
+  "h1": {
+   "tag": "H1",
+   "text": "Elithia. Your medical record analyst",
+   "fontSize": "72px",
+   "fontWeight": "600",
+   "letterSpacing": "-2.16px",
+   "lineHeight": "79.2px",
+   "fontFamily": "Poppins, -apple-system, \"system-ui\", sans-serif, -apple-system, sans-serif",
+   "color": "rgb(17, 24, 39)",
+   "width": 800,
+   "top": 279
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Medical records arrive scattered, mislabelled, and incomplete. Elithia makes sense of it all, so experts can focus on the analysis.",
+   "fontSize": "19.2px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "30.72px",
+   "fontFamily": "Poppins, -apple-system, \"system-ui\", sans-serif, -apple-system, \"system-ui\", \"Se",
+   "color": "rgb(75, 85, 99)",
+   "width": 700,
+   "top": 538
+  },
+  "h2s": [
+   {
+    "text": "Reads the record the way the best expert would. Then shows you the pages.",
+    "fs": "16px",
+    "fw": "500",
+    "ls": "-0.32px"
+   },
+   {
+    "text": "Security and Privacy at the core",
+    "fs": "16px",
+    "fw": "500",
+    "ls": "-0.32px"
+   }
+  ],
+  "navInfo": {
+   "h": 69,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Elithia",
+    "Home",
+    "Product",
+    "About",
+    "Try Now",
+    "Talk to us"
+   ]
+  },
+  "bodyBg": "rgb(249, 250, 251)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 7,
+  "bgImageEls": 1,
+  "bgSamples": [
+   "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 15,
+  "masks": 3,
+  "blend": 0,
+  "blurFilters": 3,
+  "maxWidths": [
+   [
+    "1200px",
+    6
+   ],
+   [
+    "800px",
+    2
+   ],
+   [
+    "900px",
+    1
+   ],
+   [
+    "320px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Poppins"
+  ],
+  "docH": 3328,
+  "h2sAfter": [
+   "Reads the record the way the best expert would. Then shows you the pages. | 16px/500/-0.32px",
+   "Security and Privacy at the core | 16px/500/-0.32px"
+  ],
+  "finalUrl": "https://elithia.com/"
+ },
+ "yc_useterse": {
+  "ok": true,
+  "title": "Terse — Durable Agent Infrastructure",
+  "h1": {
+   "tag": "H1",
+   "text": "Host agents and the state they work on, durably and at scale.",
+   "fontSize": "64px",
+   "fontWeight": "600",
+   "letterSpacing": "-2.56px",
+   "lineHeight": "57.6px",
+   "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+   "color": "rgb(244, 244, 245)",
+   "width": 450,
+   "top": 172
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Actor principle based hosting. Open source alternative to Cloudflare’s Durable Objects.",
+   "fontSize": "27px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.27px",
+   "lineHeight": "35.1px",
+   "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif",
+   "color": "rgb(161, 161, 170)",
+   "width": 450,
+   "top": 484
+  },
+  "h2s": [
+   {
+    "text": "Every resource and Agent gets its own little home.",
+    "fs": "54px",
+    "fw": "500",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Build your actor, deploy it, add it to your product. That's it.",
+    "fs": "54px",
+    "fw": "500",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Anatomy of a Durable Actor",
+    "fs": "54px",
+    "fw": "500",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Observability built in.",
+    "fs": "54px",
+    "fw": "500",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Here is a sick demo.",
+    "fs": "54px",
+    "fw": "500",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Try Durable Actors now.",
+    "fs": "54px",
+    "fw": "500",
+    "ls": "-1.62px"
+   }
+  ],
+  "navInfo": {
+   "h": 88,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Docs",
+    "Examples",
+    "Self-host",
+    "Pricing",
+    "Blog",
+    "389",
+    "Console"
+   ]
+  },
+  "bodyBg": "rgb(18, 18, 20)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 6,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 0,
+  "svg": 20,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1240px",
+    8
+   ]
+  ],
+  "fonts": [
+   "Geist",
+   "\"Geist Mono\""
+  ],
+  "docH": 6772,
+  "h2sAfter": [
+   "Every resource and Agent gets its own little home. | 54px/500/-1.62px",
+   "Build your actor, deploy it, add it to your product. That's it. | 54px/500/-1.62px",
+   "Anatomy of a Durable Actor | 54px/500/-1.62px",
+   "Observability built in. | 54px/500/-1.62px",
+   "Here is a sick demo. | 54px/500/-1.62px",
+   "Try Durable Actors now. | 54px/500/-1.62px"
+  ],
+  "finalUrl": "https://www.useterse.ai/"
+ },
+ "yc_spine": {
+  "ok": true,
+  "title": "Spine: Replace your broker and your PEO",
+  "h1": {
+   "tag": "H1",
+   "text": "Offload your HR & benefits work for free.",
+   "fontSize": "77.7454px",
+   "fontWeight": "700",
+   "letterSpacing": "-4.9757px",
+   "lineHeight": "76.9679px",
+   "fontFamily": "v25Sans, \"v25Sans Fallback\", Arial, sans-serif",
+   "color": "rgb(50, 25, 35)",
+   "width": 433,
+   "top": 234
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Benefits, payroll and compliance, handled by your dedicated team.",
+   "fontSize": "21.6px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.5616px",
+   "lineHeight": "30.24px",
+   "fontFamily": "v25Sans, \"v25Sans Fallback\", Arial, sans-serif",
+   "color": "rgb(50, 25, 35)",
+   "width": 433,
+   "top": 493
+  },
+  "h2s": [
+   {
+    "text": "We’ve got the back office.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "Better plans. Lower premiums.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "Human expertise, agentic speed.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "Hire anywhere. Stay compliant everywhere.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "The white-glove service. Around the clock.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "Ask in Slack. Consider it done.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "Built for the most ambitious companies. See why teams left legacy brokers.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   },
+   {
+    "text": "Questions founders ask us first.",
+    "fs": "55.3714px",
+    "fw": "500",
+    "ls": "-1.938px"
+   }
+  ],
+  "navInfo": {
+   "h": 88,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Platform",
+    "Who we serve",
+    "Partners",
+    "Log in",
+    "Book a demo"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 43,
+  "bgImageEls": 31,
+  "bgSamples": [
+   "linear-gradient(rgb(250, 252, 253), rgb(185, 217, 241))",
+   "linear-gradient(rgb(249, 248, 244) -34.5px, rgb(50, 25, 35) 0px)",
+   "linear-gradient(rgb(249, 248, 244) -39px, rgb(50, 25, 35) 0px)",
+   "linear-gradient(145deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.48) 65%, rgba(255, 255, 255, 0.6))",
+   "linear-gradient(145deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.42) 62%, rgba(255, 255, 255, 0.58))",
+   "linear-gradient(145deg, rgba(249, 248, 244, 0.1), rgba(249, 248, 244, 0.055))"
+  ],
+  "canvas": 0,
+  "video": 4,
+  "svg": 153,
+  "masks": 20,
+  "blend": 1,
+  "blurFilters": 4,
+  "maxWidths": [
+   [
+    "460px",
+    1
+   ],
+   [
+    "660px",
+    1
+   ]
+  ],
+  "fonts": [
+   "v25Sans"
+  ],
+  "docH": 9820,
+  "h2sAfter": [
+   "We’ve got the back office. | 55.3714px/500/-1.938px",
+   "Better plans. Lower premiums. | 55.3714px/500/-1.938px",
+   "Human expertise, agentic speed. | 55.3714px/500/-1.938px",
+   "Hire anywhere. Stay compliant everywhere. | 55.3714px/500/-1.938px",
+   "The white-glove service. Around the clock. | 55.3714px/500/-1.938px",
+   "Ask in Slack. Consider it done. | 55.3714px/500/-1.938px",
+   "Built for the most ambitious companies. See why teams left legacy brokers. | 55.3714px/500/-1.938px",
+   "Questions founders ask us first. | 55.3714px/500/-1.938px",
+   "Upgrade your broker today. | 55.3714px/500/-2.21486px"
+  ],
+  "finalUrl": "https://www.joinspine.ai/"
+ },
+ "yc_clean": {
+  "ok": true,
+  "title": "Clean | Revenue intelligence for agents and sales teams",
+  "h1": {
+   "tag": "H1",
+   "text": "Know which accounts are about to buy.",
+   "fontSize": "45px",
+   "fontWeight": "400",
+   "letterSpacing": "-1.44px",
+   "lineHeight": "49.5px",
+   "fontFamily": "libertinusSerif, \"libertinusSerif Fallback\", \"Times New Roman\", Georgia, serif",
+   "color": "rgb(244, 241, 236)",
+   "width": 1152,
+   "top": 198
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Clean predicts when a company is likely to buy what you sell. It connects changes like a new plant, an equipment shipment or a supplier contract, then shows your team and your agents who decides, why ",
+   "fontSize": "17px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "26.35px",
+   "fontFamily": "geistSans, \"geistSans Fallback\", system-ui, sans-serif",
+   "color": "rgb(152, 143, 134)",
+   "width": 586,
+   "top": 268
+  },
+  "h2s": [
+   {
+    "text": "Trusted by high-growth sales teams",
+    "fs": "34px",
+    "fw": "400",
+    "ls": "-0.85px"
+   },
+   {
+    "text": "Every buyer has a window.",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-1.1px"
+   },
+   {
+    "text": "Clean versus your current workflow",
+    "fs": "44.5px",
+    "fw": "400",
+    "ls": "-1.335px"
+   },
+   {
+    "text": "Three records. One reason to buy.",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "See the company behind every prospect.",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "Company",
+    "fs": "14px",
+    "fw": "450",
+    "ls": "0.1px"
+   },
+   {
+    "text": "Contact",
+    "fs": "14px",
+    "fw": "450",
+    "ls": "0.1px"
+   },
+   {
+    "text": "Workspace fields",
+    "fs": "14px",
+    "fw": "450",
+    "ls": "0.1px"
+   },
+   {
+    "text": "Lists1",
+    "fs": "14px",
+    "fw": "450",
+    "ls": "0.1px"
+   },
+   {
+    "text": "About Cardlewick Truck Body Co.",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "0.1px"
+   },
+   {
+    "text": "About the contact",
+    "fs": "12px",
+    "fw": "500",
+    "ls": "0.1px"
+   },
+   {
+    "text": "Highlights",
+    "fs": "14px",
+    "fw": "600",
+    "ls": "0.1px"
+   }
+  ],
+  "navInfo": {
+   "h": 66,
+   "pos": "sticky",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Solutions",
+    "Resources",
+    "Clean",
+    "Stories",
+    "Company",
+    "Request a demo"
+   ]
+  },
+  "bodyBg": "rgb(22, 20, 19)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 191,
+  "bgImageEls": 18,
+  "bgSamples": [
+   ""
+  ],
+  "canvas": 0,
+  "video": 2,
+  "svg": 210,
+  "masks": 4,
+  "blend": 3,
+  "blurFilters": 2,
+  "maxWidths": [
+   [
+    "1200px",
+    8
+   ],
+   [
+    "1040px",
+    3
+   ],
+   [
+    "1280px",
+    2
+   ],
+   [
+    "620px",
+    2
+   ],
+   [
+    "920px",
+    2
+   ]
+  ],
+  "fonts": [
+   "geistSans",
+   "mona",
+   "libertinusSerif",
+   "inter"
+  ],
+  "docH": 15310,
+  "h2sAfter": [
+   "Trusted by high-growth sales teams | 34px/400/-0.85px",
+   "Every buyer has a window. | 44px/400/-1.1px",
+   "From what you sell to closing best-fit customers. | 44.5px/400/-1.335px",
+   "Clean versus your current workflow | 44.5px/400/-1.335px",
+   "Three records. One reason to buy. | 40px/400/-1.2px",
+   "See the company behind every prospect. | 40px/400/-1.2px",
+   "Company | 14px/450/0.1px",
+   "Contact | 14px/450/0.1px",
+   "Workspace fields | 14px/450/0.1px",
+   "Lists1 | 14px/450/0.1px",
+   "About Cardlewick Truck Body Co. | 14px/600/0.1px",
+   "About the contact | 12px/500/0.1px",
+   "Highlights | 14px/600/0.1px",
+   "Activity | 14px/600/0.1px",
+   "Lives where you work, agents included. | 40px/400/-1.2px",
+   "Your whole outbound, run from Slack. | 44.5px/400/-1.335px",
+   "Hear it from SPM | 44.5px/400/-1.335px",
+   "Vivameda closed $60K in two weeks | 44.5px/400/-1.335px",
+   "The team building Clean | 44.5px/400/-1.335px",
+   "Backed by Y Combinator and Jackson Square Ventures | 44.5px/400/-1.335px"
+  ],
+  "finalUrl": "https://www.tryclean.ai/"
+ },
+ "yc_acyclic": {
+  "ok": true,
+  "title": "Acyclic Labs",
+  "h1": {
+   "tag": "H1",
+   "text": "Agent swarms for everything.",
+   "fontSize": "109.44px",
+   "fontWeight": "400",
+   "letterSpacing": "-2.736px",
+   "lineHeight": "109.44px",
+   "fontFamily": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+   "color": "oklch(0.19 0.012 48)",
+   "width": 913,
+   "top": 164
+  },
+  "sub": {
+   "tag": "P",
+   "text": "The most capable agent systems today run inside a few frontier labs. We think large swarms of agents, working together, can exponentially accelerate the world's most long and complex work. That capabi",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "29.7px",
+   "fontFamily": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+   "color": "oklch(0.19 0.012 48)",
+   "width": 736,
+   "top": 431
+  },
+  "h2s": [
+   {
+    "text": "Get in touch",
+    "fs": "46.08px",
+    "fw": "400",
+    "ls": "-0.9216px"
+   }
+  ],
+  "navInfo": {
+   "h": 609,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "About the founders",
+    "Careers"
+   ]
+  },
+  "bodyBg": "oklch(0.935 0.026 92)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 0,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 0,
+  "svg": 0,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "736px",
+    1
+   ],
+   [
+    "576px",
+    1
+   ]
+  ],
+  "fonts": [
+   "-apple-system",
+   "\"Iowan Old Style\""
+  ],
+  "docH": 1588,
+  "h2sAfter": [
+   "Get in touch | 46.08px/400/-0.9216px"
+  ],
+  "finalUrl": "https://acyclic.dev/"
+ },
+ "yc_caveman": {
+  "ok": true,
+  "title": "Caveman | The efficient platform for AI agents",
+  "h1": {
+   "tag": "H1",
+   "text": "ShipAIagentsononestack. Efficientateverylayer.",
+   "fontSize": "74.88px",
+   "fontWeight": "500",
+   "letterSpacing": "-2.6208px",
+   "lineHeight": "77.8752px",
+   "fontFamily": "AbcAreal, \"AbcAreal Fallback\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgb(246, 242, 234)",
+   "width": 923,
+   "top": 298
+  },
+  "sub": {
+   "tag": "P",
+   "text": "From the makers of the open-source Caveman skill. 124k GitHub stars",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24px",
+   "fontFamily": "AbcAreal, \"AbcAreal Fallback\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgb(176, 170, 160)",
+   "width": 530,
+   "top": 470
+  },
+  "h2s": [
+   {
+    "text": "One platform for your agents",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.568px"
+   },
+   {
+    "text": "Run agents on Caveman",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.568px"
+   },
+   {
+    "text": "Connect your own agents",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.568px"
+   },
+   {
+    "text": "We couldn't do this without you",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.568px"
+   },
+   {
+    "text": "Get started with Caveman",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.568px"
+   },
+   {
+    "text": "Products",
+    "fs": "15px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Models",
+    "fs": "15px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Resources",
+    "fs": "15px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Company",
+    "fs": "15px",
+    "fw": "400",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 95,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Caveman",
+    "Products",
+    "Enterprise",
+    "Pricing",
+    "Docs",
+    "124k",
+    "Sign in",
+    "Start building"
+   ]
+  },
+  "bodyBg": "rgb(9, 10, 11)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 14,
+  "bgImageEls": 18,
+  "bgSamples": [
+   "radial-gradient(110% 70% at 50% -15%, rgba(32, 172, 83, 0.06) 0px, rgba(0, 0, 0, 0) 55%)",
+   "url(\"https://caveman.so/brand/glyph-agent-sdk.png\")",
+   "url(\"https://caveman.so/brand/glyph-deployments.png\")",
+   "url(\"https://caveman.so/brand/glyph-sandboxes.png\")",
+   "url(\"https://caveman.so/brand/glyph-evals.png\")",
+   "url(\"https://caveman.so/brand/glyph-models.png\")",
+   "url(\"https://caveman.so/brand/mosaic-jade-field.png\")",
+   "url(\"https://caveman.so/brand/mosaic-lapis-field.png\")",
+   "url(\"https://caveman.so/brand/mosaic-lime-field.png\")",
+   "url(\"https://caveman.so/brand/mosaic-amethyst-field.png\")",
+   "url(\"https://caveman.so/brand/mosaic-sand-field.png\")"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 142,
+  "masks": 20,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "420px",
+    5
+   ],
+   [
+    "1300px",
+    3
+   ],
+   [
+    "1120px",
+    1
+   ],
+   [
+    "544px",
+    1
+   ]
+  ],
+  "fonts": [
+   "AbcAreal",
+   "AbcArealMono"
+  ],
+  "docH": 7634,
+  "h2sAfter": [
+   "One platform for your agents | 56px/500/-1.568px",
+   "Run agents on Caveman | 56px/500/-1.568px",
+   "Connect your own agents | 56px/500/-1.568px",
+   "We couldn't do this without you | 56px/500/-1.568px",
+   "Get started with Caveman | 56px/500/-1.568px",
+   "Products | 15px/400/normal",
+   "Models | 15px/400/normal",
+   "Resources | 15px/400/normal",
+   "Company | 15px/400/normal"
+  ],
+  "finalUrl": "https://caveman.so/"
+ },
+ "yc_tilion": {
+  "ok": true,
+  "title": "Tilion | Super fast and unblockable browser infra",
+  "h1": {
+   "tag": "H1",
+   "text": "super fast, unblockable browser infrastructure",
+   "fontSize": "48px",
+   "fontWeight": "500",
+   "letterSpacing": "-2.88px",
+   "lineHeight": "45.6px",
+   "fontFamily": "cosmos, \"cosmos Fallback\"",
+   "color": "rgb(255, 255, 255)",
+   "width": 457,
+   "top": 178
+  },
+  "sub": {
+   "tag": "P",
+   "text": "the internet is the best thing we've ever built. most of what humanity knows sits on it, and anyone, anywhere, can walk in. nothing we made before comes close. now agents can use it too, and the web t",
+   "fontSize": "16px",
+   "fontWeight": "300",
+   "letterSpacing": "-0.48px",
+   "lineHeight": "24px",
+   "fontFamily": "cosmos, \"cosmos Fallback\"",
+   "color": "lab(84.9837 0.601262 -2.17986)",
+   "width": 576,
+   "top": 666
+  },
+  "h2s": [],
+  "navInfo": {
+   "h": 72,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "book a call",
+    "pricing",
+    "get started"
+   ]
+  },
+  "bodyBg": "rgb(0, 0, 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 0,
+  "bgImageEls": 1,
+  "bgSamples": [
+   "linear-gradient(rgb(248, 239, 221) 0%, rgb(213, 209, 200) 24%, rgb(110, 108, 104) 44%, rgb(58, 54, 44) 62%, rgba(0, 0, 0, 0) 74%)"
+  ],
+  "canvas": 0,
+  "video": 1,
+  "svg": 1,
+  "masks": 2,
+  "blend": 1,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "768px",
+    1
+   ]
+  ],
+  "fonts": [
+   "celeb",
+   "cosmos"
+  ],
+  "docH": 1273,
+  "h2sAfter": [],
+  "finalUrl": "https://tilion.com/"
+ },
+ "yc_axiomat": {
+  "ok": true,
+  "title": "Axiomat: AI answers about your data, right every time",
+  "h1": {
+   "tag": "H1",
+   "text": "AI answers sound right. Axiomat makes sure.",
+   "fontSize": "74px",
+   "fontWeight": "400",
+   "letterSpacing": "-2.59px",
+   "lineHeight": "75.48px",
+   "fontFamily": "\"Source Serif 4\", Georgia, serif",
+   "color": "rgb(47, 29, 21)",
+   "width": 650,
+   "top": 85
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Axiomat is a data layer that answers questions according to the logic of your business.",
+   "fontSize": "21px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "32.55px",
+   "fontFamily": "Manrope, \"Helvetica Neue\", Arial, sans-serif",
+   "color": "rgb(94, 59, 44)",
+   "width": 828,
+   "top": 252
+  },
+  "h2s": [
+   {
+    "text": "Your data stays where it is.",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Turn your docs and schema into a logical model.",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "See how it works.",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Talk to an expert.",
+    "fs": "56px",
+    "fw": "400",
+    "ls": "-1.68px"
+   }
+  ],
+  "navInfo": {
+   "h": 68,
+   "pos": "sticky",
+   "bg": "color(srgb 0.984314 0.968627 0.941176 / 0.86)",
+   "backdrop": "blur(12px)",
+   "links": [
+    "A\nxiomat",
+    "Home",
+    "About",
+    "Contact",
+    "Book Demo"
+   ]
+  },
+  "bodyBg": "rgb(251, 247, 240)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 9,
+  "bgImageEls": 2,
+  "bgSamples": [
+   "linear-gradient(rgba(164, 71, 44, 0.05) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(164, 71, 44, 0.05) 1px, rgba(0, 0, 0, 0) 1px)",
+   "radial-gradient(70% 90% at 12% 18%, rgb(232, 195, 158), rgba(0, 0, 0, 0) 60%), radial-gradient(60% 80% at 92% 12%, rgb(201, 115, 79), rgba(0, 0, 0, 0) 62%), rad"
+  ],
+  "canvas": 0,
+  "video": 5,
+  "svg": 22,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 7,
+  "maxWidths": [
+   [
+    "1240px",
+    9
+   ],
+   [
+    "1040px",
+    1
+   ],
+   [
+    "860px",
+    1
+   ],
+   [
+    "880px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Manrope",
+   "\"Source Serif 4\""
+  ],
+  "docH": 4415,
+  "h2sAfter": [
+   "Your data stays where it is. | 56px/400/-1.68px",
+   "Turn your docs and schema into a logical model. | 56px/400/-1.68px",
+   "See how it works. | 56px/400/-1.68px",
+   "Why we built Axiomat. | 44px/400/-1.32px",
+   "Talk to an expert. | 56px/400/-1.68px"
+  ],
+  "finalUrl": "https://www.axiomat.com/"
+ },
+ "yc_index_law": {
+  "ok": true,
+  "title": "Index Law | Building Mike-1, an autonomous AI agent for legal work",
+  "h1": {
+   "tag": "H1",
+   "text": "Index Law is building Mike-1, an autonomous AI agent for legal work.",
+   "fontSize": "48px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "55.2px",
+   "fontFamily": "Manrope, \"Helvetica Neue\", Arial, sans-serif",
+   "color": "oklch(0.16 0 0)",
+   "width": 680,
+   "top": 214
+  },
+  "sub": {
+   "tag": "P",
+   "text": "We believe artificial intelligence will fundamentally expand access to the world’s best legal expertise. Our mission is to make exceptional legal work 100× more affordable, radically faster, and acces",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27.2px",
+   "fontFamily": "-apple-system, \"system-ui\", \"SF Pro Display\", \"SF Pro Text\", Inter, sans-serif",
+   "color": "oklab(0.16 0 0 / 0.8)",
+   "width": 680,
+   "top": 411
+  },
+  "h2s": [],
+  "navInfo": {
+   "h": 85,
+   "pos": "fixed",
+   "bg": "oklch(1 0 0)",
+   "backdrop": "none",
+   "links": [
+    "Index Law",
+    "Blog",
+    "Try Mike-1 →"
+   ]
+  },
+  "bodyBg": "oklch(1 0 0)",
+  "htmlBg": "oklch(1 0 0)",
+  "shadows": 2,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 0,
+  "svg": 0,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1240px",
+    1
+   ],
+   [
+    "680px",
+    1
+   ]
+  ],
+  "fonts": [
+   "-apple-system",
+   "Manrope"
+  ],
+  "docH": 1313,
+  "h2sAfter": [],
+  "finalUrl": "https://indexlaw.com/"
+ },
+ "yc_epsilab_com": {
+  "ok": true,
+  "title": "Epsilab | Long-Horizon RL Environments for Agent Training",
+  "h1": {
+   "tag": "H1",
+   "text": "The training grounds for real-world agents.",
+   "fontSize": "72px",
+   "fontWeight": "700",
+   "letterSpacing": "-1.8px",
+   "lineHeight": "77.76px",
+   "fontFamily": "Geist, \"Geist Fallback\"",
+   "color": "rgb(28, 29, 34)",
+   "width": 721,
+   "top": 40
+  },
+  "sub": {
+   "tag": "P",
+   "text": "RL environments for real-world use cases.",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24px",
+   "fontFamily": "Geist, \"Geist Fallback\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgba(28, 29, 34, 0.66)",
+   "width": 721,
+   "top": 208
+  },
+  "h2s": [],
+  "navInfo": {
+   "h": 68,
+   "pos": "absolute",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "SIGN IN"
+   ]
+  },
+  "bodyBg": "rgb(249, 250, 251)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 7,
+  "bgImageEls": 11,
+  "bgSamples": [
+   "linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0) 55%)",
+   "radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.1) 28%, rgba(0, 0, 0, 0) 58%)",
+   "url(\"https://epsilab.com/pack/header.svg\"), url(\"https://epsilab.com/pack/bg-light.svg\"), url(\"https://epsilab.com/pack/bg-dark.svg\")",
+   "linear-gradient(rgb(124, 127, 135), rgb(244, 246, 250) 45%, rgb(183, 186, 194) 62%, rgb(108, 111, 119))",
+   "radial-gradient(26% 62% at 28% 42%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.12) 55%, rgba(0, 0, 0, 0) 80%), radial-gradient(16% 48% at 76% 58%, rgba(25",
+   "repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.78) 0px, rgba(255, 255, 255, 0.78) 1px, rgba(255, 255, 255, 0.12) 1px, rgba(255, 255, 255, 0.12) 2.5px)",
+   "repeating-linear-gradient(90deg, rgb(63, 59, 51) 0px, rgb(63, 59, 51) 1.5px, rgba(0, 0, 0, 0) 1.5px, rgba(0, 0, 0, 0) 3px), repeating-linear-gradient(90deg, rgb",
+   "radial-gradient(90px at 30% 20%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.18) 45%, rgba(0, 0, 0, 0) 72%)",
+   "radial-gradient(0px, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.12) 50%, rgba(0, 0, 0, 0)), radial-gradient(0px, rgba(40, 36, 28, 0.17), rgba(40, 36, 28, "
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 4,
+  "masks": 2,
+  "blend": 2,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1024px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Geist"
+  ],
+  "docH": 1041,
+  "h2sAfter": [],
+  "finalUrl": "https://epsilab.com/"
+ },
+ "yc_verdun": {
+  "ok": true,
+  "title": "Verdun | AI video monitoring with human operators",
+  "h1": {
+   "tag": "H1",
+   "text": "Most monitoring tells you what already happened.",
+   "fontSize": "73.44px",
+   "fontWeight": "500",
+   "letterSpacing": "-3.3048px",
+   "lineHeight": "71.9712px",
+   "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Arial, sans-serif",
+   "color": "rgb(237, 240, 245)",
+   "width": 955,
+   "top": 528
+  },
+  "sub": {
+   "tag": "P",
+   "text": "We built the world’s most advanced monitoring center to catch relevant activity while it’s still happening.",
+   "fontSize": "18.72px",
+   "fontWeight": "500",
+   "letterSpacing": "-0.468px",
+   "lineHeight": "21.528px",
+   "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Arial, sans-serif",
+   "color": "rgb(237, 240, 245)",
+   "width": 468,
+   "top": 694
+  },
+  "h2s": [
+   {
+    "text": "Traditional monitoring centers are flooded with more alarms than people can get through.",
+    "fs": "89.28px",
+    "fw": "500",
+    "ls": "-4.0176px"
+   },
+   {
+    "text": "Getting started",
+    "fs": "28.8px",
+    "fw": "500",
+    "ls": "-0.864px"
+   },
+   {
+    "text": "We believe in what we have.",
+    "fs": "33.12px",
+    "fw": "500",
+    "ls": "-0.92736px"
+   },
+   {
+    "text": "This is a real product.",
+    "fs": "33.12px",
+    "fw": "500",
+    "ls": "-0.92736px"
+   },
+   {
+    "text": "Catch it while it’s still happening.",
+    "fs": "40.32px",
+    "fw": "500",
+    "ls": "-1.6128px"
+   }
+  ],
+  "navInfo": {
+   "h": 104,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "verdun",
+    "BOOK A DEMO"
+   ]
+  },
+  "bodyBg": "rgb(8, 11, 16)",
+  "htmlBg": "rgb(8, 11, 16)",
+  "shadows": 30,
+  "bgImageEls": 42,
+  "bgSamples": [
+   "repeating-linear-gradient(90deg, rgba(139, 188, 255, 0.075) 0px, rgba(139, 188, 255, 0.075) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 7px)",
+   "linear-gradient(rgba(8, 11, 16, 0.78) 0%, rgba(8, 11, 16, 0.18) 30%, rgba(8, 11, 16, 0) 46%, rgba(8, 11, 16, 0.25) 64%, rgba(8, 11, 16, 0.9) 100%), radial-gradi",
+   "",
+   "linear-gradient(45deg, rgba(0, 0, 0, 0) 50%, rgb(152, 161, 176) 50%), linear-gradient(135deg, rgb(152, 161, 176) 50%, rgba(0, 0, 0, 0) 50%)"
+  ],
+  "canvas": 2,
+  "video": 1,
+  "svg": 40,
+  "masks": 0,
+  "blend": 2,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1520px",
+    7
+   ]
+  ],
+  "fonts": [
+   "Geist",
+   "Arial"
+  ],
+  "docH": 12930,
+  "h2sAfter": [
+   "Traditional monitoring centers are flooded with more alarms than people can get through. | 89.28px/500/-4.0176px",
+   "WHAT YOU GET | 11px/500/1.54px",
+   "Getting started | 28.8px/500/-0.864px",
+   "We believe in what we have. | 33.12px/500/-0.92736px",
+   "This is a real product. | 33.12px/500/-0.92736px",
+   "Catch it while it’s still happening. | 40.32px/500/-1.6128px",
+   "Verdun intro video | 18px/500/normal",
+   "Tell us about your site. | 37.44px/500/-1.3104px",
+   "Request received. | 37.44px/500/-1.3104px"
+  ],
+  "finalUrl": "https://verdun.ai/"
+ },
+ "yc_composal": {
+  "ok": true,
+  "title": "Sparks | Composal",
+  "h1": {
+   "tag": "H1",
+   "text": "Your always-on engineering team.",
+   "fontSize": "96px",
+   "fontWeight": "600",
+   "letterSpacing": "-2.4px",
+   "lineHeight": "84.48px",
+   "fontFamily": "\"Geist Variable\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgb(10, 10, 8)",
+   "width": 1024,
+   "top": 231
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Sparks coordinate your coding agents, handle pull requests and fix production errors. They keep work moving and bring you only in when a decision needs you.",
+   "fontSize": "20px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "36px",
+   "fontFamily": "\"Geist Variable\", ui-sans-serif, system-ui, sans-serif",
+   "color": "oklab(0.14388 -0.00130703 0.00431224 / 0.7)",
+   "width": 576,
+   "top": 432
+  },
+  "h2s": [
+   {
+    "text": "AI agents write the code. You still chase the work.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "@mention them. They @mention each other.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.5px"
+   },
+   {
+    "text": "Give one order. They run the whole loop.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.5px"
+   },
+   {
+    "text": "Give them the job. They have the tools.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.5px"
+   },
+   {
+    "text": "Ask for a tool. Get a live app.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.5px"
+   },
+   {
+    "text": "They live in the cloud. You take them anywhere.",
+    "fs": "60px",
+    "fw": "600",
+    "ls": "-1.5px"
+   },
+   {
+    "text": "Already paying for an AI plan? Put it to work.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "The night shift. Optimisations by morning.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "Start today. Bring your team.",
+    "fs": "36px",
+    "fw": "600",
+    "ls": "-0.9px"
+   },
+   {
+    "text": "Product",
+    "fs": "13px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Company",
+    "fs": "13px",
+    "fw": "600",
+    "ls": "normal"
+   },
+   {
+    "text": "Account",
+    "fs": "13px",
+    "fw": "600",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 744,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Composal",
+    "Marketplace",
+    "Reflog",
+    "Contact us",
+    "Login",
+    "Get started",
+    "Get started",
+    "Book an onboarding"
+   ]
+  },
+  "bodyBg": "oklch(0.992 0 0)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 137,
+  "bgImageEls": 34,
+  "bgSamples": [
+   "radial-gradient(60% 45% at 50% -5%, rgba(241, 249, 60, 0.32), rgba(0, 0, 0, 0) 70%), radial-gradient(40% 30% at 85% 30%, rgba(241, 249, 60, 0.08), rgba(0, 0, 0,",
+   "linear-gradient(rgba(10, 10, 8, 0.06) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(10, 10, 8, 0.06) 1px, rgba(0, 0, 0, 0) 1px)",
+   "radial-gradient(80% 55% at 50% 0%, rgba(255, 255, 255, 0.85), rgba(0, 0, 0, 0) 58%), linear-gradient(125deg, rgb(243, 214, 234) 0%, rgb(233, 233, 241) 22%, rgb(",
+   "linear-gradient(rgb(241, 249, 60), rgb(241, 249, 60))",
+   "radial-gradient(50% 50%, rgba(241, 249, 60, 0.12), rgba(0, 0, 0, 0) 70%)",
+   "linear-gradient(110deg, oklch(0.37 0 0) 35%, oklch(0.22 0 0) 50%, oklch(0.37 0 0) 65%)"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 97,
+  "masks": 4,
+  "blend": 0,
+  "blurFilters": 5,
+  "maxWidths": [
+   [
+    "1280px",
+    13
+   ],
+   [
+    "672px",
+    2
+   ],
+   [
+    "768px",
+    1
+   ],
+   [
+    "1024px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Geist Variable\""
+  ],
+  "docH": 9155,
+  "h2sAfter": [
+   "AI agents write the code. You still chase the work. | 48px/600/-1.2px",
+   "@mention them. They @mention each other. | 60px/600/-1.5px",
+   "Give one order. They run the whole loop. | 60px/600/-1.5px",
+   "Give them the job. They have the tools. | 60px/600/-1.5px",
+   "Ask for a tool. Get a live app. | 60px/600/-1.5px",
+   "They live in the cloud. You take them anywhere. | 60px/600/-1.5px",
+   "Already paying for an AI plan? Put it to work. | 48px/600/-1.2px",
+   "The night shift. Optimisations by morning. | 48px/600/-1.2px",
+   "Start today. Bring your team. | 36px/600/-0.9px",
+   "Product | 13px/600/normal",
+   "Company | 13px/600/normal",
+   "Account | 13px/600/normal"
+  ],
+  "finalUrl": "https://composal.com/"
+ },
+ "yc_obsessiondb": {
+  "ok": true,
+  "title": "ObsessionDB | Fully Managed Hosting for ClickHouse Software",
+  "h1": {
+   "tag": "H1",
+   "text": "The Fastest & Most Scalable Data Warehouse for AI",
+   "fontSize": "61.5px",
+   "fontWeight": "675",
+   "letterSpacing": "-2.1525px",
+   "lineHeight": "60.27px",
+   "fontFamily": "\"Schibsted Grotesk\", sans-serif",
+   "color": "rgb(243, 241, 237)",
+   "width": 852,
+   "top": 376
+  },
+  "sub": {
+   "tag": "P",
+   "text": "The ClickHouse® engine with compute-storage separation. BYOC or fully managed on AWS, Google Cloud and Azure, in every public region.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.09px",
+   "lineHeight": "26.1px",
+   "fontFamily": "\"Inter Variable\", sans-serif",
+   "color": "rgb(163, 160, 154)",
+   "width": 613,
+   "top": 515
+  },
+  "h2s": [
+   {
+    "text": "Trusted in production by companies with ambitious data needs.",
+    "fs": "24px",
+    "fw": "500",
+    "ls": "-0.24px"
+   },
+   {
+    "text": "Better at 100 TB than most providers are at 1 TB.",
+    "fs": "43.2px",
+    "fw": "500",
+    "ls": "-0.9504px"
+   },
+   {
+    "text": "BYOC or fully managed. Same setup either way.",
+    "fs": "43.2px",
+    "fw": "500",
+    "ls": "-0.9504px"
+   },
+   {
+    "text": "An engine agents can hammer.",
+    "fs": "63.36px",
+    "fw": "500",
+    "ls": "-1.584px"
+   },
+   {
+    "text": "Enterprise-ready from day one.",
+    "fs": "63.36px",
+    "fw": "500",
+    "ls": "-1.584px"
+   },
+   {
+    "text": "See what you'd pay.",
+    "fs": "63.36px",
+    "fw": "500",
+    "ls": "-1.584px"
+   },
+   {
+    "text": "Get product updates in your inbox.",
+    "fs": "63.36px",
+    "fw": "500",
+    "ls": "-1.584px"
+   }
+  ],
+  "navInfo": null,
+  "bodyBg": "rgb(10, 10, 10)",
+  "htmlBg": "rgb(10, 10, 10)",
+  "shadows": 4,
+  "bgImageEls": 9,
+  "bgSamples": [],
+  "canvas": 4,
+  "video": 0,
+  "svg": 23,
+  "masks": 38,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1360px",
+    17
+   ],
+   [
+    "1512px",
+    1
+   ],
+   [
+    "648px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Inter Variable\"",
+   "\"Geist Mono\"",
+   "\"Schibsted Grotesk\""
+  ],
+  "docH": 10772,
+  "h2sAfter": [
+   "Trusted in production by companies with ambitious data needs. | 24px/500/-0.24px",
+   "ClickHouse® is fast, until your bill scales faster than your queries. | 63.36px/500/-1.584px",
+   "Better at 100 TB than most providers are at 1 TB. | 43.2px/500/-0.9504px",
+   "BYOC or fully managed. Same setup either way. | 43.2px/500/-0.9504px",
+   "A cache mesh that keeps your hot data hot. | 43.2px/500/-0.9504px",
+   "An engine agents can hammer. | 63.36px/500/-1.584px",
+   "Enterprise-ready from day one. | 63.36px/500/-1.584px",
+   "See what you'd pay. | 63.36px/500/-1.584px",
+   "Get product updates in your inbox. | 63.36px/500/-1.584px"
+  ],
+  "finalUrl": "https://obsessiondb.com/"
+ },
+ "yc_sona8": {
+  "ok": true,
+  "title": "Sona8: AI voice interviews with your whole organisation",
+  "h1": {
+   "tag": "H1",
+   "text": "The context layer for enterprise AI.",
+   "fontSize": "88px",
+   "fontWeight": "400",
+   "letterSpacing": "-1.76px",
+   "lineHeight": "92.4px",
+   "fontFamily": "newsreader, \"newsreader Fallback\", Charter, Georgia, serif, Charter, Georgia, se",
+   "color": "rgb(15, 15, 15)",
+   "width": 624,
+   "top": 236
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Listen & move forward.",
+   "fontSize": "34px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.34px",
+   "lineHeight": "40.8px",
+   "fontFamily": "newsreader, \"newsreader Fallback\", Charter, Georgia, serif, Charter, Georgia, se",
+   "color": "rgb(15, 15, 15)",
+   "width": 624,
+   "top": 507
+  },
+  "h2s": [
+   {
+    "text": "How it works",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "How clients use Sona8.",
+    "fs": "44px",
+    "fw": "400",
+    "ls": "-0.44px"
+   },
+   {
+    "text": "Team",
+    "fs": "60px",
+    "fw": "400",
+    "ls": "-0.9px"
+   }
+  ],
+  "navInfo": {
+   "h": 104,
+   "pos": "sticky",
+   "bg": "oklab(0.999994 0.0000455677 0.0000200868 / 0.8)",
+   "backdrop": "blur(12px) saturate(1.5)",
+   "links": [
+    "Home",
+    "Solutions",
+    "How it works",
+    "Research",
+    "BOOK A DEMO"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 1,
+  "bgImageEls": 22,
+  "bgSamples": [
+   "url(\"data:image/webp;base64,UklGRtYAAABXRUJQVlA4TMkAAAAvB8AAAM1VICICHggACQAAAIAD2IKBAQACABADAAAAAAAAGAwAAAAAAAAAMAAYAIax3xsYswAAAHggwCYAAAAA5///cR5AwIECAAIAAQAA",
+   "url(\"data:image/webp;base64,UklGRtAAAABXRUJQVlA4TMQAAAAvB8AAAM1VICICHgiwCQAAAIAh4AmAAEAEBAIAAAAAAQABAAAAIAAAAACAAkICAAIgQAgdAQUAAMADwTABAAAAOP+dDiEAIgAQAAAAAAAA",
+   "url(\"data:image/webp;base64,UklGRs4AAABXRUJQVlA4TMIAAAAvB0ABAM1VICICHghACgMAAICrb4gQQAgAAAEDAAAAAAAAAAAAAAAAAAAAAAYYAAAAAJBmxoLuAgAAPBByAgAAAIDzvw8AAAAAAAAAAAAA",
+   "url(\"data:image/webp;base64,UklGRtAAAABXRUJQVlA4TMMAAAAvB0ABAM1VICICHgjAEQIAAIBt+n5pEQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+atrdAAAAHogEAAAAAMD5NwAAAAAAAAAAAAAA",
+   "url(\"data:image/webp;base64,UklGRroAAABXRUJQVlA4TK4AAAAvB0ABAM1VICICHgjICQAAAIDrByEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAACD2WwkAAB7IRg4AAADA+acYAAAAAAAAAAAAAAAA"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 17,
+  "masks": 13,
+  "blend": 0,
+  "blurFilters": 45,
+  "maxWidths": [
+   [
+    "1440px",
+    11
+   ]
+  ],
+  "fonts": [
+   "inter",
+   "newsreader"
+  ],
+  "docH": 6345,
+  "h2sAfter": [
+   "How it works | 16px/400/normal",
+   "How clients use Sona8. | 44px/400/-0.44px",
+   "Team | 60px/400/-0.9px",
+   "Start with one workflow. | 74px/400/-1.48px"
+  ],
+  "finalUrl": "https://sona8.com/"
+ },
+ "yc_routerplus": {
+  "ok": true,
+  "title": "RouterPlus · AI inference and LLM routing on your own evals",
+  "h1": {
+   "tag": "H1",
+   "text": "AI inference, tailored for your use case",
+   "fontSize": "51px",
+   "fontWeight": "500",
+   "letterSpacing": "-1.785px",
+   "lineHeight": "55.08px",
+   "fontFamily": "Serotiva, \"Hanken Grotesk\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+   "color": "rgb(48, 46, 35)",
+   "width": 419,
+   "top": 478
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "Jev by is here.",
+    "fs": "56.0004px",
+    "fw": "500",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "RouterPlus is built for your workload.",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.96px"
+   },
+   {
+    "text": "Routing that knows your workload.",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.96px"
+   },
+   {
+    "text": "Your future inference needs, lined up.",
+    "fs": "52px",
+    "fw": "500",
+    "ls": "-1.82px"
+   },
+   {
+    "text": "Talk to us about your inference needs.",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Questions teams ask first.",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-1.96px"
+   },
+   {
+    "text": "Make your AI work better.",
+    "fs": "64px",
+    "fw": "500",
+    "ls": "-1.92px"
+   }
+  ],
+  "navInfo": {
+   "h": 122,
+   "pos": "sticky",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Models",
+    "Capacity",
+    "Docs",
+    "Blog",
+    "Customers",
+    "Playground",
+    "Sign in",
+    "Book a demo"
+   ]
+  },
+  "bodyBg": "rgb(254, 252, 251)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 23,
+  "bgImageEls": 6,
+  "bgSamples": [
+   "linear-gradient(90deg, rgb(254, 252, 251), rgba(254, 252, 251, 0))",
+   "linear-gradient(rgb(48, 46, 35), rgb(48, 46, 35))",
+   "url(\"https://cdn.ploy.ai/a8b36ce4-92a1-4fb9-8c39-f876dcdbc872/user/81f1aca7-streams-d.webp\")",
+   "url(\"https://cdn.ploy.ai/a8b36ce4-92a1-4fb9-8c39-f876dcdbc872/user/0c059a1a-glyphs-d.webp\")"
+  ],
+  "canvas": 11,
+  "video": 0,
+  "svg": 26,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1315.2px",
+    8
+   ],
+   [
+    "1312px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Geist",
+   "Serotiva",
+   "\"Hanken Grotesk\"",
+   "\"Geist Mono\""
+  ],
+  "docH": 8537,
+  "h2sAfter": [
+   "Jev by is here. | 56.0004px/500/-1.68px",
+   "RouterPlus is built for your workload. | 56px/500/-1.96px",
+   "Routing that knows your workload. | 56px/500/-1.96px",
+   "Your future inference needs, lined up. | 52px/500/-1.82px",
+   "Talk to us about your inference needs. | 48px/500/-1.68px",
+   "Questions teams ask first. | 56px/500/-1.96px",
+   "Make your AI work better. | 64px/500/-1.92px"
+  ],
+  "finalUrl": "https://routerplus.com/"
+ },
+ "yc_papaya": {
+  "ok": true,
+  "title": "Papaya | Optimize AI Agents for Quality, Latency & Cost",
+  "h1": {
+   "tag": "H1",
+   "text": "Continuously improve your agents.",
+   "fontSize": "68px",
+   "fontWeight": "700",
+   "letterSpacing": "-2.38px",
+   "lineHeight": "69.36px",
+   "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-se",
+   "color": "rgb(16, 27, 51)",
+   "width": 481,
+   "top": 289
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Papaya reads your agents' traces and code, finds the fixes you didn't know to look for, and opens the PR — every fix ranked by quality, latency, and cost impact.",
+   "fontSize": "15px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "24.75px",
+   "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-se",
+   "color": "rgb(69, 82, 107)",
+   "width": 378,
+   "top": 517
+  },
+  "h2s": [
+   {
+    "text": "Papaya doesn’t stop at observability. It also ships the fixes.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Papaya watches your agent and finds what’s holding you back.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "The full improvement loop in one place.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Research-backed recommendations. Your agents, always covered.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "BACKED BY THE BEST",
+    "fs": "12px",
+    "fw": "500",
+    "ls": "-0.42px"
+   },
+   {
+    "text": "Questions teams ask before they start.",
+    "fs": "48px",
+    "fw": "600",
+    "ls": "-1.68px"
+   },
+   {
+    "text": "Start with one workflow. Your first analysis is on us.",
+    "fs": "44px",
+    "fw": "600",
+    "ls": "-1.54px"
+   }
+  ],
+  "navInfo": {
+   "h": 65,
+   "pos": "sticky",
+   "bg": "rgba(248, 250, 255, 0.76)",
+   "backdrop": "blur(40px) saturate(1.5)",
+   "links": [
+    "Papaya",
+    "Features",
+    "Research",
+    "Pricing",
+    "Blog",
+    "Login",
+    "Book a demo"
+   ]
+  },
+  "bodyBg": "rgb(242, 246, 251)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 42,
+  "bgImageEls": 7,
+  "bgSamples": [],
+  "canvas": 2,
+  "video": 0,
+  "svg": 48,
+  "masks": 13,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1280px",
+    20
+   ],
+   [
+    "384px",
+    7
+   ],
+   [
+    "507px",
+    1
+   ]
+  ],
+  "fonts": [
+   "-apple-system"
+  ],
+  "docH": 10606,
+  "h2sAfter": [
+   "Papaya doesn’t stop at observability. It also ships the fixes. | 48px/600/-1.68px",
+   "Papaya watches your agent and finds what’s holding you back. | 48px/600/-1.68px",
+   "The full improvement loop in one place. | 48px/600/-1.68px",
+   "Research-backed recommendations. Your agents, always covered. | 48px/600/-1.68px",
+   "BACKED BY THE BEST | 12px/500/-0.42px",
+   "Questions teams ask before they start. | 48px/600/-1.68px",
+   "Start with one workflow. Your first analysis is on us. | 44px/600/-1.54px"
+  ],
+  "finalUrl": "https://papaya.fyi/"
+ },
+ "yc_peritai": {
+  "ok": true,
+  "title": "Perit AI — Training Data for Speech, Video & Robotics",
+  "h1": {
+   "tag": "H1",
+   "text": "We collect and provide audio training data for AI models to learn from.",
+   "fontSize": "60px",
+   "fontWeight": "400",
+   "letterSpacing": "-3px",
+   "lineHeight": "62.4px",
+   "fontFamily": "\"DM Sans\", \"DM Sans Fallback\", ui-sans-serif, system-ui, -apple-system, \"system-",
+   "color": "rgb(19, 19, 21)",
+   "width": 551,
+   "top": 152
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Perit is a training-data company. Everything is recorded by the people who actually do the job, labelled by our own team, and licensed to you — including embodied data for robotics.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.4px",
+   "lineHeight": "28px",
+   "fontFamily": "\"DM Sans\", \"DM Sans Fallback\", ui-sans-serif, system-ui, -apple-system, \"system-",
+   "color": "rgb(58, 58, 61)",
+   "width": 551,
+   "top": 426
+  },
+  "h2s": [
+   {
+    "text": "Independent, and staying that way.",
+    "fs": "60px",
+    "fw": "400",
+    "ls": "-3px"
+   }
+  ],
+  "navInfo": {
+   "h": 60,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Services",
+    "Physical Intelligence",
+    "Research",
+    "Company",
+    "Samples",
+    "Conversation Samples",
+    "Pricing",
+    "Careers",
+    "Get in touch"
+   ]
+  },
+  "bodyBg": "rgb(240, 240, 240)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 11,
+  "bgImageEls": 12,
+  "bgSamples": [
+   ""
+  ],
+  "canvas": 0,
+  "video": 5,
+  "svg": 72,
+  "masks": 10,
+  "blend": 2,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1280px",
+    24
+   ],
+   [
+    "680px",
+    9
+   ],
+   [
+    "896px",
+    2
+   ],
+   [
+    "1024px",
+    1
+   ],
+   [
+    "768px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"DM Sans\"",
+   "\"DM Mono\""
+  ],
+  "docH": 8963,
+  "h2sAfter": [
+   "What we've delivered so far. | 44px/400/-1.76px",
+   "Collect it, annotate it, or ask for the set that already exists. | 44px/400/-1.76px",
+   "Four steps, and the first one is a phone call. | 44px/400/-1.76px",
+   "Embodied data, collected by people who do the task. | 44px/400/-1.76px",
+   "This is a delivery, not a description of one. | 44px/400/-1.76px",
+   "Operators, not a crowd. | 44px/400/-1.76px",
+   "Crews on every continent, recruited to the locale you need. | 44px/400/-1.76px",
+   "Scored against the person who does the job. | 44px/400/-1.76px",
+   "Whatever we collect, we pay the person who made it. | 44px/400/-1.76px",
+   "Independent, and staying that way. | 60px/400/-3px"
+  ],
+  "finalUrl": "https://perit.ai/"
+ }
+}

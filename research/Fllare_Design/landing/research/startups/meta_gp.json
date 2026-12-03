@@ -1,0 +1,1499 @@
+{
+ "gp_fey": {
+  "ok": true,
+  "title": "Fey joined Wealthsimple",
+  "h1": {
+   "tag": "SPAN",
+   "text": "Fey joined Wealthsimple.",
+   "fontSize": "21px",
+   "fontWeight": "700",
+   "letterSpacing": "-0.21px",
+   "lineHeight": "32.55px",
+   "fontFamily": "\"Wealthsimple Sans Display\", -apple-system, \"system-ui\", \"Segoe UI\", Inter, Robo",
+   "color": "rgb(28, 28, 28)",
+   "width": 235,
+   "top": 215
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Fey proved that a small, independent team could raise the bar in a category that had settled for less. We built with taste, conviction, and an obsession with making finance feel simpler, smarter, and ",
+   "fontSize": "21px",
+   "fontWeight": "600",
+   "letterSpacing": "-0.21px",
+   "lineHeight": "32.55px",
+   "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", Inter, Roboto, Helvetica, Arial, sans-se",
+   "color": "rgb(89, 89, 89)",
+   "width": 520,
+   "top": 372
+  },
+  "h2s": [],
+  "navInfo": {
+   "h": 108,
+   "pos": "absolute",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(250, 250, 250)",
+  "htmlBg": "rgb(250, 250, 250)",
+  "shadows": 0,
+  "bgImageEls": 2,
+  "bgSamples": [
+   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequenc",
+   "linear-gradient(rgb(28, 28, 28), rgb(28, 28, 28))"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 0,
+  "masks": 0,
+  "blend": 1,
+  "blurFilters": 95,
+  "maxWidths": [],
+  "fonts": [
+   "-apple-system",
+   "\"Wealthsimple Sans Display\""
+  ],
+  "docH": 900,
+  "h2sAfter": [],
+  "finalUrl": "https://fey.com/"
+ },
+ "gp_mainframe": {
+  "ok": true,
+  "title": "Mainframe",
+  "h1": {
+   "tag": "H1",
+   "text": "Design in your codebase with your agents and team.",
+   "fontSize": "32px",
+   "fontWeight": "700",
+   "letterSpacing": "-0.8px",
+   "lineHeight": "36.8px",
+   "fontFamily": "timelessSans, \"timelessSans Fallback\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgba(0, 0, 0, 0.85)",
+   "width": 388,
+   "top": 184
+  },
+  "sub": null,
+  "h2s": [],
+  "navInfo": {
+   "h": 84,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Privacy",
+    "Terms",
+    "Follow"
+   ]
+  },
+  "bodyBg": "lab(100 0 0)",
+  "htmlBg": "rgb(230, 233, 239)",
+  "shadows": 1,
+  "bgImageEls": 1,
+  "bgSamples": [
+   "url(\"https://mainframe.app/landing/wallpaper.png\")"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 4,
+  "masks": 0,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [],
+  "fonts": [
+   "timelessSans"
+  ],
+  "docH": 1446,
+  "h2sAfter": [],
+  "finalUrl": "https://mainframe.app/"
+ },
+ "gp_railway": {
+  "ok": true,
+  "title": "Railway | The all-in-one intelligent cloud provider",
+  "h1": {
+   "tag": "H1",
+   "text": "Let agents ship products as fast as they write code",
+   "fontSize": "54px",
+   "fontWeight": "500",
+   "letterSpacing": "-1.96px",
+   "lineHeight": "60.48px",
+   "fontFamily": "\"IBM Plex Serif\", Georgia, Cambria, \"Times New Roman\", serif, ui-serif, Georgia,",
+   "color": "rgb(255, 255, 255)",
+   "width": 591,
+   "top": 200
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Build, test, deploy, and improve your entire product in one loop, with your agents.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "28px",
+   "fontFamily": "Inter, -apple-system, \"system-ui\", \"Segoe UI\", sans-serif, -apple-system, \"syste",
+   "color": "rgba(255, 255, 255, 0.8)",
+   "width": 743,
+   "top": 345
+  },
+  "h2s": [
+   {
+    "text": "Your whole product in one place",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Instant networking. Zero setup.",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Grow big without the growing pains",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Agent-readable logs, metrics, and traces to increase iteration speed",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Unbroken loops from idea to production",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-0.72px"
+   },
+   {
+    "text": "Trusted by the best in business",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "0+ deploys per month (and counting)",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "Railway site links",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 88,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(19, 17, 28)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 7,
+  "bgImageEls": 4,
+  "bgSamples": [
+   "linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.05))",
+   "url(\"https://railway.com/secret-landing/hero/transition-dusk.webp\")",
+   "linear-gradient(to top, rgb(49, 60, 60), rgba(40, 52, 52, 0))"
+  ],
+  "canvas": 1,
+  "video": 0,
+  "svg": 54,
+  "masks": 19,
+  "blend": 8,
+  "blurFilters": 2,
+  "maxWidths": [
+   [
+    "20px",
+    16
+   ],
+   [
+    "1160px",
+    13
+   ],
+   [
+    "16px",
+    10
+   ],
+   [
+    "1696px",
+    8
+   ],
+   [
+    "12px",
+    4
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "\"IBM Plex Serif\"",
+   "\"Inter Tight\""
+  ],
+  "docH": 12261,
+  "h2sAfter": [
+   "Your whole product in one place | 36px/400/-0.72px",
+   "Instant networking. Zero setup. | 36px/400/-0.72px",
+   "Grow big without the growing pains | 36px/400/-0.72px",
+   "Agent-readable logs, metrics, and traces to increase iteration speed | 36px/400/-0.72px",
+   "Unbroken loops from idea to production | 36px/400/-0.72px",
+   "Trusted by the best in business | 40px/400/-0.8px",
+   "0+ deploys per month (and counting) | 40px/400/-0.8px",
+   "Railway site links | 16px/400/normal"
+  ],
+  "finalUrl": "https://railway.com/"
+ },
+ "gp_audienceful": {
+  "ok": true,
+  "title": "Audienceful: Agentic Email Marketing Automation",
+  "h1": {
+   "tag": "H1",
+   "text": "Agentic Email.",
+   "fontSize": "84px",
+   "fontWeight": "400",
+   "letterSpacing": "-2.52px",
+   "lineHeight": "88.2px",
+   "fontFamily": "inter, \"inter Fallback\", system-ui, \"Segoe UI\", Roboto, Helvetica, Arial",
+   "color": "rgb(28, 25, 23)",
+   "width": 1254,
+   "top": 120
+  },
+  "sub": {
+   "tag": "P",
+   "text": "One platform for all Email Campaigns, Marketing Automation, Newsletters, Forms and Transactional mail.",
+   "fontSize": "19px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "27.55px",
+   "fontFamily": "inter, \"inter Fallback\", system-ui, \"Segoe UI\", Roboto, Helvetica, Arial",
+   "color": "rgb(119, 113, 105)",
+   "width": 560,
+   "top": 231
+  },
+  "h2s": [
+   {
+    "text": "All-in-one platform for both humans and agents to run customer messaging.",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Gorgeous templates for emails, forms, popups and landing pages.",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Go full autonomous. Use our agent or connect Claude, ChatGPT or any agent free.",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Deep integrations and flows that build themselves, and track revenue.",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "The whole Shopify and Stripe customer lifecycle, handled for you.",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Deliverability monitoring suite and full transactional API, built in.",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "See why 10,000+ businesses migrated from Klaviyo, Mailchimp, Omnisend, Brevo, ActiveCampaign, Braze, Iterable, Campaign ",
+    "fs": "54px",
+    "fw": "400",
+    "ls": "-1.62px"
+   },
+   {
+    "text": "Start for free",
+    "fs": "112px",
+    "fw": "400",
+    "ls": "-4.48px"
+   }
+  ],
+  "navInfo": {
+   "h": 56,
+   "pos": "fixed",
+   "bg": "rgb(253, 252, 252)",
+   "backdrop": "none",
+   "links": [
+    "audienceful",
+    "Platform",
+    "Solutions",
+    "Integrations",
+    "Resources",
+    "Pricing",
+    "Login",
+    "Start free"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgb(253, 252, 252)",
+  "shadows": 109,
+  "bgImageEls": 111,
+  "bgSamples": [
+   "linear-gradient(oklab(0 0 0 / 0.65) 0px, oklab(0 0 0 / 0.25) 50%, rgba(0, 0, 0, 0) 100%)",
+   "linear-gradient(in oklab, rgb(255, 255, 255) 0px, rgb(244, 249, 238) 100%)",
+   "linear-gradient(in oklab, rgb(255, 255, 255) 0px, rgb(244, 243, 255) 100%)",
+   "radial-gradient(rgba(255, 255, 255, 0.16) 1px, rgba(0, 0, 0, 0) 1px)"
+  ],
+  "canvas": 0,
+  "video": 0,
+  "svg": 119,
+  "masks": 1,
+  "blend": 19,
+  "blurFilters": 3,
+  "maxWidths": [
+   [
+    "1400px",
+    29
+   ],
+   [
+    "340px",
+    3
+   ],
+   [
+    "230px",
+    1
+   ],
+   [
+    "380px",
+    1
+   ],
+   [
+    "560px",
+    1
+   ]
+  ],
+  "fonts": [
+   "inter",
+   "ui-monospace"
+  ],
+  "docH": 15021,
+  "h2sAfter": [
+   "All-in-one platform for both humans and agents to run customer messaging. | 54px/400/-1.62px",
+   "Gorgeous templates for emails, forms, popups and landing pages. | 54px/400/-1.62px",
+   "Go full autonomous. Use our agent or connect Claude, ChatGPT or any agent free. | 54px/400/-1.62px",
+   "Deep integrations and flows that build themselves, and track revenue. | 54px/400/-1.62px",
+   "The whole Shopify and Stripe customer lifecycle, handled for you. | 54px/400/-1.62px",
+   "Deliverability monitoring suite and full transactional API, built in. | 54px/400/-1.62px",
+   "See why 10,000+ businesses migrated from Klaviyo, Mailchimp, Omnisend, Brevo, ActiveCampaign, Braze, Iterable, | 54px/400/-1.62px",
+   "Start for free | 112px/400/-4.48px"
+  ],
+  "finalUrl": "https://www.audienceful.com/"
+ },
+ "gp_steel": {
+  "ok": true,
+  "title": "Steel | Open-source Browser Infrastructure for AI Agents",
+  "h1": {
+   "tag": "H1",
+   "text": "Give your AI agents a browser that works.",
+   "fontSize": "60px",
+   "fontWeight": "400",
+   "letterSpacing": "-1.2px",
+   "lineHeight": "60.6px",
+   "fontFamily": "schengenA, \"schengenA Fallback\", ui-sans-serif, system-ui, -apple-system, \"Segoe",
+   "color": "rgb(33, 32, 28)",
+   "width": 1292,
+   "top": 289
+  },
+  "sub": null,
+  "h2s": [
+   {
+    "text": "1,500,000+",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "35,000,000+",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "4 Trillion+",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "What people build on Steel",
+    "fs": "60px",
+    "fw": "400",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "AI Agents were never meant to browse the web. Steel enables your Agents to browse like humans.",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "Build with SDKs for your stack and the agents you already use",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "Enterprise-ready",
+    "fs": "60px",
+    "fw": "400",
+    "ls": "-1.2px"
+   },
+   {
+    "text": "Keep browsing unblocked. Let Steel solve the CAPTCHAs. Real fingerprints, fresh every session.",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "FAQ",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "Blog",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "We believe the future of browser automation is open source.",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   },
+   {
+    "text": "PRODUCT",
+    "fs": "12px",
+    "fw": "400",
+    "ls": "0.18px"
+   }
+  ],
+  "navInfo": {
+   "h": 72,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "BROWSER INFRA",
+    "PRICING",
+    "RESOURCES",
+    "DOCS"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 77,
+  "bgImageEls": 11,
+  "bgSamples": [
+   "url(\"https://steel.dev/hero/paper-sheet.jpg\")",
+   "url(\"data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'180'%20height%3D'180'%3E%3Cfilter%20id%3D'g'%3E%3CfeTurbulence%20type"
+  ],
+  "canvas": 1,
+  "video": 2,
+  "svg": 111,
+  "masks": 72,
+  "blend": 0,
+  "blurFilters": 3,
+  "maxWidths": [
+   [
+    "1328px",
+    26
+   ],
+   [
+    "3360px",
+    1
+   ]
+  ],
+  "fonts": [
+   "schengenAMono",
+   "Inter",
+   "schengenA"
+  ],
+  "docH": 14309,
+  "h2sAfter": [
+   "1,500,000+ | 40px/400/-0.8px",
+   "35,000,000+ | 40px/400/-0.8px",
+   "4 Trillion+ | 40px/400/-0.8px",
+   "What people build on Steel | 60px/400/-1.2px",
+   "AI Agents were never meant to browse the web. Steel enables your Agents to browse like humans. | 40px/400/-0.8px",
+   "Build with SDKs for your stack and the agents you already use | 40px/400/-0.8px",
+   "Enterprise-ready | 60px/400/-1.2px",
+   "Keep browsing unblocked. Let Steel solve the CAPTCHAs. Real fingerprints, fresh every session. | 40px/400/-0.8px",
+   "FAQ | 40px/400/-0.8px",
+   "Blog | 40px/400/-0.8px",
+   "We believe the future of browser automation is open source. | 40px/400/-0.8px",
+   "PRODUCT | 12px/400/0.18px",
+   "DEVELOPERS | 12px/400/0.18px",
+   "RESOURCES | 12px/400/0.18px",
+   "LEGAL & PRIVACY | 12px/400/0.18px"
+  ],
+  "finalUrl": "https://steel.dev/"
+ },
+ "gp_telli": {
+  "ok": true,
+  "title": "telli | The AI Agent Platform for Customer Experience",
+  "h1": {
+   "tag": "H1",
+   "text": "Every customer call, handled by AI.",
+   "fontSize": "48px",
+   "fontWeight": "400",
+   "letterSpacing": "-1.44px",
+   "lineHeight": "50.4px",
+   "fontFamily": "Tiempos, Georgia, serif",
+   "color": "oklch(0.264 0 0)",
+   "width": 480,
+   "top": 141
+  },
+  "sub": {
+   "tag": "P",
+   "text": "The #1 AI voice platform for agents that sell, support and operate - across millions of calls",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "25.2px",
+   "fontFamily": "Diatype, Arial, sans-serif",
+   "color": "oklab(0.269 0 0 / 0.7)",
+   "width": 480,
+   "top": 282
+  },
+  "h2s": [
+   {
+    "text": "See how leading teams transform customer conversations with AI",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-1.08px"
+   },
+   {
+    "text": "The AI platform for your call operations",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-1.08px"
+   },
+   {
+    "text": "Build, improve and run your agents with Charlie",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-1.08px"
+   },
+   {
+    "text": "Driving Results Across Teams",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-1.08px"
+   },
+   {
+    "text": "We value your trust.",
+    "fs": "32px",
+    "fw": "400",
+    "ls": "-0.64px"
+   },
+   {
+    "text": "Loved by leading teams",
+    "fs": "36px",
+    "fw": "400",
+    "ls": "-1.08px"
+   },
+   {
+    "text": "Get started with telli today",
+    "fs": "40px",
+    "fw": "400",
+    "ls": "-0.8px"
+   }
+  ],
+  "navInfo": {
+   "h": 64,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Product",
+    "Solutions",
+    "Customers",
+    "Resources",
+    "Company",
+    "Try for free",
+    "Book a demo"
+   ]
+  },
+  "bodyBg": "oklch(0.985 0.007 88.6)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 18,
+  "bgImageEls": 29,
+  "bgSamples": [
+   "radial-gradient(circle at 32% 28%, rgb(207, 225, 255) 0%, rgba(0, 0, 0, 0) 42%), radial-gradient(circle at 72% 74%, rgb(126, 168, 255) 0%, rgba(0, 0, 0, 0) 48%)",
+   "linear-gradient(in oklab, rgb(44, 44, 43) 0%, rgb(42, 42, 42) 100%)",
+   "linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.65))"
+  ],
+  "canvas": 0,
+  "video": 5,
+  "svg": 32,
+  "masks": 26,
+  "blend": 0,
+  "blurFilters": 16,
+  "maxWidths": [
+   [
+    "1256px",
+    29
+   ],
+   [
+    "576px",
+    4
+   ],
+   [
+    "480px",
+    3
+   ],
+   [
+    "1600px",
+    2
+   ],
+   [
+    "416px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Diatype",
+   "Tiempos"
+  ],
+  "docH": 7021,
+  "h2sAfter": [
+   "See how leading teams transform customer conversations with AI | 36px/400/-1.08px",
+   "The AI platform for your call operations | 36px/400/-1.08px",
+   "Build, improve and run your agents with Charlie | 36px/400/-1.08px",
+   "Driving Results Across Teams | 36px/400/-1.08px",
+   "We value your trust. | 32px/400/-0.64px",
+   "Loved by leading teams | 36px/400/-1.08px",
+   "Get started with telli today | 40px/400/-0.8px"
+  ],
+  "finalUrl": "https://www.telli.com/"
+ },
+ "gp_exe": {
+  "ok": true,
+  "title": "exe.dev",
+  "h1": {
+   "tag": "H1",
+   "text": "A Private Computer for Your Agents.",
+   "fontSize": "85.7558px",
+   "fontWeight": "300",
+   "letterSpacing": "-2.14389px",
+   "lineHeight": "84.0407px",
+   "fontFamily": "\"GT Alpina\", Georgia, serif",
+   "color": "rgb(247, 244, 239)",
+   "width": 515,
+   "top": 30
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Change your software as easily as you change your mind.",
+   "fontSize": "16.2202px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "23.5194px",
+   "fontFamily": "\"GT Alpina Typewriter\", ui-monospace, \"SF Mono\", Menlo, monospace",
+   "color": "rgb(247, 244, 239)",
+   "width": 287,
+   "top": 363
+  },
+  "h2s": [
+   {
+    "text": "It’s Just a Computer.",
+    "fs": "52.992px",
+    "fw": "300",
+    "ls": "-1.05984px"
+   },
+   {
+    "text": "It’s Prod for Your Agents.",
+    "fs": "52.992px",
+    "fw": "300",
+    "ls": "-1.05984px"
+   },
+   {
+    "text": "Don’t Settle for Sandboxes.",
+    "fs": "52.992px",
+    "fw": "300",
+    "ls": "-1.05984px"
+   },
+   {
+    "text": "Friends Don’t Make Agents Use AWS.",
+    "fs": "71.424px",
+    "fw": "300",
+    "ls": "-1.7856px"
+   }
+  ],
+  "navInfo": {
+   "h": 0,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(247, 244, 239)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 3,
+  "bgImageEls": 2,
+  "bgSamples": [
+   "repeating-linear-gradient(to right, rgba(247, 244, 239, 0.32) 0px, rgba(247, 244, 239, 0.32) 0.5px, rgba(0, 0, 0, 0) 0.5px, rgba(0, 0, 0, 0) 12.5%)"
+  ],
+  "canvas": 4,
+  "video": 0,
+  "svg": 14,
+  "masks": 19,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [],
+  "fonts": [
+   "\"GT Alpina\"",
+   "\"GT Alpina Typewriter\"",
+   "\"Antarctican Mono\""
+  ],
+  "docH": 4395,
+  "h2sAfter": [
+   "It’s Just a Computer. | 52.992px/300/-1.05984px",
+   "It’s Prod for Your Agents. | 52.992px/300/-1.05984px",
+   "Don’t Settle for Sandboxes. | 52.992px/300/-1.05984px",
+   "Friends Don’t Make Agents Use AWS. | 71.424px/300/-1.7856px"
+  ],
+  "finalUrl": "https://exe.dev/"
+ },
+ "gp_twelvelabs": {
+  "ok": true,
+  "title": "TwelveLabs — The video understanding platform",
+  "h1": {
+   "tag": "H1",
+   "text": "The video understanding platform",
+   "fontSize": "72px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.14px",
+   "lineHeight": "72px",
+   "fontFamily": "\"Milling Duplex 1mm\", \"Geist Variable\", Helvetica, Arial, sans-serif",
+   "color": "rgb(244, 244, 244)",
+   "width": 516,
+   "top": 388
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Everything a camera sees, turned into intelligence people and machines can act on",
+   "fontSize": "20px",
+   "fontWeight": "500",
+   "letterSpacing": "normal",
+   "lineHeight": "26px",
+   "fontFamily": "\"Geist Variable\", Helvetica, Arial, sans-serif",
+   "color": "rgb(201, 201, 201)",
+   "width": 516,
+   "top": 620
+  },
+  "h2s": [
+   {
+    "text": "For the stories we create. And the world we build. For the stories we create. And the world we build.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "One platform. Every layer of understanding. One platform. Every layer of understanding.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "From upload to insight in minutes. From upload to insight in minutes.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Built for real-world video, at scale. Built for real-world video, at scale.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "How we teach our models. How we teach our models.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Ready for the enterprise. Ready for the enterprise.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "See the latest from TwelveLabs See the latest from TwelveLabs",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Build what’s next. Start with video. Build what’s next. Start with video.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Creative",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Physical AI",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Government",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   },
+   {
+    "text": "Developers",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "normal"
+   }
+  ],
+  "navInfo": {
+   "h": 64,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Try for free"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 105,
+  "bgImageEls": 10,
+  "bgSamples": [
+   "linear-gradient(rgba(255, 255, 255, 0.94) 50px, rgba(255, 255, 255, 0) 100%)",
+   "linear-gradient(rgba(255, 255, 255, 0.05) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, rgba(0, 0, 0, 0) 1px)",
+   "linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.55) 40%, rgba(0, 0, 0, 0.82))",
+   "linear-gradient(rgb(240, 180, 252), rgb(167, 171, 255))"
+  ],
+  "canvas": 3,
+  "video": 29,
+  "svg": 93,
+  "masks": 2,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1336px",
+    5
+   ],
+   [
+    "1600px",
+    5
+   ],
+   [
+    "1680px",
+    3
+   ],
+   [
+    "360px",
+    1
+   ],
+   [
+    "400px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Geist Variable\"",
+   "\"Milling Duplex 1mm\"",
+   "\"Geist Mono Variable\""
+  ],
+  "docH": 9259,
+  "h2sAfter": [
+   "For the stories we create. And the world we build. For the stories we create. And the world we build. | 48px/400/-0.96px",
+   "One platform. Every layer of understanding. One platform. Every layer of understanding. | 48px/400/-0.96px",
+   "From upload to insight in minutes. From upload to insight in minutes. | 48px/400/-0.96px",
+   "Built for real-world video, at scale. Built for real-world video, at scale. | 48px/400/-0.96px",
+   "How we teach our models. How we teach our models. | 48px/400/-0.96px",
+   "Ready for the enterprise. Ready for the enterprise. | 48px/400/-0.96px",
+   "See the latest from TwelveLabs See the latest from TwelveLabs | 48px/400/-0.96px",
+   "Build what’s next. Start with video. Build what’s next. Start with video. | 48px/400/-0.96px",
+   "Creative | 16px/400/normal",
+   "Physical AI | 16px/400/normal",
+   "Government | 16px/400/normal",
+   "Developers | 16px/400/normal",
+   "Resources | 16px/400/normal",
+   "Company | 16px/400/normal",
+   "Legal | 16px/400/normal"
+  ],
+  "finalUrl": "https://www.twelvelabs.io/"
+ },
+ "gp_v7": {
+  "ok": true,
+  "title": "V7 Go | The operating system for repeatable work",
+  "h1": {
+   "tag": "H1",
+   "text": "The operating system for repeatable work.",
+   "fontSize": "60px",
+   "fontWeight": "500",
+   "letterSpacing": "-1.32px",
+   "lineHeight": "56px",
+   "fontFamily": "Inter",
+   "color": "rgb(0, 0, 0)",
+   "width": 569,
+   "top": 154
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Shaping the future of organizational intelligence",
+   "fontSize": "16px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.176px",
+   "lineHeight": "20px",
+   "fontFamily": "Inter, \"Inter Placeholder\", sans-serif",
+   "color": "rgba(53, 51, 47, 0.6)",
+   "width": 355,
+   "top": 894
+  },
+  "h2s": [
+   {
+    "text": "AI workflow-powered apps that put the world’s largest workloads on autopilot.",
+    "fs": "18px",
+    "fw": "400",
+    "ls": "-0.306px"
+   },
+   {
+    "text": "Go beyond a copilot. Build your operations on Go.",
+    "fs": "16px",
+    "fw": "400",
+    "ls": "-0.24px"
+   },
+   {
+    "text": "Workflows that took days now take minutes Here’s what our customers say",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-1.056px"
+   },
+   {
+    "text": "Enterprise-grade",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-1.056px"
+   }
+  ],
+  "navInfo": {
+   "h": 0,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": []
+  },
+  "bodyBg": "rgb(239, 236, 231)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 6,
+  "bgImageEls": 30,
+  "bgSamples": [
+   "repeating-linear-gradient(135deg, rgba(30, 29, 26, 0.1) 0px, rgba(30, 29, 26, 0.1) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 12px)",
+   "linear-gradient(90deg, rgba(30, 29, 26, 0.2) 50%, rgba(0, 0, 0, 0) 0px), linear-gradient(rgba(30, 29, 26, 0.2) 50%, rgba(0, 0, 0, 0) 0px)",
+   "linear-gradient(rgba(239, 236, 231, 0) 0%, rgb(239, 236, 231) 100%)"
+  ],
+  "canvas": 0,
+  "video": 2,
+  "svg": 161,
+  "masks": 32,
+  "blend": 7,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "686px",
+    1
+   ],
+   [
+    "687px",
+    1
+   ],
+   [
+    "360px",
+    1
+   ]
+  ],
+  "fonts": [
+   "sans-serif",
+   "Inter",
+   "\"Martina Plantijn Regular\"",
+   "\"Martina Plantijn Light\"",
+   "\"STK Bureau STK Bureau\""
+  ],
+  "docH": 9349,
+  "h2sAfter": [
+   "AI workflow-powered apps that put the world’s largest workloads on autopilot. | 18px/400/-0.306px",
+   "Go beyond a copilot. Build your operations on Go. | 16px/400/-0.24px",
+   "Workflows that took days now take minutes Here’s what our customers say | 48px/500/-1.056px",
+   "Enterprise-grade | 48px/500/-1.056px"
+  ],
+  "finalUrl": "https://www.v7labs.com/"
+ },
+ "gp_restless": {
+  "ok": true,
+  "title": "Restless",
+  "h1": {
+   "tag": "SPAN",
+   "text": "Make your API",
+   "fontSize": "80px",
+   "fontWeight": "500",
+   "letterSpacing": "-1.6px",
+   "lineHeight": "88px",
+   "fontFamily": "alphaLyrae, \"Helvetica Neue\", Arial, sans-serif",
+   "color": "color(display-p3 0.0784 0.0784 0.0784)",
+   "width": 512,
+   "top": 144
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Every API call, support question, and error leaves your API better for the next request. The more it's used, the better it gets.",
+   "fontSize": "14px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "20px",
+   "fontFamily": "Inter, \"Inter Fallback\"",
+   "color": "color(display-p3 0.0784 0.0784 0.0784)",
+   "width": 379,
+   "top": 152
+  },
+  "h2s": [
+   {
+    "text": "Your API is now your product",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Your API gets better with every request.",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "APIs change, Restless keeps up.",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-0.96px"
+   },
+   {
+    "text": "Documentation is for reading Restless is for building",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "Setup is a breeze",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   },
+   {
+    "text": "The modern API toolkit.",
+    "fs": "36px",
+    "fw": "500",
+    "ls": "-0.36px"
+   }
+  ],
+  "navInfo": {
+   "h": 88,
+   "pos": "relative",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Restless",
+    "Features",
+    "Pricing",
+    "Changelog",
+    "Blog",
+    "Startups",
+    "Developers",
+    "Log in",
+    "Get Started"
+   ]
+  },
+  "bodyBg": "color(display-p3 1 1 1)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 2,
+  "bgImageEls": 112,
+  "bgSamples": [
+   "repeating-linear-gradient(90deg, oklab(0.191215 5.96046e-8 -2.98023e-8 / 0.5) 0px, oklab(0.191215 5.96046e-8 -2.98023e-8 / 0.5) 1px, rgba(0, 0, 0, 0) 1px, rgba("
+  ],
+  "canvas": 16,
+  "video": 0,
+  "svg": 46,
+  "masks": 15,
+  "blend": 0,
+  "blurFilters": 1,
+  "maxWidths": [
+   [
+    "1204px",
+    9
+   ],
+   [
+    "568px",
+    3
+   ],
+   [
+    "221px",
+    1
+   ],
+   [
+    "120px",
+    1
+   ],
+   [
+    "102px",
+    1
+   ]
+  ],
+  "fonts": [
+   "Inter",
+   "alphaLyrae",
+   "paperMono",
+   "ui-monospace"
+  ],
+  "docH": 6891,
+  "h2sAfter": [
+   "Your API is now your product | 48px/500/-0.96px",
+   "Your API gets better with every request. | 48px/500/-0.96px",
+   "APIs change, Restless keeps up. | 48px/500/-0.96px",
+   "Documentation is for reading Restless is for building | 36px/500/-0.36px",
+   "Setup is a breeze | 36px/500/-0.36px",
+   "The modern API toolkit. | 36px/500/-0.36px"
+  ],
+  "finalUrl": "https://www.restless.ai/"
+ },
+ "gp_ratel": {
+  "ok": true,
+  "title": "Ratel — the self-improvement layer for AI agents",
+  "h1": {
+   "tag": "H1",
+   "text": "Build agents that keep self-improving.",
+   "fontSize": "76.48px",
+   "fontWeight": "500",
+   "letterSpacing": "-3.4416px",
+   "lineHeight": "73.4208px",
+   "fontFamily": "\"Acid Grotesk\", GeistSans, \"GeistSans Fallback\", ui-sans-serif, system-ui, sans-",
+   "color": "rgb(250, 250, 250)",
+   "width": 719,
+   "top": 258
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Ratel finds problems, fixes them and runs evals on your agent, for higher accuracy, lower latency and no wasted tokens, turn after turn.",
+   "fontSize": "18px",
+   "fontWeight": "400",
+   "letterSpacing": "normal",
+   "lineHeight": "29.25px",
+   "fontFamily": "GeistSans, \"GeistSans Fallback\", ui-sans-serif, system-ui, -apple-system, \"Segoe",
+   "color": "oklab(0.918982 0.00341293 0.0302189 / 0.75)",
+   "width": 500,
+   "top": 429
+  },
+  "h2s": [
+   {
+    "text": "From real runs to better agents.",
+    "fs": "60px",
+    "fw": "400",
+    "ls": "-2.4px"
+   },
+   {
+    "text": "Find what you can improve.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Fix what matters, right away.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Run evals before it goes live.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Ship changes straight to production.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Deploy the SDK to save context and time.",
+    "fs": "48px",
+    "fw": "400",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Before you start",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Latest from the blog.",
+    "fs": "48px",
+    "fw": "500",
+    "ls": "-1.92px"
+   },
+   {
+    "text": "Start with a first look together.",
+    "fs": "56px",
+    "fw": "500",
+    "ls": "-2.24px"
+   }
+  ],
+  "navInfo": {
+   "h": 64,
+   "pos": "fixed",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "How it works",
+    "FAQ",
+    "Blog",
+    "Docs",
+    "Open source",
+    "581",
+    "Get in touch",
+    "How it works",
+    "FAQ",
+    "Blog",
+    "Docs",
+    "Open source",
+    "581",
+    "Get in touch"
+   ]
+  },
+  "bodyBg": "rgb(0, 28, 22)",
+  "htmlBg": "rgb(0, 28, 22)",
+  "shadows": 105,
+  "bgImageEls": 7,
+  "bgSamples": [
+   "linear-gradient(rgba(20, 48, 58, 0.55), rgba(8, 26, 34, 0.75))",
+   "radial-gradient(60% 70% at 72% 38%, rgba(255, 214, 168, 0.07), rgba(237, 81, 38, 0.035) 45%, rgba(0, 0, 0, 0) 75%)",
+   "radial-gradient(55% 32% at 24% 14%, rgba(123, 160, 160, 0.13), rgba(35, 148, 82, 0.07) 45%, rgba(0, 0, 0, 0) 78%)",
+   "radial-gradient(rgba(0, 0, 0, 0) 45%, rgba(0, 8, 6, 0.55) 100%)",
+   "url(\"https://www.ratel.sh/images/grain.png\")"
+  ],
+  "canvas": 3,
+  "video": 0,
+  "svg": 52,
+  "masks": 35,
+  "blend": 3,
+  "blurFilters": 7,
+  "maxWidths": [
+   [
+    "1120px",
+    13
+   ],
+   [
+    "1280px",
+    3
+   ],
+   [
+    "480px",
+    3
+   ],
+   [
+    "820px",
+    1
+   ],
+   [
+    "420px",
+    1
+   ]
+  ],
+  "fonts": [
+   "GeistSans",
+   "\"Acid Grotesk\"",
+   "GeistMono"
+  ],
+  "docH": 8229,
+  "h2sAfter": [
+   "From real runs to better agents. | 60px/400/-2.4px",
+   "Find what you can improve. | 48px/400/-1.92px",
+   "Fix what matters, right away. | 48px/400/-1.92px",
+   "Run evals before it goes live. | 48px/400/-1.92px",
+   "Ship changes straight to production. | 48px/400/-1.92px",
+   "Deploy the SDK to save context and time. | 48px/400/-1.92px",
+   "Before you start | 48px/500/-1.92px",
+   "Latest from the blog. | 48px/500/-1.92px",
+   "Start with a first look together. | 56px/500/-2.24px"
+  ],
+  "finalUrl": "https://www.ratel.sh/"
+ },
+ "gp_relato": {
+  "ok": true,
+  "title": "Relato — AI Content Agents for Marketing Teams",
+  "h1": {
+   "tag": "H1",
+   "text": "One workspace for your entire content workflow.",
+   "fontSize": "62.4px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.624px",
+   "lineHeight": "71.76px",
+   "fontFamily": "\"Antique Legacy\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgb(64, 10, 36)",
+   "width": 648,
+   "top": 242
+  },
+  "sub": {
+   "tag": "P",
+   "text": "Your team owns the creative direction and has the final say. AI agents handle the research, drafting, and optimization, from first draft to first customer.",
+   "fontSize": "20px",
+   "fontWeight": "400",
+   "letterSpacing": "-0.2px",
+   "lineHeight": "28px",
+   "fontFamily": "\"Antique Legacy\", ui-sans-serif, system-ui, sans-serif",
+   "color": "rgba(64, 10, 36, 0.6)",
+   "width": 576,
+   "top": 481
+  },
+  "h2s": [
+   {
+    "text": "ChatGPT in one tab, project board in another, Google Doc in a third. Relato puts it all in the same place.",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "What you can do with Relato",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "Get to know Relato",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "Testing an agent is free and easy. No content engineering required.",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "Don’t just take our word for it",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "What changes when content ops runs on AI?",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "New software shouldn't take months to implement",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "Real workflows",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "Common questions",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   },
+   {
+    "text": "Ready to stop building and start shipping?",
+    "fs": "52.8px",
+    "fw": "400",
+    "ls": "-0.528px"
+   }
+  ],
+  "navInfo": {
+   "h": 92,
+   "pos": "static",
+   "bg": "rgba(0, 0, 0, 0)",
+   "backdrop": "none",
+   "links": [
+    "Home",
+    "Product",
+    "Solutions",
+    "Resources",
+    "Pricing",
+    "Open app"
+   ]
+  },
+  "bodyBg": "rgb(255, 255, 255)",
+  "htmlBg": "rgba(0, 0, 0, 0)",
+  "shadows": 36,
+  "bgImageEls": 0,
+  "bgSamples": [],
+  "canvas": 0,
+  "video": 0,
+  "svg": 115,
+  "masks": 1,
+  "blend": 0,
+  "blurFilters": 0,
+  "maxWidths": [
+   [
+    "1440px",
+    11
+   ],
+   [
+    "672px",
+    7
+   ],
+   [
+    "768px",
+    3
+   ],
+   [
+    "896px",
+    1
+   ]
+  ],
+  "fonts": [
+   "\"Antique Legacy\""
+  ],
+  "docH": 12089,
+  "h2sAfter": [
+   "ChatGPT in one tab, project board in another, Google Doc in a third. Relato puts it all in the same place. | 52.8px/400/-0.528px",
+   "What you can do with Relato | 52.8px/400/-0.528px",
+   "Get to know Relato | 52.8px/400/-0.528px",
+   "Testing an agent is free and easy. No content engineering required. | 52.8px/400/-0.528px",
+   "Don’t just take our word for it | 52.8px/400/-0.528px",
+   "What changes when content ops runs on AI? | 52.8px/400/-0.528px",
+   "New software shouldn't take months to implement | 52.8px/400/-0.528px",
+   "Real workflows | 52.8px/400/-0.528px",
+   "Common questions | 52.8px/400/-0.528px",
+   "Ready to stop building and start shipping? | 52.8px/400/-0.528px"
+  ],
+  "finalUrl": "https://www.relato.com/"
+ }
+}
