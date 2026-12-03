@@ -1,4 +1,4 @@
-# Fllare build status
+# Compact build status
 
 Updated 28 Nov 2026, night 1.
 
@@ -15,7 +15,7 @@ Updated 28 Nov 2026, night 1.
 The web setup wizard at http://127.0.0.1:8081/admin resets its fields when driven by browser automation.
 
 **Fix (2 minutes, by hand):** sign in as `admin` with the password from `dev/.env`, then fill in:
-1. **Hostname:** `mail.fllare.com`. **Domain:** `fllare.test`. Turn TLS off and keep DKIM on.
+1. **Hostname:** `mail.compact.so`. **Domain:** `fllare.test`. Turn TLS off and keep DKIM on.
 2. **Storage path:** `/opt/stalwart/data`. This path is inside the mounted volume, so data survives restarts.
 3. **Directory:** internal.
 4. **Log path:** `/opt/stalwart/logs/`.

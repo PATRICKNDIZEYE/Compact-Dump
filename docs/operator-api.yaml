@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Fllare Operator API
+  title: Compact Operator API
   version: 2.0.0
-  summary: Platform administration for the team running Fllare.
+  summary: Platform administration for the team running Compact.
   description: |
     A separate JSON API on its own listener (`FLLARE_OPERATOR_BIND`, default `127.0.0.1:4100`), never on the
-    public port. Consumed by the Fllare admin application. The prose contract is CONTRACT.md › "Operator API".
+    public port. Consumed by the Compact admin application. The prose contract is CONTRACT.md › "Operator API".
 
-    **Authentication.** Staff are Fllare mailboxes listed in the staff table (`GET /op/v1/staff`); on a fresh
+    **Authentication.** Staff are Compact mailboxes listed in the staff table (`GET /op/v1/staff`); on a fresh
     install, while no active Owner exists, the addresses in `FLLARE_OPERATORS` become Owners. `POST /op/v1/auth/login`
     takes the mailbox password and a TOTP code (two-step sign-in is mandatory) and sets the `__Host-fllare_op` cookie
     (HttpOnly, Secure, SameSite=Strict, Path=/; 30 minutes idle, 12 hours at most). Customer sessions are not
@@ -1393,7 +1393,7 @@ paths:
     post:
       x-permission: staff.manage
       tags: [staff]
-      summary: Add a staff member (an existing Fllare mailbox)
+      summary: Add a staff member (an existing Compact mailbox)
       parameters: [{$ref: "#/components/parameters/Csrf"}]
       requestBody:
         required: true
@@ -1544,7 +1544,7 @@ paths:
       tags: [support]
       summary: Reply to the customer, in the app and by email
       description: |
-        The customer sees it in the "Need a hand?" panel (unread badge) as "Fllare support", and gets an email from the
+        The customer sees it in the "Need a hand?" panel (unread badge) as "Compact support", and gets an email from the
         support address (`FLLARE_SUPPORT_FROM`, else `FLLARE_SYSTEM_FROM`) with `Message-ID`
         `support.<conversation>.<n>.<reply token>@<support domain>`, `In-Reply-To` and `References` to the earlier
         emails, and a link back to the conversation. Replies to that email are not read back yet (phase 2); the email says

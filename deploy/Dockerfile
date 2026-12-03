@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Fllare gateway + web app. Build from the repo root:
+# Compact gateway + web app. Build from the repo root:
 #   docker build -f deploy/Dockerfile -t fllare-gateway .
 
 # ---- web: Vite + React -> /web/dist -------------------------------------

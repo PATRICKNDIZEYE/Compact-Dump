@@ -14,7 +14,7 @@
 ## Why it is pinned by digest
 
 - A tag can be moved or deleted upstream; a digest cannot. A deploy or a rebuild always gets the same bytes.
-- Fllare depends on engine behaviour that is not in any standard: the `x:*` management objects, the master login, `allowedIps`, the `managed` Sieve script, JMAP Calendars and FileNode drafts, and several known quirks (see `Fllare_Design/engine_independence/STALWART_COUPLING.md`). Upstream ships weekly. An unpinned engine can break these silently.
+- Compact depends on engine behaviour that is not in any standard: the `x:*` management objects, the master login, `allowedIps`, the `managed` Sieve script, JMAP Calendars and FileNode drafts, and several known quirks (see `Fllare_Design/engine_independence/STALWART_COUPLING.md`). Upstream ships weekly. An unpinned engine can break these silently.
 - Our mirror keeps the exact version available if upstream removes it, and the source archive keeps the exact code (see Licence).
 
 ## Licence position
@@ -30,7 +30,7 @@
 
 `scripts/engine_contract.sh [image]` starts a throwaway engine from the image (default: the pinned digest) on a random loopback port with a minimal config, runs `services/gateway/tests/engine_contract.rs` against it, and removes everything. It takes about one minute. It needs only Docker and cargo, and does not touch the dev stack.
 
-Each test is named after the coupling it guards in the audit (`a2_…`, `b2_…`, `c9_…`) and fails with `ENGINE CONTRACT BROKEN [id]: <what the engine does now>`. Where the engine has a quirk that Fllare works around, the test asserts the quirk, so a fix is noticed too.
+Each test is named after the coupling it guards in the audit (`a2_…`, `b2_…`, `c9_…`) and fails with `ENGINE CONTRACT BROKEN [id]: <what the engine does now>`. Where the engine has a quirk that Compact works around, the test asserts the quirk, so a fix is noticed too.
 
 | Area | Tests |
 |---|---|
@@ -48,7 +48,7 @@ Each test is named after the coupling it guards in the audit (`a2_…`, `b2_…`
 Never `docker pull` a new tag onto a running system. Move the pin only by this procedure, in one commit.
 
 1. **Pick a candidate.** Read the upstream release notes between the pinned version and the candidate (breaking changes, licence or edition changes, security fixes). Resolve the candidate to a digest: `docker buildx imagetools inspect stalwartlabs/stalwart:<tag>`.
-2. **Run the contract suite against the candidate**: `scripts/engine_contract.sh stalwartlabs/stalwart@sha256:<candidate>`. Every `ENGINE CONTRACT BROKEN` line is a behaviour Fllare relies on that changed. Decide for each: fix Fllare, or reject the candidate. A quirk test failing because upstream fixed the quirk is good news: update the test and the workaround in the same change.
+2. **Run the contract suite against the candidate**: `scripts/engine_contract.sh stalwartlabs/stalwart@sha256:<candidate>`. Every `ENGINE CONTRACT BROKEN` line is a behaviour Compact relies on that changed. Decide for each: fix Compact, or reject the candidate. A quirk test failing because upstream fixed the quirk is good news: update the test and the workaround in the same change.
 3. **Run the full suite** against a dev stack running the candidate (change the dev container's image, restore a copy of real data if you have it): `bash scripts/test_all.sh`.
 4. **Back up first** on any system that holds data (`scripts/backup.sh`). Data written by a newer engine may not open in an older one, so rollback means restoring the pre-upgrade backup, not just re-pinning.
 5. **Mirror the candidate**: `docker buildx imagetools create -t ghcr.io/devspark-global/fllare-mail-engine:<version> stalwartlabs/stalwart@sha256:<candidate>` (keeps all architectures and the same digest).
@@ -65,6 +65,6 @@ Recorded so the next upgrade starts from known gaps.
 ### 1 Dec 2026: v1.2.2 (dry run, not adopted)
 
 - Candidate: `stalwartlabs/stalwart@sha256:7e81ee9912eb3b45eee2e5b75c3c85b316162fdb88257c22a891506d19e4ffa2` (v1.2.2, commit `9944df8083af24022c64d586dd6ac949781ad6e2`, released 30 Nov 2026).
-- `scripts/engine_contract.sh stalwartlabs/stalwart@sha256:7e81ee99…`: **all 22 tests green** (21 + the export test). No behaviour that Fllare relies on changed, and none of the recorded quirks changed.
+- `scripts/engine_contract.sh stalwartlabs/stalwart@sha256:7e81ee99…`: **all 22 tests green** (21 + the export test). No behaviour that Compact relies on changed, and none of the recorded quirks changed.
 - Not yet done for this candidate: the full `scripts/test_all.sh` on a dev stack running it, mirroring, source archive, and reading the release notes against our usage. Notes worth reading before adopting: online RocksDB backups are new (could replace our pause-and-copy later); relay routes with `authUsername`/`authSecret` must be re-entered (we configure none); the spam filter rules need `updateRules` after upgrading; the Identity signature limit goes from 2 KB to 100 KB.
 - The pin stays at v1.2.1.

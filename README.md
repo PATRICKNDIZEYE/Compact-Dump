@@ -1,6 +1,6 @@
-# Fllare
+# Compact
 
-Sovereign email and workplace for African organisations. The Rust gateway, the Stalwart mail engine and a React web app run together.
+Compact (compact.so) is the independent workspace: email, calendar, contacts and files on a company's own domain. The Rust gateway, the Stalwart mail engine and a React web app run together.
 
 ## Run it locally
 Requirements: Docker Desktop, Rust (stable), Node 20+ and pnpm.
@@ -12,7 +12,7 @@ Requirements: Docker Desktop, Rust (stable), Node 20+ and pnpm.
 2. Builds the web app.
 3. Runs the gateway on http://127.0.0.1:4000.
 
-Dev accounts are `amara@fllare.test` (owner of the "Fllare dev" workspace, and operator) and `kwame@fllare.test`, both with the password `fllare-dev-1`. New companies sign up at `/signup` with any email they read, with or without a business email on their domain (in dev the confirmation code is printed in the gateway log; see CONTRACT.md › Workspaces). Secrets live in `dev/.env`, which is never committed.
+Dev accounts are `amara@fllare.test` (owner of the "Meridian" workspace, and operator) and `kwame@fllare.test`, both with the password `fllare-dev-1`. New companies sign up at `/signup` with any email they read, with or without a business email on their domain (in dev the confirmation code is printed in the gateway log; see CONTRACT.md › Workspaces). Secrets live in `dev/.env`, which is never committed.
 
 ## How it fits together
 ```
@@ -25,7 +25,7 @@ browser ──▶ fllare-gateway (Rust, axum, :4000) ──▶ Stalwart (Rust, J
 admin app ──▶ Operator API (same gateway, own listener :4100, operators only, password + TOTP)
 ```
 - `services/gateway`: the Rust gateway. `CONTRACT.md` is the API spec.
-- **Operator API** (platform administration: signups including abandoned ones, every workspace with its timeline, notes and actions, system health, signup mode, invite codes, blocklist, a platform audit trail): a separate JSON API on `FLLARE_OPERATOR_BIND` (default `127.0.0.1:4100`), for the separate Fllare admin application. Operators are `FLLARE_OPERATORS` with two-step sign-in. Contract: `CONTRACT.md` › Operator API and `docs/operator-api.yaml` (OpenAPI 3.1).
+- **Operator API** (platform administration: signups including abandoned ones, every workspace with its timeline, notes and actions, system health, signup mode, invite codes, blocklist, a platform audit trail): a separate JSON API on `FLLARE_OPERATOR_BIND` (default `127.0.0.1:4100`), for the separate Compact admin application. Operators are `FLLARE_OPERATORS` with two-step sign-in. Contract: `CONTRACT.md` › Operator API and `docs/operator-api.yaml` (OpenAPI 3.1).
 - `apps/web`: Vite, React and TypeScript, speaking JMAP to Stalwart through the gateway.
 - `design/`: approved brand tokens and logo files. Use these and never retype the wordmark.
 - `scripts/`: `dev.sh` starts everything, `e2e_send.py` tests JMAP send and receive, and `smtp_inject.py` delivers a realistic HTML newsletter with an attachment.

@@ -1,4 +1,4 @@
-# The mail engine Fllare runs, pinned by immutable digest. One place to bump; see deploy/ENGINE.md.
+# The mail engine Compact runs, pinned by immutable digest. One place to bump; see deploy/ENGINE.md.
 # deploy/docker-compose.yml and scripts/engine_contract.sh must agree with it (the contract script checks).
 version=v1.2.1
 image=ghcr.io/devspark-global/fllare-mail-engine@sha256:ed3153af935f0125ed0424b2a6d7d5891915a9249189dda76860a27f906b64ea

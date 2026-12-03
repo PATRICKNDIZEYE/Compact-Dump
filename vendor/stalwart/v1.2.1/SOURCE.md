@@ -1,6 +1,6 @@
 # Stalwart v1.2.1: source record
 
-The engine Fllare runs, unmodified. This file records where the exact source is. The tarball itself is not in git (7 MB);
+The engine Compact runs, unmodified. This file records where the exact source is. The tarball itself is not in git (7 MB);
 it is attached to a draft GitHub Release of this repository, named `engine-stalwart-v1.2.1`.
 
 | | |
@@ -17,7 +17,7 @@ it is attached to a draft GitHub Release of this repository, named `engine-stalw
 ## Licences in the tarball (`LICENSES/`)
 
 The project is dual-licensed: AGPL-3.0 and the proprietary Stalwart Enterprise License v2 (SELv2).
-Fllare uses the AGPL-3.0 grant, unmodified, with no Enterprise key.
+Compact uses the AGPL-3.0 grant, unmodified, with no Enterprise key.
 
 | File | sha256 |
 |---|---|

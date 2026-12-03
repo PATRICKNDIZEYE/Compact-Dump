@@ -1,6 +1,6 @@
-# Fllare workspace: app contract
+# Compact workspace: app contract
 
-Fllare is a workspace, not an inbox. The apps are Home, Mail, Calendar, Contacts, Files and Admin, and each one is a full-height pane inside the workspace shell (`src/Shell.tsx`).
+Compact is a workspace, not an inbox. The apps are Home, Mail, Calendar, Contacts, Files and Admin, and each one is a full-height pane inside the workspace shell (`src/Shell.tsx`).
 
 ## Design rules (non-negotiable)
 - **shadcn/ui only.** Use components from `src/components/ui/*`. Add more with `pnpm dlx shadcn@latest add <name> -y`. Never overwrite existing ui files, and answer "N" if asked.

@@ -1,4 +1,4 @@
-# Deploying Fllare
+# Deploying Compact
 
 Two containers: `stalwart` (mail engine) and `gateway` (Rust gateway serving the web app). A reverse proxy on the host terminates TLS and forwards to the gateway.
 
@@ -30,7 +30,7 @@ On first start Stalwart is in bootstrap mode. It prints a temporary admin passwo
 2. Open a tunnel from your laptop: `ssh -L 8080:127.0.0.1:8080 you@server`, then browse to http://127.0.0.1:8080/admin.
 3. In the wizard, set the hostname (e.g. `mail.example.com`) and your domain. Keep the storage path `/var/lib/stalwart` and the log path `/var/log/stalwart`, as both are volumes. Choose the internal directory. Keep DKIM on.
 4. Create a permanent admin and put its credentials in `deploy/.env` as `STALWART_ADMIN_USER` / `STALWART_ADMIN_PASSWORD`. Then run `docker compose -f deploy/docker-compose.yml up -d gateway` to restart the gateway with them.
-5. Create users with the admin UI or with `POST /api/v1/accounts` (see `CONTRACT.md`). Then publish the MX, SPF, DKIM and DMARC records shown in Fllare's Domain setup.
+5. Create users with the admin UI or with `POST /api/v1/accounts` (see `CONTRACT.md`). Then publish the MX, SPF, DKIM and DMARC records shown in Compact's Domain setup.
 
 Mail TLS (465/993) is Stalwart's job, not Caddy's. Enable ACME in Stalwart for `mail.example.com`, or mount certificates into it.
 
