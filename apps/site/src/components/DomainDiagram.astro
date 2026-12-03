@@ -3,10 +3,11 @@
 // it uses (found, missing, conflict) and the Cloudflare one-click step. A diagram, not a screenshot: the dev
 // workspace has no public DNS to show.
 import { brand } from "../brand.ts"
+import { VERIFY_RECORD } from "../site.ts"
 import Icon from "./Icon.astro"
 const d = "yourcompany.com"
 const rows = [
-  { type: "TXT", name: `_${brand.key}-verify`, what: "Proves the domain is yours", state: "found" },
+  { type: "TXT", name: VERIFY_RECORD, what: "Proves the domain is yours", state: "found" },
   { type: "MX", name: "@", what: "Delivers your mail here", state: "found" },
   { type: "TXT", name: "@", what: "SPF, merged into your existing record", state: "found" },
   { type: "TXT", name: "…._domainkey", what: "DKIM signatures, Ed25519 and RSA", state: "found" },

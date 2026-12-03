@@ -13,7 +13,7 @@ updated: 2026-12-03
 
 | Record | Type | Host | What it does |
 |---|---|---|---|
-| Ownership | TXT | `_{{key}}-verify` | Proves you control the domain. The value is `{{key}}-verification=` followed by a unique token. Not needed when you confirmed an address on the domain at signup. |
+| Ownership | TXT | `_fllare-verify` | Proves you control the domain. The value is `fllare-verification=` followed by a unique token. Not needed when you confirmed an address on the domain at signup. |
 | Receive mail | MX | `@` (the domain itself) | Routes incoming mail to {{brand}}. Add it last; see [Switch your MX](/help/mx-switch). |
 | SPF | TXT | `@` | Authorises {{brand}} to send for the domain. If you already have an SPF record, {{brand}} shows a merged value: never add a second one. See [One SPF record per domain](/help/dns-spf). |
 | DKIM | TXT | `<selector>._domainkey` | Public keys that sign your outgoing mail. Each domain gets two keys, one **Ed25519** and one **RSA**, so you add two DKIM records. |

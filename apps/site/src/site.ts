@@ -1,16 +1,19 @@
 // Site-wide facts that are not brand facts: navigation, pages, CTA targets and the legal bridge.
 import { brand } from "./brand.ts"
 
-/** The product's name as it is written in the product's own legal texts and UI today. */
+/** The product's earlier working name, in case a source text still carries it. */
 const PRODUCT_NAME_IN_SOURCES = /\bFllare\b/g
-const PRODUCT_EMAIL_DOMAIN = /@fllare\.com\b/g
+const PRODUCT_EMAIL_DOMAIN = /@(?:fllare\.com|compact\.so)\b/g
 
 /**
  * The legal pages are rendered from the product's own documents (apps/web/src/legal), so the site and the app
- * can never disagree. Those texts still carry the product's working name; this swaps the name and the contact
- * domain for the brand in brand.ts. Technical identifiers (cookie names such as `fllare_session`) are lower
- * case and are left exactly as the product sets them.
+ * can never disagree. The product says Compact; this keeps the name and the contact domain in step with
+ * brand.ts. Technical identifiers (cookie names such as `fllare_session`) are lower case and are left exactly as
+ * the product sets them.
  */
+/** The DNS record that proves a domain is yours, exactly as the product names it (an internal identifier). */
+export const VERIFY_RECORD = "_fllare-verify"
+
 export const rebrandText = (s: string) =>
   s.replace(PRODUCT_NAME_IN_SOURCES, brand.name).replace(PRODUCT_EMAIL_DOMAIN, `@${brand.domain}`)
 

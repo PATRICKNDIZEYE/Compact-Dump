@@ -12,14 +12,16 @@ node scripts/capture.mjs     # refresh product screenshots from the running app 
 node qa/shots.mjs <outDir>   # full-page screenshots of every page, 1440 and 390, light and dark
 ```
 
-## Renaming the product (one line)
-All brand facts live in `src/brand.ts`: name, domain, site and app URLs, contact emails, legal entity, tagline, the outlined wordmark and symbol, the favicon cut, and the letterbox slot used by the hero animation.
+## The brand, in one place
+The product is **Compact** (compact.so). All brand facts live in `src/brand.ts`: name, domain, site and app URLs, contact emails, legal entity, tagline, the outlined wordmark and symbol, the favicon cut, and the optional slot used by the hero animation.
 
-1. Add the candidate to `BRANDS`: copy the `dernby` entry, then paste the outlined SVG paths from `Fllare_Design/brand_candidates/<name>/final/svg/`. Leave out `slot` if the mark has none; the motion then degrades to a still mark.
-2. Change the one line `export const brand: Brand = BRANDS.dernby`.
-3. Run `pnpm build`. The favicons, touch icons, manifest and every OG image are regenerated from `brand.ts`. Run `node scripts/capture.mjs` too, so the product screenshots carry the new mark.
+The mark is temporary (the wordmark "compact" in Hanken Grotesk 800 and a rounded square with its c). To swap in the final mark:
 
-The legal pages are rendered from the product's own documents (`apps/web/src/legal`). The product's working name in those texts and the `@fllare.com` addresses are swapped for the brand at build time (`rebrandText` in `src/site.ts`). Technical identifiers such as cookie names are left as the product sets them.
+1. Paste the outlined SVG paths of the new wordmark, symbol and favicon cut into the `compact` entry. Add `slot` only if the mark has one; without it the hero shows the mark still.
+2. Run `pnpm build`. The favicons, touch icons, manifest, brand downloads and every OG image are regenerated from `brand.ts`.
+3. Replace the web app's files in `apps/web/public/brand/` (see `apps/web/src/brand/brand.ts`) and run `node scripts/capture.mjs`, so the product screenshots carry the new mark.
+
+The legal pages are rendered from the product's own documents (`apps/web/src/legal`); `rebrandText` in `src/site.ts` keeps the name and contact domain in step with `brand.ts`. Technical identifiers such as cookie names and the `_fllare-verify` DNS record are shown exactly as the product uses them.
 
 ## Rules this site keeps
 - Colours come from `apps/web/src/index.css`, copied verbatim into `src/styles/tokens.css` by `node scripts/tokens.mjs`. The test fails if the two drift apart.

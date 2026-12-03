@@ -1,12 +1,11 @@
 // Product imagery for the marketing site: real screenshots of the running product on the demo workspace.
 //
-// Nothing is mocked up: every pixel is the product's own UI and demo data. Two things are swapped in the DOM
-// before each capture, so the pictures follow the brand in src/brand.ts while the name is undecided:
-//   1. the product's mark and name are replaced with this brand's symbol and name;
-//   2. the dev workspace's name and domain ("Fllare dev", fllare.test) become a neutral demo company on a
-//      reserved .example domain, so no real company is implied as a customer.
+// Nothing is mocked up: every pixel is the product's own UI, brand and demo data. The product draws the Compact
+// brand itself (apps/web/public/brand), so only the demo data is touched in the DOM before each capture: the dev
+// workspace's domain (fllare.test) and dev test accounts become a neutral demo company ("Meridian", the dev
+// workspace's display name) on a reserved .example domain, so no real company is implied as a customer.
 //
-// Usage (the dev stack must be running on :4000, demo accounts in fllare/dev/demo_accounts.json):
+// Usage (the dev stack must be running; APP_URL defaults to :4000; demo accounts in fllare/dev/demo_accounts.json):
 //   node scripts/capture.mjs            → src/assets/product/<shot>-<light|dark>.png
 //   node scripts/capture.mjs mail cal   → only those shots
 import { chromium } from '@playwright/test'
@@ -26,12 +25,11 @@ const accounts = JSON.parse(readFileSync(file, 'utf8'))
 const pwOf = (u) => (typeof accounts[u] === 'string' ? accounts[u] : accounts[u]?.password) ?? 'fllare-dev-1'
 
 const DEMO = { name: 'Meridian', domain: 'meridian.example' }
-const symbolSvg = (fill) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${brand.symbol.viewBox}"><g transform="scale(1 -1)">${brand.symbol.paths.map((d) => `<path d="${d}" fill="${fill}"/>`).join('')}</g></svg>`)}`
 
-/** Runs in the page: keep the brand and demo names swapped while React re-renders. */
-function rebrand({ name, demoName, demoDomain, symLight, symDark, siteDomain }) {
+/** Runs in the page: keep the demo names swapped while React re-renders. */
+function rebrand({ name, demoName, demoDomain, siteDomain }) {
   const rules = [
-    [/Fllare dev/g, demoName],
+    [/Fllare dev/g, demoName], // older dev databases
     // Dev test accounts and test domains are renamed to neutral demo people and reserved names.
     [/NDIZEYE Patrick/gi, 'Nadia Petrova'], [/patrickndizeye/gi, 'nadia'], [/qa-import-\d+/g, 'sam.lee'], [/kyndro\.app/g, 'meridian-labs.example'],
     [/checkmymoat\.com/g, 'meridian.studio.example'], [/fllare\//g, 'meridian/'],
@@ -44,10 +42,6 @@ function rebrand({ name, demoName, demoDomain, symLight, symDark, siteDomain }) 
     const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = tw.nextNode(); n; n = tw.nextNode()) { const v = fix(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v }
     root.querySelectorAll?.('input,textarea').forEach((el) => { const v = fix(el.value); if (v !== el.value) el.value = v; if (el.placeholder) el.placeholder = fix(el.placeholder) })
-    root.querySelectorAll?.('img').forEach((img) => {
-      const src = img.getAttribute('src') || ''
-      if (/fllare_mark|fllare_wordmark|fllare_favicon/.test(src)) img.setAttribute('src', /dark/.test(src) ? symDark : symLight)
-    })
   }
   const run = () => walk(document.body)
   new MutationObserver(run).observe(document, { childList: true, subtree: true, characterData: true })
@@ -65,7 +59,7 @@ async function session(user, theme, viewport, scale = 2, mobile = false) {
     localStorage.setItem('fllare.consent', JSON.stringify({ v: 1, necessary: true, preferences: true, analytics: false, at: new Date().toISOString(), policy: 'x' }))
     localStorage.setItem('fllare.help.muted', '1')
   }, theme)
-  await ctx.addInitScript(rebrand, { name: brand.name, demoName: DEMO.name, demoDomain: DEMO.domain, symLight: symbolSvg('#111111'), symDark: symbolSvg('#EDEBE6'), siteDomain: brand.domain })
+  await ctx.addInitScript(rebrand, { name: brand.name, demoName: DEMO.name, demoDomain: DEMO.domain, siteDomain: brand.domain })
   await ctx.route('**/api/v1/prefs', async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
     const res = await route.fetch(); const j = await res.json().catch(() => ({}))
