@@ -1,17 +1,25 @@
 // The "Need a hand?" prompt: a calm, flat card that slides up in the bottom corner when useStuckDetector thinks
 // someone is stuck. It says something specific to the step and the problem, offers 1–3 concrete actions, never
 // blocks input or takes focus (it's announced politely), and can be closed or muted for the step.
+// Inside an AssistantRoot it also offers "Ask Compact", which opens the support assistant with the step's context
+// (through the `fllare:ask` event the assistant listens to).
 import { useEffect, useId, useState } from "react"
-import { ArrowUpRight, X } from "lucide-react"
+import { ArrowUpRight, MessageCircleQuestion, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { askFllare, useAssistant } from "@/support/events"
 import { pickHint, type HelpHint } from "./content"
 import { isMuted, muteStep } from "./stuck"
 import type { StuckDetector } from "./useStuckDetector"
 
-export function StuckHelper({ detector, hints, className }: { detector: StuckDetector; hints: HelpHint[]; className?: string }) {
+export function StuckHelper({ detector, hints, className, surface }: {
+  detector: StuckDetector; hints: HelpHint[]; className?: string
+  /** The assistant surface to open with "Ask Compact"; defaults to the surrounding AssistantRoot's. */
+  surface?: string
+}) {
   const { stepId, signal } = detector
+  const assistant = useAssistant()
   const [muted, setMuted] = useState(() => isMuted(stepId))
   useEffect(() => setMuted(isMuted(stepId)), [stepId])
   const hint = signal && !muted ? pickHint(hints, signal.reason, signal.field) : null
@@ -57,6 +65,12 @@ export function StuckHelper({ detector, hints, className }: { detector: StuckDet
                   onClick={() => { a.onSelect?.(); detector.clear() }} data-stuck-action={a.id}>{a.label}</Button>
               ))}
             </div>
+          )}
+          {assistant && (
+            <Button type="button" size="sm" variant="ghost" className="-ms-2 self-start text-brand hover:text-brand" data-stuck-ask
+              onClick={() => { askFllare({ surface, errorCode: signal ? `stuck-${signal.reason}` : undefined }); detector.clear() }}>
+              <MessageCircleQuestion aria-hidden="true" /> Ask Compact
+            </Button>
           )}
           <button type="button" className="self-start rounded-sm text-xs text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => { muteStep(stepId); setMuted(true); detector.clear() }} data-stuck-mute>

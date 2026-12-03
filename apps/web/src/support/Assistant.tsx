@@ -16,7 +16,7 @@ import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, History, Loader2, LockKeyhole, Mail, MoreHorizontal, Paperclip, Plus,
   Send, ThumbsDown, ThumbsUp, UserRound, X,
 } from "lucide-react"
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
 import { cn } from "@/lib/utils"
@@ -27,25 +27,9 @@ import {
   anonToken, supportApi, SupportError, type ActionCard, type Article, type Context, type Conversation, type NavLink, type Status, type SupportMessage, type Who,
 } from "./api"
 import { availability, liveText, maskEmail, sharedRows, stamp, suggestions } from "./model"
+import { ASK_EVENT, AssistantCtx, SHARE_EVENT, OPEN_SETTINGS_EVENT, type AskDetail, type Ctx } from "./events"
 
-export const ASK_EVENT = "fllare:ask"
-export const SHARE_EVENT = "fllare:share-with-support"
-export const OPEN_SETTINGS_EVENT = "fllare:open-settings"
-
-export interface AskDetail { surface?: string; step?: string; errorCode?: string; question?: string }
-
-interface Ctx { open: (d?: AskDetail) => void; unread: number; who: Who }
-const AssistantCtx = createContext<Ctx | null>(null)
-
-/** Open the assistant from anywhere inside an AssistantRoot. */
-export function useAssistant() {
-  return useContext(AssistantCtx)
-}
-
-/** Ask from anywhere, even outside the provider (the event is picked up by the mounted root). */
-export function askFllare(d: AskDetail = {}) {
-  window.dispatchEvent(new CustomEvent<AskDetail>(ASK_EVENT, { detail: d }))
-}
+export { ASK_EVENT, SHARE_EVENT, OPEN_SETTINGS_EVENT, askFllare, useAssistant, type AskDetail } from "./events"
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.")
 

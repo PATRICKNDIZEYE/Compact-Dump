@@ -140,7 +140,7 @@ export function DomainStep({ domain, me, claim, onContinue, onLater }: { domain:
         <Button variant="outline" onClick={() => setSend(true)} data-email-steps><Mail /> Email these steps to someone who manages your domain</Button>
         <Button variant="ghost" className="ms-auto" onClick={onLater} data-domain-later>I’ll do this later</Button>
       </div>
-      <StuckHelper detector={stuck} hints={dnsHelp({ domain, host: host ? { name: host.name, url: host.url, steps: host.steps } : null, onEmailSteps: () => setSend(true), onCheck: () => void checkNow() })} />
+      <StuckHelper surface="domain" detector={stuck} hints={dnsHelp({ domain, host: host ? { name: host.name, url: host.url, steps: host.steps } : null, onEmailSteps: () => setSend(true), onCheck: () => void checkNow() })} />
       {send && <SendStepsDialog domain={domain} me={me} onClose={() => setSend(false)} onSent={(to) => { setSentTo(to); setSend(false) }} />}
     </div>
   )
