@@ -66,7 +66,7 @@ export default function Engine() {
                 <TechDetails items={[{ label: 'Image', value: e.pinnedImage ?? '—' }, { label: 'Approved digest', value: e.pinnedDigest ?? '—' }, { label: 'Running digest', value: e.runningDigest ?? '—' }, { label: 'Version file', value: e.pinFile ?? '—' }]} />
               </div>
             </Section>
-            <Section title="Engine contract suite" description="Checks that the engine still behaves the way Fllare expects" id="contract" actions={<HealthPill status={suite.status} />}>
+            <Section title="Engine contract suite" description="Checks that the engine still behaves the way Compact expects" id="contract" actions={<HealthPill status={suite.status} />}>
               <div className="grid gap-3 p-4">
                 <p className="text-sm">{suite.summary}</p>
                 <DefList className="grid-cols-[11rem_1fr]" items={[{ label: 'Last run', value: c && c.available !== false ? <span title={formatDateTime(c.at)}>{formatRelative(c.at)}</span> : '—' }]} />

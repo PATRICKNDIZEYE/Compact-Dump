@@ -40,17 +40,17 @@ export default function Staff() {
   const canManage = !!staff.data?.available;
 
   let spec: ConfirmSpec | null = null;
-  if (dlg?.kind === 'add') spec = { title: 'Add a staff member', description: 'They must already have a Fllare mailbox with two-step sign-in turned on. They can sign in to this console straight away.', confirmLabel: 'Add staff member', canSubmit: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), onConfirm: () => add.mutateAsync({ email: email.trim(), role }),
-    children: <div className="grid gap-3"><div className="grid gap-1.5"><Label htmlFor="st-email">Fllare mailbox</Label><Input id="st-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@yourcompany.example" /></div><RolePick id="st-role" value={role} onChange={setRole} /></div> };
+  if (dlg?.kind === 'add') spec = { title: 'Add a staff member', description: 'They must already have a Compact mailbox with two-step sign-in turned on. They can sign in to this console straight away.', confirmLabel: 'Add staff member', canSubmit: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email), onConfirm: () => add.mutateAsync({ email: email.trim(), role }),
+    children: <div className="grid gap-3"><div className="grid gap-1.5"><Label htmlFor="st-email">Compact mailbox</Label><Input id="st-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@yourcompany.example" /></div><RolePick id="st-role" value={role} onChange={setRole} /></div> };
   else if (dlg?.kind === 'role') { const m = dlg.m; spec = { title: `Change the role of ${m.email}`, description: 'It applies to their next request. Their current role is ' + ROLE_LABEL[m.role as Role] + '.', confirmLabel: 'Change role', canSubmit: role !== m.role, reason: { label: 'Reason' }, onConfirm: ({ reason }) => change.mutateAsync({ email: m.email, role, reason }), children: <RolePick id="st-role2" value={role} onChange={setRole} /> }; }
   else if (dlg?.kind === 'remove') { const m = dlg.m; spec = { title: `Remove ${m.email}?`, description: 'Their sessions end at once and they can no longer sign in. This is recorded in the audit log.', confirmLabel: 'Remove staff member', destructive: true, typedConfirmation: m.email, reason: { label: 'Reason' }, onConfirm: ({ reason }) => remove.mutateAsync({ email: m.email, reason }) }; }
 
   return (
     <>
-      <PageHeader title="Staff" description="Everyone who can sign in to Fllare Admin, and the role they hold."
+      <PageHeader title="Staff" description="Everyone who can sign in to Compact Admin, and the role they hold."
         actions={canManage ? <GatedButton perm="staff.manage" size="sm" onClick={() => { setEmail(''); setRole('support'); setDlg({ kind: 'add' }); }}><Plus />Add staff member</GatedButton> : undefined} />
       <div className="grid gap-5">
-        <Section title="Staff" description={canManage ? 'Staff are Fllare mailboxes with two-step sign-in. Changes take effect on their next request and are recorded in the audit log.' : 'Staff accounts are managed outside the console on this server.'} id="staff">
+        <Section title="Staff" description={canManage ? 'Staff are Compact mailboxes with two-step sign-in. Changes take effect on their next request and are recorded in the audit log.' : 'Staff accounts are managed outside the console on this server.'} id="staff">
           {pending ? <TableSkeleton rows={4} cols={5} /> : error ? <ErrorState error={error} onRetry={() => { void staff.refetch(); void v1.refetch(); }} className="m-4" /> : !rows || rows.length === 0 ? <EmptyState title="No staff accounts" /> : (
             <Table><caption className="sr-only">Staff</caption>
               <TableHeader><TableRow><TableHead>Staff member</TableHead><TableHead>Role</TableHead><TableHead>Two-step sign-in</TableHead><TableHead>Status</TableHead><TableHead>Last sign-in</TableHead>{canManage && <TableHead><span className="sr-only">Actions</span></TableHead>}</TableRow></TableHeader>

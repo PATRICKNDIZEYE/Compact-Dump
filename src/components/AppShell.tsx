@@ -37,7 +37,7 @@ function Identity() {
   return (
     <div className="flex items-center gap-2.5 px-4 py-4">
       <LogoMark className="h-6 w-auto" onDark />
-      <div className="leading-tight"><p className="text-sm font-semibold text-chrome-fg">Fllare</p><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-chrome-muted">Admin</p></div>
+      <div className="leading-tight"><p className="text-sm font-semibold text-chrome-fg">Compact</p><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-chrome-muted">Admin</p></div>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function AppShell() {
         </aside>
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetContent side="left" className="w-64 border-chrome-line bg-chrome p-0 text-chrome-fg sm:max-w-64" showCloseButton={false}>
-            <SheetHeader className="p-0"><SheetTitle className="sr-only">Navigation</SheetTitle><SheetDescription className="sr-only">Fllare Admin sections</SheetDescription><Identity /></SheetHeader>
+            <SheetHeader className="p-0"><SheetTitle className="sr-only">Navigation</SheetTitle><SheetDescription className="sr-only">Compact Admin sections</SheetDescription><Identity /></SheetHeader>
             <SideNav onNavigate={() => setMenu(false)} />
             <div className="mt-auto border-t border-chrome-line p-2"><OperatorMenu /></div>
           </SheetContent>

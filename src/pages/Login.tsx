@@ -55,9 +55,9 @@ export default function Login() {
       <EnvBand />
       <div className="grid flex-1 lg:grid-cols-[minmax(0,26rem)_1fr]">
         <aside className="hidden flex-col justify-between bg-chrome p-10 text-chrome-fg lg:flex">
-          <div className="flex items-center gap-3"><LogoMark className="h-8 w-auto" onDark /><div className="leading-tight"><p className="font-semibold">Fllare</p><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-chrome-muted">Admin</p></div></div>
+          <div className="flex items-center gap-3"><LogoMark className="h-8 w-auto" onDark /><div className="leading-tight"><p className="font-semibold">Compact</p><p className="font-mono text-[10px] uppercase tracking-[0.14em] text-chrome-muted">Admin</p></div></div>
           <div className="grid gap-4 text-sm text-chrome-muted">
-            <p className="flex items-center gap-2 text-chrome-fg"><ShieldCheck className="size-4" aria-hidden />Restricted to the Fllare team</p>
+            <p className="flex items-center gap-2 text-chrome-fg"><ShieldCheck className="size-4" aria-hidden />Restricted to the Compact team</p>
             <p>This console manages customer workspaces, signups and platform health. Access needs your password and a code from your authenticator app.</p>
             <p>Everything you do here is recorded in the platform audit log.</p>
           </div>
@@ -65,13 +65,13 @@ export default function Login() {
         </aside>
         <main id="main" className="flex items-center justify-center px-6 py-12">
           <div className="w-full max-w-sm">
-            <h1 className="text-xl font-semibold tracking-tight">{enrol ? 'Turn on two-step sign-in first' : step2 ? 'Two-step verification' : 'Sign in to Fllare Admin'}</h1>
+            <h1 className="text-xl font-semibold tracking-tight">{enrol ? 'Turn on two-step sign-in first' : step2 ? 'Two-step verification' : 'Sign in to Compact Admin'}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{enrol ? 'Operators must use two-step sign-in.' : step2 ? 'Enter the 6-digit code from your authenticator app.' : 'Use your operator mailbox and its password.'}</p>
             {notice && !error && !step2 && !enrol && <p role="status" data-notice className="mt-4 rounded-md bg-warn-tint px-3 py-2 text-sm text-warn">{notice}</p>}
             {error && <p role="alert" className="mt-4 rounded-md bg-bad-tint px-3 py-2 text-sm text-bad">{error}</p>}
             {enrol ? (
               <div className="mt-5 grid gap-4 text-sm">
-                <p>Your password is right, but two-step sign-in is off for this mailbox. In the Fllare customer app open Settings, then Security, then Two-step sign-in, and turn it on. Then come back here.</p>
+                <p>Your password is right, but two-step sign-in is off for this mailbox. In the Compact customer app open Settings, then Security, then Two-step sign-in, and turn it on. Then come back here.</p>
                 <Button type="button" variant="outline" onClick={back}><ArrowLeft />Back</Button>
               </div>
             ) : !step2 ? (
