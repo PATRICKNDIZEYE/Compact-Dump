@@ -35,7 +35,7 @@ function rebrand({ name, demoName, demoDomain, siteDomain }) {
     [/checkmymoat\.com/g, 'meridian.studio.example'], [/fllare\//g, 'meridian/'],
     [/mail\.fllare\.com/g, `mail.${siteDomain}`],
     [/fllare\.test/g, demoDomain],
-    [/Fllare/g, name],
+    [/Fllare/g, demoName], // the seeded demo mail calls the demo company by the product's old working name
   ]
   const fix = (s) => rules.reduce((acc, [re, to]) => acc.replace(re, to), s)
   const walk = (root) => {
