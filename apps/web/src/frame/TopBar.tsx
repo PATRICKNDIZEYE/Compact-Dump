@@ -3,6 +3,7 @@ import { Building2, Check, ChevronDown, CircleHelp, LogOut, Moon, Settings, Spar
 import { forwardRef, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
+import { BrandMark } from "@/brand/BrandMark"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -75,7 +76,7 @@ export function TopBar(p: Props) {
       {p.menuButton}
       {p.compact && (
         <span className="flex min-w-0 items-center gap-2">
-          <img src={p.dark ? "/fllare_mark_dark.svg" : "/fllare_mark_light.svg"} alt="" className="size-5" />
+          <BrandMark dark={p.dark} className="size-5" />
           <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">{p.workspace}</span>
         </span>
       )}
@@ -83,7 +84,7 @@ export function TopBar(p: Props) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className="flex h-12 w-[276px] shrink-0 items-center gap-2.5 ps-[18px] pe-3 text-start outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" aria-label={`Workspace ${p.workspace}`}>
-              <img src={p.dark ? "/fllare_mark_dark.svg" : "/fllare_mark_light.svg"} alt="" className="size-5" />
+              <BrandMark dark={p.dark} className="size-5" />
               <span className="truncate text-[13px] font-semibold text-foreground">{p.workspace}</span>
               <ChevronDown className="size-3.5 shrink-0 stroke-[1.5] text-muted-foreground" aria-hidden="true" />
             </button>
@@ -91,7 +92,7 @@ export function TopBar(p: Props) {
           <DropdownMenuContent align="start" className="w-64 rounded-lg">
             <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Workspaces</DropdownMenuLabel>
             <DropdownMenuItem className={menuItem}>
-              <img src={p.dark ? "/fllare_mark_dark.svg" : "/fllare_mark_light.svg"} alt="" className="size-4" />
+              <BrandMark dark={p.dark} className="size-4" />
               <span className="flex-1 truncate">{p.workspace}</span><Check className="text-brand" />
             </DropdownMenuItem>
             <DropdownMenuSeparator />

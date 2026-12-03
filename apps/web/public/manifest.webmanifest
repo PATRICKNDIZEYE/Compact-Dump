@@ -1,12 +1,12 @@
 {
-  "name": "Fllare",
-  "short_name": "Fllare",
-  "description": "Email and workplace, stored close to home.",
+  "name": "Compact",
+  "short_name": "Compact",
+  "description": "The independent workspace: email, calendar, contacts and files on your own domain.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0B0B0C",
-  "theme_color": "#0B0B0C",
+  "background_color": "#FAF9F6",
+  "theme_color": "#FAF9F6",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

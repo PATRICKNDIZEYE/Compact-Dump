@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from './ErrorBoundary';
+import { BootScreen } from './brand/BrandMark';
 import { Login } from './Login';
 import { JmapClient, logoutSession, restoreSession, type Credentials, type Session } from './jmap';
 // Phase 6: sign-in may need a second step (two-step sign-in); see src/settings/api.ts.
@@ -63,7 +64,7 @@ export function App() {
 
   const login = useCallback(async (creds: Credentials) => {
     const r = await signIn(creds.email, creds.password);
-    if (r.kind === 'session') adopt(new JmapClient(r.session));
+    if (r.kind === 'session') { adopt(new JmapClient(r.session)); }
     else setPending({ ...r, email: creds.email.trim() });
   }, [adopt]);
   const verified = useCallback((s: Session) => { setPending(null); adopt(new JmapClient(s)); }, [adopt]);
@@ -89,15 +90,15 @@ export function App() {
     <TooltipProvider delayDuration={300}>
     <div className={`${theme} root`}>
       {page === 'legal' ? (
-        <Suspense fallback={<div className="boot" aria-label="Loading" />}><LegalPage doc={legalDocOf(window.location.pathname)} theme={theme} onToggleTheme={toggle} /></Suspense>
+        <Suspense fallback={<BootScreen />}><LegalPage doc={legalDocOf(window.location.pathname)} theme={theme} onToggleTheme={toggle} /></Suspense>
       ) : booting ? (
-        <div className="boot" aria-label="Loading" />
+        <BootScreen />
       ) : page === 'signup' && !client ? (
-        <Suspense fallback={<div className="boot" aria-label="Loading" />}><SignupPage theme={theme} onToggleTheme={toggle} onCreated={(s) => { toApp(); adopt(new JmapClient(s)); }} /></Suspense>
+        <Suspense fallback={<BootScreen />}><SignupPage theme={theme} onToggleTheme={toggle} onCreated={(s) => { toApp(); adopt(new JmapClient(s)); }} /></Suspense>
       ) : page === 'join' && !client ? (
-        <Suspense fallback={<div className="boot" aria-label="Loading" />}><JoinPage theme={theme} onToggleTheme={toggle} onJoined={(s) => { toApp(); adopt(new JmapClient(s)); }} /></Suspense>
+        <Suspense fallback={<BootScreen />}><JoinPage theme={theme} onToggleTheme={toggle} onJoined={(s) => { toApp(); adopt(new JmapClient(s)); }} /></Suspense>
       ) : client ? (
-        <ErrorBoundary><Suspense fallback={<div className="boot" aria-label="Loading" />}><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></Suspense></ErrorBoundary>
+        <ErrorBoundary><Suspense fallback={<BootScreen />}><Shell client={client} theme={theme} onToggleTheme={toggle} onLogout={logout} /></Suspense></ErrorBoundary>
       ) : (
         <Login onLogin={login} theme={theme} onToggleTheme={toggle} notice={notice} pending={pending} onVerified={verified} onCancelPending={() => setPending(null)} onSsoPending={setPending} />
       )}

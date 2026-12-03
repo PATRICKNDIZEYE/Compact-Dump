@@ -1,7 +1,7 @@
-// Fllare service worker: caches the app shell only. Mail data (/jmap) and the API (/api) are never cached.
-const VERSION = 'fllare-shell-v1';
+// Compact service worker: caches the app shell only. Mail data (/jmap) and the API (/api) are never cached.
+const VERSION = 'fllare-shell-v2';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['/', '/manifest.webmanifest', '/fllare_wordmark_light.svg', '/fllare_wordmark_dark.svg', '/fllare_mark_dark.svg'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['/', '/manifest.webmanifest', '/brand/wordmark_light.svg', '/brand/wordmark_dark.svg', '/brand/mark_light.svg', '/brand/mark_dark.svg'])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
