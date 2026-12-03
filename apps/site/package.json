@@ -1,0 +1,32 @@
+{
+  "name": "fllare-site",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --port 4321",
+    "og": "node scripts/og.mjs",
+    "build": "node scripts/og.mjs && astro check && astro build",
+    "preview": "astro preview --port 4322",
+    "test": "node qa/site.mjs"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.7",
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.14",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource/geist": "^5.3.0",
+    "@fontsource/geist-mono": "^5.3.0",
+    "@playwright/test": "^1.65.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "satori": "^0.64.3",
+    "typescript": "^6.0.3"
+  }
+}

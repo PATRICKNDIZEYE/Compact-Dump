@@ -1,0 +1,93 @@
+/* Design tokens: a verbatim copy of the product's tokens (apps/web/src/index.css, :root and .dark).
+ * Do not edit here. Change the product's file, then run `pnpm tokens` to copy them again;
+ * `pnpm test` fails if the two drift apart. */
+:root {
+    /* v2: one accent (deep ink blue) for selection, focus, links, unread and primary actions only */
+    --brand: #0007CB;
+    --brand-hover: #0006A8;
+    --brand-foreground: #FFFFFF;
+    --brand-tint: #E6E6F3;
+    --brand-tint-2: #EEEDF4;
+    --panel-2: #E9E5DE;
+    --line-strong: #CFCBC4;
+    --ink-2: #4A4744;
+    --ink-4: #8A857E;
+    --highlight: #ECE6D6;
+    /* Paper: warm off-white surfaces, ink type, stone hairlines. No accent colour. */
+    --background: #FAF9F6;
+    --foreground: #111111;
+    --card: #FFFFFF;
+    --card-foreground: #111111;
+    --popover: #FFFFFF;
+    --popover-foreground: #111111;
+    --primary: #0007CB;
+    --primary-foreground: #FFFFFF;
+    --secondary: #EDEAE4;
+    --secondary-foreground: #111111;
+    --muted: #F1EEE9;
+    --muted-foreground: #65605A;
+    --accent: #EDEAE4;
+    --accent-foreground: #111111;
+    --destructive: #B42318;
+    --border: #DEDBD6;
+    --input: #D3CEC6;
+    --ring: #0007CB;
+    --chart-1: #111111;
+    --chart-2: #65605A;
+    --chart-3: #A39E95;
+    --chart-4: #D3CEC6;
+    --chart-5: #EDEAE4;
+    --radius: 0.375rem;
+    --sidebar: #F1EEE9;
+    --sidebar-foreground: #111111;
+    --sidebar-primary: #111111;
+    --sidebar-primary-foreground: #FAF9F6;
+    --sidebar-accent: #E6E2DB;
+    --sidebar-accent-foreground: #111111;
+    --sidebar-border: #DEDBD6;
+    --sidebar-ring: #8C877F;
+}
+
+.dark {
+    --brand: #8C91FF;
+    --brand-hover: #A3A7FF;
+    --brand-foreground: #0B0B2E;
+    --brand-tint: #1F2040;
+    --brand-tint-2: #1A1B33;
+    --panel-2: #2A2927;
+    --line-strong: #44413C;
+    --ink-2: #C9C4BB;
+    --ink-4: #7A756D;
+    --highlight: #3A3426;
+    --background: #141413;
+    --foreground: #EDEBE6;
+    --card: #1A1918;
+    --card-foreground: #EDEBE6;
+    --popover: #1A1918;
+    --popover-foreground: #EDEBE6;
+    --primary: #8C91FF;
+    --primary-foreground: #0B0B2E;
+    --secondary: #262523;
+    --secondary-foreground: #EDEBE6;
+    --muted: #1E1D1B;
+    --muted-foreground: #A39E95;
+    --accent: #262523;
+    --accent-foreground: #EDEBE6;
+    --destructive: #F97066;
+    --border: #2E2C29;
+    --input: #3A3834;
+    --ring: #8C91FF;
+    --chart-1: #EDEBE6;
+    --chart-2: #A39E95;
+    --chart-3: #6E6961;
+    --chart-4: #3A3834;
+    --chart-5: #262523;
+    --sidebar: #1E1D1B;
+    --sidebar-foreground: #EDEBE6;
+    --sidebar-primary: #EDEBE6;
+    --sidebar-primary-foreground: #141413;
+    --sidebar-accent: #2A2927;
+    --sidebar-accent-foreground: #EDEBE6;
+    --sidebar-border: #2E2C29;
+    --sidebar-ring: #6E6961;
+}

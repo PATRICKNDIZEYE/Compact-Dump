@@ -1,0 +1,183 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "./tokens.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-panel: var(--sidebar);
+  --color-panel-2: var(--panel-2);
+  --color-border: var(--border);
+  --color-line-strong: var(--line-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-tint: var(--brand-tint);
+  --color-ink-2: var(--ink-2);
+  --color-ink-4: var(--ink-4);
+  --color-highlight: var(--highlight);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html {
+    font-family: var(--font-sans);
+    background: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "ss01" off;
+    scroll-padding-top: 5rem;
+    color-scheme: light;
+  }
+  html.dark { color-scheme: dark; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  ::selection { background: var(--brand-tint); color: var(--foreground); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
+  a { text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+}
+
+@layer components {
+  /* Type scale (see DIRECTION.md › Typography). Regular weight, tight tracking, structure from size not boldness. */
+  .t-mega { font-size: clamp(3rem, 1.2rem + 7.4vw, 8.25rem); line-height: 0.92; letter-spacing: -0.055em; font-weight: 450; text-wrap: balance; }
+  .t-manifesto { font-size: clamp(1.75rem, 1.1rem + 2.6vw, 3.5rem); line-height: 1.08; letter-spacing: -0.04em; font-weight: 400; text-wrap: balance; }
+  .t-display { font-size: clamp(2.75rem, 1.6rem + 4.6vw, 5.25rem); line-height: 0.98; letter-spacing: -0.045em; font-weight: 450; text-wrap: balance; }
+  .t-h2 { font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem); line-height: 1.02; letter-spacing: -0.04em; font-weight: 450; text-wrap: balance; }
+  .t-h3 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; }
+  .t-lede { font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem); line-height: 1.55; letter-spacing: -0.011em; color: var(--ink-2); text-wrap: pretty; }
+  .t-body { font-size: 0.9375rem; line-height: 1.65; color: var(--ink-2); text-wrap: pretty; }
+  .t-eyebrow { font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); }
+  .t-num { font-family: var(--font-mono); font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+
+  .wrap { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: 1.25rem; }
+  @media (min-width: 768px) { .wrap { padding-inline: 2rem; } }
+
+  /* Buttons: flat, 36 px, one accent. */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.5rem; padding-inline: 1rem; border-radius: var(--radius-md); font-size: 0.9375rem; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; transition: background-color 150ms, border-color 150ms, color 150ms; border: 1px solid transparent; }
+  .btn-sm { height: 2.25rem; padding-inline: 0.875rem; font-size: 0.875rem; }
+  .btn-primary { background: var(--brand); color: var(--brand-foreground); }
+  .btn-primary:hover { background: var(--brand-hover); }
+  .btn-outline { border-color: var(--line-strong); color: var(--foreground); background: transparent; }
+  .btn-outline:hover { background: var(--muted); }
+  .btn-ghost { color: var(--foreground); }
+  .btn-ghost:hover { background: var(--muted); }
+
+  .link { color: var(--brand); text-decoration: underline; text-underline-offset: 0.22em; }
+  .link:hover { text-decoration: none; }
+  .link-quiet { color: inherit; text-decoration: none; }
+  .link-quiet:hover { color: var(--foreground); text-decoration: underline; }
+
+  /* A product screenshot, framed flat: a hairline, a panel strip, no shadow. */
+  .frame { border: 1px solid var(--line-strong); border-radius: var(--radius-xl); background: var(--card); overflow: hidden; }
+  .frame img { display: block; width: 100%; height: auto; }
+
+  .kbd { display: inline-flex; min-width: 1.25rem; height: 1.25rem; align-items: center; justify-content: center; padding-inline: 0.25rem; border: 1px solid var(--line-strong); border-radius: 4px; font-family: var(--font-mono); font-size: 0.6875rem; color: var(--ink-2); background: var(--background); }
+
+  .hairline-grid > * { border-color: var(--border); }
+
+  /* Theme-specific imagery: both are in the HTML, the theme picks one. */
+  .only-light { display: block; }
+  .only-dark { display: none; }
+  .dark .only-light { display: none; }
+  .dark .only-dark { display: block; }
+}
+
+/* The slot: the letterbox from the mark, used as the site's marker (eyebrows, bullets, progress). */
+.slot { display: inline-block; width: 1.25rem; height: 0.3125rem; border-radius: 999px; background: currentColor; flex-shrink: 0; }
+.slot-accent { background: var(--brand); }
+
+/* Scroll-linked: product frames open as they enter the viewport (browsers with scroll-driven animations only). */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-unroll] { animation: unroll linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+    @keyframes unroll { from { clip-path: inset(8% 6% 0 6% round 12px); transform: translateY(40px); } to { clip-path: inset(0 0 0 0 round 0); transform: none; } }
+  }
+}
+
+/* Reveal on scroll: purposeful, 12 px, once. Off for reduced motion and without JS. */
+@media (prefers-reduced-motion: no-preference) {
+  .js [data-reveal] { opacity: 0; transform: translateY(12px); transition: opacity 600ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .js [data-reveal].is-in { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+@media print {
+  header[data-site-header], footer[data-site-footer], [data-consent] { display: none !important; }
+}
+
+/* ───────── Background system (see Backdrop.astro) ───────── */
+.backdrop-field { background-color: var(--border); }
+.backdrop-hero .backdrop-field, .backdrop-dark .backdrop-field {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Crect x='8' y='11' width='40' height='6' rx='3'/%3E%3Crect x='36' y='39' width='40' height='6' rx='3'/%3E%3Crect x='-20' y='39' width='40' height='6' rx='3'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Crect x='8' y='11' width='40' height='6' rx='3'/%3E%3Crect x='36' y='39' width='40' height='6' rx='3'/%3E%3Crect x='-20' y='39' width='40' height='6' rx='3'/%3E%3C/svg%3E");
+  -webkit-mask-size: 56px 56px; mask-size: 56px 56px;
+}
+.backdrop-hero .backdrop-field { opacity: 0.5; }
+.backdrop-dark .backdrop-field { background-color: var(--line-strong); opacity: 0.55; }
+.backdrop-section .backdrop-field {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='1' cy='1' r='1'/%3E%3C/svg%3E");
+  -webkit-mask-size: 24px 24px; mask-size: 24px 24px; background-color: var(--line-strong); opacity: 0.6;
+}
+.backdrop-grid .backdrop-field {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='black'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='black'/%3E%3C/svg%3E");
+  -webkit-mask-size: 64px 64px; mask-size: 64px 64px;
+}
+/* Content sits on the page colour where it needs to be read: text blocks get no field behind them on phones. */
+@media (max-width: 767px) { .backdrop-hero .backdrop-field { opacity: 0.45; } }
+.backdrop-arrival { background: var(--brand); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop-arrival { animation: arrive 10.2s ease-in-out infinite; }
+  @keyframes arrive { 0% { opacity: 0; } 4% { opacity: 1; } 14% { opacity: 0; } 100% { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .backdrop-arrival:nth-child(2), .backdrop-arrival:nth-child(4) { opacity: 1; } }
+
+/* Long-form text (help articles, manifesto). */
+.prose { font-size: 1rem; line-height: 1.75; color: var(--ink-2); }
+.prose > * + * { margin-top: 1.1em; }
+.prose h2 { margin-top: 2.2em; font-size: 1.375rem; line-height: 1.3; letter-spacing: -0.02em; color: var(--foreground); font-weight: 500; }
+.prose h3 { margin-top: 1.8em; font-size: 1.0625rem; color: var(--foreground); font-weight: 500; }
+.prose strong, .prose b { color: var(--foreground); font-weight: 500; }
+.prose a { color: var(--brand); text-decoration: underline; text-underline-offset: 0.2em; }
+.prose a:hover { text-decoration: none; }
+.prose ul { list-style: disc; padding-inline-start: 1.25rem; }
+.prose ol { list-style: decimal; padding-inline-start: 1.25rem; }
+.prose li + li { margin-top: 0.4em; }
+.prose li::marker { color: var(--ink-4); }
+.prose code { font-family: var(--font-mono); font-size: 0.85em; background: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0.05em 0.35em; color: var(--foreground); }
+.prose pre { background: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; overflow-x: auto; }
+.prose pre code { background: none; border: 0; padding: 0; }
+.prose blockquote { border-inline-start: 2px solid var(--brand); padding: 0.25rem 0 0.25rem 1rem; color: var(--foreground); }
+.prose .table-wrap { overflow-x: auto; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.prose th { text-align: left; font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 400; background: var(--muted); }
+.prose th, .prose td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; vertical-align: top; }
+
+/* ───────── Background variant B: halftone (?bg=halftone). Hosts repaint in ink blue with paper dots. ───────── */
+html[data-bg="halftone"] [data-bg-host] {
+  --background: #0007CB; --foreground: #FAF9F6; --ink-2: #E4E5FF; --muted-foreground: #C3C6FF; --muted: #1A20D6;
+  --border: #2B31DA; --line-strong: #4A50E6; --card: #0A11D0; --panel-2: #1A20D6; --sidebar: #0A11D0;
+  --brand: #FAF9F6; --brand-hover: #FFFFFF; --brand-foreground: #0007CB; --ring: #FAF9F6; --ht-ink: #FAF9F6; --lb-letter: #0007CB;
+  background: var(--background); color: var(--foreground);
+}
+html[data-bg="halftone"] [data-bg-host] .halftone { display: flex; }
+html[data-bg="halftone"] [data-bg-host] .backdrop { display: none; }
+html[data-bg="halftone"] .ht-pad { padding-bottom: 15rem; }

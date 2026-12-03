@@ -1,0 +1,83 @@
+---
+// Brand assets: every file is generated from src/brand.ts by scripts/og.mjs, so this page is right after a rename.
+import Base from "../layouts/Base.astro"
+import Logo from "../components/Logo.astro"
+import Letterbox from "../components/Letterbox.astro"
+import Icon from "../components/Icon.astro"
+import { brand } from "../brand.ts"
+const meta = { title: `Brand assets · ${brand.name}`, description: `The ${brand.name} wordmark, symbol and app icon in SVG and PNG, the colours and typefaces, and how to use them.`, path: "/brand", og: "home" }
+const k = brand.key
+const files = [
+  { name: "Wordmark, ink", file: `${k}-wordmark-ink.svg`, bg: "bg-[#FAF9F6]", fg: "text-[#111111]", kind: "wordmark" },
+  { name: "Wordmark, paper", file: `${k}-wordmark-paper.svg`, bg: "bg-[#111111]", fg: "text-[#FAF9F6]", kind: "wordmark" },
+  { name: "Wordmark, blue", file: `${k}-wordmark-blue.svg`, bg: "bg-[#FAF9F6]", fg: "text-[#0007CB]", kind: "wordmark" },
+  { name: "Symbol, ink", file: `${k}-symbol-ink.svg`, bg: "bg-[#FAF9F6]", fg: "text-[#111111]", kind: "symbol" },
+  { name: "Symbol, paper", file: `${k}-symbol-paper.svg`, bg: "bg-[#111111]", fg: "text-[#FAF9F6]", kind: "symbol" },
+  { name: "App icon", file: `${k}-icon.svg`, bg: "bg-[#111111]", fg: "text-[#FAF9F6]", kind: "symbol" },
+]
+const pngs = [[`${k}-wordmark-ink-2000.png`, "Wordmark on paper, 2000 px"], [`${k}-wordmark-paper-2000.png`, "Wordmark on ink, 2000 px"], [`${k}-icon-1024.png`, "App icon, 1024 px"]]
+const colours = [
+  ["Paper", "#FAF9F6", "Backgrounds"], ["Panel", "#F1EEE9", "Secondary surfaces"], ["Ink", "#111111", "Type and the mark"],
+  ["Hairline", "#DEDBD6", "Rules and borders"], ["Ink blue", "#0007CB", "The one accent: actions, links, focus"], ["Ink blue, dark", "#8C91FF", "The accent on dark surfaces"],
+]
+---
+<Base meta={meta} crumbs={[{ name: "Brand assets", path: "/brand" }]}>
+  <section class="border-b">
+    <div class="wrap grid gap-12 py-16 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] md:items-center md:py-24">
+      <div class="flex flex-col gap-6">
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Brand assets</p>
+        <h1 class="t-display max-w-[14ch]">A front door, with a letterbox.</h1>
+        <p class="t-lede max-w-[36rem]">{brand.story} Use the files below as they are: don’t redraw, stretch, recolour outside these versions, or add effects.</p>
+      </div>
+      <Letterbox class="hidden w-64 justify-self-center text-foreground md:block" />
+    </div>
+  </section>
+
+  <section aria-labelledby="files-h" class="border-b">
+    <div class="wrap flex flex-col gap-10 py-16 md:py-24">
+      <h2 id="files-h" class="t-h2">Logos</h2>
+      <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {files.map((f) => (
+          <li class="flex flex-col overflow-hidden rounded-xl border">
+            <div class:list={["flex h-44 items-center justify-center", f.bg, f.fg]}>
+              {f.file.endsWith("icon.svg") ? <img src={`/brand/${f.file}`} alt="" width="88" height="88" class="size-22 rounded-[22%]" /> : <Logo variant={f.kind as "wordmark" | "symbol"} class={f.kind === "wordmark" ? "h-10 w-auto" : "h-24 w-auto"} />}
+            </div>
+            <a href={`/brand/${f.file}`} download class="flex items-center justify-between border-t px-4 py-3 text-sm hover:bg-muted"><span>{f.name}</span><span class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">SVG<Icon name="download" class="size-3.5" /></span></a>
+          </li>
+        ))}
+      </ul>
+      <ul class="flex flex-col border-t">
+        {pngs.map(([f, label]) => <li class="border-b"><a href={`/brand/${f}`} download class="flex items-center justify-between py-3 text-sm hover:text-foreground"><span>{label}</span><span class="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">PNG<Icon name="download" class="size-3.5" /></span></a></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="colour-h" class="border-b">
+    <div class="wrap flex flex-col gap-10 py-16 md:py-24">
+      <h2 id="colour-h" class="t-h2">Colour</h2>
+      <p class="t-body max-w-[40rem]">Warm paper, ink and stone hairlines, with one accent. The accent marks what you can act on; it is never decoration. No gradients, glows or shadows anywhere.</p>
+      <ul class="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
+        {colours.map(([n, hex, use]) => (
+          <li class="flex flex-col bg-background">
+            <span class="h-24 border-b" style={`background:${hex}`}></span>
+            <span class="flex flex-col gap-0.5 p-4"><span class="text-sm font-medium">{n}</span><span class="font-mono text-xs">{hex}</span><span class="text-xs leading-5 text-muted-foreground">{use}</span></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="type-h">
+    <div class="wrap grid gap-10 py-16 md:grid-cols-2 md:py-24">
+      <div class="flex flex-col gap-5">
+        <h2 id="type-h" class="t-h2">Type</h2>
+        <p class="t-body max-w-[32rem]">Interface and text are set in Geist; labels, numbers and code in Geist Mono. Both are open source (SIL Open Font License). The wordmark is drawn from Inter Tight and outlined: never retype it.</p>
+      </div>
+      <div class="flex flex-col gap-6 rounded-xl border p-8">
+        <p class="text-[56px] leading-none tracking-[-0.045em]">Aa Geist</p>
+        <p class="font-mono text-2xl">Aa Geist Mono 0123</p>
+        <p class="t-eyebrow">Press: write to <a class="link normal-case" href={`mailto:${brand.email.sales}`}>{brand.email.sales}</a></p>
+      </div>
+    </div>
+  </section>
+</Base>

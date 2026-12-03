@@ -1,0 +1,22 @@
+---
+// Renders a page visual: a real screenshot (optionally cropped) or one of the HTML diagrams.
+import type { Visual as V } from "../content/pages/types.ts"
+import Shot from "./Shot.astro"
+import DomainDiagram from "./DomainDiagram.astro"
+import ImportDiagram from "./ImportDiagram.astro"
+import Platform from "./Platform.astro"
+import Migration from "./diagrams/Migration.astro"
+import Identity from "./diagrams/Identity.astro"
+import DnsFlow from "./diagrams/DnsFlow.astro"
+import Export from "./diagrams/Export.astro"
+import { tokens } from "../lib/text.ts"
+interface Props { v: V; priority?: boolean; sizes?: string; only?: "light" | "dark" }
+const { v, priority = false, sizes, only } = Astro.props
+---
+{"shot" in v ? (
+  <figure class="flex flex-col gap-3">
+    <Shot name={v.shot} alt={tokens(v.alt)} crop={v.crop} priority={priority} sizes={sizes} only={only} />
+    {v.caption && <figcaption class="t-num">{tokens(v.caption)}</figcaption>}
+  </figure>
+) : v.diagram === "domain" ? <DomainDiagram /> : v.diagram === "import" ? <ImportDiagram /> : v.diagram === "platform" ? <Platform />
+  : v.diagram === "migration" ? <Migration /> : v.diagram === "identity" ? <Identity /> : v.diagram === "dns-flow" ? <DnsFlow /> : <Export />}

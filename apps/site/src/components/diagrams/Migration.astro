@@ -1,0 +1,32 @@
+---
+// A switch as a timeline: the old provider keeps delivering until the MX change; the new workspace fills up first.
+import { brand } from "../../brand.ts"
+const rows = [
+  { k: "Prove the domain", at: 0, w: 1 },
+  { k: "Add people", at: 1, w: 1 },
+  { k: "Import mail, contacts, calendars", at: 1, w: 2.4 },
+  { k: "Switch MX", at: 3.4, w: 0.6, accent: true },
+  { k: "Sync again, connect apps", at: 4, w: 1 },
+]
+const span = 5
+---
+<figure class="flex flex-col gap-3">
+  <div class="frame p-5 text-[13px] md:p-6">
+    <div class="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-y-2.5 md:grid-cols-[13rem_minmax(0,1fr)]">
+      {rows.map((r) => (
+        <>
+          <span class="truncate pe-3 text-ink-2">{r.k}</span>
+          <div class="relative h-6 rounded-sm bg-panel">
+            <div class:list={["absolute inset-y-0 rounded-sm", r.accent ? "bg-brand" : "bg-foreground/80"]} style={`left:${(r.at / span) * 100}%;width:${(r.w / span) * 100}%`}></div>
+          </div>
+        </>
+      ))}
+      <span class="pt-3 pe-3 text-muted-foreground">Mail is delivered to</span>
+      <div class="relative mt-3 flex h-7 overflow-hidden rounded-sm border border-line-strong font-mono text-[11px]">
+        <div class="flex items-center border-e border-line-strong bg-panel px-2 text-muted-foreground" style={`width:${(3.4 / span) * 100}%`}>Your old provider</div>
+        <div class="flex flex-1 items-center bg-brand px-2 text-brand-foreground">{brand.name}</div>
+      </div>
+    </div>
+  </div>
+  <figcaption class="t-num">Diagram of a switch. Nothing changes for anyone outside the company until the MX record does.</figcaption>
+</figure>

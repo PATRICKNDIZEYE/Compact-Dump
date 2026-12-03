@@ -1,0 +1,38 @@
+---
+import Base from "../../layouts/Base.astro"
+import Icon from "../../components/Icon.astro"
+import { brand } from "../../brand.ts"
+import { articles, html, slugOf } from "../../help.ts"
+export function getStaticPaths() { return articles.map((a) => ({ params: { id: a.id }, props: { a } })) }
+const { a } = Astro.props as { a: (typeof articles)[number] }
+const body = await html(a)
+const siblings = articles.filter((x) => x.category === a.category)
+const meta = { title: `${a.title} · ${brand.name} Help`, description: a.summary, path: `/help/${a.id}`, og: "home" }
+const ld = [{ "@type": "TechArticle", headline: a.title, description: a.summary, dateModified: new Date(a.updated).toISOString().slice(0, 10), author: { "@id": `${brand.siteUrl}/#organization` } }]
+---
+<Base meta={meta} ld={ld} crumbs={[{ name: "Help center", path: "/help" }, { name: a.title, path: `/help/${a.id}` }]}>
+  <div class="wrap grid gap-12 py-12 md:py-20 lg:grid-cols-[15rem_minmax(0,46rem)] lg:gap-16">
+    <nav aria-label={`${a.category} articles`} class="order-2 lg:order-1">
+      <div class="flex flex-col gap-3 lg:sticky lg:top-24">
+        <a href={`/help#${slugOf(a.category)}`} class="t-eyebrow link-quiet">{a.category}</a>
+        <ul class="flex flex-col text-[13.5px]">
+          {siblings.map((x) => <li><a href={`/help/${x.id}`} aria-current={x.id === a.id ? "page" : undefined} class="link-quiet flex min-h-8 items-center border-s py-1 ps-3 text-muted-foreground aria-[current=page]:border-brand aria-[current=page]:text-foreground">{x.title}</a></li>)}
+        </ul>
+        <a href="/help" class="mt-3 flex items-center gap-1.5 text-[13px] text-brand"><Icon name="search" class="size-3.5" />Search all articles</a>
+      </div>
+    </nav>
+    <article class="order-1 flex min-w-0 flex-col gap-8 lg:order-2">
+      <div class="flex flex-col gap-4 border-b pb-8">
+        <nav aria-label="Breadcrumb" class="t-eyebrow flex gap-2"><a class="link-quiet" href="/help">Help</a><span aria-hidden="true">/</span><a class="link-quiet" href={`/help#${slugOf(a.category)}`}>{a.category}</a></nav>
+        <h1 class="text-[36px] leading-[1.05] tracking-[-0.035em] text-balance md:text-[48px]">{a.title}</h1>
+        <p class="text-lg leading-7 text-ink-2">{a.summary}</p>
+        <p class="t-num">Updated {new Date(a.updated).toISOString().slice(0, 10)}</p>
+      </div>
+      <div class="prose" set:html={body} />
+      <aside class="mt-6 flex flex-col gap-2 rounded-xl border bg-panel p-6">
+        <p class="text-[15px] font-medium">Didn’t solve it?</p>
+        <p class="text-sm leading-6 text-muted-foreground">Your workspace admin can fix most account problems fastest. Otherwise write to <a class="link" href={`mailto:${brand.email.support}?subject=${encodeURIComponent("Help: " + a.title)}`}>{brand.email.support}</a> and include the article’s title.</p>
+      </aside>
+    </article>
+  </div>
+</Base>

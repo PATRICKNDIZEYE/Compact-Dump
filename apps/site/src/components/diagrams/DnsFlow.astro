@@ -1,0 +1,21 @@
+---
+// The four states a domain moves through in the admin console, and what moves it on.
+const states = [
+  { s: "pending", t: "Added", d: "Records are generated, including DKIM keys and a DMARC report mailbox." },
+  { s: "verified", t: "Proven yours", d: "The ownership TXT record is found at your nameservers." },
+  { s: "records_ready", t: "Ready", d: "SPF, DKIM and DMARC are in place. You get an email." },
+  { s: "live", t: "Live", d: "MX points here. You get an email when the first message arrives." },
+]
+---
+<figure class="flex flex-col gap-3">
+  <ol class="frame grid text-[13px] md:grid-cols-4">
+    {states.map((x, i) => (
+      <li class="flex flex-col gap-2 border-b p-5 last:border-b-0 md:border-e md:border-b-0 md:last:border-e-0">
+        <span class="flex items-center gap-2"><span class:list={["slot", i === states.length - 1 ? "slot-accent" : "text-foreground/70"]} aria-hidden="true"></span><span class="font-mono text-[11px] text-muted-foreground">{x.s}</span></span>
+        <span class="text-[15px] tracking-[-0.01em]">{x.t}</span>
+        <span class="leading-5 text-muted-foreground">{x.d}</span>
+      </li>
+    ))}
+  </ol>
+  <figcaption class="t-num">Diagram of a domain’s states. Checks read your domain’s own nameservers, every few minutes at first.</figcaption>
+</figure>

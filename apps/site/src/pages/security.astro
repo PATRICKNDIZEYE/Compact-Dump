@@ -1,0 +1,122 @@
+---
+import Base from "../layouts/Base.astro"
+import Icon from "../components/Icon.astro"
+import { brand } from "../brand.ts"
+import { pages } from "../site.ts"
+
+// Every line is true of what is built and running (CONTRACT.md, the gateway's tests and the product's Security
+// overview at /legal/security). Nothing here is a plan.
+const sections: { id: string; title: string; lede: string; items: { t: string; d: string }[] }[] = [
+  {
+    id: "sign-in", title: "Accounts and sign-in",
+    lede: "The browser never holds a password, and a stolen password alone isn’t enough.",
+    items: [
+      { t: "Server-side sessions", d: "Signing in creates a session on our side. The browser keeps only a random identifier in an HttpOnly, SameSite=Strict cookie that scripts can’t read. Sessions end after 8 hours idle or 7 days at most." },
+      { t: "Two-step sign-in", d: "Authenticator apps (TOTP) with single-use recovery codes. Each code works once; replays are refused. Admins can require it for admins or for everyone, and people without it are walked through setup at their next sign-in." },
+      { t: "App passwords", d: "Outlook, Apple Mail and other apps get their own password, so your main one is never stored in them. Each can be revoked on its own. With two-step sign-in on, the main password stops working in mail apps." },
+      { t: "Single sign-on", d: "Microsoft Entra ID, Google, or any OpenID Connect provider, with PKCE, nonce and signature checks on every token. Make SSO required and keep one to five break-glass owners, who always need a second step." },
+      { t: "Lockout and sessions", d: "Repeated failed sign-ins from one address pause sign-in for 10 minutes. People can see and end their sessions; admins can sign someone out everywhere." },
+    ],
+  },
+  {
+    id: "data", title: "Data protection",
+    lede: "Your mail is yours. We hold it to deliver, store, secure and back it up, nothing else.",
+    items: [
+      { t: "Encryption in transit", d: "Production requires TLS for the web app, with HSTS, and for mail protocols (IMAPS and SMTPS)." },
+      { t: "Sealed secrets", d: "Two-step secrets and stored connection secrets are encrypted with ChaCha20-Poly1305 under a server key kept out of the codebase. Recovery codes and integration tokens are stored only as hashes." },
+      { t: "Tokens you lend us, we don’t keep", d: "A Cloudflare API token is used for the one request that writes your DNS records: not stored, not logged, not in the audit trail. An import’s source password is sealed while the job exists and deleted with it." },
+      { t: "Backups", d: "The mail engine’s data and the gateway database are backed up into archives that can be encrypted, with integrity checks and a restore procedure that is tested." },
+      { t: "No advertising, no training", d: "We don’t sell your data, use it for advertising, or use the content of your mail to train models." },
+    ],
+  },
+  {
+    id: "mail", title: "Mail you can trust",
+    lede: "Mail from your domain is signed, and mail you receive can’t quietly report back.",
+    items: [
+      { t: "DKIM, SPF and DMARC", d: "Every domain gets DKIM keys (Ed25519 and RSA), an SPF record merged into the one you have, and a DMARC policy with reports collected in your workspace. MTA-STS and TLS reporting are set up too." },
+      { t: "Checked at the source", d: "Records are read from your domain’s own nameservers, not a cached resolver, and checked again on a schedule. If something that passed starts failing, the admin console says so." },
+      { t: "Tracking images blocked", d: "Remote images in mail you receive are blocked by default, so senders can’t tell when or where you opened a message." },
+      { t: "HTML in a sandbox", d: "HTML mail renders in a sandboxed frame, separate from the app and your session." },
+    ],
+  },
+  {
+    id: "app", title: "Application security",
+    lede: "Defaults that close whole classes of attack.",
+    items: [
+      { t: "Strict headers", d: "A strict Content Security Policy, X-Frame-Options, nosniff, a no-referrer policy and a Permissions-Policy that turns off camera, microphone and location." },
+      { t: "CSRF protection", d: "Every state-changing request needs a header a cross-site form can’t send." },
+      { t: "Limits", d: "Request size limits, and rate limits on sign-in, signup codes and other sensitive actions." },
+      { t: "Workspace isolation", d: "An admin’s workspace always comes from their own address, never from the request, so admins act only inside their own workspace. Automated tests cover every admin endpoint." },
+    ],
+  },
+  {
+    id: "visibility", title: "Visibility for admins",
+    lede: "When something changes, you can see who did it.",
+    items: [
+      { t: "Append-only audit log", d: "Admin and security actions with who, what, when and from where. The database itself refuses to edit or delete an entry. Filter it, and export it as CSV." },
+      { t: "Sign-in history", d: "Per person, including failed and refused attempts, with the reason." },
+      { t: "Suspension that holds", d: "Suspending someone ends their sessions and stops their password and app passwords in mail apps at once. Their mail keeps arriving, so nothing is lost." },
+      { t: "SCIM 2.0", d: "Your identity provider creates, updates and suspends people. Wrong tokens count toward the lockout." },
+    ],
+  },
+]
+const notYet = [
+  "Third-party certifications such as ISO 27001 or SOC 2. When one is in place, it will be listed here with its report.",
+  "Passkeys and hardware security keys for two-step sign-in. Authenticator apps and recovery codes are available today.",
+  "End-to-end encryption of message content. Mail is encrypted in transit; we don’t describe it as end-to-end.",
+]
+---
+<Base meta={pages.security} crumbs={[{ name: "Security", path: "/security" }]} headerTone="dark">
+  <section class="dark border-b bg-background text-foreground">
+    <div class="wrap flex flex-col gap-8 pt-16 pb-20 md:pt-28 md:pb-28">
+      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Security</p>
+      <h1 class="t-mega max-w-[10ch]">Trust is the product.</h1>
+      <p class="t-lede max-w-[40rem]">This page lists what is built and running in {brand.name} today, in plain words. No aspirations and no badges we haven’t earned. The formal version is the <a href="/legal/security" class="link">Security overview</a>.</p>
+    </div>
+  </section>
+
+  <div class="wrap grid gap-12 py-16 md:py-20 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16">
+    <nav aria-label="On this page" class="hidden lg:block">
+      <div class="sticky top-24 flex flex-col gap-3">
+        <p class="t-eyebrow">On this page</p>
+        <ol class="flex flex-col gap-1 text-[13px]">
+          {sections.map((s, i) => <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href={`#${s.id}`}><span class="t-num w-5">{String(i + 1).padStart(2, "0")}</span>{s.title}</a></li>)}
+          <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href="#not-yet"><span class="t-num w-5">{String(sections.length + 1).padStart(2, "0")}</span>What we don’t claim</a></li>
+          <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href="#report"><span class="t-num w-5">{String(sections.length + 2).padStart(2, "0")}</span>Report a vulnerability</a></li>
+        </ol>
+      </div>
+    </nav>
+
+    <div class="flex min-w-0 flex-col gap-20">
+      {sections.map((s, i) => (
+        <section id={s.id} aria-labelledby={`${s.id}-h`} class="flex scroll-mt-24 flex-col gap-8" data-reveal>
+          <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:items-end">
+            <h2 id={`${s.id}-h`} class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em] md:text-[34px]"><span class="t-num">{String(i + 1).padStart(2, "0")}</span>{s.title}</h2>
+            <p class="t-body">{s.lede}</p>
+          </div>
+          <dl class="grid border-t sm:grid-cols-2">
+            {s.items.map((it) => (
+              <div class="flex flex-col gap-2 border-b py-6 sm:odd:pe-8 sm:even:border-s sm:even:ps-8">
+                <dt class="flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em]"><Icon name="check" class="size-4 shrink-0" />{it.t}</dt>
+                <dd class="text-sm leading-6 text-muted-foreground">{it.d}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+
+      <section id="not-yet" aria-labelledby="not-yet-h" class="flex scroll-mt-24 flex-col gap-6 rounded-lg border bg-panel p-6 md:p-8" data-reveal>
+        <h2 id="not-yet-h" class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em]"><span class="t-num">{String(sections.length + 1).padStart(2, "0")}</span>What we don’t claim</h2>
+        <p class="t-body max-w-[40rem]">Security pages tend to list only strengths. Here is what {brand.name} does not have today, so you can decide with the whole picture.</p>
+        <ul class="flex flex-col gap-3 text-sm leading-6 text-ink-2">
+          {notYet.map((n) => <li class="flex gap-3"><Icon name="minus" class="mt-1 size-4 shrink-0 text-muted-foreground" />{n}</li>)}
+        </ul>
+      </section>
+
+      <section id="report" aria-labelledby="report-h" class="flex scroll-mt-24 flex-col gap-5" data-reveal>
+        <h2 id="report-h" class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em]"><span class="t-num">{String(sections.length + 2).padStart(2, "0")}</span>Report a vulnerability</h2>
+        <p class="t-body max-w-[40rem]">Write to <a class="link" href={`mailto:${brand.email.security}?subject=${encodeURIComponent("Security report")}`}>{brand.email.security}</a> with the details and steps to reproduce. Please give us reasonable time to fix the issue before disclosing it, and don’t access other people’s data or degrade the service while testing. We’ll acknowledge your report and keep you updated.</p>
+      </section>
+    </div>
+  </div>
+</Base>

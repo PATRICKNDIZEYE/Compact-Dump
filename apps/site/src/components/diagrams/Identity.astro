@@ -1,0 +1,33 @@
+---
+// How identity flows: the company's identity provider signs people in (OIDC) and provisions them (SCIM);
+// the gateway turns a verified sign-in into a server-side session; apps never see a password.
+import { brand } from "../../brand.ts"
+const col = "flex flex-col gap-2 rounded-lg border border-line-strong bg-background p-4"
+---
+<figure class="flex flex-col gap-3">
+  <div class="frame grid gap-3 bg-panel p-4 text-[13px] md:grid-cols-[1fr_auto_1.2fr_auto_1fr] md:items-stretch md:p-6">
+    <div class={col}>
+      <span class="t-eyebrow">Your identity provider</span>
+      <span class="text-[15px]">Entra ID, Google or any OIDC</span>
+      <span class="text-muted-foreground">Source of truth for who works here, and their MFA.</span>
+    </div>
+    <div class="flex flex-row items-center justify-center gap-2 font-mono text-[11px] text-muted-foreground md:flex-col"><span>OIDC sign-in</span><span aria-hidden="true">→</span><span>SCIM 2.0</span></div>
+    <div class={col + " border-foreground"}>
+      <span class="t-eyebrow">{brand.name} gateway</span>
+      <ul class="flex flex-col gap-1 text-ink-2">
+        <li>PKCE, single-use state, nonce</li>
+        <li>Signature, issuer, audience, expiry checked</li>
+        <li>Second step unless the IdP proved MFA</li>
+        <li>Server-side session, HttpOnly cookie</li>
+        <li>Every step written to the audit log</li>
+      </ul>
+    </div>
+    <div class="flex items-center justify-center font-mono text-[11px] text-muted-foreground" aria-hidden="true">→</div>
+    <div class={col}>
+      <span class="t-eyebrow">Apps</span>
+      <span class="text-[15px]">Mail, Calendar, Contacts, Files, Admin</span>
+      <span class="text-muted-foreground">Mail apps use revocable app passwords, never the IdP password.</span>
+    </div>
+  </div>
+  <figcaption class="t-num">Diagram of single sign-on and provisioning.</figcaption>
+</figure>

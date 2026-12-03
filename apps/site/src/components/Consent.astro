@@ -1,0 +1,136 @@
+---
+// The site's cookie choice, built on the product's consent model (apps/web/src/consent): the same record shape
+// ({ v, necessary, preferences, analytics: false, at, policy }), the same three categories, the same flat card
+// in the bottom-left on desktop and a bottom sheet on phones, equal-weight buttons, no dark patterns.
+//
+// What is true of this site: it sets no cookies and loads nothing from third parties. Without a choice it stores
+// nothing. With Preferences allowed it remembers light or dark mode (`<key>.theme`); the choice itself is kept in
+// `<key>.consent`. So the card never opens on arrival: it opens from "Cookie settings", or once, in place, the
+// first time someone switches the theme ("Remember this on this device?").
+import { brand } from "../brand.ts"
+import { TERMS_VERSION } from "@web/legal/versions"
+const k = brand.key
+const inventory = [
+  { name: `${k}.consent`, kind: "Local storage", category: "Strictly necessary", lifetime: "Until you change it" },
+  { name: `${k}.theme`, kind: "Local storage", category: "Preferences", lifetime: "Until you clear it or turn Preferences off" },
+]
+---
+<section id="consent" data-consent hidden tabindex="-1" aria-labelledby="consent-title" data-policy={TERMS_VERSION}
+  class="fixed inset-x-0 bottom-0 z-[70] max-h-[85svh] overflow-y-auto border-t bg-card text-foreground outline-none lg:inset-x-auto lg:start-5 lg:bottom-5 lg:w-[420px] lg:rounded-lg lg:border">
+  <div class="flex flex-col gap-4 p-5">
+    <div class="flex items-start gap-3">
+      <div class="flex flex-1 flex-col gap-1">
+        <p class="t-eyebrow">Cookies</p>
+        <h2 id="consent-title" class="text-[15px] font-medium tracking-[-0.01em]"><span data-view-title="ask">Remember this on this device?</span><span data-view-title="settings">Cookie settings</span></h2>
+      </div>
+      <button type="button" data-consent-close class="-me-1.5 -mt-1 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Close cookie settings">
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+
+    <p data-view="ask" class="text-[13px] leading-5 text-muted-foreground">
+      {brand.name}’s website sets no cookies. With your OK, it remembers <span data-theme-name>dark</span> mode in this browser. No analytics, no ads, no third-party trackers. <a href="/legal/cookies" class="link">Cookie Policy</a>
+    </p>
+
+    <div data-view="settings" class="flex flex-col divide-y rounded-md border">
+      <div class="flex items-start gap-3 px-3 py-3">
+        <div class="flex flex-1 flex-col gap-1">
+          <p class="flex items-center gap-2 text-[13px] font-medium">Strictly necessary <span class="rounded-sm border px-1.5 py-px font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">Always on</span></p>
+          <p class="text-xs leading-[1.125rem] text-muted-foreground">Remembers the choice you make here, in this browser only. The website needs nothing else.</p>
+        </div>
+      </div>
+      <div class="flex items-start gap-3 px-3 py-3">
+        <div class="flex flex-1 flex-col gap-1">
+          <label for="consent-preferences" class="text-[13px] font-medium">Preferences</label>
+          <p id="consent-preferences-text" class="text-xs leading-[1.125rem] text-muted-foreground">Remember light or dark mode on this device. Off: the switch still works, for this visit only.</p>
+        </div>
+        <button type="button" role="switch" id="consent-preferences" aria-checked="false" aria-describedby="consent-preferences-text" data-switch
+          class="relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-line-strong bg-muted transition-colors aria-checked:border-brand aria-checked:bg-brand">
+          <span class="ms-0.5 inline-block size-3.5 rounded-full bg-ink-4 transition-transform [[aria-checked=true]>&]:translate-x-4 [[aria-checked=true]>&]:bg-brand-foreground"></span>
+        </button>
+      </div>
+      <div class="flex items-start gap-3 px-3 py-3">
+        <div class="flex flex-1 flex-col gap-1">
+          <p class="flex items-center gap-2 text-[13px] font-medium">Analytics <span class="rounded-sm border px-1.5 py-px font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">Not used</span></p>
+          <p class="text-xs leading-[1.125rem] text-muted-foreground">We don’t use analytics, advertising or third-party trackers. If that ever changes, we’ll ask you first.</p>
+        </div>
+      </div>
+      <details class="group px-3 py-2.5">
+        <summary class="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+          <svg viewBox="0 0 24 24" class="size-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          Every storage item on this website
+        </summary>
+        <ul class="mt-2 flex flex-col gap-2 text-xs">
+          {inventory.map((s) => (
+            <li class="flex flex-col gap-0.5"><span class="font-mono">{s.name}</span><span class="text-muted-foreground">{s.kind} · {s.category} · {s.lifetime}</span></li>
+          ))}
+        </ul>
+      </details>
+    </div>
+
+    <div data-view="ask" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <button type="button" class="btn btn-outline btn-sm" data-choose="remember">Remember</button>
+      <button type="button" class="btn btn-outline btn-sm" data-choose="visit">This visit only</button>
+      <button type="button" class="btn btn-outline btn-sm" data-goto="settings">Settings</button>
+    </div>
+    <div data-view="settings" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <button type="button" class="btn btn-outline btn-sm" data-choose="save">Save choices</button>
+      <button type="button" class="btn btn-outline btn-sm" data-choose="all">Accept all</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  const k = document.documentElement.dataset.brand || "site"
+  const KEY = k + ".consent", THEME = k + ".theme", VERSION = 1
+  const panel = document.getElementById("consent") as HTMLElement
+  const sw = panel.querySelector<HTMLButtonElement>("[data-switch]")!
+  let pendingTheme: string | null = null
+  let opener: HTMLElement | null = null
+
+  const read = () => { try { const c = JSON.parse(localStorage.getItem(KEY) || "null"); return c && c.v === VERSION && c.necessary === true ? c : null } catch { return null } }
+  const setView = (v: "ask" | "settings") => {
+    panel.dataset.state = v
+    panel.querySelectorAll<HTMLElement>("[data-view],[data-view-title]").forEach((el) => { el.hidden = (el.dataset.view ?? el.dataset.viewTitle) !== v })
+  }
+  const open = (v: "ask" | "settings", focus: boolean) => {
+    sw.setAttribute("aria-checked", String(read()?.preferences === true))
+    setView(v); panel.hidden = false
+    if (focus) { opener = document.activeElement as HTMLElement; panel.focus() }
+  }
+  const close = () => { panel.hidden = true; opener?.focus(); opener = null }
+  const save = (preferences: boolean) => {
+    const c = { v: VERSION, necessary: true, preferences, analytics: false, at: new Date().toISOString(), policy: panel.dataset.policy }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(c))
+      if (preferences) localStorage.setItem(THEME, pendingTheme ?? (document.documentElement.classList.contains("dark") ? "dark" : "light"))
+      else localStorage.removeItem(THEME)
+    } catch { /* storage blocked: the choice applies to this visit */ }
+    pendingTheme = null
+    close()
+  }
+
+  sw.addEventListener("click", () => sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true")))
+  panel.querySelector("[data-consent-close]")?.addEventListener("click", close)
+  panel.querySelector("[data-goto=settings]")?.addEventListener("click", () => { sw.setAttribute("aria-checked", "true"); setView("settings") })
+  panel.querySelectorAll<HTMLButtonElement>("[data-choose]").forEach((b) => b.addEventListener("click", () => {
+    const what = b.dataset.choose
+    if (what === "remember" || what === "all") save(true)
+    else if (what === "visit") { if (!read()) save(false); else close() }
+    else save(sw.getAttribute("aria-checked") === "true")
+  }))
+  panel.addEventListener("keydown", (e) => { if (e.key === "Escape") close() })
+
+  // "Cookie settings" anywhere on the page.
+  document.addEventListener("click", (e) => {
+    const t = (e.target as HTMLElement).closest("[data-cookie-settings]")
+    if (t) { e.preventDefault(); open("settings", true) }
+  })
+  // First theme switch without a choice: ask once, in place, without taking focus.
+  window.addEventListener("site:theme-chosen", (e) => {
+    if (read()) return
+    pendingTheme = (e as CustomEvent<string>).detail
+    const name = panel.querySelector("[data-theme-name]"); if (name) name.textContent = pendingTheme
+    open("ask", false)
+  })
+</script>

@@ -1,0 +1,10 @@
+---
+import Icon from "./Icon.astro"
+interface Props { icon: string; title: string }
+const { icon, title } = Astro.props
+---
+<li class="flex flex-col gap-2.5 p-6 md:p-7">
+  <Icon name={icon} class="size-5 text-foreground" />
+  <h3 class="mt-2 text-[15px] font-medium tracking-[-0.01em]">{title}</h3>
+  <p class="text-sm leading-6 text-muted-foreground"><slot /></p>
+</li>

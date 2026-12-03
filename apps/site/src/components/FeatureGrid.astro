@@ -1,0 +1,9 @@
+---
+// Features on a hairline grid: borders do the structure, no cards, no shadows.
+interface Props { cols?: 2 | 3 | 4; class?: string }
+const { cols = 3, class: cls = "" } = Astro.props
+const grid = { 2: "sm:grid-cols-2", 3: "sm:grid-cols-2 lg:grid-cols-3", 4: "sm:grid-cols-2 lg:grid-cols-4" }[cols]
+---
+<ul class:list={["grid border-t border-s", grid, cls, "[&>li]:border-e [&>li]:border-b"]}>
+  <slot />
+</ul>

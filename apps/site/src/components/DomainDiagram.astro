@@ -1,0 +1,58 @@
+---
+// The domain checklist, drawn in the product's own language: the records the admin console asks for, the statuses
+// it uses (found, missing, conflict) and the Cloudflare one-click step. A diagram, not a screenshot: the dev
+// workspace has no public DNS to show.
+import { brand } from "../brand.ts"
+import Icon from "./Icon.astro"
+const d = "yourcompany.com"
+const rows = [
+  { type: "TXT", name: `_${brand.key}-verify`, what: "Proves the domain is yours", state: "found" },
+  { type: "MX", name: "@", what: "Delivers your mail here", state: "found" },
+  { type: "TXT", name: "@", what: "SPF, merged into your existing record", state: "found" },
+  { type: "TXT", name: "…._domainkey", what: "DKIM signatures, Ed25519 and RSA", state: "found" },
+  { type: "TXT", name: "_dmarc", what: "DMARC policy, reports to your workspace", state: "missing" },
+  { type: "CNAME", name: "mta-sts", what: "MTA-STS and TLS reporting · recommended", state: "missing" },
+]
+---
+<figure class="flex flex-col gap-3">
+  <div class="frame text-[13px]">
+    <div class="flex items-center justify-between gap-4 border-b bg-panel px-4 py-3 md:px-5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <Icon name="globe" class="size-4 shrink-0 text-muted-foreground" />
+        <span class="truncate font-medium">{d}</span>
+        <span class="hidden rounded-sm border px-1.5 py-px font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase sm:inline">DNS at Cloudflare</span>
+      </div>
+      <span class="font-mono text-[11px] text-muted-foreground tabular-nums">4 of 6</span>
+    </div>
+    <table class="w-full border-collapse text-left">
+      <caption class="sr-only">DNS records for {d}</caption>
+      <thead class="text-muted-foreground">
+        <tr class="border-b">
+          <th scope="col" class="px-4 py-2 font-mono text-[10px] font-normal tracking-[0.06em] uppercase md:px-5">Type</th>
+          <th scope="col" class="px-2 py-2 font-mono text-[10px] font-normal tracking-[0.06em] uppercase">Record</th>
+          <th scope="col" class="hidden px-2 py-2 font-mono text-[10px] font-normal tracking-[0.06em] uppercase sm:table-cell">Why</th>
+          <th scope="col" class="px-4 py-2 text-right font-mono text-[10px] font-normal tracking-[0.06em] uppercase md:px-5">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr class="border-b last:border-b-0">
+            <td class="px-4 py-2.5 font-mono text-xs md:px-5">{r.type}</td>
+            <td class="max-w-[9rem] truncate px-2 py-2.5 font-mono text-xs text-ink-2">{r.name}</td>
+            <td class="hidden px-2 py-2.5 text-ink-2 sm:table-cell">{r.what}</td>
+            <td class="px-4 py-2.5 md:px-5">
+              {r.state === "found"
+                ? <span class="flex items-center justify-end gap-1.5"><Icon name="checkCircle" class="size-4" />Found</span>
+                : <span class="flex items-center justify-end gap-1.5 text-muted-foreground"><Icon name="circleDashed" class="size-4" />Missing</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <div class="flex flex-col gap-3 border-t bg-panel px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between md:px-5">
+      <p class="text-muted-foreground">Add the two missing records for you?</p>
+      <span class="btn btn-primary btn-sm pointer-events-none w-fit" aria-hidden="true"><Icon name="cloud" class="size-4" />Set up with Cloudflare</span>
+    </div>
+  </div>
+  <figcaption class="t-num">Diagram of the domain checklist in the admin console. Records are checked at your domain’s own nameservers.</figcaption>
+</figure>

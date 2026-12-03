@@ -1,0 +1,68 @@
+---
+// The changelog: written for customers from the product's real git history (src/content/changelog.ts).
+// Nothing here was invented; each entry lists the commits it comes from.
+import Base from "../layouts/Base.astro"
+import Backdrop from "../components/Backdrop.astro"
+import { brand } from "../brand.ts"
+import { changelog } from "../content/changelog.ts"
+import { tokens, rich } from "../lib/text.ts"
+const meta = { title: `Changelog · ${brand.name}`, description: `What we built in ${brand.name}, month by month, written from the product’s real development history: mail, calendar, domains, import, admin and security.`, path: "/changelog", og: "home" }
+const total = changelog.reduce((n, m) => n + m.entries.length, 0)
+const areas = [...new Set(changelog.flatMap((m) => m.entries.map((e) => e.area)))]
+const fmt = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+---
+<Base meta={meta} crumbs={[{ name: "Changelog", path: "/changelog" }]}>
+  <section class="relative overflow-hidden border-b">
+    <Backdrop variant="section" />
+    <div class="wrap relative grid gap-8 py-16 md:py-24 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-end">
+      <div class="flex flex-col gap-6">
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Changelog</p>
+        <h1 class="t-display max-w-[12ch]">What we built, and when.</h1>
+      </div>
+      <div class="flex flex-col gap-5">
+        <p class="t-lede">Written for customers from the product’s real development history: {total} entries so far. {brand.name} isn’t publicly released yet, so these are changes to the product as it is being built, not release notes.</p>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter by area">
+          <button type="button" data-area="" aria-pressed="true" class="rounded-full border border-line-strong px-3 py-1 text-[13px] aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background">All</button>
+          {areas.map((a) => <button type="button" data-area={a} aria-pressed="false" class="rounded-full border border-line-strong px-3 py-1 text-[13px] hover:bg-muted aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background">{a}</button>)}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap flex flex-col py-12 md:py-20">
+    {changelog.map((m) => (
+      <section aria-labelledby={`m-${m.month}`} class="grid gap-8 border-b py-12 last:border-b-0 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16">
+        <div class="flex flex-col gap-3 lg:sticky lg:top-24 lg:self-start">
+          <h2 id={`m-${m.month}`} class="text-[28px] leading-none tracking-[-0.035em]">{m.label}</h2>
+          <p class="text-sm leading-6 text-muted-foreground">{tokens(m.summary)}</p>
+        </div>
+        <ol class="flex flex-col">
+          {m.entries.map((e) => (
+            <li data-entry={e.area} class="grid gap-x-8 gap-y-3 border-t py-7 first:border-t-0 first:pt-0 md:grid-cols-[8rem_minmax(0,1fr)]">
+              <div class="flex flex-row gap-3 md:flex-col md:gap-1.5">
+                <time datetime={e.date} class="t-num">{fmt(e.date)}</time>
+                <span class="t-eyebrow text-foreground">{e.area}</span>
+              </div>
+              <div class="flex flex-col gap-3">
+                <h3 class="text-xl leading-snug tracking-[-0.02em]">{tokens(e.title)}</h3>
+                <p class="t-body max-w-[44rem]" set:html={rich(e.body)} />
+                {e.points && <ul class="flex flex-col gap-1.5 text-sm leading-6 text-ink-2">{e.points.map((p) => <li class="flex gap-2.5"><span class="slot mt-2.5 w-2.5 text-foreground/60" aria-hidden="true"></span><span set:html={rich(p)} /></li>)}</ul>}
+                <p class="font-mono text-[11px] text-muted-foreground">{e.commits.join(" · ")}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+  </div>
+</Base>
+
+<script>
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-area]")]
+  const entries = [...document.querySelectorAll<HTMLElement>("[data-entry]")]
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    const a = b.dataset.area
+    buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)))
+    entries.forEach((e) => { e.hidden = Boolean(a) && e.dataset.entry !== a })
+  }))
+</script>
