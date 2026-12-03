@@ -158,6 +158,83 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE workspaces ADD COLUMN purge_after INTEGER;
      ALTER TABLE signup_invites ADD COLUMN revoked_at INTEGER;
      ALTER TABLE signup_invites ADD COLUMN sent_to TEXT;",
+    // 8: Operator API v2. Staff with roles (instead of the FLLARE_OPERATORS list),
+    // four-eyes approvals, a richer platform audit trail that is append-only (rows
+    // can only be removed by the retention purge, below a floor it moves), the
+    // suspension reason on workspaces, mail operations (queue samples, delivery
+    // events from the engine, complaint reports, suppressions, sending limits,
+    // DNS blocklist results), trust and safety (abuse cases), incidents and
+    // background job history.
+    "CREATE TABLE staff (
+        email TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', added_by TEXT NOT NULL,
+        added_at INTEGER NOT NULL, updated_by TEXT, updated_at INTEGER, removed_by TEXT, removed_at INTEGER, last_sign_in_at INTEGER);
+     CREATE TABLE approvals (
+        id TEXT PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, target_name TEXT NOT NULL DEFAULT '', params TEXT NOT NULL DEFAULT '{}',
+        reason TEXT NOT NULL, requested_by TEXT NOT NULL, requested_role TEXT NOT NULL, requested_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending', decided_by TEXT, decided_role TEXT, decided_at INTEGER, decision_note TEXT, result TEXT);
+     CREATE INDEX approvals_status ON approvals (status, requested_at);
+     ALTER TABLE platform_audit ADD COLUMN actor_role TEXT NOT NULL DEFAULT '';
+     ALTER TABLE platform_audit ADD COLUMN request_id TEXT NOT NULL DEFAULT '';
+     ALTER TABLE platform_audit ADD COLUMN target_type TEXT NOT NULL DEFAULT '';
+     ALTER TABLE platform_audit ADD COLUMN reason TEXT NOT NULL DEFAULT '';
+     ALTER TABLE platform_audit ADD COLUMN before_value TEXT;
+     ALTER TABLE platform_audit ADD COLUMN after_value TEXT;
+     CREATE INDEX platform_audit_request ON platform_audit (request_id);
+     CREATE INDEX platform_audit_operator ON platform_audit (operator, id);
+     CREATE TABLE audit_purge_floor (id INTEGER PRIMARY KEY CHECK (id = 1), before_ts INTEGER NOT NULL);
+     INSERT INTO audit_purge_floor (id, before_ts) VALUES (1, 0);
+     CREATE TRIGGER platform_audit_no_update BEFORE UPDATE ON platform_audit
+        BEGIN SELECT RAISE(ABORT, 'the platform audit trail is append-only'); END;
+     CREATE TRIGGER platform_audit_no_delete BEFORE DELETE ON platform_audit
+        WHEN OLD.ts >= (SELECT before_ts FROM audit_purge_floor WHERE id = 1)
+        BEGIN SELECT RAISE(ABORT, 'platform audit entries are kept for the retention period'); END;
+     ALTER TABLE workspaces ADD COLUMN suspend_reason TEXT;
+     CREATE TABLE queue_samples (
+        ts INTEGER PRIMARY KEY, messages INTEGER NOT NULL, recipients INTEGER NOT NULL, deferred INTEGER NOT NULL,
+        oldest_at INTEGER, by_domain TEXT NOT NULL DEFAULT '{}', reasons TEXT NOT NULL DEFAULT '{}');
+     CREATE TABLE delivery_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE, ts INTEGER NOT NULL, kind TEXT NOT NULL,
+        workspace_id TEXT, sender TEXT NOT NULL, sender_domain TEXT NOT NULL, recipient TEXT NOT NULL, rcpt_domain TEXT NOT NULL,
+        code INTEGER, enhanced TEXT, class TEXT, remote_host TEXT NOT NULL DEFAULT '', queue_id TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
+     CREATE INDEX delivery_events_ts ON delivery_events (ts);
+     CREATE INDEX delivery_events_ws ON delivery_events (workspace_id, ts);
+     CREATE TABLE complaints (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, engine_id TEXT NOT NULL UNIQUE, received_at INTEGER NOT NULL, feedback_type TEXT NOT NULL,
+        workspace_id TEXT, sender TEXT NOT NULL DEFAULT '', recipient TEXT NOT NULL DEFAULT '', reporter TEXT NOT NULL DEFAULT '',
+        source_ip TEXT NOT NULL DEFAULT '', user_agent TEXT NOT NULL DEFAULT '');
+     CREATE INDEX complaints_ws ON complaints (workspace_id, received_at);
+     CREATE TABLE suppressions (
+        workspace_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (workspace_id, address));
+     CREATE INDEX suppressions_address ON suppressions (address);
+     CREATE TABLE sending_limits (
+        workspace_id TEXT PRIMARY KEY, daily INTEGER, hourly INTEGER, reason TEXT NOT NULL, set_by TEXT NOT NULL, set_at INTEGER NOT NULL);
+     CREATE TABLE rbl_results (
+        target TEXT NOT NULL, list TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, answer TEXT NOT NULL DEFAULT '',
+        detail TEXT NOT NULL DEFAULT '', checked_at INTEGER NOT NULL, listed_since INTEGER, PRIMARY KEY (target, list));
+     CREATE TABLE abuse_cases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', category TEXT NOT NULL DEFAULT 'other',
+        reporter TEXT NOT NULL DEFAULT '', subject TEXT NOT NULL, summary TEXT NOT NULL DEFAULT '', workspace_id TEXT, assignee TEXT,
+        outcome TEXT, message_ref TEXT UNIQUE, created_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, closed_at INTEGER);
+     CREATE INDEX abuse_cases_status ON abuse_cases (status, id);
+     CREATE TABLE abuse_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, case_id INTEGER NOT NULL REFERENCES abuse_cases (id) ON DELETE CASCADE,
+        author TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
+     CREATE INDEX abuse_notes_case ON abuse_notes (case_id, id);
+     CREATE TABLE incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL, impact TEXT NOT NULL,
+        components TEXT NOT NULL DEFAULT '[]', public INTEGER NOT NULL DEFAULT 0, public_title TEXT,
+        started_at INTEGER, resolved_at INTEGER, scheduled_start INTEGER, scheduled_end INTEGER,
+        created_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+     CREATE INDEX incidents_status ON incidents (status, id);
+     CREATE TABLE incident_updates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, incident_id INTEGER NOT NULL REFERENCES incidents (id) ON DELETE CASCADE,
+        at INTEGER NOT NULL, status TEXT NOT NULL, message TEXT NOT NULL, public INTEGER NOT NULL DEFAULT 0, author TEXT NOT NULL);
+     CREATE INDEX incident_updates_incident ON incident_updates (incident_id, id);
+     CREATE TABLE job_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, error TEXT,
+        trigger TEXT NOT NULL DEFAULT 'schedule', actor TEXT NOT NULL DEFAULT '', seconds REAL);
+     CREATE INDEX job_history_job ON job_history (job, id);",
 ];
 
 pub struct Db {
@@ -293,6 +370,24 @@ impl Db {
     #[doc(hidden)]
     pub fn exec_for_tests(&self, sql: &str) -> Result<usize, rusqlite::Error> {
         self.c().execute(sql, [])
+    }
+
+    /// Run a query in tests and read its first column as text.
+    #[doc(hidden)]
+    pub fn c_for_tests(&self, sql: &str) -> Vec<String> {
+        let c = self.c();
+        let mut st = c.prepare(sql).expect("test query");
+        st.query_map([], |r| r.get::<_, rusqlite::types::Value>(0))
+            .expect("test query")
+            .filter_map(Result::ok)
+            .map(|v| match v {
+                rusqlite::types::Value::Text(t) => t,
+                rusqlite::types::Value::Integer(i) => i.to_string(),
+                rusqlite::types::Value::Real(f) => f.to_string(),
+                rusqlite::types::Value::Null => String::new(),
+                rusqlite::types::Value::Blob(_) => "<blob>".into(),
+            })
+            .collect()
     }
 
     /* ---------------- prefs ---------------- */

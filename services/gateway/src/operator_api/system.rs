@@ -13,7 +13,7 @@ use axum::{
 use rusqlite::params;
 use serde_json::{json, Value};
 
-use super::{auth::require, iso, record};
+use super::{auth::require, iso};
 use crate::{admin, db, error::ApiError, AppState};
 
 /// Background jobs and how often each should run (seconds).
@@ -25,6 +25,11 @@ pub const JOBS: &[(&str, &str, i64)] = &[
     ("import", "Mail import", 60),
     ("maintenance", "Retention and domain-claim expiry", 3600),
     ("purge", "Purge of deleted workspaces", 3600),
+    ("queue_monitor", "Outbound queue sample", 60),
+    ("complaints", "Feedback-loop complaint reports", 600),
+    ("abuse_mailbox", "Abuse mailbox intake", 300),
+    ("rbl", "DNS blocklist checks", 6 * 3600),
+    ("audit_retention", "Audit log retention", 3600),
 ];
 
 /// `version=… image=…` lines of `deploy/ENGINE_VERSION`.
@@ -36,6 +41,11 @@ pub fn engine_pin(file: &FsPath) -> Option<(String, String)> {
 
 fn digest_of(image: &str) -> Option<&str> {
     image.split_once('@').map(|(_, d)| d)
+}
+
+/// A status file the scripts write (`restore_test.json`, `contract_suite.json`).
+pub fn snapshot_status(state: &AppState, name: &str) -> Value {
+    read_json(state.operator.settings.status_dir.as_deref(), name)
 }
 
 fn read_json(dir: Option<&FsPath>, name: &str) -> Value {
@@ -58,6 +68,7 @@ pub fn jobs(state: &AppState, now: i64) -> Vec<Value> {
                 .query_row("SELECT last_run, last_ok, last_error, runs FROM job_runs WHERE job = ?1", params![id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
                 .ok();
             let status = match &row {
+                None if *id == "abuse_mailbox" && super::abuse::mailbox().is_none() => "not_configured",
                 None => "not_run",
                 Some((last, _, err, _)) if now - last > every * 3 + 120 => if err.is_some() { "failing" } else { "stale" },
                 Some((_, _, Some(_), _)) => "failing",
@@ -141,6 +152,6 @@ pub async fn dismiss(State(state): State<AppState>, method: Method, headers: Hea
         return Err(ApiError::bad_request("not a fingerprint"));
     }
     state.db.dismiss_error(&fp)?;
-    record(&state, &op.email, &op.ip, "system.dismiss_error", &fp, "ok", "");
+    op.record(&state, "system.dismiss_error", &fp, "ok", "");
     Ok(StatusCode::NO_CONTENT)
 }

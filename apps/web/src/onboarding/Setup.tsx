@@ -2,7 +2,8 @@
 // done) with a progress indicator. Every step can be skipped and the progress lives on the server, so the
 // owner can leave and come back (the banner and Admin › Overview bring them back). Invited members never see
 // this; they get the short personal welcome instead.
-import { ArrowRight, Check, Copy, Download, Loader2, Lock, UsersRound, X } from "lucide-react"
+import { ArrowRight, Check, Copy, Download, LifeBuoy, Loader2, Lock, UsersRound, X } from "lucide-react"
+import { askFllare } from "@/support/Assistant"
 import { useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
@@ -45,7 +46,8 @@ export function Setup({ state, me, onState, onClose, onOpen }: Props) {
       <header className="flex h-14 shrink-0 items-center gap-4 border-b px-5">
         <Wordmark height={20} />
         <span className="hidden text-sm text-muted-foreground sm:inline">{state.workspace?.name}</span>
-        <Button variant="ghost" size="sm" className="ms-auto" onClick={onClose} data-setup-close><X /> Close</Button>
+        <Button variant="ghost" size="sm" className="ms-auto" onClick={() => askFllare({ surface: step === "domain" ? "domain" : "onboarding", step })} data-setup-help><LifeBuoy /> Need a hand?</Button>
+        <Button variant="ghost" size="sm" onClick={onClose} data-setup-close><X /> Close</Button>
       </header>
       <nav aria-label="Setup progress" className="border-b">
         <ol className="mx-auto flex max-w-3xl items-center gap-1 overflow-x-auto px-5 py-3">
@@ -86,6 +88,8 @@ export function Setup({ state, me, onState, onClose, onOpen }: Props) {
           </StepFrame>
         )}
       </main>
+      {/* The assistant opens inside this dialog, so it stays reachable for screen readers. */}
+      <div data-assistant-host />
     </div>
   )
 }

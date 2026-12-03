@@ -536,20 +536,33 @@ pub async fn system_mail(state: &AppState, to: &str, subject: &str, text: &str, 
     Ok(how)
 }
 
-/// Make sure the system mailbox exists (it is hidden from every workspace).
+/// Make sure the system mailbox (and the support mailbox, `FLLARE_SUPPORT_FROM`) exist; both are hidden from every workspace.
 pub async fn ensure_system_mailbox(state: &AppState) {
-    let Some(from) = state.tenancy.settings.system_from.clone() else { return };
+    let wanted: Vec<(String, &str)> = [
+        state.tenancy.settings.system_from.clone().map(|a| (a, "Fllare (no reply)")),
+        state.support.settings.support_from.clone().map(|a| (a, "Fllare support")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if wanted.is_empty() {
+        return;
+    }
     let sw = admin::stalwart(state);
     match sw.list_managed().await {
-        Ok(list) if list.iter().any(|a| a.email == from) => {}
-        Ok(_) => {
-            let pw = admin::temp_password();
-            match sw.create_account(&from, &pw, Some("Fllare (no reply)")).await {
-                Ok(_) => tracing::info!(%from, "created the system mailbox"),
-                Err(e) => tracing::warn!(%from, error = %e.message, "could not create the system mailbox"),
+        Ok(list) => {
+            for (from, name) in wanted {
+                if list.iter().any(|a| a.email == from) {
+                    continue;
+                }
+                let pw = admin::temp_password();
+                match sw.create_account(&from, &pw, Some(name)).await {
+                    Ok(_) => tracing::info!(%from, "created a system mailbox"),
+                    Err(e) => tracing::warn!(%from, error = %e.message, "could not create a system mailbox"),
+                }
             }
         }
-        Err(e) => tracing::warn!(error = %e.message, "could not check the system mailbox"),
+        Err(e) => tracing::warn!(error = %e.message, "could not check the system mailboxes"),
     }
 }
 
@@ -1505,6 +1518,42 @@ pub async fn resume(State(state): State<AppState>, method: Method, headers: Head
     let d = load_draft(&state, &hm)?;
     security::record_in(&state, None, &d.email, "signup.resume", &d.email, "ok", &ip);
     Ok(admin::no_store(StatusCode::OK, json!({"token": token, "draft": draft_json(&state, &d)})))
+}
+
+/* ---------------- for the support assistant ---------------- */
+
+/// A person in the middle of signing up, as the support assistant knows them
+/// (identified by their signup token, like every signup route).
+pub struct Visitor {
+    pub draft_id: String,
+    pub email: String,
+    pub name: String,
+    /// Where they are: step, whether the address is confirmed, whether a code went out.
+    pub summary: Value,
+}
+
+fn visitor_of(state: &AppState, d: &Draft) -> Visitor {
+    let j = draft_json(state, d);
+    Visitor {
+        draft_id: d.id.clone(),
+        email: d.email.clone(),
+        name: d.data["about"]["name"].as_str().unwrap_or("").to_string(),
+        summary: json!({
+            "step": j["step"], "verified": j["verified"], "codeSent": j["codeSent"], "resendIn": j["resendIn"], "sendsLeft": j["sendsLeft"],
+            "domainChoice": j["domainChoice"], "companyGiven": d.data.get("company").is_some(), "workAddressNeedsCode": j["work"]["needed"],
+        }),
+    }
+}
+
+/// The visitor behind the `x-fllare-signup` header (404 `signup_expired` otherwise).
+pub fn visitor(state: &AppState, headers: &HeaderMap) -> Result<Visitor, ApiError> {
+    load_draft(state, headers).map(|d| visitor_of(state, &d))
+}
+
+/// The visitor of a stored draft id, if the draft still exists and is not finished.
+pub fn visitor_by_id(state: &AppState, id: &str) -> Result<Option<Visitor>, ApiError> {
+    let d = state.db.c().query_row(&format!("SELECT {DCOLS} FROM signup_drafts WHERE id = ?1"), params![id], draft_of).optional().map_err(db::internal)?;
+    Ok(d.filter(|d| d.completed_at.is_none()).map(|d| visitor_of(state, &d)))
 }
 
 /* ---------------- for the Operator API ---------------- */

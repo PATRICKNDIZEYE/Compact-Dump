@@ -80,6 +80,15 @@ impl Keys {
         cipher.decrypt(Nonce::from_slice(nonce), Payload { msg: ct, aad: email.as_bytes() }).ok().map(Zeroizing::new)
     }
 
+    /// A keyed tag for `data` under a purpose `label` (hex, `len` characters): reply tokens and other signed ids.
+    pub fn tag(&self, label: &str, data: &str, len: usize) -> String {
+        let mut m = <Hmac<Sha256> as Mac>::new_from_slice(self.mac.as_ref()).expect("HMAC takes any key length");
+        m.update(label.as_bytes());
+        m.update(b"\0");
+        m.update(data.as_bytes());
+        hex(&m.finalize().into_bytes()).chars().take(len).collect()
+    }
+
     /// Keyed hash of a recovery code (normalised), hex.
     pub fn recovery_hash(&self, email: &str, code: &str) -> String {
         let mut m = <Hmac<Sha256> as Mac>::new_from_slice(self.mac.as_ref()).expect("HMAC takes any key length");

@@ -2,8 +2,8 @@
 // expanded messages with quoted-text folding and attachment chips, and the docked reply composer.
 import {
   AlarmClock, Archive, ArrowLeft, ChevronDown, ChevronUp, Download, FileArchive, FileImage, FileSpreadsheet, FileText,
-  Forward, Link2, Loader2, Mail, UserRound, ArrowDown, ArrowUp, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Filter, BellOff, Ban, Star, Tag, Trash2, FolderInput, FileCode2,
-} from "lucide-react"
+  Forward, Link2, Loader2, Mail, UserRound, ArrowDown, ArrowUp, MoreHorizontal, PanelRight, Printer, Reply, ReplyAll, ShieldAlert, Filter, BellOff, Ban, Star, Tag, Trash2, FolderInput, FileCode2, LifeBuoy } from "lucide-react"
+import { SHARE_EVENT } from "@/support/Assistant"
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
@@ -189,6 +189,7 @@ function Message({ email, me, expanded, phone, onToggle, onDownload, onPreview, 
             <DropdownMenuItem className="h-8 text-[13px]" onSelect={onForward}><Forward /> Forward<Key className="ms-auto">F</Key></DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="h-8 text-[13px]" onSelect={onOriginal}><FileCode2 /> Show original</DropdownMenuItem>
+            <DropdownMenuItem className="h-8 text-[13px]" data-share-with-support onSelect={() => window.dispatchEvent(new CustomEvent(SHARE_EVENT, { detail: { subject: email.subject ?? "", snippet: (email.preview ?? "").slice(0, 300) } }))}><LifeBuoy /> Share with support…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

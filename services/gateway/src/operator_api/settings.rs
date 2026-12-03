@@ -1,12 +1,10 @@
 //! Platform settings: signup mode, invite codes, blocklist and consumer-mail
-//! list (SQLite overrides on top of the built-in defaults), operators
-//! (read-only, from the environment), and the platform audit trail.
-
-use std::collections::HashMap;
+//! list (SQLite overrides on top of the built-in defaults), and the unified
+//! view of blocks and suspensions.
 
 use axum::{
     body::Bytes,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::{HeaderMap, Method, StatusCode},
     response::Response,
     Json,
@@ -15,7 +13,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{auth::require, csv_response, err, iso, not_found, parse_date, record};
+use super::{auth::require, err, iso, not_found};
 use crate::{db, error::ApiError, signup, workspaces::{self, SignupMode}, AppState};
 
 /* ---------------- signup mode ---------------- */
@@ -99,29 +97,78 @@ fn entries(state: &AppState) -> Result<Vec<Value>, ApiError> {
 struct BlockBody {
     kind: String,
     value: String,
-    #[serde(default)]
+    /// The reason (`reason` and `note` are the same field).
+    #[serde(default, alias = "reason")]
     note: String,
 }
 
-/// `POST /op/v1/blocklist {kind, value, note?}` → 201
+/// `POST /op/v1/blocklist {kind, value, reason?}` → 201
 pub async fn add_block(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<(StatusCode, Json<Value>), ApiError> {
     let op = require(&state, &method, &headers)?;
-    let b: BlockBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {kind, value, note?}"))?;
+    let b: BlockBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {kind, value, reason?}"))?;
     let result = insert_block(&state, &b.kind, &b.value, &b.note, &op.email);
-    record(&state, &op.email, &op.ip, "blocklist.add", &format!("{}:{}", b.kind, b.value.trim().to_ascii_lowercase()), result.as_ref().map_or_else(|e| e.code, |_| "ok"), &b.note);
+    let value = b.value.trim().to_ascii_lowercase();
+    op.change(&state, "blocklist.add", "block", &format!("{}:{value}", b.kind), result.as_ref().map_or_else(|e| e.code, |_| "ok"), &b.note, None, Some(json!({"kind": b.kind, "value": value})));
     result?;
     Ok((StatusCode::CREATED, Json(json!({"entries": entries(&state)?}))))
 }
 
-/// `DELETE /op/v1/blocklist/{kind}/{value}` → 204
-pub async fn remove_block(State(state): State<AppState>, method: Method, headers: HeaderMap, Path((kind, value)): Path<(String, String)>) -> Result<StatusCode, ApiError> {
+/// `DELETE /op/v1/blocklist/{kind}/{value}` (body `{reason?}`) → 204
+pub async fn remove_block(State(state): State<AppState>, method: Method, headers: HeaderMap, Path((kind, value)): Path<(String, String)>, body: Bytes) -> Result<StatusCode, ApiError> {
     let op = require(&state, &method, &headers)?;
-    let n = state.db.c().execute("DELETE FROM blocklist WHERE kind = ?1 AND value = ?2", params![kind, value.to_ascii_lowercase()]).map_err(db::internal)?;
-    record(&state, &op.email, &op.ip, "blocklist.remove", &format!("{kind}:{value}"), if n > 0 { "ok" } else { "not_found" }, "");
+    let reason = serde_json::from_slice::<Value>(&body).ok().and_then(|v| v["reason"].as_str().map(str::to_string)).unwrap_or_default();
+    let value = value.to_ascii_lowercase();
+    let before: Option<(String, String)> = state
+        .db
+        .c()
+        .query_row("SELECT note, created_by FROM blocklist WHERE kind = ?1 AND value = ?2", params![kind, value], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()
+        .map_err(db::internal)?;
+    let n = state.db.c().execute("DELETE FROM blocklist WHERE kind = ?1 AND value = ?2", params![kind, value]).map_err(db::internal)?;
+    op.change(
+        &state,
+        "blocklist.remove",
+        "block",
+        &format!("{kind}:{value}"),
+        if n > 0 { "ok" } else { "not_found" },
+        &reason,
+        before.map(|(note, by)| json!({"kind": kind, "value": value, "note": note, "createdBy": by})),
+        None,
+    );
     if n == 0 {
         return Err(not_found("entry"));
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /op/v1/restrictions` → every restriction in one place: signup blocks, suspended organizations (with
+/// who, when and why), suspended people (by their workspace admins), and organizations with a sending limit override.
+pub async fn restrictions(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
+    require(&state, &method, &headers)?;
+    let blocks: Vec<Value> = entries(&state)?
+        .into_iter()
+        .filter(|e| matches!(e["kind"].as_str(), Some("email" | "domain")))
+        .collect();
+    let orgs: Vec<Value> = workspaces::all(&state.db)?
+        .into_iter()
+        .filter(|w| w.suspended())
+        .map(|w| {
+            let s = super::tenants::suspension(&state, &w);
+            json!({"id": w.id, "name": w.name, "primaryDomain": w.primary_domain, "kind": if w.claim_expired() { "claim_expired" } else { "suspended" }, "suspension": s})
+        })
+        .collect();
+    let people: Vec<Value> = {
+        let c = state.db.c();
+        let mut st = c.prepare("SELECT email, changed_at, changed_by FROM account_status WHERE suspended = 1 ORDER BY changed_at DESC").map_err(db::internal)?;
+        let v = st
+            .query_map([], |r| Ok(json!({"email": r.get::<_, String>(0)?, "suspendedAt": iso(r.get(1)?), "suspendedBy": r.get::<_, String>(2)?, "source": "workspace_admin"})))
+            .map_err(db::internal)?
+            .filter_map(Result::ok)
+            .collect();
+        v
+    };
+    let limits = super::limits::overrides(&state)?;
+    Ok(Json(json!({"signupBlocks": blocks, "suspendedOrganizations": orgs, "suspendedPeople": people, "sendingLimitOverrides": limits})))
 }
 
 /* ---------------- settings ---------------- */
@@ -131,15 +178,16 @@ pub async fn get_settings(State(state): State<AppState>, method: Method, headers
     require(&state, &method, &headers)?;
     let s = &state.tenancy.settings;
     let o = &state.operator.settings;
-    let operators: Vec<Value> = s
-        .operators
-        .iter()
-        .map(|e| json!({"email": e, "twoFactor": crate::security::two_factor_on(&state, e).unwrap_or(false)}))
+    let operators: Vec<Value> = super::staff::all(&state.db)?
+        .into_iter()
+        .filter(|m| m.status == "active")
+        .map(|m| json!({"email": m.email, "role": m.role.as_str(), "twoFactor": crate::security::two_factor_on(&state, &m.email).unwrap_or(false)}))
         .collect();
     Ok(Json(json!({
         "signupMode": {"effective": signup_mode(&state).as_str(), "environment": s.signup_mode.as_str(), "override": override_mode(&state).map(SignupMode::as_str)},
         "operators": operators,
-        "operatorsSource": "FLLARE_OPERATORS",
+        "operatorsSource": "staff",
+        "auditRetentionMonths": super::audit_log::retention_months(&state),
         "operatorApi": {"bind": o.bind, "origin": o.origin, "idleTimeout": o.idle, "maxSession": o.absolute},
         "systemFrom": s.system_from,
         "publicUrl": s.public_url,
@@ -153,18 +201,24 @@ pub async fn get_settings(State(state): State<AppState>, method: Method, headers
 struct ModeBody {
     /// `open`, `invite`, `closed`, or null to go back to `FLLARE_SIGNUP_MODE`.
     mode: Option<String>,
+    #[serde(default)]
+    reason: String,
 }
 
 /// `PUT /op/v1/settings/signup-mode {mode: open|invite|closed|null}`
 pub async fn put_signup_mode(State(state): State<AppState>, method: Method, headers: HeaderMap, body: Bytes) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
-    let b: ModeBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {mode}"))?;
+    let b: ModeBody = serde_json::from_slice(&body).map_err(|_| ApiError::bad_request("expected {mode, reason?}"))?;
+    let before = json!({"effective": signup_mode(&state).as_str(), "override": override_mode(&state).map(SignupMode::as_str)});
     match b.mode.as_deref() {
         None => {
             state.db.c().execute("DELETE FROM platform_settings WHERE key = 'signup_mode'", []).map_err(db::internal)?;
         }
         Some(m) => {
-            let mode = SignupMode::parse(m).ok_or_else(|| err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_mode", "mode must be open, invite or closed"))?;
+            let Some(mode) = SignupMode::parse(m) else {
+                op.change(&state, "settings.signup_mode", "settings", "signup_mode", "invalid_mode", &b.reason, Some(before), None);
+                return Err(err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_mode", "mode must be open, invite or closed"));
+            };
             state
                 .db
                 .c()
@@ -176,7 +230,8 @@ pub async fn put_signup_mode(State(state): State<AppState>, method: Method, head
                 .map_err(db::internal)?;
         }
     }
-    record(&state, &op.email, &op.ip, "settings.signup_mode", b.mode.as_deref().unwrap_or("environment"), "ok", "");
+    let after = json!({"effective": signup_mode(&state).as_str(), "override": override_mode(&state).map(SignupMode::as_str)});
+    op.change(&state, "settings.signup_mode", "settings", "signup_mode", "ok", &b.reason, Some(before), Some(after));
     get_settings(State(state), Method::GET, headers).await
 }
 
@@ -250,7 +305,7 @@ pub async fn create_invite(State(state): State<AppState>, method: Method, header
         mark_invite_sent(&state, &code, e)?;
         delivery = Some(email_invite(&state, e, &code).await?);
     }
-    record(&state, &op.email, &op.ip, "invite.create", &format!("…{}", &code[code.len() - 4..]), "ok", to.as_deref().unwrap_or(""));
+    op.record(&state, "invite.create", &format!("…{}", &code[code.len() - 4..]), "ok", to.as_deref().unwrap_or(""));
     Ok(crate::admin::no_store(StatusCode::CREATED, json!({"code": code, "delivery": delivery, "sentTo": to})))
 }
 
@@ -262,76 +317,10 @@ pub async fn revoke_invite(State(state): State<AppState>, method: Method, header
         .c()
         .execute("UPDATE signup_invites SET revoked_at = ?2, expires_at = MIN(expires_at, ?2) WHERE code_hash = ?1 AND used_at IS NULL AND revoked_at IS NULL", params![id, db::now()])
         .map_err(db::internal)?;
-    record(&state, &op.email, &op.ip, "invite.revoke", &id, if n > 0 { "ok" } else { "not_found" }, "");
+    op.record(&state, "invite.revoke", &id, if n > 0 { "ok" } else { "not_found" }, "");
     if n == 0 {
         return Err(not_found("unused invite code"));
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
-/* ---------------- the platform audit trail ---------------- */
-
-fn audit_rows(state: &AppState, q: &HashMap<String, String>, max: i64) -> Result<Vec<Value>, ApiError> {
-    let mut sql = String::from("SELECT id, ts, operator, ip, action, target, result, detail FROM platform_audit WHERE 1=1");
-    let mut args: Vec<rusqlite::types::Value> = Vec::new();
-    let mut add = |sql: &mut String, cond: &str, v: rusqlite::types::Value| {
-        args.push(v);
-        sql.push_str(&cond.replace('?', &format!("?{}", args.len())));
-    };
-    if let Some(o) = q.get("operator").filter(|s| !s.is_empty()) {
-        add(&mut sql, " AND operator = ?", o.to_ascii_lowercase().into());
-    }
-    if let Some(a) = q.get("action").filter(|s| !s.is_empty()) {
-        add(&mut sql, " AND action LIKE ?", format!("{a}%").into());
-    }
-    if let Some(t) = q.get("q").filter(|s| !s.is_empty()) {
-        // The same placeholder twice.
-        add(&mut sql, " AND (target LIKE ? OR detail LIKE ?)", format!("%{t}%").into());
-    }
-    if let Some(f) = q.get("from").and_then(|d| parse_date(d)) {
-        add(&mut sql, " AND ts >= ?", f.into());
-    }
-    if let Some(t) = q.get("to").and_then(|d| parse_date(d)) {
-        add(&mut sql, " AND ts < ?", (t + 86_400).into());
-    }
-    if let Some(b) = q.get("before").and_then(|b| b.parse::<i64>().ok()) {
-        add(&mut sql, " AND id < ?", b.into());
-    }
-    if q.get("includeRequests").map(String::as_str) != Some("true") && q.get("action").map(String::as_str) != Some("request") {
-        sql.push_str(" AND action <> 'request'");
-    }
-    let limit = q.get("limit").and_then(|l| l.parse::<i64>().ok()).unwrap_or(100).clamp(1, max);
-    sql.push_str(&format!(" ORDER BY id DESC LIMIT {limit}"));
-    let c = state.db.c();
-    let mut st = c.prepare(&sql).map_err(db::internal)?;
-    let rows = st
-        .query_map(rusqlite::params_from_iter(args.iter()), |r| {
-            Ok(json!({
-                "id": r.get::<_, i64>(0)?, "at": iso(r.get(1)?), "operator": r.get::<_, String>(2)?, "ip": r.get::<_, String>(3)?,
-                "action": r.get::<_, String>(4)?, "target": r.get::<_, String>(5)?, "result": r.get::<_, String>(6)?, "detail": r.get::<_, String>(7)?,
-            }))
-        })
-        .map_err(db::internal)?
-        .filter_map(Result::ok)
-        .collect();
-    Ok(rows)
-}
-
-/// `GET /op/v1/audit?operator=&action=&q=&from=&to=&before=&limit=&includeRequests=`
-pub async fn audit(State(state): State<AppState>, method: Method, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Result<Json<Value>, ApiError> {
-    require(&state, &method, &headers)?;
-    let events = audit_rows(&state, &q, 1000)?;
-    let next = events.last().and_then(|e| e["id"].as_i64());
-    Ok(Json(json!({"events": events, "nextBefore": next})))
-}
-
-/// `GET /op/v1/audit.csv` (same filters, up to 50,000 rows).
-pub async fn audit_csv(State(state): State<AppState>, method: Method, headers: HeaderMap, Query(mut q): Query<HashMap<String, String>>) -> Result<Response, ApiError> {
-    let op = require(&state, &method, &headers)?;
-    q.entry("limit".into()).or_insert_with(|| "50000".into());
-    let rows = audit_rows(&state, &q, 50_000)?;
-    record(&state, &op.email, &op.ip, "audit.export", "", "ok", &format!("{} rows", rows.len()));
-    let s = |v: &Value| v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
-    let out = rows.iter().map(|r| ["id", "at", "operator", "ip", "action", "target", "result", "detail"].iter().map(|k| s(&r[*k])).collect()).collect();
-    Ok(csv_response("fllare-platform-audit.csv", &["id", "at", "operator", "ip", "action", "target", "result", "detail"], out))
-}

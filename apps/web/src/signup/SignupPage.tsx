@@ -22,6 +22,8 @@ import { CodeIllustration, DeskIllustration, DomainIllustration, KeyIllustration
 import { StuckHelper } from "@/help/StuckHelper"
 import { useStuckDetector, type StuckDetector } from "@/help/useStuckDetector"
 import { aboutHelp, companyHelp, noDomainHelp, proveHelp, reviewHelp, secureHelp, verifyHelp } from "@/help/content"
+import { AssistantRoot } from "@/support/Assistant"
+import { AssistantLauncher } from "@/support/Launcher"
 import { DIAL_CODES, PROVIDER_LABELS, SIGNUP_STEPS, SIZE_LABELS, barStep, cleanDomainInput, fromE164, passwordStrength, toE164, type SignupStep } from "./model"
 
 interface Props { theme: string; onToggleTheme: () => void; onCreated: (s: Session) => void }
@@ -89,13 +91,15 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   else body = <AboutStep stuck={stuck} config={config} draft={null} onDone={(d) => { setDraft(d); setStep("company") }} onStartOver={startOver} />
 
   return (
-    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide
+    <AssistantRoot who="visitor" surface="signup" step={step}>
+    <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide assist={<AssistantLauncher />}
       topRight={<span className="text-sm text-muted-foreground" data-signin-link><span className="max-sm:sr-only">Have an account? </span><a href="/" className="font-medium text-brand underline-offset-4 hover:underline">Sign in</a></span>}>
       <div className="flex flex-col gap-8" data-signup data-step={step}>
         {config?.mode !== "closed" && <StepBar steps={SIGNUP_STEPS} current={bar} />}
         {body}
       </div>
     </AuthLayout>
+    </AssistantRoot>
   )
 }
 

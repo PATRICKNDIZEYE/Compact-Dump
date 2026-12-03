@@ -63,6 +63,7 @@ now_ms() { python3 -c 'import time;print(int(time.time()*1000))'; }
 log() { printf '[backup] %s\n' "$*"; }
 
 # Write last_backup.json. ok: replaces it; fail: keeps the last good fields and only adds lastError.
+# Each run is also appended to backup_history.jsonl in the same directory.
 marker() { # marker ok FILE BYTES ENCRYPTED VERIFIED | marker fail MESSAGE
   python3 - "$MARKER" "$@" <<'PY'
 import json, os, sys, datetime
@@ -78,6 +79,14 @@ else:
     doc["lastError"] = {"at": now, "error": sys.argv[3][:300]}
 tmp = path + ".tmp"
 open(tmp, "w").write(json.dumps(doc) + "\n"); os.replace(tmp, path)
+# Every run, good or failed, is also appended to backup_history.jsonl (the Operator API's Backups page).
+run = {"at": now, "ok": kind == "ok"}
+if kind == "ok":
+    run.update({"file": doc["file"], "bytes": doc["bytes"], "encrypted": doc["encrypted"], "verified": doc["verified"]})
+else:
+    run["error"] = sys.argv[3][:300]
+with open(os.path.join(os.path.dirname(path) or ".", "backup_history.jsonl"), "a") as h:
+    h.write(json.dumps(run) + "\n")
 PY
 }
 

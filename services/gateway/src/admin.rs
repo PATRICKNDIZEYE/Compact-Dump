@@ -149,6 +149,7 @@ pub(crate) fn is_hidden(state: &AppState, a: &ManagedAccount) -> bool {
         || a.email.eq_ignore_ascii_case(&state.config.admin_user)
         || local.eq_ignore_ascii_case(&state.config.admin_user)
         || state.tenancy.settings.system_from.as_deref().is_some_and(|s| a.email.eq_ignore_ascii_case(s))
+        || state.support.settings.support_from.as_deref().is_some_and(|s| a.email.eq_ignore_ascii_case(s))
 }
 
 /// Plain user on the admin's domain, and not the gateway's own Stalwart

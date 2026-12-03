@@ -13,6 +13,7 @@ pub mod directory;
 pub mod dmarc;
 pub mod dns;
 pub mod domains_setup;
+pub mod engine_events;
 pub mod error;
 pub mod imapc;
 pub mod import;
@@ -34,6 +35,7 @@ pub mod spf;
 pub mod sso;
 pub mod sso_store;
 pub mod stalwart;
+pub mod support;
 pub mod workspaces;
 
 use std::{sync::Arc, time::Duration};
@@ -86,6 +88,8 @@ pub struct AppState {
     pub tenancy: Arc<workspaces::Runtime>,
     /// The Operator API's settings and its operator sessions (tests replace it).
     pub operator: Arc<operator_api::Runtime>,
+    /// The "Need a hand?" assistant: settings, the model provider and limits (tests replace it).
+    pub support: Arc<support::Runtime>,
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -115,6 +119,7 @@ impl AppState {
         let db = Arc::new(Db::open(&config.db_path)?);
         domains_setup::init(&db)?;
         import::init(&db)?;
+        support::init(&db)?;
         match db.import_audit_file(&config.audit_log) {
             Ok(n) if n > 0 => tracing::info!(lines = n, "imported the audit file into the database"),
             Ok(_) => {}
@@ -128,6 +133,7 @@ impl AppState {
         let sso = Arc::new(sso::SsoRuntime::new(oidc::SsoSettings::from_env(config.production, &config.bind)));
         let tenancy = Arc::new(workspaces::Runtime::new(workspaces::Settings::from_env(config.production)));
         let operator = Arc::new(operator_api::Runtime::new(operator_api::Settings::from_env(config.production)));
+        let support = Arc::new(support::Runtime::new(support::Settings::from_env(config.production)));
         let state = Self {
             config: Arc::new(config),
             http,
@@ -146,6 +152,7 @@ impl AppState {
             sso,
             tenancy,
             operator,
+            support,
         };
         // The workspaces FLLARE_ORG_ADMINS implies (the existing dev data lands in "Fllare dev").
         workspaces::bootstrap(&state).map_err(|e| format!("cannot create the bootstrap workspaces: {}", e.message))?;
@@ -304,8 +311,26 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/admin/workspace", get(workspaces::settings_get).put(workspaces::settings_put))
         .route("/api/v1/admin/users/{id}/role", put(workspaces::set_user_role))
         .route("/api/v1/admin/invites", get(signup::list_team_invites).post(signup::invite_team))
+        .route("/api/v1/support/status", get(support::status))
+        .route("/api/v1/support/help", get(support::help_search))
+        .route("/api/v1/support/help/{id}", get(support::help_article))
+        .route("/api/v1/support/unread", get(support::unread))
+        .route("/api/v1/support/conversations", get(support::list).post(support::create))
+        .route("/api/v1/support/conversations/{id}", get(support::get))
+        .route("/api/v1/support/conversations/{id}/messages", post(support::post_message))
+        .route("/api/v1/support/conversations/{id}/handoff", post(support::request_human))
+        .route("/api/v1/support/conversations/{id}/rate", post(support::rate))
+        .route("/api/v1/support/conversations/{id}/transcript", post(support::transcript))
+        .route("/api/v1/support/conversations/{id}/share", post(support::share))
+        .route("/api/v1/support/conversations/{id}/read", post(support::read))
+        .route("/api/v1/support/actions/{id}/confirm", post(support::confirm))
+        .route("/api/v1/support/actions/{id}/cancel", post(support::cancel))
         .route("/api/{*rest}", any(api_not_found))
         .layer(RequestBodyLimitLayer::new(middleware::API_LIMIT));
+    // Delivery events from the mail engine (signed; absent without FLLARE_ENGINE_EVENTS_SECRET).
+    let engine = Router::new()
+        .route(engine_events::PATH, post(engine_events::receive))
+        .layer(RequestBodyLimitLayer::new(engine_events::BODY_LIMIT));
     // Preference values may be up to 64 KB.
     let prefs = Router::new()
         .route("/api/v1/prefs/{key}", put(prefs::put).delete(prefs::delete))
@@ -316,6 +341,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(jmap)
         .merge(upload)
         .merge(prefs)
+        .merge(engine)
         .merge(api)
         .merge(scim::router())
         .fallback_service(static_files)

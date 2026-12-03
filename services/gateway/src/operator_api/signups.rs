@@ -12,7 +12,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{auth::require, csv_response, err, not_found, parse_date, record, settings};
+use super::{auth::require, csv_response, err, not_found, parse_date, settings};
 use crate::{error::ApiError, signup, AppState};
 
 /// Rows matching the query (newest first).
@@ -57,7 +57,7 @@ pub async fn list(State(state): State<AppState>, method: Method, headers: Header
 pub async fn csv(State(state): State<AppState>, method: Method, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Result<Response, ApiError> {
     let op = require(&state, &method, &headers)?;
     let rows = filtered(&state, &q)?;
-    record(&state, &op.email, &op.ip, "signups.export", "", "ok", &format!("{} rows", rows.len()));
+    op.record(&state, "signups.export", "", "ok", &format!("{} rows", rows.len()));
     let s = |v: &Value| match v {
         Value::Null => String::new(),
         Value::String(s) => s.clone(),
@@ -117,7 +117,7 @@ pub async fn resend(State(state): State<AppState>, method: Method, headers: Head
         signup::email_resume_link(&state, &id).await
     }
     .await;
-    record(&state, &op.email, &op.ip, "signup.resend", row["contact"].as_str().unwrap_or(""), result.as_ref().map_or_else(|e| e.code, |_| "ok"), &id);
+    op.record(&state, "signup.resend", row["contact"].as_str().unwrap_or(""), result.as_ref().map_or_else(|e| e.code, |_| "ok"), &id);
     let delivery = result?;
     Ok(Json(json!({"delivery": delivery, "sentTo": row["contact"]})))
 }
@@ -149,7 +149,7 @@ pub async fn block(State(state): State<AppState>, method: Method, headers: Heade
     };
     let note = if b.note.trim().is_empty() { format!("signup {id}") } else { b.note.trim().to_string() };
     settings::insert_block(&state, &b.kind, &value, &note, &op.email)?;
-    record(&state, &op.email, &op.ip, "blocklist.add", &format!("{}:{value}", b.kind), "ok", &note);
+    op.record(&state, "blocklist.add", &format!("{}:{value}", b.kind), "ok", &note);
     Ok(Json(json!({"kind": b.kind, "value": value})))
 }
 
@@ -169,7 +169,7 @@ pub async fn approve(State(state): State<AppState>, method: Method, headers: Hea
         Ok((code, delivery))
     }
     .await;
-    record(&state, &op.email, &op.ip, "signup.approve", &contact, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &id);
+    op.record(&state, "signup.approve", &contact, result.as_ref().map_or_else(|e| e.code, |_| "ok"), &id);
     let (code, delivery) = result?;
     Ok(Json(json!({"code": code, "delivery": delivery, "sentTo": contact})))
 }

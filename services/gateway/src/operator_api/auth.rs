@@ -12,9 +12,9 @@ use axum::{
 };
 use secrecy::SecretString;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{json, Value};
 
-use super::{err, record, COOKIE, CSRF_HEADER};
+use super::{err, record, staff::{self, Perm, Role}, COOKIE, CSRF_HEADER};
 use crate::{db, error::ApiError, session::Credentials, AppState};
 
 #[derive(Debug, Clone)]
@@ -86,31 +86,69 @@ pub fn cookie(headers: &HeaderMap) -> Option<&str> {
         .map(|(_, v)| v)
 }
 
-/// The operator making a request.
+/// The staff member making a request.
 pub struct Op {
     pub email: String,
     pub ip: String,
+    pub role: Role,
+    /// This request's id (the `x-request-id` response header; recorded with every audit entry).
+    pub request_id: String,
+}
+
+impl Op {
+    pub fn can(&self, p: Perm) -> bool {
+        self.role.has(p)
+    }
+    /// An action with no before/after values.
+    pub fn record(&self, state: &AppState, action: &str, target: &str, result: &str, detail: &str) {
+        super::write_audit(state, &super::Entry { operator: &self.email, role: self.role.as_str(), ip: &self.ip, request_id: &self.request_id, action, target_type: super::target_type(action), target, result, detail, reason: "", before: None, after: None });
+    }
+    /// A change, with its reason and the values before and after.
+    #[allow(clippy::too_many_arguments)]
+    pub fn change(&self, state: &AppState, action: &str, target_type: &str, target: &str, result: &str, reason: &str, before: Option<Value>, after: Option<Value>) {
+        self.change_detail(state, action, target_type, target, result, "", reason, before, after);
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn change_detail(&self, state: &AppState, action: &str, target_type: &str, target: &str, result: &str, detail: &str, reason: &str, before: Option<Value>, after: Option<Value>) {
+        // A failed change changed nothing: no "after".
+        let after = if result == "ok" { after } else { None };
+        super::write_audit(state, &super::Entry { operator: &self.email, role: self.role.as_str(), ip: &self.ip, request_id: &self.request_id, action, target_type, target, result, detail, reason, before, after });
+    }
+}
+
+/// This request's id, set by the request-log middleware.
+pub fn request_id(headers: &HeaderMap) -> String {
+    headers.get(super::REQUEST_ID).and_then(|v| v.to_str().ok()).unwrap_or("").to_string()
 }
 
 fn unauthorized(code: &'static str, msg: &str) -> ApiError {
     err(StatusCode::UNAUTHORIZED, code, msg)
 }
 
-/// A signed-in operator (401 otherwise), with the CSRF header on writes (403).
-/// An operator removed from `FLLARE_OPERATORS`, or whose two-step sign-in was
-/// turned off, is signed out at once.
+/// A signed-in staff member (401 otherwise), with the CSRF header on writes (403).
+/// Someone removed from the staff, or whose two-step sign-in was turned off, is
+/// signed out at once; a role change applies to the next request.
 pub fn require(state: &AppState, method: &Method, headers: &HeaderMap) -> Result<Op, ApiError> {
     let id = cookie(headers).ok_or_else(|| unauthorized("not_signed_in", "sign in to the Operator API"))?;
     let rt = &state.operator;
     let s = rt.sessions.touch(id, db::now(), rt.settings.idle, rt.settings.absolute).ok_or_else(|| unauthorized("session_expired", "your operator session ended; sign in again"))?;
-    if !state.tenancy.settings.is_operator(&s.email) || !crate::security::two_factor_on(state, &s.email)? {
+    let role = staff::role_of(state, &s.email)?;
+    let Some(role) = role.filter(|_| crate::security::two_factor_on(state, &s.email).unwrap_or(false)) else {
         rt.sessions.remove(id);
         return Err(unauthorized("session_expired", "your operator access changed; sign in again"));
-    }
+    };
     if !matches!(*method, Method::GET | Method::HEAD) && headers.get(CSRF_HEADER).and_then(|v| v.to_str().ok()) != Some("1") {
         return Err(err(StatusCode::FORBIDDEN, "csrf_header_required", "missing x-fllare-op: 1"));
     }
-    Ok(Op { email: s.email, ip: crate::security::peer(headers) })
+    Ok(Op { email: s.email, ip: crate::security::peer(headers), role, request_id: request_id(headers) })
+}
+
+/// The session's identity for the API: who, which role, what they may do.
+pub fn identity(state: &AppState, email: &str, role: Role) -> Value {
+    json!({
+        "email": email, "role": role.as_str(), "roleLabel": role.label(), "permissions": staff::perm_names(role),
+        "idleTimeout": state.operator.settings.idle, "expiresIn": state.operator.settings.absolute,
+    })
 }
 
 fn set_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
@@ -146,11 +184,12 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, body: Byte
         record(&state, &email, &ip_s, "auth.login", &email, code, "");
     };
     let invalid = || unauthorized("invalid_credentials", "wrong email, password or code");
-    if !state.tenancy.settings.is_operator(&email) {
-        // Same answer as a wrong password: the list of operators is not revealed.
+    let role = staff::role_of(&state, &email)?;
+    let Some(role) = role else {
+        // Same answer as a wrong password: the list of staff is not revealed.
         fail("not_operator");
         return Err(invalid());
-    }
+    };
     let creds = Credentials::new(email.clone(), b.password);
     if !crate::auth::password_ok(&state, &creds).await? {
         fail("invalid_credentials");
@@ -174,9 +213,12 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, body: Byte
     }
     state.limiter.record_success(ip);
     let rt = &state.operator;
-    let id = rt.sessions.create(&email, &ip_s, db::now());
-    record(&state, &email, &ip_s, "auth.login", &email, "ok", "");
-    let mut resp = Json(json!({"email": email, "idleTimeout": rt.settings.idle, "expiresIn": rt.settings.absolute})).into_response();
+    let now = db::now();
+    let id = rt.sessions.create(&email, &ip_s, now);
+    staff::touch_sign_in(&state.db, &email, now);
+    let op = Op { email: email.clone(), ip: ip_s.clone(), role, request_id: request_id(&headers) };
+    op.record(&state, "auth.login", &email, "ok", "");
+    let mut resp = Json(identity(&state, &email, role)).into_response();
     resp.headers_mut().append(header::SET_COOKIE, set_cookie(&state, &id, rt.settings.absolute));
     Ok(resp)
 }
@@ -184,7 +226,7 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, body: Byte
 /// `POST /op/v1/auth/logout` → 204 and the cookie cleared.
 pub async fn logout(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Response, ApiError> {
     if let Ok(op) = require(&state, &method, &headers) {
-        record(&state, &op.email, &op.ip, "auth.logout", &op.email, "ok", "");
+        op.record(&state, "auth.logout", &op.email, "ok", "");
     }
     if let Some(id) = cookie(&headers) {
         state.operator.sessions.remove(id);
@@ -194,8 +236,8 @@ pub async fn logout(State(state): State<AppState>, method: Method, headers: Head
     Ok(resp)
 }
 
-/// `GET /op/v1/auth/me` → `{email, idleTimeout}`.
-pub async fn me(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<serde_json::Value>, ApiError> {
+/// `GET /op/v1/auth/me` → `{email, role, roleLabel, permissions, idleTimeout, expiresIn}`.
+pub async fn me(State(state): State<AppState>, method: Method, headers: HeaderMap) -> Result<Json<Value>, ApiError> {
     let op = require(&state, &method, &headers)?;
-    Ok(Json(json!({"email": op.email, "idleTimeout": state.operator.settings.idle})))
+    Ok(Json(identity(&state, &op.email, op.role)))
 }

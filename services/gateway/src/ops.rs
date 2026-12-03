@@ -96,6 +96,7 @@ fn truncate(s: &str, max: usize) -> String {
 /// Mask what could identify a person or a message: email addresses, long
 /// digit runs, and long opaque tokens (ids, hashes).
 pub fn scrub(s: &str) -> String {
+    let s = crate::support::redact::api_keys(s);
     s.split_inclusive(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')' | ',' | ';' | '=' | '/' | '?' | '&'))
         .map(|part| {
             let word = part.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')' | ',' | ';' | '=' | '/' | '?' | '&'));
@@ -330,6 +331,11 @@ pub fn spawn_maintenance(state: AppState) {
                 Err(e) => tracing::warn!(error = %e.message, "purging deleted workspaces failed"),
             }
             crate::operator_api::job_ran(&state.db, "purge", purged.map(|_| ()).map_err(|e| e.message));
+            let audit = crate::operator_api::retention(&state, db::now());
+            if let Err(e) = &audit {
+                tracing::warn!(error = %e.message, "audit retention failed");
+            }
+            crate::operator_api::job_ran(&state.db, "audit_retention", audit.map(|_| ()).map_err(|e| e.message));
         }
     });
 }

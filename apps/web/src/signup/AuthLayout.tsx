@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/Wordmark"
 import { AuthFooter } from "@/auth/AuthFooter"
 
-export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer, strip, topRight }: {
+export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer, strip, topRight, assist }: {
   theme: string; onToggleTheme: () => void
   /** The desktop panel on the right. Without it the page is a single centred column. */
   side?: ReactNode
@@ -20,6 +20,8 @@ export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer,
   strip?: ReactNode
   /** Beside the theme switch in the header, e.g. "Sign in". */
   topRight?: ReactNode
+  /** The "Need a hand?" launcher, in the header. */
+  assist?: ReactNode
 }) {
   const dark = theme === "t-dark"
   return (
@@ -29,6 +31,7 @@ export function AuthLayout({ theme, onToggleTheme, side, children, wide, footer,
           <a href="/" aria-label="Fllare home" className="flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><Wordmark height={22} /></a>
           <div className="flex items-center gap-2">
             {topRight}
+            {assist}
             <Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
               {dark ? <Sun /> : <Moon />}
             </Button>

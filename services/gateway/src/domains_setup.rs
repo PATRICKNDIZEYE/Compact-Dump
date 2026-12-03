@@ -795,6 +795,19 @@ pub fn new_verify_token() -> String {
 /// Send a plain-text email from `from` (a real mailbox, through Stalwart's
 /// submission as that person), so it appears in their Sent folder.
 pub async fn send_mail(state: &AppState, from: &str, to: &[String], subject: &str, text: &str) -> Result<(), ApiError> {
+    send_mail_ex(state, from, to, subject, text, None).await
+}
+
+/// Thread headers for a message that continues an email conversation (ids without angle brackets).
+#[derive(Debug, Clone, Default)]
+pub struct Threading {
+    pub message_id: String,
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
+}
+
+/// `send_mail` with an optional `Message-ID`, `In-Reply-To` and `References` (standard JMAP Email properties).
+pub async fn send_mail_ex(state: &AppState, from: &str, to: &[String], subject: &str, text: &str, thread: Option<&Threading>) -> Result<(), ApiError> {
     let sw = admin::stalwart(state);
     let acct = sw.user_account(from).await?;
     let setup = sw
@@ -821,14 +834,24 @@ pub async fn send_mail(state: &AppState, from: &str, to: &[String], subject: &st
     if let Some(s) = &sent {
         on_success["mailboxIds"] = json!({ s: true });
     }
+    let mut email = json!({
+        "mailboxIds": {drafts: true}, "keywords": {"$draft": true, "$seen": true},
+        "from": [{"email": from}], "to": rcpts, "subject": subject,
+        "bodyStructure": {"type": "text/plain", "partId": "1"},
+        "bodyValues": {"1": {"value": text}}
+    });
+    if let Some(t) = thread {
+        email["messageId"] = json!([t.message_id]);
+        if let Some(r) = &t.in_reply_to {
+            email["inReplyTo"] = json!([r]);
+        }
+        if !t.references.is_empty() {
+            email["references"] = json!(t.references);
+        }
+    }
     let r = sw
         .user_call(from, &MAIL_SUBMIT, json!([
-            ["Email/set", {"accountId": acct, "create": {"m": {
-                "mailboxIds": {drafts: true}, "keywords": {"$draft": true, "$seen": true},
-                "from": [{"email": from}], "to": rcpts, "subject": subject,
-                "bodyStructure": {"type": "text/plain", "partId": "1"},
-                "bodyValues": {"1": {"value": text}}
-            }}}, "e"],
+            ["Email/set", {"accountId": acct, "create": {"m": email}}, "e"],
             ["EmailSubmission/set", {"accountId": acct, "create": {"s": {"identityId": identity, "emailId": "#m"}},
                 "onSuccessUpdateEmail": {"#s": on_success}}, "s"]
         ]))

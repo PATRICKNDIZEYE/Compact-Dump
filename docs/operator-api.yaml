@@ -1,16 +1,33 @@
 openapi: 3.1.0
 info:
   title: Fllare Operator API
-  version: 1.0.0
+  version: 2.0.0
   summary: Platform administration for the team running Fllare.
   description: |
     A separate JSON API on its own listener (`FLLARE_OPERATOR_BIND`, default `127.0.0.1:4100`), never on the
     public port. Consumed by the Fllare admin application. The prose contract is CONTRACT.md › "Operator API".
 
-    **Authentication.** Operators are the mailboxes listed in `FLLARE_OPERATORS`. `POST /op/v1/auth/login` takes
-    the mailbox password and a TOTP code (two-step sign-in is mandatory) and sets the `__Host-fllare_op` cookie
+    **Authentication.** Staff are Fllare mailboxes listed in the staff table (`GET /op/v1/staff`); on a fresh
+    install, while no active Owner exists, the addresses in `FLLARE_OPERATORS` become Owners. `POST /op/v1/auth/login`
+    takes the mailbox password and a TOTP code (two-step sign-in is mandatory) and sets the `__Host-fllare_op` cookie
     (HttpOnly, Secure, SameSite=Strict, Path=/; 30 minutes idle, 12 hours at most). Customer sessions are not
     accepted.
+
+    **Roles and permissions.** Every staff member has one role: `owner`, `operations`, `support` or `read_only`
+    (`GET /op/v1/staff/roles` lists each role's permissions). Every operation below names the permission it needs in
+    `x-permission`; the gateway enforces it on every route (a route without a rule answers 403 to everyone), and
+    answers 403 `insufficient_role` otherwise. Denied attempts are audited (`access.denied`). `GET /op/v1/auth/me`
+    returns the role and the permission list, so the admin app can hide what a role cannot do.
+
+    **Four eyes.** Deleting an organization and transferring its ownership answer 202 with an approval request; a
+    different staff member holding the same permission approves it within 24 hours (`/op/v1/approvals`), and only
+    then does it happen.
+
+    **Request ids.** Every response carries `x-request-id`; every audit entry records it.
+
+    **Engine data.** Queue, delivery events, complaints and webhooks come from the mail engine through the gateway's
+    engine adapter. What the engine cannot provide is marked in the responses (`available: false` with a reason),
+    never filled with zeros.
 
     **CSRF.** Every request other than GET/HEAD needs the header `x-fllare-op: 1`. A request with an `Origin`
     other than `FLLARE_OPERATOR_ORIGIN` is refused (403 `origin_not_allowed`); CORS allows only that origin, with
@@ -32,10 +49,19 @@ tags:
   - name: system
   - name: settings
   - name: audit
+  - name: customers
+  - name: approvals
+  - name: mail
+  - name: trust
+  - name: platform
+  - name: staff
+  - name: support
+    description: Conversations handed off by the customer app's "Need a hand?" assistant (CONTRACT.md › Support assistant).
 
 paths:
   /health:
     get:
+      x-permission: none
       tags: [system]
       summary: Liveness of the Operator API listener
       security: []
@@ -48,6 +74,7 @@ paths:
 
   /op/v1/auth/login:
     post:
+      x-permission: none
       tags: [auth]
       summary: Sign in with mailbox password and TOTP code
       security: []
@@ -72,18 +99,14 @@ paths:
               description: "__Host-fllare_op=<id>; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=43200"
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  email: {type: string}
-                  idleTimeout: {type: integer, example: 1800}
-                  expiresIn: {type: integer, example: 43200}
-        "401": {$ref: "#/components/responses/Error", description: "invalid_credentials (not an operator, wrong password or code) or two_factor_required (code missing)"}
+              schema: {$ref: "#/components/schemas/Identity"}
+        "401": {$ref: "#/components/responses/Error", description: "invalid_credentials (not active staff, wrong password or code) or two_factor_required (code missing)"}
         "403": {$ref: "#/components/responses/Error", description: "two_factor_enrolment_required, csrf_header_required, origin_not_allowed"}
         "429": {$ref: "#/components/responses/Error", description: "locked_out (Retry-After)"}
 
   /op/v1/auth/logout:
     post:
+      x-permission: none
       tags: [auth]
       summary: Sign out
       parameters: [{$ref: "#/components/parameters/Csrf"}]
@@ -92,6 +115,7 @@ paths:
 
   /op/v1/auth/me:
     get:
+      x-permission: view
       tags: [auth]
       summary: The signed-in operator
       responses:
@@ -99,11 +123,12 @@ paths:
           description: OK
           content:
             application/json:
-              schema: {type: object, properties: {email: {type: string}, idleTimeout: {type: integer}}}
+              schema: {$ref: "#/components/schemas/Identity"}
         "401": {$ref: "#/components/responses/Error"}
 
   /op/v1/overview:
     get:
+      x-permission: view
       tags: [overview]
       summary: Signups, funnel, workspaces, mailboxes, storage, mail volume and alerts
       responses:
@@ -116,6 +141,7 @@ paths:
 
   /op/v1/signups:
     get:
+      x-permission: view
       tags: [signups]
       summary: Every signup attempt, newest first
       parameters:
@@ -142,6 +168,7 @@ paths:
 
   /op/v1/signups.csv:
     get:
+      x-permission: view
       tags: [signups]
       summary: Signups as CSV (same filters, no paging)
       parameters:
@@ -158,6 +185,7 @@ paths:
   /op/v1/signups/{id}:
     parameters: [{$ref: "#/components/parameters/SignupId"}]
     get:
+      x-permission: view
       tags: [signups]
       summary: One signup with its audit events
       responses:
@@ -178,6 +206,7 @@ paths:
   /op/v1/signups/{id}/resend:
     parameters: [{$ref: "#/components/parameters/SignupId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: signups.resend
       tags: [signups]
       summary: Email a fresh resume link to the contact address
       responses:
@@ -188,6 +217,7 @@ paths:
   /op/v1/signups/{id}/block:
     parameters: [{$ref: "#/components/parameters/SignupId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: blocks.manage
       tags: [signups]
       summary: Block the contact address or the domain
       requestBody:
@@ -209,6 +239,7 @@ paths:
   /op/v1/signups/{id}/approve:
     parameters: [{$ref: "#/components/parameters/SignupId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: signups.approve
       tags: [signups]
       summary: Issue a one-time invite code and email it (waitlist / invite mode)
       responses:
@@ -221,6 +252,7 @@ paths:
 
   /op/v1/workspaces:
     get:
+      x-permission: view
       tags: [workspaces]
       summary: Every workspace
       parameters:
@@ -239,6 +271,7 @@ paths:
 
   /op/v1/workspaces.csv:
     get:
+      x-permission: view
       tags: [workspaces]
       summary: Workspaces as CSV
       parameters:
@@ -252,6 +285,7 @@ paths:
   /op/v1/workspaces/{id}:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
     get:
+      x-permission: view
       tags: [workspaces]
       summary: Workspace detail
       responses:
@@ -260,26 +294,24 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/WorkspaceDetail"}}}
         "404": {$ref: "#/components/responses/Error"}
     delete:
-      tags: [workspaces]
-      summary: Soft-delete (purged after 30 days unless undeleted)
+      x-permission: organizations.delete
+      tags: [workspaces, approvals]
+      summary: Ask to soft-delete (four eyes; purged after 30 days unless undeleted)
+      description: "Answers 202 with a pending approval. A different staff member with organizations.delete approves it (POST /op/v1/approvals/{id}/approve) within 24 hours; the deletion then happens (checked again) and approval.result is {sessionsEnded, purgeAfter}."
       parameters:
         - {$ref: "#/components/parameters/Csrf"}
         - {name: x-fllare-confirm, in: header, required: true, schema: {type: string}, description: "the workspace's exact name"}
+      requestBody: {$ref: "#/components/requestBodies/ReasonRequired"}
       responses:
-        "200":
-          description: Deleted
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - {$ref: "#/components/schemas/ActionResult"}
-                  - {type: object, properties: {sessionsEnded: {type: integer}, purgeAfter: {type: string, format: date-time}}}
+        "202": {$ref: "#/components/responses/ApprovalAccepted"}
         "400": {$ref: "#/components/responses/Error", description: "confirm_mismatch, own_workspace, bootstrap_workspace"}
-        "409": {$ref: "#/components/responses/Error", description: "workspace_deleted"}
+        "409": {$ref: "#/components/responses/Error", description: "workspace_deleted, approval_pending"}
+        "422": {$ref: "#/components/responses/Error", description: "reason_required"}
 
   /op/v1/workspaces/{id}/timeline:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
     get:
+      x-permission: view
       tags: [workspaces]
       summary: Signup steps, domain events, workspace events and operator actions
       parameters: [{name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 200}}]
@@ -307,11 +339,13 @@ paths:
   /op/v1/workspaces/{id}/notes:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
     get:
+      x-permission: view
       tags: [workspaces]
       summary: Internal operator notes
       responses:
         "200": {$ref: "#/components/responses/Notes"}
     post:
+      x-permission: notes.write
       tags: [workspaces]
       summary: Add a note (internal; never shown to the customer)
       parameters: [{$ref: "#/components/parameters/Csrf"}]
@@ -325,22 +359,25 @@ paths:
   /op/v1/workspaces/{id}/suspend:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: organizations.suspend
       tags: [workspaces]
-      summary: Suspend (sessions end, sign-in refused, mail keeps arriving)
-      requestBody:
-        content: {application/json: {schema: {type: object, properties: {reason: {type: string}}}}}
+      summary: Suspend (sessions end, sign-in refused, mail keeps arriving); the reason is stored on the organization
+      requestBody: {$ref: "#/components/requestBodies/ReasonRequired"}
       responses:
         "200":
           description: Suspended
           content: {application/json: {schema: {allOf: [{$ref: "#/components/schemas/ActionResult"}, {type: object, properties: {sessionsEnded: {type: integer}}}]}}}
         "400": {$ref: "#/components/responses/Error", description: "own_workspace"}
         "409": {$ref: "#/components/responses/Error", description: "workspace_deleted"}
+        "422": {$ref: "#/components/responses/Error", description: "reason_required"}
 
   /op/v1/workspaces/{id}/restore:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: organizations.suspend
       tags: [workspaces]
       summary: Undo a suspension
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
       responses:
         "200": {$ref: "#/components/responses/Action"}
         "409": {$ref: "#/components/responses/Error", description: "claim_expired, workspace_deleted"}
@@ -348,8 +385,10 @@ paths:
   /op/v1/workspaces/{id}/undelete:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: organizations.suspend
       tags: [workspaces]
       summary: Bring back a soft-deleted workspace
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
       responses:
         "200": {$ref: "#/components/responses/Action"}
         "409": {$ref: "#/components/responses/Error", description: "not_deleted"}
@@ -357,11 +396,12 @@ paths:
   /op/v1/workspaces/{id}/extend-claim:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: organizations.claims
       tags: [workspaces]
       summary: Extend an unproven domain claim (reopens a lapsed one)
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [days], properties: {days: {type: integer, minimum: 1, maximum: 60}}}}}
+        content: {application/json: {schema: {type: object, required: [days], properties: {days: {type: integer, minimum: 1, maximum: 60}, reason: {type: string}}}}}
       responses:
         "200":
           description: Extended
@@ -372,10 +412,11 @@ paths:
   /op/v1/workspaces/{id}/reset-owner-access:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: organizations.reset_access
       tags: [workspaces]
       summary: Email the owner a link to choose a new password (to their contact address)
       requestBody:
-        content: {application/json: {schema: {type: object, properties: {resetTwoFactor: {type: boolean, default: false}}}}}
+        content: {application/json: {schema: {type: object, properties: {resetTwoFactor: {type: boolean, default: false}, reason: {type: string}}}}}
       responses:
         "200":
           description: Sent
@@ -390,20 +431,21 @@ paths:
   /op/v1/workspaces/{id}/transfer-ownership:
     parameters: [{$ref: "#/components/parameters/WorkspaceId"}, {$ref: "#/components/parameters/Csrf"}]
     post:
+      x-permission: organizations.transfer
       tags: [workspaces]
-      summary: Make an existing person the owner (the previous owner becomes an admin)
+      summary: Ask to make an existing person the owner (four eyes; the previous owner becomes an admin)
+      description: "Answers 202 with a pending approval; on approval by a different staff member with organizations.transfer, approval.result is {owner, previousOwner}."
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [email], properties: {email: {type: string, format: email}}}}}
+        content: {application/json: {schema: {type: object, required: [email, reason], properties: {email: {type: string, format: email}, reason: {type: string, minLength: 1}}}}}
       responses:
-        "200":
-          description: Transferred
-          content: {application/json: {schema: {allOf: [{$ref: "#/components/schemas/ActionResult"}, {type: object, properties: {owner: {type: string}, previousOwner: {type: string}}}]}}}
-        "409": {$ref: "#/components/responses/Error", description: "already_owner, workspace_deleted"}
+        "202": {$ref: "#/components/responses/ApprovalAccepted"}
+        "409": {$ref: "#/components/responses/Error", description: "already_owner, workspace_deleted, approval_pending"}
         "422": {$ref: "#/components/responses/Error", description: "not_a_member"}
 
   /op/v1/system:
     get:
+      x-permission: view
       tags: [system]
       summary: System health
       responses:
@@ -413,6 +455,7 @@ paths:
 
   /op/v1/system/errors/{fingerprint}:
     delete:
+      x-permission: errors.dismiss
       tags: [system]
       summary: Dismiss an error group
       parameters:
@@ -424,6 +467,7 @@ paths:
 
   /op/v1/settings:
     get:
+      x-permission: view
       tags: [settings]
       summary: Platform settings
       responses:
@@ -431,18 +475,20 @@ paths:
 
   /op/v1/settings/signup-mode:
     put:
+      x-permission: settings.manage
       tags: [settings]
       summary: Override the signup mode (null returns to FLLARE_SIGNUP_MODE)
       parameters: [{$ref: "#/components/parameters/Csrf"}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [mode], properties: {mode: {type: [string, "null"], enum: [open, invite, closed, null]}}}}}
+        content: {application/json: {schema: {type: object, required: [mode], properties: {mode: {type: [string, "null"], enum: [open, invite, closed, null]}, reason: {type: string}}}}}
       responses:
         "200": {$ref: "#/components/responses/Settings"}
         "422": {$ref: "#/components/responses/Error", description: "invalid_mode"}
 
   /op/v1/invites:
     get:
+      x-permission: view
       tags: [settings]
       summary: Signup invite codes (newest 500)
       responses:
@@ -456,6 +502,7 @@ paths:
                   invites: {type: array, items: {$ref: "#/components/schemas/Invite"}}
                   signupMode: {type: string}
     post:
+      x-permission: invites.manage
       tags: [settings]
       summary: Create a one-time invite code (shown once), optionally emailed
       parameters: [{$ref: "#/components/parameters/Csrf"}]
@@ -478,6 +525,7 @@ paths:
 
   /op/v1/invites/{id}:
     delete:
+      x-permission: invites.manage
       tags: [settings]
       summary: Revoke an unused invite code
       parameters:
@@ -489,6 +537,7 @@ paths:
 
   /op/v1/blocklist:
     get:
+      x-permission: view
       tags: [settings]
       summary: Blocked addresses and domains, consumer-mail overrides
       responses:
@@ -502,6 +551,7 @@ paths:
                   entries: {type: array, items: {$ref: "#/components/schemas/BlockEntry"}}
                   freeMailDefaults: {type: array, items: {type: string}}
     post:
+      x-permission: blocks.manage
       tags: [settings]
       summary: Add an entry (takes effect at once)
       parameters: [{$ref: "#/components/parameters/Csrf"}]
@@ -515,7 +565,7 @@ paths:
               properties:
                 kind: {$ref: "#/components/schemas/BlockKind"}
                 value: {type: string}
-                note: {type: string, maxLength: 200}
+                note: {type: string, maxLength: 200, description: "the reason (also accepted as `reason`)"}
       responses:
         "201":
           description: Added
@@ -524,24 +574,32 @@ paths:
 
   /op/v1/blocklist/{kind}/{value}:
     delete:
+      x-permission: blocks.manage
       tags: [settings]
       summary: Remove an entry
       parameters:
         - {name: kind, in: path, required: true, schema: {$ref: "#/components/schemas/BlockKind"}}
         - {name: value, in: path, required: true, schema: {type: string}}
         - {$ref: "#/components/parameters/Csrf"}
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
       responses:
         "204": {description: "Removed"}
         "404": {$ref: "#/components/responses/Error"}
 
   /op/v1/audit:
     get:
+      x-permission: view
       tags: [audit]
       summary: The platform audit trail (newest first)
       parameters:
-        - {name: operator, in: query, schema: {type: string}}
+        - {name: operator, in: query, schema: {type: string}, description: "ignored for Support, which reads only its own entries"}
+        - {name: role, in: query, schema: {$ref: "#/components/schemas/Role"}}
         - {name: action, in: query, schema: {type: string}, description: "prefix, e.g. workspace"}
-        - {name: q, in: query, schema: {type: string}, description: "searches target and detail"}
+        - {name: result, in: query, schema: {type: string}, description: "ok, denied, or an error code"}
+        - {name: targetType, in: query, schema: {type: string, enum: [organization, signup, staff, approval, settings, block, invite, suppression, queued_message, abuse_case, incident, job, engine, audit, error_group, request]}}
+        - {name: target, in: query, schema: {type: string}, description: "exact target id"}
+        - {name: requestId, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}, description: "searches target, detail and reason"}
         - {$ref: "#/components/parameters/From"}
         - {$ref: "#/components/parameters/To"}
         - {name: before, in: query, schema: {type: integer}, description: "event id, for paging"}
@@ -557,9 +615,12 @@ paths:
                 properties:
                   events: {type: array, items: {$ref: "#/components/schemas/AuditEvent"}}
                   nextBefore: {type: [integer, "null"]}
+                  scope: {type: string, enum: [all, own]}
+                  retentionMonths: {type: integer}
 
   /op/v1/audit.csv:
     get:
+      x-permission: view
       tags: [audit]
       summary: The platform audit trail as CSV (same filters, up to 50,000 rows)
       parameters:
@@ -571,8 +632,982 @@ paths:
         - {name: includeRequests, in: query, schema: {type: boolean}}
       responses:
         "200":
-          description: "id,at,operator,ip,action,target,result,detail"
+          description: "id,at,operator,role,ip,action,target_type,target,result,reason,detail,before,after,request_id"
           content: {text/csv: {schema: {type: string}}}
+
+  /op/v1/workspaces/{id}/limits:
+    parameters: [{$ref: "#/components/parameters/WorkspaceId"}]
+    get:
+      x-permission: view
+      tags: [trust]
+      summary: The organization's sending limits, tier, override and usage
+      responses:
+        "200": {$ref: "#/components/responses/OrgLimits"}
+    put:
+      x-permission: limits.manage
+      tags: [trust]
+      summary: Override the organization's sending limits (null = the tier's default)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                daily: {type: [integer, "null"], minimum: 0, maximum: 1000000}
+                hourly: {type: [integer, "null"], minimum: 0, maximum: 1000000}
+                reason: {type: string, minLength: 1}
+      responses:
+        "200": {$ref: "#/components/responses/OrgLimits"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_limit, reason_required"}
+    delete:
+      x-permission: limits.manage
+      tags: [trust]
+      summary: Remove the override (back to the tier's defaults)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
+      responses:
+        "200": {$ref: "#/components/responses/OrgLimits"}
+        "404": {$ref: "#/components/responses/Error", description: "no override"}
+        "422": {$ref: "#/components/responses/Error", description: "reason_required"}
+
+  /op/v1/people:
+    get:
+      x-permission: view
+      tags: [customers]
+      summary: Every person's mailbox across organizations
+      parameters:
+        - {name: q, in: query, schema: {type: string}, description: "email, name, organization name or domain"}
+        - {name: status, in: query, schema: {type: string, enum: [active, suspended, organization_closed]}}
+        - {name: twoFactor, in: query, schema: {type: boolean}}
+        - {name: role, in: query, schema: {type: string, enum: [owner, admin, member]}}
+        - {name: workspace, in: query, schema: {type: string}}
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  counts: {type: object, properties: {active: {type: integer}, suspended: {type: integer}, organizationClosed: {type: integer}, withoutTwoFactor: {type: integer}}}
+                  people: {type: array, items: {$ref: "#/components/schemas/Person"}}
+                  lastSignInSource: {type: string}
+
+  /op/v1/domains:
+    get:
+      x-permission: view
+      tags: [customers]
+      summary: Every domain of every organization, with proof, DNS records and deliverability
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [pending, verified, records_ready, live]}}
+        - {name: proof, in: query, schema: {type: string, enum: [email, dns, operator, pending, legacy]}}
+        - {name: problems, in: query, schema: {type: boolean}, description: "only domains with failing records, regressions or a claim lapsing within 2 days"}
+        - {name: workspace, in: query, schema: {type: string}}
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  domains: {type: array, items: {$ref: "#/components/schemas/Domain"}}
+
+  /op/v1/approvals:
+    get:
+      x-permission: view
+      tags: [approvals]
+      summary: Four-eyes requests (default pending; expired ones are marked on read)
+      parameters: [{name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, expired, cancelled, failed, all], default: pending}}]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {type: object, properties: {approvals: {type: array, items: {$ref: "#/components/schemas/Approval"}}, ttlSeconds: {type: integer, const: 86400}}}
+
+  /op/v1/approvals/{id}:
+    parameters: [{$ref: "#/components/parameters/ApprovalId"}]
+    get:
+      x-permission: view
+      tags: [approvals]
+      summary: One request
+      responses:
+        "200": {$ref: "#/components/responses/ApprovalResult"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /op/v1/approvals/{id}/approve:
+    parameters: [{$ref: "#/components/parameters/ApprovalId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: view
+      tags: [approvals]
+      summary: Approve (a different staff member holding the action's permission); the action runs at once, checked again
+      description: "approval.status becomes approved (result holds the action's answer) or failed (result.error holds why)."
+      requestBody: {$ref: "#/components/requestBodies/Note"}
+      responses:
+        "200": {$ref: "#/components/responses/ApprovalResult"}
+        "403": {$ref: "#/components/responses/Error", description: "self_approval, insufficient_role"}
+        "409": {$ref: "#/components/responses/Error", description: "approval_expired, not_pending"}
+
+  /op/v1/approvals/{id}/reject:
+    parameters: [{$ref: "#/components/parameters/ApprovalId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: view
+      tags: [approvals]
+      summary: Reject (same rules as approving)
+      requestBody: {$ref: "#/components/requestBodies/Note"}
+      responses:
+        "200": {$ref: "#/components/responses/ApprovalResult"}
+        "403": {$ref: "#/components/responses/Error", description: "self_approval, insufficient_role"}
+        "409": {$ref: "#/components/responses/Error", description: "approval_expired, not_pending"}
+
+  /op/v1/approvals/{id}/cancel:
+    parameters: [{$ref: "#/components/parameters/ApprovalId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: view
+      tags: [approvals]
+      summary: Cancel your own pending request
+      responses:
+        "200": {$ref: "#/components/responses/ApprovalResult"}
+        "403": {$ref: "#/components/responses/Error", description: "not_requester"}
+        "409": {$ref: "#/components/responses/Error", description: "not_pending"}
+
+  /op/v1/queue:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: The outbound queue now (from the engine) and its history (a sample every minute, kept 30 days)
+      parameters: [{name: hours, in: query, schema: {type: integer, minimum: 1, maximum: 720, default: 24}}]
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/QueueSummary"}}}
+
+  /op/v1/queue/messages:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: Queued messages (envelope and delivery state only; never content), oldest first
+      parameters:
+        - {name: domain, in: query, schema: {type: string}, description: "recipient domain"}
+        - {name: status, in: query, schema: {$ref: "#/components/schemas/RecipientStatus"}}
+        - {name: sender, in: query, schema: {type: string}, description: "part of the envelope sender"}
+        - {name: workspace, in: query, schema: {type: string}, description: "the sender's organization"}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer, description: "the engine's exact queue size"}
+                  read: {type: integer, description: "messages read (at most 2,000)"}
+                  matched: {type: integer}
+                  messages: {type: array, items: {$ref: "#/components/schemas/QueuedMessage"}}
+        "502": {$ref: "#/components/responses/Error", description: "upstream_error (the engine did not answer)"}
+
+  /op/v1/queue/messages/{id}:
+    parameters: [{$ref: "#/components/parameters/QueueId"}]
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: One queued message
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {message: {$ref: "#/components/schemas/QueuedMessage"}}}}}
+        "404": {$ref: "#/components/responses/Error", description: "no longer queued"}
+    delete:
+      x-permission: queue.manage
+      tags: [mail]
+      summary: Cancel (no further attempts, no bounce to the sender)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody: {$ref: "#/components/requestBodies/ReasonRequired"}
+      responses:
+        "204": {description: Cancelled}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error", description: "message_busy (the engine is delivering it right now; try again)"}
+        "422": {$ref: "#/components/responses/Error", description: "reason_required"}
+
+  /op/v1/queue/messages/{id}/retry:
+    parameters: [{$ref: "#/components/parameters/QueueId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: queue.manage
+      tags: [mail]
+      summary: Try again now (the next attempt moves to now)
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
+      responses:
+        "200":
+          description: Rescheduled (message is null if it was delivered at once)
+          content: {application/json: {schema: {type: object, properties: {message: {oneOf: [{$ref: "#/components/schemas/QueuedMessage"}, {type: "null"}]}}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error", description: "message_busy"}
+
+  /op/v1/deliverability:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: Bounce and complaint rates, bounce classes, organizations at risk, sending domains, DMARC, blocklists, sources
+      parameters: [{name: days, in: query, schema: {type: integer, minimum: 1, maximum: 90, default: 30}}]
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/Deliverability"}}}
+
+  /op/v1/deliverability/events:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: Delivered and bounced recipients reported by the engine (newest first, kept 90 days)
+      parameters:
+        - {name: kind, in: query, schema: {type: string, enum: [delivered, bounced]}}
+        - {name: class, in: query, schema: {$ref: "#/components/schemas/BounceClass"}}
+        - {name: workspace, in: query, schema: {type: string}}
+        - {name: recipient, in: query, schema: {type: string}}
+        - {name: sender, in: query, schema: {type: string}}
+        - {name: before, in: query, schema: {type: integer}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events: {type: array, items: {$ref: "#/components/schemas/DeliveryEvent"}}
+                  nextBefore: {type: [integer, "null"]}
+                  retentionDays: {type: integer}
+
+  /op/v1/deliverability/complaints:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: Feedback-loop reports (ARF) the engine received, newest first
+      parameters:
+        - {name: workspace, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  complaints:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        receivedAt: {type: string, format: date-time}
+                        feedbackType: {type: string, enum: [abuse, authFailure, fraud, notSpam, virus, other]}
+                        workspaceId: {type: [string, "null"]}
+                        sender: {type: string}
+                        recipient: {type: string, description: "empty when the provider redacts it"}
+                        reporter: {type: string}
+                        sourceIp: {type: string}
+                        userAgent: {type: string}
+
+  /op/v1/deliverability/blocklists:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: DNS blocklist results for our sending IPs and domains (cached; checked every 6 hours)
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/Blocklists"}}}
+
+  /op/v1/deliverability/blocklists/check:
+    post:
+      x-permission: jobs.run
+      tags: [mail]
+      summary: Check now (refused within 15 minutes of the last run, per the lists' terms)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      responses:
+        "200":
+          description: Fresh results
+          content: {application/json: {schema: {$ref: "#/components/schemas/Blocklists"}}}
+        "429": {$ref: "#/components/responses/Error", description: "checked_recently"}
+
+  /op/v1/suppressions:
+    get:
+      x-permission: view
+      tags: [mail]
+      summary: Recipients organizations must not send to
+      parameters:
+        - {name: workspace, in: query, schema: {type: string}}
+        - {name: reason, in: query, schema: {type: string, enum: [hard_bounce, complaint, manual]}}
+        - {name: q, in: query, schema: {type: string}, description: "part of the address"}
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  counts: {type: object, additionalProperties: {type: integer}}
+                  suppressions: {type: array, items: {$ref: "#/components/schemas/Suppression"}}
+                  enforcement: {type: string}
+    post:
+      x-permission: suppressions.manage
+      tags: [mail]
+      summary: Suppress an address for an organization (reason manual)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workspaceId, address, reason]
+              properties:
+                workspaceId: {type: string}
+                address: {type: string, format: email}
+                reason: {type: string, minLength: 1, description: "why (stored as the suppression's detail)"}
+      responses:
+        "201":
+          description: Added
+          content: {application/json: {schema: {type: object, properties: {suppression: {$ref: "#/components/schemas/Suppression"}}}}}
+        "404": {$ref: "#/components/responses/Error", description: "no such workspace"}
+        "409": {$ref: "#/components/responses/Error", description: "already_suppressed"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_address, reason_required"}
+
+  /op/v1/suppressions/{workspace}/{address}:
+    delete:
+      x-permission: suppressions.manage
+      tags: [mail]
+      summary: Remove a suppression (a reason is required)
+      parameters:
+        - {name: workspace, in: path, required: true, schema: {type: string}}
+        - {name: address, in: path, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/Csrf"}
+      requestBody: {$ref: "#/components/requestBodies/ReasonRequired"}
+      responses:
+        "204": {description: Removed}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "reason_required"}
+
+  /op/v1/abuse:
+    get:
+      x-permission: view
+      tags: [trust]
+      summary: Abuse cases, newest first
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, investigating, resolved, dismissed]}}
+        - {name: category, in: query, schema: {$ref: "#/components/schemas/AbuseCategory"}}
+        - {name: assignee, in: query, schema: {type: string}}
+        - {name: workspace, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cases: {type: array, items: {$ref: "#/components/schemas/AbuseCase"}}
+                  counts: {type: object, additionalProperties: {type: integer}}
+                  intake: {type: object, properties: {mailbox: {type: [string, "null"]}, lastPolledAt: {type: [string, "null"]}}}
+    post:
+      x-permission: abuse.manage
+      tags: [trust]
+      summary: Open a case by hand
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject]
+              properties:
+                subject: {type: string, minLength: 1, maxLength: 300}
+                summary: {type: string, maxLength: 4000}
+                reporter: {type: string}
+                workspaceId: {type: string}
+                category: {$ref: "#/components/schemas/AbuseCategory"}
+      responses:
+        "201": {$ref: "#/components/responses/AbuseCaseResult"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_subject, invalid_category"}
+
+  /op/v1/abuse/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      x-permission: view
+      tags: [trust]
+      summary: A case with its notes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {type: object, properties: {case: {$ref: "#/components/schemas/AbuseCase"}, notes: {type: array, items: {$ref: "#/components/schemas/Note"}}}}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      x-permission: abuse.manage
+      tags: [trust]
+      summary: Change status, assignee, organization, category or outcome (closing needs an outcome)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: {type: string, enum: [open, investigating, resolved, dismissed]}
+                assignee: {type: [string, "null"], description: "an active staff member's email"}
+                workspaceId: {type: [string, "null"]}
+                category: {$ref: "#/components/schemas/AbuseCategory"}
+                outcome: {type: string, maxLength: 2000}
+      responses:
+        "200": {$ref: "#/components/responses/AbuseCaseResult"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_status, outcome_required, not_staff, invalid_category"}
+
+  /op/v1/abuse/{id}/notes:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: abuse.comment
+      tags: [trust]
+      summary: Add a note to a case
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [text], properties: {text: {type: string, minLength: 1, maxLength: 4000}}}}}
+      responses:
+        "201":
+          description: Added
+          content: {application/json: {schema: {type: object, properties: {notes: {type: array, items: {$ref: "#/components/schemas/Note"}}}}}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_note"}
+
+  /op/v1/restrictions:
+    get:
+      x-permission: view
+      tags: [trust]
+      summary: Blocks and suspensions in one place
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  signupBlocks: {type: array, items: {$ref: "#/components/schemas/BlockEntry"}}
+                  suspendedOrganizations:
+                    type: array
+                    items: {type: object, properties: {id: {type: string}, name: {type: string}, primaryDomain: {type: string}, kind: {type: string, enum: [suspended, claim_expired]}, suspension: {$ref: "#/components/schemas/Suspension"}}}
+                  suspendedPeople:
+                    type: array
+                    items: {type: object, properties: {email: {type: string}, suspendedAt: {type: string}, suspendedBy: {type: string}, source: {type: string, const: workspace_admin}}}
+                  sendingLimitOverrides:
+                    type: array
+                    items: {type: object, properties: {id: {type: string}, name: {type: string}, primaryDomain: {type: string}, limits: {$ref: "#/components/schemas/OrgLimits"}}}
+
+  /op/v1/limits:
+    get:
+      x-permission: view
+      tags: [trust]
+      summary: Default limits per tier and every organization's limits and usage (busiest first)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  defaults: {$ref: "#/components/schemas/LimitDefaults"}
+                  organizations:
+                    type: array
+                    items: {type: object, properties: {id: {type: string}, name: {type: string}, primaryDomain: {type: string}, status: {type: string}, limits: {$ref: "#/components/schemas/OrgLimits"}}}
+                  enforcement: {type: string}
+
+  /op/v1/limits/defaults:
+    put:
+      x-permission: limits.manage
+      tags: [trust]
+      summary: Change the default limits (any subset), with a reason
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                unverified: {$ref: "#/components/schemas/LimitPair"}
+                new: {$ref: "#/components/schemas/LimitPair"}
+                established: {$ref: "#/components/schemas/LimitPair"}
+                newDays: {type: integer, minimum: 0, maximum: 365}
+                reason: {type: string, minLength: 1}
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {defaults: {$ref: "#/components/schemas/LimitDefaults"}}}}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_limit, invalid_days, reason_required"}
+
+  /op/v1/incidents:
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: Incidents and maintenance (newest first)
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [active, closed, all], default: all}}
+        - {name: kind, in: query, schema: {type: string, enum: [incident, maintenance]}}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidents: {type: array, items: {$ref: "#/components/schemas/Incident"}}
+                  components: {type: array, items: {type: object, properties: {id: {type: string}, label: {type: string}}}}
+                  statuses: {type: object}
+                  impacts: {type: array, items: {type: string}}
+    post:
+      x-permission: incidents.manage
+      tags: [platform]
+      summary: Open an incident or schedule maintenance (with the first timeline update)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, message, components]
+              properties:
+                kind: {type: string, enum: [incident, maintenance], default: incident}
+                title: {type: string, maxLength: 200, description: "internal title"}
+                publicTitle: {type: string, description: "what a public status page shows (defaults to title)"}
+                message: {type: string, maxLength: 5000}
+                impact: {$ref: "#/components/schemas/Impact"}
+                components: {type: array, items: {$ref: "#/components/schemas/Component"}, minItems: 1}
+                status: {type: string, description: "incident: investigating|identified|monitoring|resolved; maintenance: scheduled|in_progress|completed|cancelled"}
+                public: {type: boolean, default: false}
+                scheduledStart: {type: string, format: date-time, description: "maintenance: required"}
+                scheduledEnd: {type: string, format: date-time, description: "maintenance: required, after scheduledStart"}
+      responses:
+        "201": {$ref: "#/components/responses/IncidentResult"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_kind, invalid_text, invalid_impact, invalid_components, invalid_status, invalid_window, invalid_time"}
+
+  /op/v1/incidents/public:
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: Exactly what a public status page would show (public incidents and updates, no staff names)
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/PublicStatus"}}}
+
+  /op/v1/incidents/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: An incident with its whole timeline
+      responses:
+        "200": {$ref: "#/components/responses/IncidentResult"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      x-permission: incidents.manage
+      tags: [platform]
+      summary: Change title, impact, components, visibility or the maintenance window
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string}
+                publicTitle: {type: [string, "null"]}
+                impact: {$ref: "#/components/schemas/Impact"}
+                components: {type: array, items: {$ref: "#/components/schemas/Component"}}
+                public: {type: boolean}
+                scheduledStart: {type: [string, "null"], format: date-time}
+                scheduledEnd: {type: [string, "null"], format: date-time}
+      responses:
+        "200": {$ref: "#/components/responses/IncidentResult"}
+        "422": {$ref: "#/components/responses/Error"}
+
+  /op/v1/incidents/{id}/updates:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: incidents.manage
+      tags: [platform]
+      summary: Add a timeline update; it sets the status (closing statuses set resolvedAt)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                status: {type: string}
+                message: {type: string, maxLength: 5000}
+                public: {type: boolean, description: "defaults to the incident's visibility"}
+      responses:
+        "201": {$ref: "#/components/responses/IncidentResult"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_status, invalid_text"}
+
+  /op/v1/jobs:
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: Background jobs with their last 10 runs
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {jobs: {type: array, items: {$ref: "#/components/schemas/JobDetail"}}, historyKept: {type: string}}}}}
+
+  /op/v1/jobs/{id}:
+    parameters: [{$ref: "#/components/parameters/JobId"}]
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: One job with its last 100 runs
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {job: {$ref: "#/components/schemas/JobDetail"}}}}}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /op/v1/jobs/{id}/run:
+    parameters: [{$ref: "#/components/parameters/JobId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: jobs.run
+      tags: [platform]
+      summary: Run a safe job now and wait for it
+      description: "Runnable: queue_monitor, rbl, complaints, abuse_mailbox, dmarc, deliverability, audit_retention. Not: purge, maintenance (they close or delete organizations), mail_scheduler, import, domain_checks (every minute already)."
+      responses:
+        "200":
+          description: Ran
+          content: {application/json: {schema: {type: object, properties: {job: {$ref: "#/components/schemas/JobDetail"}, outcome: {type: string}}}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error", description: "not_runnable (with the reason), not_configured"}
+        "429": {$ref: "#/components/responses/Error", description: "checked_recently (rbl)"}
+        "502": {$ref: "#/components/responses/Error", description: "the job failed (upstream_error)"}
+
+  /op/v1/engine:
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: The mail engine, its pinned and running versions, contract suite, delivery events connection, capabilities
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {$ref: "#/components/schemas/Engine"}}}
+
+  /op/v1/engine/delivery-events:
+    put:
+      x-permission: engine.manage
+      tags: [platform]
+      summary: Connect the engine's delivery events to the gateway (creates or updates a signed webhook, reloads the engine)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: {type: string, format: uri, description: "how the engine reaches the gateway, ending in /internal/engine/events (e.g. http://gateway:4000/internal/engine/events)"}
+      responses:
+        "200":
+          description: Connected
+          content: {application/json: {schema: {$ref: "#/components/schemas/Engine"}}}
+        "409": {$ref: "#/components/responses/Error", description: "secret_missing (FLLARE_ENGINE_EVENTS_SECRET)"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_url"}
+    delete:
+      x-permission: engine.manage
+      tags: [platform]
+      summary: Disconnect (removes the webhook from the engine)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      responses:
+        "204": {description: Disconnected}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /op/v1/backups:
+    get:
+      x-permission: view
+      tags: [platform]
+      summary: Backups from the marker files scripts/backup.sh writes (last run, every run, archives present, restore test)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  last: {$ref: "#/components/schemas/Backup"}
+                  history:
+                    type: array
+                    description: newest first, from backup_history.jsonl next to the marker
+                    items: {type: object, properties: {at: {type: string}, ok: {type: boolean}, file: {type: string}, bytes: {type: integer}, encrypted: {type: boolean}, verified: {type: boolean}, error: {type: string}}}
+                  historyCounts: {type: object, properties: {ok: {type: integer}, failed: {type: integer}}}
+                  archives: {type: array, items: {type: object, properties: {file: {type: string}, bytes: {type: [integer, "null"]}, modifiedAt: {type: [string, "null"]}, encrypted: {type: boolean}}}}
+                  directory: {type: [string, "null"]}
+                  restoreTest: {type: object}
+                  note: {type: [string, "null"]}
+
+  /op/v1/staff:
+    get:
+      x-permission: view
+      tags: [staff]
+      summary: Staff, with role, status, two-step sign-in and last sign-in
+      responses:
+        "200":
+          description: OK
+          content: {application/json: {schema: {type: object, properties: {staff: {type: array, items: {$ref: "#/components/schemas/StaffMember"}}, activeOwners: {type: integer}}}}}
+    post:
+      x-permission: staff.manage
+      tags: [staff]
+      summary: Add a staff member (an existing Fllare mailbox)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email, role], properties: {email: {type: string, format: email}, role: {$ref: "#/components/schemas/Role"}}}
+      responses:
+        "201":
+          description: Added
+          content: {application/json: {schema: {type: object, properties: {member: {$ref: "#/components/schemas/StaffMember"}}}}}
+        "409": {$ref: "#/components/responses/Error", description: "already_staff"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_role, invalid_email, no_mailbox"}
+
+  /op/v1/staff/roles:
+    get:
+      x-permission: view
+      tags: [staff]
+      summary: Roles, their permissions, every permission's label, and the four-eyes rules
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  roles: {type: array, items: {type: object, properties: {id: {$ref: "#/components/schemas/Role"}, label: {type: string}, description: {type: string}, permissions: {type: array, items: {$ref: "#/components/schemas/Permission"}}}}}
+                  permissions: {type: array, items: {type: object, properties: {id: {$ref: "#/components/schemas/Permission"}, label: {type: string}}}}
+                  fourEyes: {type: array, items: {type: object, properties: {kind: {type: string}, label: {type: string}, permission: {$ref: "#/components/schemas/Permission"}, rule: {type: string}}}}
+
+  /op/v1/staff/{email}:
+    parameters: [{name: email, in: path, required: true, schema: {type: string}}, {$ref: "#/components/parameters/Csrf"}]
+    put:
+      x-permission: staff.manage
+      tags: [staff]
+      summary: Change a staff member's role (not your own; never the last Owner's)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [role], properties: {role: {$ref: "#/components/schemas/Role"}, reason: {type: string}}}}}
+      responses:
+        "200":
+          description: Changed (applies to their next request)
+          content: {application/json: {schema: {type: object, properties: {member: {$ref: "#/components/schemas/StaffMember"}}}}}
+        "403": {$ref: "#/components/responses/Error", description: "own_role"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error", description: "last_owner"}
+    delete:
+      x-permission: staff.manage
+      tags: [staff]
+      summary: Remove a staff member (their sessions end at once; not yourself; never the last Owner)
+      requestBody: {$ref: "#/components/requestBodies/Reason"}
+      responses:
+        "204": {description: Removed}
+        "403": {$ref: "#/components/responses/Error", description: "own_access"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error", description: "last_owner"}
+
+  /op/v1/settings/audit-retention:
+    get:
+      x-permission: view
+      tags: [settings]
+      summary: How long audit entries are kept
+      responses:
+        "200": {$ref: "#/components/responses/Retention"}
+    put:
+      x-permission: settings.manage
+      tags: [settings]
+      summary: Change the audit retention (6 to 120 months, with a reason)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [months, reason], properties: {months: {type: integer, minimum: 6, maximum: 120}, reason: {type: string, minLength: 1}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/Retention"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_months, reason_required"}
+
+  /op/v1/support/conversations:
+    get:
+      x-permission: view
+      tags: [support]
+      summary: The Support queue (newest activity first)
+      description: |
+        Defaults to handed-off conversations (`mode=human`). `assignee=me` is the caller; `none` is unassigned.
+        `q` matches the customer's address or name, the subject, or a conversation id.
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, pending, solved, all], default: all}}
+        - {name: mode, in: query, schema: {type: string, enum: [human, assistant, all], default: human}}
+        - {name: assignee, in: query, schema: {type: string}, description: "me, none, or a staff address"}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: workspace, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {$ref: "#/components/parameters/Offset"}
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: {type: integer}
+                  limit: {type: integer}
+                  offset: {type: integer}
+                  counts: {$ref: "#/components/schemas/SupportCounts"}
+                  conversations: {type: array, items: {$ref: "#/components/schemas/SupportConversation"}}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_status, invalid_mode"}
+
+  /op/v1/support/conversations/{id}:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}]
+    get:
+      x-permission: view
+      tags: [support]
+      summary: A conversation with its transcript, AI traces, internal notes, shared messages and the customer context panel (marks it read)
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      x-permission: support.reply
+      tags: [support]
+      summary: Change the status (audited with before and after)
+      parameters: [{$ref: "#/components/parameters/Csrf"}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [status], properties: {status: {type: string, enum: [open, pending, solved]}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_status"}
+
+  /op/v1/support/conversations/{id}/assign:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: support.reply
+      tags: [support]
+      summary: Assign to an active staff member who holds support.reply, or to nobody (null)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [assignee], properties: {assignee: {type: [string, "null"], format: email}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_assignee"}
+
+  /op/v1/support/conversations/{id}/reply:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: support.reply
+      tags: [support]
+      summary: Reply to the customer, in the app and by email
+      description: |
+        The customer sees it in the "Need a hand?" panel (unread badge) as "Fllare support", and gets an email from the
+        support address (`FLLARE_SUPPORT_FROM`, else `FLLARE_SYSTEM_FROM`) with `Message-ID`
+        `support.<conversation>.<n>.<reply token>@<support domain>`, `In-Reply-To` and `References` to the earlier
+        emails, and a link back to the conversation. Replies to that email are not read back yet (phase 2); the email says
+        so. The outcome is on the message (`email.status`: `sent` or `failed`). The conversation becomes `pending`
+        (waiting on the customer) unless `status` says otherwise, the AI stops for it (`mode: human`), and it is assigned to
+        the replier when nobody had it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, maxLength: 10000}, status: {type: string, enum: [open, pending, solved], default: pending}}}}}
+      responses:
+        "200": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_body, invalid_status"}
+
+  /op/v1/support/conversations/{id}/notes:
+    parameters: [{$ref: "#/components/parameters/ConversationId"}, {$ref: "#/components/parameters/Csrf"}]
+    post:
+      x-permission: support.reply
+      tags: [support]
+      summary: Add an internal note (never shown to the customer or the assistant)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, maxLength: 5000}}}}}
+      responses:
+        "201": {$ref: "#/components/responses/SupportDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error", description: "invalid_body"}
+
+  /op/v1/support/settings:
+    get:
+      x-permission: view
+      tags: [support]
+      summary: The assistant's state, token use, support hours and the email channel (set by environment, read-only here)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assistant:
+                    type: object
+                    properties:
+                      enabled: {type: boolean, description: "FLLARE_ASSISTANT_ENABLED (kill switch)"}
+                      provider: {type: [string, "null"], enum: [claude, test, null]}
+                      model: {type: [string, "null"]}
+                      available: {type: boolean}
+                      tokensToday: {type: integer}
+                      dailyTokenCap: {type: integer}
+                      conversationTokenBudget: {type: integer}
+                  hours:
+                    type: object
+                    properties:
+                      configured: {type: boolean}
+                      replyWithinHours: {type: integer}
+                      status: {$ref: "#/components/schemas/SupportHours"}
+                  email:
+                    type: object
+                    properties:
+                      from: {type: [string, "null"], format: email}
+                      inboundReplies: {type: boolean, const: false, description: "phase 2"}
+                  replyStaff: {type: array, items: {type: object, properties: {email: {type: string}, role: {type: string}}}}
 
 components:
   securitySchemes:
@@ -607,8 +1642,49 @@ components:
       in: query
       schema: {type: string, format: date}
       description: inclusive, UTC
+    ApprovalId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+    QueueId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
+      description: the engine's queue id
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, example: cv_0123456789abcdefghij}
+    JobId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, enum: [mail_scheduler, domain_checks, deliverability, dmarc, import, maintenance, purge, queue_monitor, complaints, abuse_mailbox, rbl, audit_retention]}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 1000}
+    Offset:
+      name: offset
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+
+  requestBodies:
+    Reason:
+      content: {application/json: {schema: {type: object, properties: {reason: {type: string}}}}}
+    ReasonRequired:
+      required: true
+      content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 1}}}}}
+    Note:
+      content: {application/json: {schema: {type: object, properties: {note: {type: string, maxLength: 1000}}}}}
 
   responses:
+    SupportDetail:
+      description: The conversation
+      content: {application/json: {schema: {$ref: "#/components/schemas/SupportConversationDetail"}}}
     Error:
       description: Error
       content:
@@ -647,8 +1723,9 @@ components:
                   override: {type: [string, "null"], enum: [open, invite, closed, null]}
               operators:
                 type: array
-                items: {type: object, properties: {email: {type: string}, twoFactor: {type: boolean}}}
-              operatorsSource: {type: string, const: FLLARE_OPERATORS}
+                items: {type: object, properties: {email: {type: string}, role: {$ref: "#/components/schemas/Role"}, twoFactor: {type: boolean}}}
+              operatorsSource: {type: string, const: staff}
+              auditRetentionMonths: {type: integer}
               operatorApi: {type: object, properties: {bind: {type: string}, origin: {type: [string, "null"]}, idleTimeout: {type: integer}, maxSession: {type: integer}}}
               systemFrom: {type: [string, "null"]}
               publicUrl: {type: [string, "null"]}
@@ -656,7 +1733,107 @@ components:
               claimDays: {type: integer}
               production: {type: boolean}
 
+    Forbidden:
+      description: "insufficient_role (the role lacks the route's permission; the message names it), csrf_header_required, origin_not_allowed"
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    ApprovalAccepted:
+      description: "Accepted: the request waits for a second staff member's approval (24 hours)"
+      content: {application/json: {schema: {type: object, properties: {approval: {$ref: "#/components/schemas/Approval"}}}}}
+    ApprovalResult:
+      description: The approval
+      content: {application/json: {schema: {type: object, properties: {approval: {$ref: "#/components/schemas/Approval"}}}}}
+    OrgLimits:
+      description: Limits
+      content: {application/json: {schema: {type: object, properties: {limits: {$ref: "#/components/schemas/OrgLimits"}}}}}
+    AbuseCaseResult:
+      description: The case
+      content: {application/json: {schema: {type: object, properties: {case: {$ref: "#/components/schemas/AbuseCase"}}}}}
+    IncidentResult:
+      description: The incident with its timeline
+      content: {application/json: {schema: {type: object, properties: {incident: {$ref: "#/components/schemas/Incident"}}}}}
+    Retention:
+      description: Audit retention
+      content:
+        application/json:
+          schema: {type: object, properties: {months: {type: integer}, default: {type: integer, const: 18}, min: {type: integer}, max: {type: integer}, oldestEntryAt: {type: [string, "null"]}, purge: {type: string}}}
+
   schemas:
+    SupportCounts:
+      type: object
+      properties:
+        open: {type: integer}
+        pending: {type: integer}
+        solved: {type: integer}
+        unassigned: {type: integer}
+        mine: {type: integer}
+        assistantOnly: {type: integer}
+    SupportHours:
+      type: object
+      description: What customers are shown (no time zone or place; the browser formats nextOpenAt locally)
+      properties:
+        configured: {type: boolean}
+        open: {type: [boolean, "null"]}
+        nextOpenAt: {type: [string, "null"], format: date-time}
+        replyWithinHours: {type: integer}
+    SupportConversation:
+      type: object
+      properties:
+        id: {type: string}
+        subject: {type: string, description: "the customer's first message, shortened"}
+        status: {type: string, enum: [open, pending, solved], description: "open needs the team; pending waits on the customer"}
+        mode: {type: string, enum: [assistant, human]}
+        assignee: {type: [string, "null"]}
+        customer: {type: object, properties: {email: {type: string}, name: {type: string}, kind: {type: string, enum: [member, visitor]}}}
+        workspace: {type: [object, "null"], properties: {id: {type: string}, name: {type: string}, plan: {type: [string, "null"]}, status: {type: string}, primaryDomain: {type: string}}}
+        surface: {type: string}
+        step: {type: string}
+        handoffReason: {type: [string, "null"]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        handedOffAt: {type: [string, "null"], format: date-time}
+        firstResponseAt: {type: [string, "null"], format: date-time}
+        lastCustomerAt: {type: [string, "null"], format: date-time}
+        unread: {type: integer, description: "customer messages since staff last opened it"}
+        rating: {type: [string, "null"], enum: [up, down, null]}
+        tokens: {type: integer, description: "model tokens used (cache reads at a tenth)"}
+    SupportMessage:
+      type: object
+      properties:
+        id: {type: integer}
+        author: {type: string, enum: [customer, assistant, staff, system]}
+        staffEmail: {type: [string, "null"]}
+        kind: {type: string, enum: [text, note, event, share]}
+        internal: {type: boolean}
+        body: {type: string}
+        createdAt: {type: string, format: date-time}
+        sources: {type: [array, "null"], items: {type: object, properties: {id: {type: string}, title: {type: string}}}}
+        links: {type: [array, "null"], items: {type: object}}
+        actions: {type: array, items: {type: object, properties: {id: {type: string}, kind: {type: string}, title: {type: string}, detail: {type: string}, status: {type: string, enum: [proposed, running, done, failed, cancelled, expired]}, result: {type: [string, "null"]}}}}
+        share: {type: [object, "null"], properties: {subject: {type: string}, snippet: {type: string}, sharedAt: {type: string}}, description: "a message the customer chose to share: subject and first line only"}
+        event: {type: [string, "null"]}
+        email: {type: [object, "null"], properties: {status: {type: string, enum: [sent, failed]}, error: {type: string}, at: {type: string}}}
+        ai: {type: [object, "null"], description: "assistant messages: provider, model, tool trace (redacted inputs), token use, whether it offered a person"}
+    SupportConversationDetail:
+      allOf:
+        - {$ref: "#/components/schemas/SupportConversation"}
+        - type: object
+          properties:
+            messages: {type: array, items: {$ref: "#/components/schemas/SupportMessage"}}
+            shares: {type: array, items: {type: object}}
+            ratingComment: {type: [string, "null"]}
+            email: {type: object, properties: {from: {type: [string, "null"]}, threadLength: {type: integer}}}
+            context:
+              type: object
+              description: "The customer context panel (read-only): the allow-listed snapshot taken when the conversation started, the workspace with setup progress and each domain's DNS state, recent app errors of this person, earlier conversations; for a visitor, the signup step."
+              properties:
+                snapshot: {type: object}
+                person: {type: object}
+                workspace: {type: object}
+                recentErrors: {type: array, items: {type: object}}
+                signup: {type: object}
+                previousConversations: {type: array, items: {type: object}}
     Error:
       type: object
       required: [error]
@@ -744,6 +1921,7 @@ components:
         deletedAt: {type: [string, "null"], format: date-time}
         purgeAfter: {type: [string, "null"], format: date-time}
         companySize: {type: [string, "null"]}
+        suspension: {$ref: "#/components/schemas/Suspension"}
 
     WorkspaceDetail:
       allOf:
@@ -799,6 +1977,11 @@ components:
                 sent30d: {type: integer}
             signup: {oneOf: [{$ref: "#/components/schemas/Signup"}, {type: "null"}]}
             notes: {type: integer}
+            sendingLimit: {$ref: "#/components/schemas/OrgLimits"}
+            mail: {allOf: [{$ref: "#/components/schemas/MailStats"}, {type: object, properties: {days: {type: integer}, source: {type: object}}}]}
+            suppressions: {type: integer}
+            openAbuseCases: {type: integer}
+            pendingApprovals: {type: array, items: {type: object, properties: {id: {type: string}, kind: {type: string}, label: {type: string}, requestedBy: {type: string}, expiresAt: {type: string}}}}
 
     ActionResult:
       type: object
@@ -877,10 +2060,10 @@ components:
     Job:
       type: object
       properties:
-        id: {type: string, enum: [mail_scheduler, domain_checks, deliverability, dmarc, import, maintenance, purge]}
+        id: {type: string, enum: [mail_scheduler, domain_checks, deliverability, dmarc, import, maintenance, purge, queue_monitor, complaints, abuse_mailbox, rbl, audit_retention]}
         label: {type: string}
         everySeconds: {type: integer}
-        status: {type: string, enum: [ok, failing, stale, not_run]}
+        status: {type: string, enum: [ok, failing, stale, not_run, not_configured]}
         lastRunAt: {type: [string, "null"]}
         lastOkAt: {type: [string, "null"]}
         lastError: {type: [string, "null"]}
@@ -988,9 +2171,396 @@ components:
       properties:
         id: {type: integer}
         at: {type: string, format: date-time}
-        operator: {type: string}
+        operator: {type: string, description: "staff email, system, or - (not signed in)"}
+        role: {type: string, description: "the actor's role at the time (empty for the system and anonymous requests)"}
         ip: {type: string}
         action: {type: string}
+        targetType: {type: string}
         target: {type: string}
-        result: {type: string}
+        result: {type: string, description: "ok, denied, no_rule, or an error code"}
         detail: {type: string}
+        reason: {type: string}
+        before: {description: "the changed values before (null when nothing applies)"}
+        after: {description: "the values after (null when the change failed)"}
+        requestId: {type: string}
+
+    Role:
+      type: string
+      enum: [owner, operations, support, read_only]
+
+    Permission:
+      type: string
+      enum: [view, audit.read, notes.write, signups.resend, abuse.comment, signups.approve, invites.manage, organizations.suspend, organizations.claims, organizations.reset_access, blocks.manage, limits.manage, suppressions.manage, queue.manage, jobs.run, incidents.manage, abuse.manage, errors.dismiss, organizations.delete, organizations.transfer, staff.manage, settings.manage, engine.manage]
+
+    Identity:
+      type: object
+      properties:
+        email: {type: string}
+        role: {$ref: "#/components/schemas/Role"}
+        roleLabel: {type: string, example: Operations}
+        permissions: {type: array, items: {$ref: "#/components/schemas/Permission"}}
+        idleTimeout: {type: integer, example: 1800}
+        expiresIn: {type: integer, example: 43200}
+
+    StaffMember:
+      type: object
+      properties:
+        email: {type: string}
+        role: {$ref: "#/components/schemas/Role"}
+        roleLabel: {type: string}
+        status: {type: string, enum: [active, removed]}
+        twoFactor: {type: boolean}
+        addedBy: {type: string, description: "who added them, or bootstrap:FLLARE_OPERATORS"}
+        addedAt: {type: string, format: date-time}
+        updatedBy: {type: [string, "null"]}
+        updatedAt: {type: [string, "null"]}
+        removedBy: {type: [string, "null"]}
+        removedAt: {type: [string, "null"]}
+        lastSignInAt: {type: [string, "null"]}
+
+    Approval:
+      type: object
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [workspace.delete, workspace.transfer_ownership]}
+        label: {type: string}
+        permission: {$ref: "#/components/schemas/Permission"}
+        target: {type: object, properties: {type: {type: string, const: organization}, id: {type: string}, name: {type: string}}}
+        params: {type: object, description: "transfer: {newOwner, previousOwner}"}
+        reason: {type: string}
+        requestedBy: {type: string}
+        requestedRole: {$ref: "#/components/schemas/Role"}
+        requestedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        status: {type: string, enum: [pending, approved, rejected, expired, cancelled, failed]}
+        decidedBy: {type: [string, "null"]}
+        decidedRole: {type: [string, "null"]}
+        decidedAt: {type: [string, "null"]}
+        decisionNote: {type: [string, "null"]}
+        result: {description: "the action's answer when approved; {error: {code, message}} when failed", type: [object, "null"]}
+        youCanDecide: {type: boolean}
+        youCanCancel: {type: boolean}
+        approversAvailable: {type: [integer, "null"], description: "other active staff with the permission and two-step sign-in"}
+
+    Suspension:
+      type: [object, "null"]
+      properties:
+        at: {type: [string, "null"], format: date-time}
+        by: {type: [string, "null"]}
+        reason: {type: [string, "null"]}
+
+    Person:
+      type: object
+      properties:
+        email: {type: string}
+        name: {type: [string, "null"]}
+        role: {type: string, enum: [owner, admin, member]}
+        status: {type: string, enum: [active, suspended, organization_closed]}
+        twoFactor: {type: boolean}
+        lastSignInAt: {type: [string, "null"], description: "web app sign-ins only"}
+        usedBytes: {type: [integer, "null"]}
+        quotaBytes: {type: [integer, "null"]}
+        createdAt: {type: [string, "null"]}
+        organization: {type: object, properties: {id: {type: string}, name: {type: string}, primaryDomain: {type: string}, status: {type: string}}}
+
+    Domain:
+      type: object
+      properties:
+        domain: {type: string}
+        primary: {type: boolean}
+        provisioned: {type: boolean}
+        verified: {type: boolean}
+        status: {type: string}
+        proof: {type: string, enum: [email, dns, operator, pending, legacy]}
+        records: {type: object, properties: {ok: {type: [integer, "null"]}, total: {type: [integer, "null"]}, list: {type: array, items: {type: object}}}}
+        mxLiveAt: {type: [string, "null"]}
+        checkedAt: {type: [string, "null"]}
+        deliverability: {type: object, properties: {regressions: {type: array, items: {type: object}}}}
+        problems: {type: object, properties: {recordsFailing: {type: boolean}, regressions: {type: integer}, claimLapsingSoon: {type: boolean}}}
+        organization: {type: object, properties: {id: {type: string}, name: {type: string}, status: {type: string}}}
+
+    RecipientStatus:
+      type: string
+      enum: [scheduled, completed, temporary_failure, permanent_failure]
+
+    QueuedMessage:
+      type: object
+      description: envelope and delivery state only; never the subject, body or attachments
+      properties:
+        id: {type: string}
+        createdAt: {type: [string, "null"], format: date-time}
+        ageSeconds: {type: [integer, "null"]}
+        nextRetry: {type: [string, "null"], format: date-time}
+        sender: {type: string, description: "envelope sender (MAIL FROM)"}
+        senderOrganization: {type: [object, "null"], properties: {id: {type: string}, name: {type: string}}}
+        size: {type: integer}
+        flags: {type: array, items: {type: string}}
+        recipients:
+          type: array
+          items:
+            type: object
+            properties:
+              address: {type: string}
+              domain: {type: string}
+              status: {$ref: "#/components/schemas/RecipientStatus"}
+              retryCount: {type: integer}
+              retryDue: {type: [string, "null"]}
+              expiresAt: {type: [string, "null"]}
+              lastError:
+                type: [object, "null"]
+                properties:
+                  type: {type: [string, "null"], description: "dnsError, unexpectedResponse, connectionError, tlsError, daneError, mtaStsError, rateLimited, concurrencyLimited, io, encryptionError"}
+                  message: {type: [string, "null"]}
+                  remoteHost: {type: [string, "null"]}
+                  code: {type: [integer, "null"]}
+                  enhanced: {type: [string, "null"]}
+                  response: {type: [string, "null"], description: "the remote server's reply"}
+
+    QueueSummary:
+      type: object
+      properties:
+        checkedAt: {type: string, format: date-time}
+        live:
+          type: object
+          description: "{available: false, reason} when the engine does not answer"
+          properties:
+            available: {type: boolean}
+            reason: {type: string}
+            messages: {type: integer}
+            read: {type: integer}
+            complete: {type: boolean, description: "false when the queue is longer than the 2,000 messages read (breakdowns cover those read)"}
+            recipients: {type: integer}
+            deferred: {type: integer}
+            failed: {type: integer}
+            oldestAt: {type: [string, "null"]}
+            oldestAgeSeconds: {type: [integer, "null"]}
+            byDestination: {type: array, items: {type: object, properties: {domain: {type: string}, recipients: {type: integer}, deferred: {type: integer}}}}
+            bySender: {type: array, items: {type: object, properties: {organization: {type: object}, messages: {type: integer}}}}
+            reasons: {type: array, items: {type: object, properties: {reason: {type: string, example: "smtp 4.7.0"}, recipients: {type: integer}, example: {type: string}}}}
+        history: {type: array, items: {type: object, properties: {at: {type: string}, messages: {type: integer}, recipients: {type: integer}, deferred: {type: integer}, oldestAgeSeconds: {type: [integer, "null"]}}}}
+        historySince: {type: [string, "null"]}
+        sampleEverySeconds: {type: integer}
+        content: {type: string}
+
+    BounceClass:
+      type: string
+      enum: [invalid_address, invalid_domain, mailbox_unavailable, reputation, content, technical, unclassified]
+
+    DeliveryEvent:
+      type: object
+      properties:
+        id: {type: integer}
+        at: {type: string, format: date-time}
+        kind: {type: string, enum: [delivered, bounced]}
+        workspaceId: {type: [string, "null"]}
+        sender: {type: string}
+        recipient: {type: string}
+        code: {type: [integer, "null"]}
+        enhanced: {type: [string, "null"]}
+        class: {oneOf: [{$ref: "#/components/schemas/BounceClass"}, {type: "null"}]}
+        remoteHost: {type: string}
+        remoteReply: {type: string}
+
+    MailStats:
+      type: object
+      description: "{available: false, reason, complaints} until the engine's delivery events are connected"
+      properties:
+        available: {type: boolean}
+        reason: {type: string}
+        delivered: {type: integer}
+        bounced: {type: integer}
+        hardBounced: {type: integer}
+        complaints: {type: integer}
+        bounceRate: {type: [number, "null"]}
+        hardBounceRate: {type: [number, "null"]}
+        complaintRate: {type: [number, "null"]}
+        bounceLevel: {type: string, enum: [ok, warning, critical, low_volume, no_data]}
+        complaintLevel: {type: string, enum: [ok, warning, critical, low_volume, no_data]}
+
+    Deliverability:
+      type: object
+      properties:
+        days: {type: integer}
+        generatedAt: {type: string}
+        platform: {$ref: "#/components/schemas/MailStats"}
+        thresholds: {type: object}
+        bounceClasses: {type: array, items: {type: object, properties: {class: {$ref: "#/components/schemas/BounceClass"}, label: {type: string}, count: {type: integer}, action: {type: string}}}}
+        organizations: {type: array, items: {allOf: [{$ref: "#/components/schemas/MailStats"}, {type: object, properties: {organization: {type: object}, dnsRegressions: {type: integer}}}]}}
+        domains: {type: array, items: {type: object, description: "per sending domain: delivered, bounced, hardBounced, rates, levels"}}
+        dmarc: {type: array, items: {type: object, properties: {domain: {type: string}, organization: {type: object}, reports: {type: integer}, lastReportAt: {type: [string, "null"]}, messages: {type: integer}, passing: {type: integer}, passRate: {type: [number, "null"]}, quarantinedOrRejected: {type: integer}, sources: {type: integer}}}}
+        blocklists: {type: object, properties: {lastCheckedAt: {type: [string, "null"]}, listedTargets: {type: integer}, incompleteTargets: {type: integer}}}
+        sources: {type: object}
+
+    Blocklists:
+      type: object
+      properties:
+        lastCheckedAt: {type: [string, "null"]}
+        everySeconds: {type: integer}
+        listedTargets: {type: integer}
+        incompleteTargets: {type: integer}
+        targets:
+          type: array
+          items:
+            type: object
+            properties:
+              target: {type: string}
+              kind: {type: string, enum: [ip, domain]}
+              status: {type: string, enum: [clean, listed, incomplete]}
+              results:
+                type: array
+                items: {type: object, properties: {list: {type: string}, name: {type: string}, status: {type: string, enum: [clean, listed, error]}, answer: {type: string}, detail: {type: string}, checkedAt: {type: string}, listedSince: {type: [string, "null"]}, lookupUrl: {type: string}}}
+        configured: {type: object, properties: {sendingIps: {type: array, items: {type: string}}, sendingDomains: {type: array, items: {type: string}}, spamhausDqs: {type: boolean}}}
+        lists: {type: array, items: {type: object}}
+        notes: {type: array, items: {type: string}}
+
+    Suppression:
+      type: object
+      properties:
+        workspaceId: {type: string}
+        organization: {type: object}
+        address: {type: string}
+        reason: {type: string, enum: [hard_bounce, complaint, manual]}
+        detail: {type: string}
+        createdBy: {type: string, description: "a staff member, or system"}
+        createdAt: {type: string}
+
+    LimitPair:
+      type: object
+      properties:
+        daily: {type: integer, minimum: 0}
+        hourly: {type: integer, minimum: 0}
+
+    LimitDefaults:
+      type: object
+      properties:
+        unverified: {$ref: "#/components/schemas/LimitPair"}
+        new: {$ref: "#/components/schemas/LimitPair"}
+        established: {$ref: "#/components/schemas/LimitPair"}
+        newDays: {type: integer}
+
+    OrgLimits:
+      type: object
+      properties:
+        tier: {type: string, enum: [unverified, new, established]}
+        daily: {type: integer}
+        hourly: {type: integer}
+        tierDefault: {$ref: "#/components/schemas/LimitPair"}
+        override: {type: [object, "null"], properties: {daily: {type: [integer, "null"]}, hourly: {type: [integer, "null"]}, reason: {type: string}, setBy: {type: string}, setAt: {type: string}}}
+        usage: {type: object, properties: {lastHour: {type: integer}, last24h: {type: integer}}}
+
+    AbuseCategory:
+      type: string
+      enum: [spam, phishing, malware, account_compromise, copyright, other]
+
+    AbuseCase:
+      type: object
+      properties:
+        id: {type: integer}
+        source: {type: string, enum: [mailbox, manual]}
+        status: {type: string, enum: [open, investigating, resolved, dismissed]}
+        category: {$ref: "#/components/schemas/AbuseCategory"}
+        reporter: {type: string}
+        subject: {type: string}
+        summary: {type: string, description: "for mailbox cases, the mail server's 256-character preview"}
+        workspaceId: {type: [string, "null"]}
+        organization: {type: [object, "null"]}
+        assignee: {type: [string, "null"]}
+        outcome: {type: [string, "null"]}
+        messageRef: {type: [string, "null"]}
+        createdBy: {type: string}
+        createdAt: {type: string}
+        updatedAt: {type: string}
+        closedAt: {type: [string, "null"]}
+
+    Note:
+      type: object
+      properties:
+        id: {type: integer}
+        author: {type: string}
+        text: {type: string}
+        createdAt: {type: string}
+
+    Impact:
+      type: string
+      enum: [none, minor, major, critical]
+
+    Component:
+      type: string
+      enum: [mail_delivery, mail_receiving, web_app, mail_apps, calendar_contacts, admin_console, signup, api]
+
+    Incident:
+      type: object
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [incident, maintenance]}
+        title: {type: string}
+        status: {type: string}
+        impact: {$ref: "#/components/schemas/Impact"}
+        active: {type: boolean}
+        components: {type: array, items: {type: object, properties: {id: {$ref: "#/components/schemas/Component"}, label: {type: string}}}}
+        public: {type: boolean}
+        publicTitle: {type: [string, "null"]}
+        startedAt: {type: [string, "null"]}
+        resolvedAt: {type: [string, "null"]}
+        scheduledStart: {type: [string, "null"]}
+        scheduledEnd: {type: [string, "null"]}
+        createdBy: {type: string}
+        createdAt: {type: string}
+        updatedAt: {type: string}
+        latestUpdate: {type: [object, "null"]}
+        updates: {type: array, items: {type: object, properties: {id: {type: integer}, at: {type: string}, status: {type: string}, message: {type: string}, public: {type: boolean}, author: {type: string}}}}
+
+    PublicStatus:
+      type: object
+      properties:
+        generatedAt: {type: string}
+        overall: {type: string, enum: [operational, under_maintenance, degraded_performance, partial_outage, major_outage]}
+        components: {type: array, items: {type: object, properties: {id: {type: string}, label: {type: string}, status: {type: string}}}}
+        active: {type: array, items: {type: object}}
+        scheduled: {type: array, items: {type: object}}
+        recent: {type: array, items: {type: object, description: "public incidents closed in the last 7 days"}}
+
+    JobDetail:
+      allOf:
+        - {$ref: "#/components/schemas/Job"}
+        - type: object
+          properties:
+            runnable: {type: boolean}
+            notRunnableReason: {type: [string, "null"]}
+            failures24h: {type: integer}
+            history: {type: array, items: {type: object, properties: {at: {type: string}, ok: {type: boolean}, error: {type: [string, "null"]}, trigger: {type: string, enum: [schedule, manual]}, by: {type: string}, seconds: {type: [number, "null"]}}}}
+
+    Backup:
+      type: object
+      description: from the FLLARE_BACKUP_MARKER file written by scripts/backup.sh
+      properties:
+        configured: {type: boolean}
+        found: {type: boolean}
+        ok: {type: boolean}
+        at: {type: [string, "null"]}
+        ageHours: {type: [number, "null"]}
+        file: {type: [string, "null"]}
+        bytes: {type: [integer, "null"]}
+        lastError: {}
+
+    Engine:
+      type: object
+      properties:
+        checkedAt: {type: string}
+        engine: {type: object, description: "as in SystemHealth.engine"}
+        contractSuite: {type: object}
+        queue: {type: object}
+        deliveryEvents:
+          type: object
+          properties:
+            connected: {type: boolean}
+            secretConfigured: {type: boolean}
+            lastEventAt: {type: [string, "null"]}
+            webhookId: {type: [string, "null"]}
+            url: {type: [string, "null"]}
+            presentInEngine: {type: [boolean, "null"]}
+            enabledInEngine: {type: [boolean, "null"]}
+            events24h: {type: integer}
+            events: {type: array, items: {type: string}}
+        capabilities: {type: array, items: {type: object, properties: {id: {type: string}, label: {type: string}, available: {type: boolean}, how: {type: string}}}}
+        upgradeProcedure: {type: string}
