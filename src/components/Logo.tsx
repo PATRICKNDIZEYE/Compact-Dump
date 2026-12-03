@@ -1,14 +1,15 @@
-// The Compact Keyhold mark: a solid block whose cut-out is a key. Outlined paths from the brand kit (A_keyhold/svg/symbol_*.svg).
-// Light surfaces: ink block, Signature Blue key (#0007CB). Dark surfaces (`onDark`): paper block, #8C91FF key.
-const BLOCK = 'M266.7 83.3H733.3C834.6 83.3 916.7 165.4 916.7 266.7V437.5H804.2V364.6H704.2V437.5H642.4C613.4 364.3 541.9 312.5 458.3 312.5C349 312.5 260.4 401.1 260.4 510.4C260.4 619.7 349 708.3 458.3 708.3C541.9 708.3 613.4 656.6 642.4 583.3H916.7V733.3C916.7 834.6 834.6 916.7 733.3 916.7H266.7C165.4 916.7 83.3 834.6 83.3 733.3V266.7C83.3 165.4 165.4 83.3 266.7 83.3ZM518.8 510.4C518.8 543.8 491.7 570.8 458.3 570.8C425 570.8 397.9 543.8 397.9 510.4C397.9 477 425 450 458.3 450C491.7 450 518.8 477 518.8 510.4Z';
-const KEY = 'M642.4 583.3C613.4 656.6 541.9 708.3 458.3 708.3C349 708.3 260.4 619.7 260.4 510.4C260.4 401.1 349 312.5 458.3 312.5C541.9 312.5 613.4 364.3 642.4 437.5H704.2V364.6H804.2V437.5H916.7V583.3ZM518.8 510.4C518.8 477 491.7 450 458.3 450C425 450 397.9 477 397.9 510.4C397.9 543.8 425 570.8 458.3 570.8C491.7 570.8 518.8 543.8 518.8 510.4Z';
+// The Compact Dispatch mark: a 20×20 continuous-corner C block whose negative-space counter and 23.8° jaws form
+// a forward dispatch arrow. Light surfaces: ink C (#111111), Signature Blue arrow (#0007CB). Dark surfaces (`onDark`):
+// paper C (#FAF9F6), #8C91FF arrow.
+const C_BLOCK = 'M275 83.3H725C830.9 83.3 916.7 169.1 916.7 275V391.7L533.3 254.2V345.8H358.3C307.7 345.8 266.7 386.9 266.7 437.5V562.5C266.7 613.1 307.7 654.2 358.3 654.2H533.3V745.8L916.7 608.3V725C916.7 830.9 830.9 916.7 725 916.7H275C169.1 916.7 83.3 830.9 83.3 725V275C83.3 169.1 169.1 83.3 275 83.3Z';
+const ARROW = 'M358.3 345.8H533.3V254.2L916.7 391.7V608.3L533.3 745.8V654.2H358.3C307.7 654.2 266.7 613.1 266.7 562.5V437.5C266.7 386.9 307.7 345.8 358.3 345.8Z';
 
 export function LogoMark({ className, onDark = false }: { className?: string; onDark?: boolean }) {
   return (
     <svg viewBox="80 80 840 840" className={className} role="img" aria-label="Compact" focusable="false">
       <g transform="translate(0 1000) scale(1 -1)">
-        <path d={BLOCK} fill={onDark ? '#FAF9F6' : '#111111'} />
-        <path d={KEY} fill={onDark ? '#8C91FF' : '#0007CB'} />
+        <path d={C_BLOCK} fill={onDark ? '#FAF9F6' : '#111111'} />
+        <path d={ARROW} fill={onDark ? '#8C91FF' : '#0007CB'} />
       </g>
     </svg>
   );
