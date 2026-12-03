@@ -25,6 +25,8 @@ import { seeded } from './consent_seed.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '../../..');
 const DNS_FILE = path.join(ROOT, 'dev/dns.json');
+// A fresh worktree has no dev/ folder; the gateway reads the scripted DNS from the same path.
+mkdirSync(path.dirname(DNS_FILE), { recursive: true });
 const LOG = process.env.GATEWAY_LOG || '/tmp/fllare_qa/gateway.log';
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const SHOTS = process.env.SHOTS;

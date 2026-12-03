@@ -18,6 +18,8 @@ import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DNS_FILE = path.join(here, '../../../dev/dns.json');
+// A fresh worktree has no dev/ folder; the gateway reads the scripted DNS from the same path.
+mkdirSync(path.dirname(DNS_FILE), { recursive: true });
 const BASE = process.env.FLLARE_URL || 'http://127.0.0.1:4000';
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
