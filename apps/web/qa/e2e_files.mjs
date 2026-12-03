@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makePdf, PNG } from './files_fixture.mjs';
 import { seeded } from './consent_seed.mjs';
 
-const BASE = process.env.BASE ?? 'http://127.0.0.1:4000/';
+const BASE = process.env.BASE ?? (process.env.FLLARE_URL ? process.env.FLLARE_URL.replace(/\/?$/, '/') : 'http://127.0.0.1:4000/');
 const STALWART = 'http://127.0.0.1:8081/jmap';
 const AUTH = 'Basic ' + Buffer.from('kwame@fllare.test:fllare-dev-1').toString('base64');
 const jmap = async (calls, using) => (await (await fetch(STALWART, { method: 'POST', headers: { Authorization: AUTH, 'Content-Type': 'application/json' }, body: JSON.stringify({ using: ['urn:ietf:params:jmap:core', ...using], methodCalls: calls }) })).json()).methodResponses;
@@ -66,14 +66,14 @@ await row(outer).dblclick();
 await crumb(outer).waitFor();
 await p.locator('[data-empty]:has-text("This folder is empty")').waitFor({ timeout: 5000 }).catch(() => fail('no empty state'));
 await p.setInputFiles('[data-upload-files]', [
-  { name: txt, mimeType: 'text/plain', buffer: Buffer.from('Fllare files e2e.\n') },
+  { name: txt, mimeType: 'text/plain', buffer: Buffer.from('Compact files e2e.\n') },
   { name: png, mimeType: 'image/png', buffer: PNG },
   { name: pdf, mimeType: 'application/pdf', buffer: makePdf(['Files e2e brief']) },
 ]);
 await p.locator('[data-upload-tray]').waitFor({ timeout: 5000 }).catch(() => fail('no upload tray'));
 for (const n of [txt, png, pdf]) await row(n).waitFor({ timeout: 15000 }).catch(() => fail(`${n} not listed after upload`));
 await p.locator('[data-upload-tray] h2:has-text("uploaded")').waitFor({ timeout: 10000 }).catch(() => fail('tray never reported done'));
-if (!(await row(txt).textContent()).includes('18 B')) await fail('size not shown for ' + txt);
+if (!(await row(txt).textContent()).includes('19 B')) await fail('size not shown for ' + txt);
 console.log('3. Upload with progress tray; files listed with sizes');
 
 // 4. grid view with real thumbnails (image + first page of the PDF)
@@ -118,13 +118,13 @@ await p.getByRole('button', { name: 'My files' }).first().click();
 await row(outer).dblclick(); await row(inner).dblclick(); await crumb(inner).waitFor();
 await row(renamed).click(); await p.keyboard.press('Space');
 await p.locator('[data-viewer]').waitFor({ timeout: 10000 }).catch(() => fail('Space did not open the viewer'));
-await p.locator('[data-viewer]').getByText('Fllare files e2e.').waitFor({ timeout: 10000 }).catch(() => fail('viewer did not show the text'));
+await p.locator('[data-viewer]').getByText('Compact files e2e.').waitFor({ timeout: 10000 }).catch(() => fail('viewer did not show the text'));
 if (await p.locator('[data-viewer]').getByRole('button', { name: 'Save to Files' }).count()) await fail('viewer offers Save to Files inside Files');
 await p.keyboard.press('Escape');
 await p.locator('[data-viewer]').waitFor({ state: 'detached', timeout: 5000 });
 await row(renamed).click({ button: 'right' });
 const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: 'Download' }).click()]);
-if (readFileSync(await dl.path(), 'utf8') !== 'Fllare files e2e.\n') await fail('downloaded content differs');
+if (readFileSync(await dl.path(), 'utf8') !== 'Compact files e2e.\n') await fail('downloaded content differs');
 console.log('8. Preview in the shared viewer; download returns the exact bytes');
 
 // 9. Send by email opens the composer with the file attached

@@ -5,7 +5,7 @@ import { seeded } from './consent_seed.mjs';
 const fail = (m) => { console.error('FAIL:', m); process.exit(1); };
 const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await seeded(b, { viewport: { width: 1440, height: 900 } });
-await ctx.grantPermissions(['notifications'], { origin: 'http://127.0.0.1:4000' });
+await ctx.grantPermissions(['notifications'], { origin: new URL(process.env.FLLARE_URL || 'http://127.0.0.1:4000').origin });
 await ctx.addInitScript(() => {
   window.__notes = [];
   const Real = window.Notification;
@@ -14,7 +14,7 @@ await ctx.addInitScript(() => {
   Object.defineProperty(document, 'hidden', { get: () => window.__hidden === true });
 });
 const p = await ctx.newPage();
-await p.goto('http://127.0.0.1:4000/#/mail');
+await p.goto((process.env.FLLARE_URL || 'http://127.0.0.1:4000').replace(/\/$/, '') + '/#/mail');
 await p.fill('#email', 'kwame@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
 await p.waitForSelector('.mail-list-head h1');
 await p.click('.nav-account'); await p.click('text=Settings'); await p.click('[data-settings-nav] button:has-text("Notifications")');
@@ -31,6 +31,6 @@ for (let i = 0; i < 20 && !notes.length; i++) { await p.waitForTimeout(500); not
 if (!notes.length) fail('no notification for new mail');
 console.log(`2. Notification shown: "${notes[0].t}: ${notes[0].body}"`);
 const title1 = await p.title();
-if (!/^Inbox \(\d+\) · Fllare$/.test(title1)) fail('title not showing unread count: ' + title1);
+if (!/^Inbox \(\d+\) · Compact$/.test(title1)) fail('title not showing unread count: ' + title1);
 console.log(`3. Tab title updates: "${title0}" → "${title1}"`);
 await b.close(); console.log('PASS');

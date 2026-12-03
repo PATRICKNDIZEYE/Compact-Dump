@@ -5,7 +5,7 @@ import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { seeded } from './consent_seed.mjs';
 
-const BASE = process.env.BASE ?? 'http://127.0.0.1:4000/';
+const BASE = process.env.BASE ?? (process.env.FLLARE_URL ? process.env.FLLARE_URL.replace(/\/?$/, '/') : 'http://127.0.0.1:4000/');
 const STALWART = 'http://127.0.0.1:8081/jmap';
 const AUTH = 'Basic ' + Buffer.from('kwame@fllare.test:fllare-dev-1').toString('base64');
 const jmap = async (calls, using, auth = AUTH) => (await (await fetch(STALWART, { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ using: ['urn:ietf:params:jmap:core', ...using], methodCalls: calls }) })).json()).methodResponses;

@@ -5,7 +5,7 @@ const b = await chromium.launch({ channel: 'chrome' });
 const ctx = await seeded(b, { viewport: { width: 1440, height: 900 } });
 await ctx.addInitScript(() => localStorage.setItem('fllare.splits', JSON.stringify({ enabled: false, inactive: [], custom: [] }))); // whole inbox, no split tabs
 const p = await ctx.newPage();
-await p.goto('http://127.0.0.1:4000/#/mail');
+await p.goto((process.env.FLLARE_URL || 'http://127.0.0.1:4000').replace(/\/$/, '') + '/#/mail');
 await p.fill('#email', 'kwame@fllare.test'); await p.click('button[type=submit]'); await p.waitForSelector('#password'); await p.fill('#password', 'fllare-dev-1'); await p.click('button[type=submit]');
 await p.waitForSelector('.mail-item');
 // The list is virtualised: count loaded conversations, not rendered rows.

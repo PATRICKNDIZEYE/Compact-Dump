@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# Run the whole Fllare test suite: gateway (Rust), web unit tests + typecheck, and real-browser end-to-end tests.
+# Run the whole Compact test suite: gateway (Rust), web unit tests + typecheck, and real-browser end-to-end tests.
 # Requires the dev stack running (scripts/dev.sh): Stalwart on :8081 and the gateway on :4000.
+#
+# To test another gateway (a second checkout, a release branch), point the suite at it; every step reads these:
+#   FLLARE_URL            the gateway (default http://127.0.0.1:4000)
+#   FLLARE_OPERATOR_URL   its Operator API listener (default http://127.0.0.1:4301 in the operator tests)
+#   FLLARE_DB             its SQLite file (default dev/fllare.db)
+#   FLLARE_ENV_FILE       its env file (default dev/.env), STALWART_DATA / STALWART_ETC for the backup test
+#   GATEWAY_LOG           its log file, for the tests that read it
 set -uo pipefail
 cd "$(dirname "$0")/.."
+export FLLARE_URL="${FLLARE_URL:-http://127.0.0.1:4000}"
+export BASE="${BASE:-$FLLARE_URL/}"
 
 pass=0; fail=0; failed=()
 step() {
@@ -14,8 +23,8 @@ step() {
   rm -f "$log"
 }
 
-if ! curl -fsS http://127.0.0.1:4000/health >/dev/null 2>&1; then
-  echo "The gateway is not running on :4000. Start the stack with scripts/dev.sh first." >&2
+if ! curl -fsS "$FLLARE_URL/health" >/dev/null 2>&1; then
+  echo "The gateway is not running at $FLLARE_URL. Start the stack with scripts/dev.sh first." >&2
   exit 2
 fi
 
@@ -33,6 +42,7 @@ step "e2e: snooze, rules, shared inbox" node apps/web/qa/e2e_mailstate.mjs
 step "e2e: settings + auto-reply"     node apps/web/qa/e2e_settings.mjs
 step "e2e: workspace admin"           node apps/web/qa/e2e_admin.mjs
 step "e2e: two-step sign-in, password" node apps/web/qa/e2e_security.mjs
+step "e2e: auth pages, consent, stuck help" node apps/web/qa/e2e_auth_rebrand.mjs
 step "e2e: SSO, SSO only, SCIM"      node apps/web/qa/e2e_sso.mjs
 step "e2e: error reports, system health" node apps/web/qa/e2e_ops.mjs
 step "e2e: first-run welcome + 2FA cancel" node apps/web/qa/e2e_onboarding.mjs

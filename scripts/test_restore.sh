@@ -15,7 +15,12 @@
 set -uo pipefail
 set +x
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LIVE="http://127.0.0.1:4000"; RESTORED="http://127.0.0.1:4190"
+# The live stack can be another checkout's (see scripts/test_all.sh): FLLARE_URL, FLLARE_DB, FLLARE_ENV_FILE,
+# STALWART_DATA, STALWART_ETC and FLLARE_AUDIT_LOG override the dev defaults.
+LIVE="${FLLARE_URL:-http://127.0.0.1:4000}"; LIVE="${LIVE%/}"; RESTORED="http://127.0.0.1:4190"
+LIVE_DB="${FLLARE_DB:-$ROOT/dev/fllare.db}"; ENV_FILE="${FLLARE_ENV_FILE:-$ROOT/dev/.env}"
+LIVE_SW_DATA="${STALWART_DATA:-$ROOT/dev/stalwart/data}"; LIVE_SW_ETC="${STALWART_ETC:-$ROOT/dev/stalwart/etc}"
+LIVE_AUDIT_LOG="${FLLARE_AUDIT_LOG:-$ROOT/dev/audit.log}"
 CONTAINER="fllare-restore-test"; SW_PORT=18081
 USER_EMAIL="kwame@fllare.test"; USER_PW="fllare-dev-1"
 MARK="restore-test-$(date +%s)"
@@ -126,13 +131,13 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 T_START=$(ms)
-curl -fsS "$LIVE/health" >/dev/null || { log "live gateway is not running on :4000"; exit 2; }
+curl -fsS "$LIVE/health" >/dev/null || { log "live gateway is not running at $LIVE"; exit 2; }
 log "1. creating markers as $USER_EMAIL (marker $MARK)"
 python3 "$WORK/jm.py" "$LIVE" create "$MARK" "$USER_EMAIL" "$USER_PW" || { log "could not create the markers"; exit 1; }
 
 log "2. backing up the live stack (unencrypted, verify on)"
 T0=$(ms)
-bash "$ROOT/scripts/backup.sh" --out "$WORK/bk" 2>&1 | sed 's/^/    /'
+bash "$ROOT/scripts/backup.sh" --out "$WORK/bk" --stalwart-data "$LIVE_SW_DATA" --stalwart-etc "$LIVE_SW_ETC" --gateway-db "$LIVE_DB" --audit-log "$LIVE_AUDIT_LOG" --env-file "$ENV_FILE" 2>&1 | sed 's/^/    /'
 [ "${PIPESTATUS[0]}" = 0 ] || { log "backup failed"; exit 1; }
 log "   backup took $(( $(ms) - T0 )) ms"
 ARCHIVE="$(ls "$WORK"/bk/fllare-backup-*.tar.gz | head -n1)"
@@ -156,7 +161,7 @@ for _ in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$SW_PORT/.well-k
 curl -s -o /dev/null "http://127.0.0.1:$SW_PORT/.well-known/jmap" || { log "restored Stalwart did not come up"; docker logs --tail 10 "$CONTAINER" 2>&1 | sed 's/^/    /'; exit 1; }
 cp "$ROOT/target/debug/fllare-gateway" "$WORK/gw"
 (
-  set -a; . "$ROOT/dev/.env"; set +a
+  set -a; . "$ENV_FILE"; set +a
   export STALWART_URL="http://127.0.0.1:$SW_PORT" FLLARE_DB="$R/fllare.db" FLLARE_AUDIT_LOG="$R/audit.log" FLLARE_GATEWAY_BIND="127.0.0.1:4190" FLLARE_OPERATOR_BIND="127.0.0.1:4191"
   exec "$WORK/gw" >"$WORK/gw.log" 2>&1
 ) &
@@ -168,7 +173,7 @@ log "5. reading the markers back through the restored stack"
 python3 "$WORK/jm.py" "$RESTORED" check "$MARK" "$USER_EMAIL" "$USER_PW"; CHECK=$?
 rows() { sqlite3 "$R/fllare.db" "$1"; }
 log "   restored SQLite: $(rows 'SELECT COUNT(*) FROM audit_events') audit events, $(rows 'SELECT COUNT(*) FROM prefs') prefs, $(rows 'SELECT COUNT(*) FROM mfa') 2FA rows, $(rows 'SELECT COUNT(*) FROM signins') sign-ins"
-LIVE_AUDIT=$(sqlite3 "$ROOT/dev/fllare.db" 'SELECT COUNT(*) FROM audit_events')
+LIVE_AUDIT=$(sqlite3 "$LIVE_DB" 'SELECT COUNT(*) FROM audit_events')
 [ "$(rows 'SELECT COUNT(*) FROM audit_events')" -gt 0 ] && SQLOK=0 || SQLOK=1
 log "   (live database has $LIVE_AUDIT audit events now)"
 if [ $CHECK = 0 ] && [ $SQLOK = 0 ]; then RESULT=0; log "RESULT: PASS ($(( ($(ms) - T_START) / 1000 )) s)"; else log "RESULT: FAIL"; fi
