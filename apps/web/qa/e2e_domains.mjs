@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { seeded } from './consent_seed.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DNS_FILE = path.join(here, '../../../dev/dns.json');
@@ -215,7 +216,7 @@ if (await page.locator('[data-first-run]').count()) {
   if (!(await page.locator('[data-registrar=cloudflare]').count())) fail('Cloudflare was not detected from the nameservers');
   if (!(await page.textContent('[data-registrar=cloudflare]')).includes('dara.ns.cloudflare.com')) fail('nameservers are not listed');
   if ((await recStatus('mx')) !== 'conflict') fail('existing Google MX should be a conflict, got ' + (await recStatus('mx')));
-  if ((await recStatus('spf')) !== 'conflict') fail('existing SPF without Fllare should be a conflict');
+  if ((await recStatus('spf')) !== 'conflict') fail('existing SPF without Compact should be a conflict');
   if (!(await rec('spf').textContent()).includes('v=spf1 include:_spf.google.com mx ~all')) fail('SPF merge suggestion missing');
   for (const w of ['mx-existing', 'spf-existing']) if (!(await page.locator(`[data-warning=${w}]`).count())) fail('missing warning ' + w);
   if (!(await page.locator('[data-warning=no-nameservers]').count()) === false) fail('stale "no nameservers" warning');
@@ -277,7 +278,6 @@ if (await page.locator('[data-first-run]').count()) {
   personId = (await api('GET', '/api/v1/admin/users')).json.find((u) => u.email === personEmail)?.id;
   execFileSync('python3', ['-c', `
 import smtplib
-import { seeded } from './consent_seed.mjs';
 from email.message import EmailMessage
 m = EmailMessage(); m["From"] = "amara@fllare.test"; m["To"] = "${personEmail}"; m["Subject"] = "Hello on the new domain ${stamp}"
 m.set_content("This was delivered over SMTP to a domain added in the wizard.")
@@ -296,7 +296,7 @@ with smtplib.SMTP("127.0.0.1", 2525, timeout=240) as s: s.send_message(m)
   if (!(await page.isChecked('[aria-label="Also switch the MX record now"]'))) fail('"also switch MX" should be ticked when coming from the cut-over');
   await page.click('[data-cf-apply]'); await page.waitForSelector('[data-cf-result]', { timeout: 60000 });
   const mx = cf.records.filter((r) => r.type === 'MX');
-  if (mx.length !== 1 || !/^mail\./.test(mx[0].content)) fail('MX was not switched to Fllare: ' + JSON.stringify(mx));
+  if (mx.length !== 1 || !/^mail\./.test(mx[0].content)) fail('MX was not switched to Compact: ' + JSON.stringify(mx));
   mx[0].ttl = 300; publishFromCloudflare();
   await checkNow();
   if ((await state()) !== 'live') fail('with MX switched the domain should be live, got ' + (await state()));

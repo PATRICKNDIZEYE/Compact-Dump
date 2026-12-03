@@ -49,7 +49,7 @@ await a.click(`button[aria-label="Actions for ${email}"]`);
 await a.click('[role=menuitem]:has-text("Suspend")');
 await a.waitForSelector(`.people-table tr[data-email="${email}"] :text("Suspended")`, { timeout: 10000 }).catch(() => fail('status did not change to Suspended'));
 const blocked = await open(email, pw1);
-await blocked.waitForSelector('[role=alert]:has-text("suspended")', { timeout: 10000 }).catch(() => fail('suspended person could still sign in'));
+await blocked.waitForSelector('[data-signin-blocked=account_suspended]', { timeout: 10000 }).catch(() => fail('suspended person could still sign in'));
 await blocked.context().close();
 const direct = await fetch(`${BASE}/jmap/session`, { headers: { authorization: basic(email, pw1) } });
 if (direct.status !== 403) fail('suspended Basic auth through the proxy returned ' + direct.status);
