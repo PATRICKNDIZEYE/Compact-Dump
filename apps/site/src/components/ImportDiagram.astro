@@ -3,6 +3,8 @@
 // "Sync again" before the cut-over. The provider list is the gateway's import presets.
 import { brand } from "../brand.ts"
 import Icon from "./Icon.astro"
+interface Props { class?: string }
+const { class: cls } = Astro.props
 const folders = [
   { from: "INBOX", to: "Inbox", done: 100 },
   { from: "[Gmail]/Sent Mail", to: "Sent", done: 100 },
@@ -12,8 +14,8 @@ const folders = [
 ]
 const presets = ["Gmail / Google Workspace", "Outlook.com / Microsoft 365", "Yahoo Mail", "iCloud Mail", "Zoho Mail", "Fastmail", "Any IMAP server"]
 ---
-<figure class="flex flex-col gap-3">
-  <div class="frame text-[13px]">
+<figure class:list={["flex flex-col gap-3", cls]}>
+  <div class="frame flex flex-1 flex-col text-[13px]">
     <div class="grid border-b sm:grid-cols-[1fr_auto_1fr]">
       <div class="flex flex-col gap-1 px-4 py-3 md:px-5">
         <span class="t-eyebrow">From</span>
@@ -37,7 +39,7 @@ const presets = ["Gmail / Google Workspace", "Outlook.com / Microsoft 365", "Yah
         </li>
       ))}
     </ul>
-    <div class="flex flex-col gap-2 border-t bg-panel px-4 py-3.5 md:px-5">
+    <div class="mt-auto flex flex-col gap-2 border-t bg-panel px-4 py-3.5 md:px-5">
       <div class="h-1 w-full overflow-hidden rounded-full bg-panel-2" aria-hidden="true"><div class="h-full w-[72%] bg-brand"></div></div>
       <p class="text-muted-foreground">Resumable folder by folder. “Sync again” brings over anything new before you switch your MX.</p>
     </div>

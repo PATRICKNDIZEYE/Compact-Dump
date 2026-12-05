@@ -59,7 +59,7 @@ const theses = [
         <Shot name="phone-inbox" only="dark" priority class="rounded-[1.25rem]" sizes="45vw" widths={[390, 780]} alt={`${brand.name} Mail on a phone: the inbox grouped by this week and last week.`} />
         <Shot name="phone-thread" only="dark" class="mt-8 rounded-[1.25rem]" sizes="45vw" widths={[390, 780]} alt={`${brand.name} Mail on a phone: a conversation open.`} />
       </div>
-      <p class="t-num mt-4">Running software on a demo workspace (`meridian.example`). Every screen on this site is captured from the product.</p>
+      <p class="t-num mt-4">Running software on a demo workspace (<code class="font-mono text-foreground">meridian.example</code>). Every screen on this site is captured from the product.</p>
     </div>
   </section>
 
@@ -76,12 +76,12 @@ const theses = [
             <span>[ fig. 01 &middot; incumbent licensing &amp; policy ledger ]</span>
             <span class="hidden sm:inline">primary vendor documentation only</span>
           </div>
-          <ol class="grid md:grid-cols-3">
+          <ol class="grid gap-px bg-line-strong md:grid-cols-3">
             {incumbentFacts.map((f, i) => (
-              <li class="flex flex-col gap-5 border-b border-line-strong p-6 last:border-b-0 md:border-b-0 md:p-8 md:[&:not(:first-child)]:border-s">
+              <li class="flex flex-col gap-5 bg-background p-6 md:p-8">
                 <div class="flex items-baseline justify-between gap-3 border-b pb-3">
                   <p class="t-eyebrow text-foreground">{f.theme}</p>
-                  <span class="font-mono text-2xl tracking-[-0.04em] text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
+                  <span class="font-mono text-2xl tracking-[-0.04em] text-brand tabular-nums">{String(i + 1).padStart(2, "0")}</span>
                 </div>
                 <p class="text-[19px] leading-snug tracking-[-0.02em]">{f.claim}</p>
                 <blockquote class="border-s-2 border-brand ps-4 text-sm leading-6 text-muted-foreground" cite={f.url}>“{f.quote}”</blockquote>
@@ -143,8 +143,10 @@ const theses = [
     <div class="wrap flex flex-col gap-14 py-20 md:py-32">
       <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
         <SectionHead num="04" eyebrow="Compact Mail" title="An inbox that sorts itself before you start." id="mail-title" />
-        <p class="t-lede max-w-[34rem]">Split inbox gives colleagues, invitations, newsletters and notifications their own lanes. Snooze and reminders run on the server, so they come back on time even when your laptop is closed.</p>
-        <a href="/product/mail" class="link w-fit text-sm md:col-start-2">Everything in Mail</a>
+        <div class="flex flex-col gap-4">
+          <p class="t-lede max-w-[34rem]">Split inbox gives colleagues, invitations, newsletters and notifications their own lanes. Snooze and reminders run on the server, so they come back on time even when your laptop is closed.</p>
+          <a href="/product/mail" class="link w-fit text-sm">Everything in Mail</a>
+        </div>
       </div>
       <div class="stage" data-unroll>
         <div class="stage-bar">
@@ -169,8 +171,10 @@ const theses = [
     <div class="wrap flex flex-col gap-14 py-20 md:py-32">
       <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
         <SectionHead num="05" eyebrow="Calendar, contacts, files & assistant" title="Invitations that work with everyone." id="cal-title" />
-        <p class="t-lede max-w-[34rem]">Invitations go out as standard calendar email, so guests on Gmail, Outlook or Apple Calendar accept them where they are. Contacts, files and cited workspace help live on the same sign-in.</p>
-        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm md:col-start-2"><a href="/product/calendar" class="link">Calendar</a><a href="/product/contacts" class="link">Contacts</a><a href="/product/files" class="link">Files</a><a href="/product/assistant" class="link">Assistant</a></div>
+        <div class="flex flex-col gap-4">
+          <p class="t-lede max-w-[34rem]">Invitations go out as standard calendar email, so guests on Gmail, Outlook or Apple Calendar accept them where they are. Contacts, files and cited workspace help live on the same sign-in.</p>
+          <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm"><a href="/product/calendar" class="link">Calendar</a><a href="/product/contacts" class="link">Contacts</a><a href="/product/files" class="link">Files</a><a href="/product/assistant" class="link">Assistant</a></div>
+        </div>
       </div>
       <div class="stage" data-unroll>
         <div class="stage-bar">
@@ -198,13 +202,13 @@ const theses = [
     </div>
   </section>
 
-  <!-- ───────── 06 Trust (dark pillar) ───────── -->
-  <section id="security" aria-labelledby="sec-title" class="dark relative overflow-hidden bg-background text-foreground">
-    <Backdrop variant="dark" />
+  <!-- ───────── 06 Trust (Signature Blue architectural pillar in light, deep ink in dark) ───────── -->
+  <section id="security" data-bg-host aria-labelledby="sec-title" class="hero-surface relative overflow-hidden border-b">
+    <Halftone />
     <div class="wrap relative flex flex-col gap-14 py-24 md:py-36">
       <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
         <div class="flex flex-col gap-5">
-          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span><span>06 &middot; Security and privacy</span></p>
+          <p class="t-eyebrow flex items-center gap-3 text-foreground"><span class="slot slot-accent" aria-hidden="true"></span><span>06 &middot; Security and privacy</span></p>
           <h2 id="sec-title" class="t-mega max-w-[9ch]">Trust is the product.</h2>
         </div>
         <div class="flex flex-col gap-5">
@@ -212,23 +216,29 @@ const theses = [
           <a href="/security" class="link w-fit text-sm">The full security specification</a>
         </div>
       </div>
-      <dl class="grid border-t border-line-strong md:grid-cols-2" data-reveal>
-        {[
-          ["SESSIONS", "Server-side. The browser holds a random identifier in an HttpOnly cookie, never your password."],
-          ["TWO-STEP", "Authenticator apps and recovery codes, required for admins or everyone with one setting."],
-          ["MAIL APPS", "Their own revocable app passwords. With two-step on, the main password stops working there."],
-          ["SECRETS", "Sealed at rest with ChaCha20-Poly1305 under a key kept out of the code. Tokens stored as hashes."],
-          ["SIGNED MAIL", "DKIM (Ed25519 + RSA), SPF and DMARC from day one; MTA-STS and TLS reporting; rechecked at your nameservers."],
-          ["TRACKING", "Tracking images blocked by default. No ads, no trackers, no analytics, here or in the product."],
-          ["AUDIT", "Append-only: who, what, when and from where. The database refuses to edit or delete an entry."],
-          ["NOT CLAIMED", "No ISO 27001 or SOC 2 yet, no passkeys yet, not end-to-end encrypted. We say so."],
-        ].map(([k, v]) => (
-          <div class="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-4 border-b border-line-strong py-5 md:odd:pe-10 md:even:border-s md:even:ps-10">
-            <dt class="pt-0.5 font-mono text-[11px] tracking-[0.08em] text-muted-foreground">{k}</dt>
-            <dd class="text-[15px] leading-6 text-ink-2">{v}</dd>
-          </div>
-        ))}
-      </dl>
+      <div class="overflow-hidden rounded-xl border border-line-strong bg-line-strong" data-reveal>
+        <div class="flex items-center justify-between bg-panel px-5 py-2.5 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          <span>[ fig. 06 &middot; security &amp; privacy specification ]</span>
+          <span class="hidden sm:inline">enforced in production</span>
+        </div>
+        <dl class="mt-px grid gap-px bg-line-strong md:grid-cols-2">
+          {[
+            ["SESSIONS", "Server-side. The browser holds a random identifier in an HttpOnly cookie, never your password."],
+            ["TWO-STEP", "Authenticator apps and recovery codes, required for admins or everyone with one setting."],
+            ["MAIL APPS", "Their own revocable app passwords. With two-step on, the main password stops working there."],
+            ["SECRETS", "Sealed at rest with ChaCha20-Poly1305 under a key kept out of the code. Tokens stored as hashes."],
+            ["SIGNED MAIL", "DKIM (Ed25519 + RSA), SPF and DMARC from day one; MTA-STS and TLS reporting; rechecked at your nameservers."],
+            ["TRACKING", "Tracking images blocked by default. No ads, no trackers, no analytics, here or in the product."],
+            ["AUDIT", "Append-only: who, what, when and from where. The database refuses to edit or delete an entry."],
+            ["NOT CLAIMED", "No ISO 27001 or SOC 2 yet, no passkeys yet, not end-to-end encrypted. We say so."],
+          ].map(([k, v]) => (
+            <div class="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-4 bg-background p-5 md:p-6">
+              <dt class="pt-0.5 font-mono text-[11px] tracking-[0.08em] text-foreground">{k}</dt>
+              <dd class="text-[15px] leading-6 text-ink-2">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
   </section>
 
@@ -237,19 +247,33 @@ const theses = [
     <div class="wrap flex flex-col gap-14 py-20 md:py-32">
       <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
         <SectionHead num="07" eyebrow="Move in" title="Move in without starting over." id="domain-title" />
-        <p class="t-lede max-w-[34rem]">Connect the domain, bring the mail, switch when you’re ready. Your old provider keeps delivering until the moment you change the MX record, so there is no gap to manage.</p>
-        <a href="/product/domains" class="link w-fit text-sm md:col-start-2">How domain setup works</a>
-      </div>
-      <div class="grid gap-10 lg:grid-cols-2">
-        <div class="flex flex-col gap-6" data-reveal>
-          <h3 class="t-h3 flex items-center gap-3"><span class="t-num">A</span>Your domain, live in minutes</h3>
-          <p class="t-body">{brand.name} works out every record and reads your domain’s own nameservers, not a cached copy. One click on Cloudflare, step-by-step guidance for GoDaddy, Namecheap, Squarespace, IONOS, Route 53, OVH, Hostinger and more, or email the steps to whoever runs your DNS.</p>
-          <DomainDiagram />
+        <div class="flex flex-col gap-4">
+          <p class="t-lede max-w-[34rem]">Connect the domain, bring the mail, switch when you’re ready. Your old provider keeps delivering until the moment you change the MX record, so there is no gap to manage.</p>
+          <a href="/product/domains" class="link w-fit text-sm">How domain setup works</a>
         </div>
-        <div id="import" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
-          <h3 class="t-h3 flex items-center gap-3"><span class="t-num">B</span>Your mail, brought across</h3>
-          <p class="t-body">Import runs on our servers over IMAP and only reads the old account. Folders map to folders, read and starred stay as they were, dates are kept, and a Gmail message with several labels arrives once. Contacts and calendars too. Microsoft 365 work accounts no longer allow password sign-in over IMAP; <a class="link" href="/switch#notes-title">we plan those moves with you</a>.</p>
-          <ImportDiagram />
+      </div>
+      <div class="grid gap-6 lg:grid-cols-2">
+        <div class="stage flex flex-col gap-5" data-reveal>
+          <div class="stage-bar">
+            <span>[ fig. 07a &middot; domain verification &amp; dns ]</span>
+            <span>authoritative check</span>
+          </div>
+          <div class="flex flex-col gap-2 px-1">
+            <h3 class="t-h3 flex items-center gap-3"><span class="t-num text-brand">A</span>Your domain, live in minutes</h3>
+            <p class="t-body">{brand.name} works out every record and reads your domain’s own nameservers, not a cached copy. One click on Cloudflare, guided steps for GoDaddy, Namecheap, Route 53, OVH and more, or email the checklist to whoever runs DNS.</p>
+          </div>
+          <DomainDiagram class="mt-auto flex-1" />
+        </div>
+        <div id="import" class="stage flex scroll-mt-24 flex-col gap-5" data-reveal>
+          <div class="stage-bar">
+            <span>[ fig. 07b &middot; server-side imap import ]</span>
+            <span>read-only sync</span>
+          </div>
+          <div class="flex flex-col gap-2 px-1">
+            <h3 class="t-h3 flex items-center gap-3"><span class="t-num text-brand">B</span>Your mail, brought across</h3>
+            <p class="t-body">Import runs on our servers over IMAP and only reads the old account. Folders, read state and dates stay intact, and Gmail multi-label mail arrives once. For Microsoft 365 work accounts, <a class="link" href="/switch#notes-title">we plan the move with you</a>.</p>
+          </div>
+          <ImportDiagram class="mt-auto flex-1" />
         </div>
       </div>
       <a href="/switch" class="link w-fit text-sm" data-reveal>How a switch from Google Workspace or Microsoft 365 works</a>
@@ -261,8 +285,10 @@ const theses = [
     <div class="wrap flex flex-col gap-14 py-20 md:py-32">
       <div class="grid gap-8 md:grid-cols-2 md:items-end" data-reveal>
         <SectionHead num="08" eyebrow="For the enterprise" title="Enterprise controls from the first seat." id="admin-title" />
-        <p class="t-lede max-w-[34rem]">Keep Microsoft Entra ID, Google or your own identity provider as the source of truth. {brand.name} follows it with single sign-on and SCIM, and shows admins exactly what happened.</p>
-        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm md:col-start-2"><a href="/enterprise" class="link">Enterprise</a><a href="/product/admin" class="link">Admin console</a><a href="/security/identity" class="link">Identity and SSO</a></div>
+        <div class="flex flex-col gap-4">
+          <p class="t-lede max-w-[34rem]">Keep Microsoft Entra ID, Google or your own identity provider as the source of truth. {brand.name} follows it with single sign-on and SCIM, and shows admins exactly what happened.</p>
+          <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm"><a href="/enterprise" class="link">Enterprise</a><a href="/product/admin" class="link">Admin console</a><a href="/security/identity" class="link">Identity and SSO</a></div>
+        </div>
       </div>
       <div class="stage bg-background" data-unroll>
         <div class="stage-bar">
@@ -288,25 +314,25 @@ const theses = [
         <p class="t-lede max-w-[34rem]">Ambition is cheap to write down. So here is the line, drawn plainly: on the left, what runs today. On the right, what we’re building, with no dates we can’t keep.</p>
       </div>
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <div class="overflow-hidden rounded-xl border border-line-strong bg-background" data-reveal>
-          <p class="flex items-center gap-3 border-b border-line-strong bg-panel px-6 py-4 text-sm font-medium"><span class="slot" aria-hidden="true"></span>Available now <span class="t-eyebrow ms-auto">Running today</span></p>
-          <div class="grid sm:grid-cols-2">
+        <div class="flex flex-col overflow-hidden rounded-xl border border-line-strong bg-background" data-reveal>
+          <p class="flex items-center gap-3 border-b border-line-strong bg-panel px-6 py-4 text-sm font-medium"><span class="slot slot-accent" aria-hidden="true"></span>Available now <span class="t-eyebrow ms-auto text-brand">Running today</span></p>
+          <div class="grid flex-1 gap-px bg-line-strong sm:grid-cols-2">
             {availableNow.map((g) => (
-              <div class="flex flex-col gap-3 border-b border-line-strong px-6 py-5 sm:odd:border-e [&:nth-last-child(-n+2)]:sm:border-b-0">
-                <p class="t-eyebrow">{g.area}</p>
+              <div class="flex flex-col gap-3 bg-background px-6 py-5">
+                <p class="t-eyebrow text-foreground">{g.area}</p>
                 <ul class="flex flex-col gap-1.5 text-sm text-ink-2">
-                  {g.items.map((it) => <li class="flex gap-2"><Icon name="check" class="mt-0.5 size-4 shrink-0 text-foreground" />{it}</li>)}
+                  {g.items.map((it) => <li class="flex gap-2"><Icon name="check" class="mt-0.5 size-4 shrink-0 text-brand" />{it}</li>)}
                 </ul>
               </div>
             ))}
           </div>
         </div>
-        <div class="rounded-xl border border-dashed border-line-strong" data-reveal>
+        <div class="flex flex-col rounded-xl border border-dashed border-line-strong bg-panel/30" data-reveal>
           <p class="flex items-center gap-3 border-b border-dashed border-line-strong px-6 py-4 text-sm font-medium"><span class="slot slot-accent" aria-hidden="true"></span>Coming <span class="t-eyebrow ms-auto">Not available yet</span></p>
-          <ul class="flex flex-col">
+          <ul class="flex flex-1 flex-col">
             {coming.map((c) => (
               <li class="flex flex-col gap-1 border-b border-dashed border-line-strong px-6 py-4 last:border-b-0">
-                <span class="text-[15px] tracking-[-0.01em]">{c.title}</span>
+                <span class="text-[15px] font-medium tracking-[-0.01em]">{c.title}</span>
                 <span class="text-sm leading-6 text-muted-foreground">{c.text}</span>
               </li>
             ))}

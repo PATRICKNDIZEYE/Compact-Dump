@@ -2,9 +2,10 @@
 // The domain checklist, drawn in the product's own language: the records the admin console asks for, the statuses
 // it uses (found, missing, conflict) and the Cloudflare one-click step. A diagram, not a screenshot: the dev
 // workspace has no public DNS to show.
-import { brand } from "../brand.ts"
 import { VERIFY_RECORD } from "../site.ts"
 import Icon from "./Icon.astro"
+interface Props { class?: string }
+const { class: cls } = Astro.props
 const d = "yourcompany.com"
 const rows = [
   { type: "TXT", name: VERIFY_RECORD, what: "Proves the domain is yours", state: "found" },
@@ -15,8 +16,8 @@ const rows = [
   { type: "CNAME", name: "mta-sts", what: "MTA-STS and TLS reporting · recommended", state: "missing" },
 ]
 ---
-<figure class="flex flex-col gap-3">
-  <div class="frame text-[13px]">
+<figure class:list={["flex flex-col gap-3", cls]}>
+  <div class="frame flex flex-1 flex-col text-[13px]">
     <div class="flex items-center justify-between gap-4 border-b bg-panel px-4 py-3 md:px-5">
       <div class="flex items-center gap-2.5 min-w-0">
         <Icon name="globe" class="size-4 shrink-0 text-muted-foreground" />
@@ -43,14 +44,14 @@ const rows = [
             <td class="hidden px-2 py-2.5 text-ink-2 sm:table-cell">{r.what}</td>
             <td class="px-4 py-2.5 md:px-5">
               {r.state === "found"
-                ? <span class="flex items-center justify-end gap-1.5"><Icon name="checkCircle" class="size-4" />Found</span>
+                ? <span class="flex items-center justify-end gap-1.5"><Icon name="checkCircle" class="size-4 text-brand" />Found</span>
                 : <span class="flex items-center justify-end gap-1.5 text-muted-foreground"><Icon name="circleDashed" class="size-4" />Missing</span>}
             </td>
           </tr>
         ))}
       </tbody>
     </table>
-    <div class="flex flex-col gap-3 border-t bg-panel px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between md:px-5">
+    <div class="mt-auto flex flex-col gap-3 border-t bg-panel px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between md:px-5">
       <p class="text-muted-foreground">Add the two missing records for you?</p>
       <span class="btn btn-primary btn-sm pointer-events-none w-fit" aria-hidden="true"><Icon name="cloud" class="size-4" />Set up with Cloudflare</span>
     </div>

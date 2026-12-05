@@ -54,8 +54,8 @@ const PROTO: Record<string, string> = {
         aria-pressed="false"
       >
         <span aria-hidden="true" class="pointer-events-none absolute top-0.5 left-0.5 size-[26px] rounded-[5px] border border-line-strong bg-background transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [html.dark_&]:translate-x-[22px]"></span>
-        <Icon name="sun" class="relative z-10 size-3.5 transition-opacity [html.dark_&]:opacity-50" />
-        <Icon name="moon" class="relative z-10 size-3.5 opacity-50 transition-opacity [html.dark_&]:opacity-100" />
+        <Icon name="sun" class="relative z-10 size-3.5 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [html.dark_&]:-rotate-45 [html.dark_&]:scale-90 [html.dark_&]:opacity-45" />
+        <Icon name="moon" class="relative z-10 size-3.5 rotate-45 scale-90 opacity-45 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [html.dark_&]:rotate-0 [html.dark_&]:scale-100 [html.dark_&]:opacity-100" />
       </button>
       <a href={app.signIn} class="btn btn-ghost btn-sm hidden md:inline-flex">Sign in</a>
       <a href="/contact" class="btn btn-outline btn-sm hidden xl:inline-flex">Talk to us</a>
@@ -162,65 +162,91 @@ const PROTO: Record<string, string> = {
   const prefsAllowed = () => { try { return JSON.parse(localStorage.getItem(k + ".consent") || "null")?.preferences === true } catch { return false } }
   let themeAnimRunning = false
 
-  // Generate an exact 1:1-pixel orthogonal halftone dot-matrix mask strip for the current viewport.
-  // Mirrors Compact's own Halftone.astro dot-growth curve (r^1.35) along a crisp slanted wavefront:
-  // - toLight: solid left -> halftone dot ramp -> transparent right (sweeps Left -> Right along Dispatch vector)
-  // - toDark: transparent left -> halftone dot ramp -> solid right (sweeps Right -> Left)
+  // Generate an exact 1:1-pixel staggered lithographic halftone mask strip for the current viewport.
+  // Combines a curved press-roller arc with the Dispatch forward slant along a hexagonal dot screen:
+  // - toLight: solid left -> halftone dot bloom -> transparent right (sweeps Left -> Right)
+  // - toDark: transparent left -> halftone dot bloom -> solid right (sweeps Right -> Left)
+  // Emits a single <path> for all dots so Chromium parses and composites the mask in <3 ms.
   const buildHalftoneMask = (toLight: boolean) => {
     const vw = Math.max(320, Math.round(innerWidth))
     const vh = Math.max(480, Math.round(innerHeight))
-    const pitch = vw >= 768 ? 16 : 12
-    const rampW = Math.round(Math.min(620, Math.max(220, vw * 0.42)))
-    // 14-degree architectural wavefront slant so the halftone screen cuts dynamically across the horizon
+    const pitch = vw >= 768 ? 14 : 11
+    const rowStep = pitch * 0.866
+    const rampW = Math.round(Math.min(540, Math.max(210, vw * 0.39)))
     const slant = Math.round(vh * 0.24)
+    const arc = Math.round(Math.min(96, vw * 0.07))
     const pad = pitch * 2
-    const stripW = vw * 2 + rampW + slant + pad * 2
-    // sqrt(2)/2 = 0.7071 -> 0.80 guarantees fused 100% solid coverage at u = 0 with zero pinholes
-    const maxR = pitch * 0.80
-    const parts: string[] = []
+    const stripW = vw * 2 + rampW + slant + arc + pad * 2
+    // Hexagonal packing circumradius is 0.577*pitch -> 0.74 guarantees 100% solid fusion at u = 0
+    const maxR = pitch * 0.74
+    const edgeAt = (y: number, base: number, dir: 1 | -1) =>
+      base + dir * (slant * (1 - y / vh) + Math.sin((y / vh) * Math.PI) * arc)
+
+    const samples = 16
+    const solidPts: string[] = []
+    let dotPath = ""
 
     if (toLight) {
-      // Solid opaque left bay (covers full viewport at end of sweep)
       const solidEnd = vw + pad
-      parts.push(`<rect x="0" y="0" width="${solidEnd}" height="${vh}" fill="#fff"/>`)
-      // Slanted solid wedge extending +pitch into the ramp start so the seam is 100% pinhole-free
-      parts.push(`<polygon points="${solidEnd - 2},0 ${solidEnd + slant + pitch},0 ${solidEnd + pitch},${vh} ${solidEnd - 2},${vh}" fill="#fff"/>`)
-      const colStart = Math.floor(solidEnd / pitch)
-      const colEnd = Math.ceil((solidEnd + slant + rampW + pitch) / pitch)
-      const rows = Math.ceil(vh / pitch)
+      solidPts.push(`M0 0`)
+      for (let i = 0; i <= samples; i++) {
+        const y = (vh * i) / samples
+        const ex = edgeAt(y, solidEnd, 1) + pitch * 1.25
+        solidPts.push(`L${ex.toFixed(1)} ${y.toFixed(1)}`)
+      }
+      solidPts.push(`L0 ${vh}Z`)
+
+      const colStart = Math.floor(solidEnd / pitch) - 1
+      const colEnd = Math.ceil((solidEnd + slant + arc + rampW + pitch) / pitch)
+      const rows = Math.ceil(vh / rowStep) + 1
       for (let r = 0; r < rows; r++) {
-        const y = r * pitch + pitch / 2
-        const edgeX = solidEnd + slant * (1 - y / vh)
+        const y = r * rowStep
+        const edgeX = edgeAt(y, solidEnd, 1)
+        const offset = r % 2 ? pitch * 0.5 : 0
         for (let c = colStart; c <= colEnd; c++) {
-          const x = c * pitch + pitch / 2
+          const x = c * pitch + offset
           const u = (x - edgeX) / rampW
-          if (u < -0.04 || u >= 1) continue
-          const rad = maxR * Math.pow(1 - Math.max(0, u), 1.32)
-          if (rad >= 0.75) parts.push(`<circle cx="${x}" cy="${y}" r="${rad.toFixed(1)}"/>`)
+          if (u < -0.02 || u >= 1) continue
+          const rad = maxR * Math.pow(1 - Math.max(0, u), 1.42)
+          if (rad >= 0.7) {
+            const rr = rad.toFixed(1)
+            const dd = (rad * 2).toFixed(1)
+            dotPath += `M${(x - rad).toFixed(1)} ${y.toFixed(1)}a${rr} ${rr} 0 1 0 ${dd} 0a${rr} ${rr} 0 1 0 -${dd} 0`
+          }
         }
       }
     } else {
-      // Solid opaque right bay (covers full viewport at end of sweep)
       const solidStart = stripW - vw - pad
-      parts.push(`<rect x="${solidStart}" y="0" width="${vw + pad}" height="${vh}" fill="#fff"/>`)
-      parts.push(`<polygon points="${solidStart + 2},0 ${solidStart - slant - pitch},0 ${solidStart - pitch},${vh} ${solidStart + 2},${vh}" fill="#fff"/>`)
-      const colStart = Math.floor((solidStart - slant - rampW - pitch) / pitch)
-      const colEnd = Math.ceil(solidStart / pitch)
-      const rows = Math.ceil(vh / pitch)
+      solidPts.push(`M${stripW} 0`)
+      for (let i = 0; i <= samples; i++) {
+        const y = (vh * i) / samples
+        const ex = edgeAt(y, solidStart, -1) - pitch * 1.25
+        solidPts.push(`L${ex.toFixed(1)} ${y.toFixed(1)}`)
+      }
+      solidPts.push(`L${stripW} ${vh}Z`)
+
+      const colStart = Math.floor((solidStart - slant - arc - rampW - pitch) / pitch)
+      const colEnd = Math.ceil(solidStart / pitch) + 1
+      const rows = Math.ceil(vh / rowStep) + 1
       for (let r = 0; r < rows; r++) {
-        const y = r * pitch + pitch / 2
-        const edgeX = solidStart - slant * (1 - y / vh)
+        const y = r * rowStep
+        const edgeX = edgeAt(y, solidStart, -1)
+        const offset = r % 2 ? pitch * 0.5 : 0
         for (let c = colStart; c <= colEnd; c++) {
-          const x = c * pitch + pitch / 2
+          const x = c * pitch + offset
           const u = (edgeX - x) / rampW
-          if (u < -0.04 || u >= 1) continue
-          const rad = maxR * Math.pow(1 - Math.max(0, u), 1.32)
-          if (rad >= 0.75) parts.push(`<circle cx="${x}" cy="${y}" r="${rad.toFixed(1)}"/>`)
+          if (u < -0.02 || u >= 1) continue
+          const rad = maxR * Math.pow(1 - Math.max(0, u), 1.42)
+          if (rad >= 0.7) {
+            const rr = rad.toFixed(1)
+            const dd = (rad * 2).toFixed(1)
+            dotPath += `M${(x - rad).toFixed(1)} ${y.toFixed(1)}a${rr} ${rr} 0 1 0 ${dd} 0a${rr} ${rr} 0 1 0 -${dd} 0`
+          }
         }
       }
     }
 
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${stripW}" height="${vh}" viewBox="0 0 ${stripW} ${vh}"><g fill="#fff">${parts.join("")}</g></svg>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${stripW}" height="${vh}" viewBox="0 0 ${stripW} ${vh}"><path fill="#fff" d="${solidPts.join("")}"/><path fill="#fff" d="${dotPath}"/></svg>`
     const travel = stripW - vw
     return {
       url: `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`,
@@ -254,9 +280,9 @@ const PROTO: Record<string, string> = {
     root.style.setProperty("--vt-mask-to", mask.to)
     root.dataset.themeTransition = toLight ? "to-light" : "to-dark"
 
-    // Assign unique View Transition planes to the header, active viewport halftone horizon, and open consent stage.
-    const tracked: HTMLElement[] = [header]
-    header.style.viewTransitionName = "site-header"
+    // Let the halftone wave sweep seamlessly across the entire viewport (including the header) with zero horizontal seam.
+    // Decouple only the visible halftone horizon (two-plate print registration) and any open consent dock.
+    const tracked: HTMLElement[] = []
     const activeHt = [...document.querySelectorAll<HTMLElement>(".halftone")].find((el) => {
       const r = el.getBoundingClientRect()
       return r.height > 0 && r.bottom > 0 && r.top < innerHeight

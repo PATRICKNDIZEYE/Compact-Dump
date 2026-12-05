@@ -92,9 +92,9 @@ const notYet = [
           <span>[ fig. 01 &middot; request, secret &amp; mail boundary schematic ]</span>
           <span class="hidden sm:inline">enforced in production</span>
         </div>
-        <ol class="grid md:grid-cols-4">
+        <ol class="grid gap-px bg-line-strong md:grid-cols-4">
           {pathNodes.map((nd) => (
-            <li class="flex flex-col gap-2 border-b border-line-strong p-5 last:border-b-0 md:border-b-0 md:[&:not(:first-child)]:border-s">
+            <li class="flex flex-col gap-2 bg-card p-5">
               <span class="flex items-center gap-2 font-mono text-[10.5px] tracking-[0.08em] text-brand"><span class="slot slot-accent" aria-hidden="true"></span>{nd.step}</span>
               <span class="text-[16px] font-medium tracking-[-0.015em] text-foreground">{nd.title}</span>
               <span class="font-mono text-[11.5px] leading-5 text-muted-foreground">{nd.spec}</span>
@@ -127,9 +127,9 @@ const notYet = [
             </div>
             <p class="t-body">{s.lede}</p>
           </div>
-          <dl class="grid overflow-hidden rounded-xl border border-line-strong bg-background sm:grid-cols-2">
-            {s.items.map((it) => (
-              <div class="flex flex-col gap-2 border-b border-line-strong p-6 sm:odd:border-e">
+          <dl class="grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong sm:grid-cols-2">
+            {s.items.map((it, idx) => (
+              <div class:list={["flex flex-col gap-2 bg-background p-6", s.items.length % 2 === 1 && idx === s.items.length - 1 && "sm:col-span-2"]}>
                 <dt class="flex items-center gap-2.5 text-[15px] font-medium tracking-[-0.01em]"><Icon name="check" class="size-4 shrink-0 text-brand" />{it.t}</dt>
                 <dd class="text-sm leading-6 text-muted-foreground">{it.d}</dd>
               </div>

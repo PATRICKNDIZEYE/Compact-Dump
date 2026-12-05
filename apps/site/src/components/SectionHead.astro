@@ -1,10 +1,15 @@
 ---
-// Numbered section head, the same pattern as the product's legal pages: mono number, eyebrow, regular-weight title.
+// Numbered section head with Dispatch accent marker and Signature Blue index so brand rhythm carries down the page.
 interface Props { num?: string; eyebrow: string; title: string; id?: string; class?: string }
 const { num, eyebrow, title, id, class: cls = "" } = Astro.props
 ---
-<div class:list={["flex flex-col gap-5", cls]}>
-  <p class="t-eyebrow flex items-center gap-3">{num && <span class="text-foreground tabular-nums">{num}</span>}{eyebrow}</p>
+<div class:list={["flex flex-col gap-4", cls]}>
+  <p class="t-eyebrow flex items-center gap-2.5">
+    <span class="slot slot-accent !h-1.5 !w-2.5" aria-hidden="true"></span>
+    {num && <span class="font-mono text-brand tabular-nums">{num}</span>}
+    {num && <span aria-hidden="true" class="text-line-strong">/</span>}
+    <span>{eyebrow}</span>
+  </p>
   <h2 id={id} class="t-h2 max-w-[18ch]">{title}</h2>
   <slot />
 </div>

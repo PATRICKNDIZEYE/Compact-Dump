@@ -49,17 +49,19 @@ const isDarkHero = p.crumb.group === "Security" || p.crumb.group === "Switch"
   <!-- Facts ledger -->
   {p.facts?.length && (
     <section aria-label="At a glance" class="border-b bg-panel/60">
-      <dl class="wrap grid grid-cols-2 lg:grid-cols-4">
-        {p.facts.map((f, idx) => (
-          <div class="flex flex-col gap-2 border-b py-8 odd:pe-6 even:border-s even:ps-6 lg:border-b-0 lg:border-s lg:ps-8 lg:first:border-s-0 lg:first:ps-0">
-            <dt class="order-2 text-sm leading-5 text-muted-foreground">{tokens(f.label)}</dt>
-            <dd class="order-1 flex flex-col gap-2">
-              <span class="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase" aria-hidden="true">METRIC {n(idx)}</span>
-              <span class="text-[32px] leading-none tracking-[-0.04em] md:text-[42px]">{tokens(f.value)}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div class="wrap py-6 md:py-8">
+        <dl class:list={["grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong grid-cols-2", p.facts.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"]}>
+          {p.facts.map((f, idx) => (
+            <div class:list={["flex flex-col gap-2 bg-background p-5 md:p-6", p.facts!.length % 2 === 1 && idx === p.facts!.length - 1 && "col-span-2 lg:col-span-1"]}>
+              <dt class="order-2 text-sm leading-5 text-muted-foreground">{tokens(f.label)}</dt>
+              <dd class="order-1 flex flex-col gap-2">
+                <span class="font-mono text-[10px] tracking-[0.08em] text-brand uppercase" aria-hidden="true">METRIC {n(idx)}</span>
+                <span class="text-[30px] leading-none tracking-[-0.04em] md:text-[38px]">{tokens(f.value)}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   )}
 
@@ -67,14 +69,14 @@ const isDarkHero = p.crumb.group === "Security" || p.crumb.group === "Switch"
   {p.sections.map((s, i) => (
     <section id={s.id} aria-labelledby={`${s.id}-h`} class:list={["scroll-mt-20 border-b", s.dark && "dark relative overflow-hidden bg-background text-foreground"]}>
       {s.dark && <Backdrop variant="dark" />}
-      <div class:list={["wrap relative grid gap-10 py-20 md:py-28", s.visual ? (s.flip ? "lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-center lg:gap-16" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.42fr)] lg:items-center lg:gap-16") : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.42fr)]"]}>
-        <div class:list={["flex flex-col gap-5", s.flip && s.visual && "lg:order-2"]} data-reveal>
-          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span><span class="text-foreground">{n(i)}</span>{tokens(s.eyebrow)}{s.coming && <span class="rounded-sm border border-brand/50 px-1.5 py-px text-brand">Coming</span>}</p>
+      <div class:list={["wrap relative py-20 md:py-28", s.visual ? (s.flip ? "grid gap-10 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-center lg:gap-16" : "grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.42fr)] lg:items-center lg:gap-16") : "flex flex-col"]}>
+        <div class:list={["flex flex-col gap-5", s.flip && s.visual && "lg:order-2", !s.visual && "max-w-[46rem]"]} data-reveal>
+          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span><span class="font-mono text-brand tabular-nums">{n(i)}</span>{tokens(s.eyebrow)}{s.coming && <span class="rounded-sm border border-brand/50 px-1.5 py-px text-brand">Coming</span>}</p>
           <h2 id={`${s.id}-h`} class="t-h2 max-w-[18ch]">{tokens(s.title)}</h2>
-          {s.body.map((b) => <p class="t-body max-w-[34rem]" set:html={rich(b)} />)}
+          {s.body.map((b) => <p class="t-body max-w-[38rem]" set:html={rich(b)} />)}
           {s.bullets && (
             <ul class="flex flex-col gap-2.5 border-t pt-4 text-[15px] text-ink-2">
-              {s.bullets.map((b) => <li class="flex gap-3"><Icon name="check" class="mt-1 size-4 shrink-0 text-foreground" /><span set:html={rich(b)} /></li>)}
+              {s.bullets.map((b) => <li class="flex gap-3"><Icon name="check" class="mt-1 size-4 shrink-0 text-brand" /><span set:html={rich(b)} /></li>)}
             </ul>
           )}
         </div>
@@ -92,11 +94,11 @@ const isDarkHero = p.crumb.group === "Security" || p.crumb.group === "Switch"
           <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>{tokens(p.steps.eyebrow)}</p>
           <h2 id="steps-h" class="t-h2 max-w-[20ch]">{tokens(p.steps.title)}</h2>
         </div>
-        <ol class:list={["grid border-t border-line-strong bg-background/85", p.steps.items.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"]}>
+        <ol class:list={["grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong", p.steps.items.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"]}>
           {p.steps.items.map((st, i) => (
-            <li class="flex flex-col gap-3 border-b border-line-strong py-7 md:px-6 md:first:ps-0 md:[&:not(:first-child)]:border-s" data-reveal>
-              <span class="flex items-center gap-3"><span class:list={["slot", i === p.steps!.items.length - 1 ? "slot-accent" : "text-foreground/70"]} aria-hidden="true"></span><span class="t-num">STEP {n(i)}</span></span>
-              <h3 class="text-lg tracking-[-0.015em]">{tokens(st.title)}</h3>
+            <li class="flex flex-col gap-3 bg-background p-6 md:p-7" data-reveal>
+              <span class="flex items-center gap-3"><span class:list={["slot", i === p.steps!.items.length - 1 ? "slot-accent" : "text-foreground/70"]} aria-hidden="true"></span><span class="t-num text-brand">STEP {n(i)}</span></span>
+              <h3 class="text-lg font-medium tracking-[-0.015em]">{tokens(st.title)}</h3>
               <p class="t-body" set:html={rich(st.text)} />
             </li>
           ))}
@@ -113,12 +115,14 @@ const isDarkHero = p.crumb.group === "Security" || p.crumb.group === "Switch"
           <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>{tokens(p.grid.eyebrow)}</p>
           <h2 id="grid-h" class="t-h2 max-w-[20ch]">{tokens(p.grid.title)}</h2>
         </div>
-        <ul class="grid overflow-hidden rounded-xl border border-line-strong sm:grid-cols-2 lg:grid-cols-4 [&>li]:border-e [&>li]:border-b [&>li]:border-line-strong">
+        <ul class:list={["grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong sm:grid-cols-2", p.grid.items.length % 3 === 0 && p.grid.items.length !== 12 ? "lg:grid-cols-3" : "lg:grid-cols-4"]}>
           {p.grid.items.map((g, idx) => (
-            <li class="flex flex-col gap-2.5 bg-background p-6">
+            <li class:list={["flex flex-col gap-2.5 bg-background p-6", p.grid!.items.length % 2 === 1 && idx === p.grid!.items.length - 1 && "sm:col-span-2 lg:col-span-1"]}>
               <div class="flex items-center justify-between">
-                <Icon name={g.icon} class="size-5" />
-                <span class="font-mono text-[10.5px] text-muted-foreground">{n(idx)}</span>
+                <span class="flex size-9 items-center justify-center rounded-md border border-line-strong bg-panel/60 text-brand">
+                  <Icon name={g.icon} class="size-[18px]" />
+                </span>
+                <span class="font-mono text-[10.5px] text-muted-foreground tabular-nums">{n(idx)}</span>
               </div>
               <h3 class="mt-2 flex items-center gap-2 text-[15px] font-medium tracking-[-0.01em]">{tokens(g.title)}{g.coming && <span class="font-mono text-[10px] tracking-[0.08em] text-brand uppercase">Coming</span>}</h3>
               <p class="text-sm leading-6 text-muted-foreground" set:html={rich(g.text)} />

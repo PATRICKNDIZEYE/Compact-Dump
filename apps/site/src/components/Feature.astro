@@ -3,8 +3,10 @@ import Icon from "./Icon.astro"
 interface Props { icon: string; title: string }
 const { icon, title } = Astro.props
 ---
-<li class="flex flex-col gap-2.5 p-6 md:p-7">
-  <Icon name={icon} class="size-5 text-foreground" />
-  <h3 class="mt-2 text-[15px] font-medium tracking-[-0.01em]">{title}</h3>
+<li class="flex h-full flex-col gap-2.5 bg-background p-6 md:p-7">
+  <span class="flex size-9 items-center justify-center rounded-md border border-line-strong bg-panel/60 text-brand">
+    <Icon name={icon} class="size-[18px]" />
+  </span>
+  <h3 class="mt-1.5 text-[15px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
   <p class="text-sm leading-6 text-muted-foreground"><slot /></p>
 </li>
