@@ -38,11 +38,10 @@ pub fn verify_message_id(state: &AppState, message_id: &str) -> Option<String> {
 }
 
 fn link(state: &AppState, c: &store::Conversation, base: &str) -> String {
-    let _ = state;
     if c.actor_kind == "visitor" {
         format!("{base}/signup?support={}", c.id)
     } else {
-        format!("{base}/?support={}", c.id)
+        format!("{base}{}?support={}", state.app_root(), c.id)
     }
 }
 

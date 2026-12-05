@@ -174,7 +174,7 @@ async fn service_provider_config(State(state): State<AppState>, headers: HeaderM
     let s = authenticate(&state, &headers)?;
     Ok(scim_json(StatusCode::OK, json!({
         "schemas": ["urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig"],
-        "documentationUri": "https://runcompact.com/developers#scim",
+        "documentationUri": "https://mail.runcompact.com/developers#scim",
         "patch": {"supported": true},
         "bulk": {"supported": false, "maxOperations": 0, "maxPayloadSize": 0},
         "filter": {"supported": true, "maxResults": MAX_COUNT},

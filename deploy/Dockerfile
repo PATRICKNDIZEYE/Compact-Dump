@@ -10,7 +10,11 @@ COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 COPY apps/web/ ./
-RUN pnpm build
+# Mount path on the single-domain edge (mail.runcompact.com/app). Override with / for dedicated-host deploys.
+ARG VITE_APP_PATH=/app
+ENV VITE_APP_PATH=${VITE_APP_PATH}
+RUN pnpm build \
+ && node -e 'const fs=require("fs"),p="/web/dist/manifest.webmanifest",m=JSON.parse(fs.readFileSync(p,"utf8"));m.start_url=process.env.VITE_APP_PATH||"/";fs.writeFileSync(p,JSON.stringify(m,null,2)+"\n");'
 
 # ---- rust: cargo-chef caches dependencies separately from our code ------
 FROM lukemathwalker/cargo-chef:latest-rust-1-bookworm AS chef

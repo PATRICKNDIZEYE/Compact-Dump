@@ -63,9 +63,9 @@ const compact: Brand = {
   key: "compact",
   name: "Compact",
   descriptor: "Compact Workspace",
-  domain: "runcompact.com",
-  siteUrl: "https://runcompact.com",
-  appUrl: "https://app.runcompact.com",
+  domain: "mail.runcompact.com",
+  siteUrl: "https://mail.runcompact.com",
+  appUrl: "https://mail.runcompact.com/app",
   email: {
     sales: "hello@runcompact.com",
     support: "support@runcompact.com",

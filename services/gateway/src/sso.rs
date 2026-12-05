@@ -350,12 +350,16 @@ pub struct StartQuery {
 
 /// Only same-origin paths (no scheme, no `//host`, no backslashes).
 pub fn safe_return(r: &str) -> String {
+    safe_return_with_default(r, "/")
+}
+
+pub fn safe_return_with_default(r: &str, default: &str) -> String {
     let ok = r.starts_with('/')
         && !r.starts_with("//")
         && !r.contains('\\')
         && r.len() <= 200
         && r.chars().all(|c| c.is_ascii_alphanumeric() || "/#?=&._-".contains(c));
-    if ok { r.to_string() } else { "/".to_string() }
+    if ok { r.to_string() } else { default.to_string() }
 }
 
 fn state_cookie(value: &str, max_age: u64, secure: bool) -> String {
@@ -391,30 +395,31 @@ fn redirect(location: &str, cookies: &[String]) -> Response {
     resp
 }
 
-fn error_redirect(code: &str, secure: bool) -> Response {
-    redirect(&format!("/#sso_error={code}"), &[state_cookie("", 0, secure)])
+fn error_redirect(root: &str, code: &str, secure: bool) -> Response {
+    redirect(&format!("{root}#sso_error={code}"), &[state_cookie("", 0, secure)])
 }
 
 /// `GET /api/v1/auth/sso/start?provider=&email=&return=`: a top-level
 /// navigation from the sign-in page. Redirects to the identity provider.
 pub async fn start(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<StartQuery>) -> Response {
     let secure = state.config.cookie_secure;
+    let root = state.app_root();
     let email = q.email.trim().to_ascii_lowercase();
-    let Some(kind) = Kind::parse(&q.provider) else { return error_redirect("unavailable", secure) };
+    let Some(kind) = Kind::parse(&q.provider) else { return error_redirect(root, "unavailable", secure) };
     let domain = match workspace_of(&state, domain_of(&email)) {
         Ok(Some(ws)) => ws,
-        Ok(None) => return error_redirect("unavailable", secure),
-        Err(_) => return error_redirect("server_error", secure),
+        Ok(None) => return error_redirect(root, "unavailable", secure),
+        Err(_) => return error_redirect(root, "server_error", secure),
     };
-    let Some(redirect_uri) = state.sso.settings.redirect_uri() else { return error_redirect("unavailable", secure) };
+    let Some(redirect_uri) = state.sso.settings.redirect_uri() else { return error_redirect(root, "unavailable", secure) };
     let l = match load(&state, &domain) {
         Ok(l) => l,
-        Err(_) => return error_redirect("server_error", secure),
+        Err(_) => return error_redirect(root, "server_error", secure),
     };
     if !matches!(usable(&state, &domain, &l), Ok(v) if v.contains(&kind)) {
-        return error_redirect("unavailable", secure);
+        return error_redirect(root, "unavailable", secure);
     }
-    let Ok(provider) = provider_for(&state, &domain, &l, kind) else { return error_redirect("unavailable", secure) };
+    let Ok(provider) = provider_for(&state, &domain, &l, kind) else { return error_redirect(root, "unavailable", secure) };
     let st = session::new_id();
     let s = &state.sso;
     let started = oidc::start(&s.meta, &s.http, &provider, &redirect_uri, &st, &email, s.settings.allow_private_issuers).await;
@@ -422,7 +427,7 @@ pub async fn start(State(state): State<AppState>, headers: HeaderMap, Query(q): 
         Ok(v) => v,
         Err(e) => {
             tracing::warn!(provider = kind.id(), %domain, code = e.code, detail = %e.detail, "cannot start single sign-on");
-            return error_redirect("provider_unreachable", secure);
+            return error_redirect(root, "provider_unreachable", secure);
         }
     };
     debug_assert_eq!(started.csrf, st);
@@ -438,12 +443,12 @@ pub async fn start(State(state): State<AppState>, headers: HeaderMap, Query(q): 
             email_hint: email,
             nonce: started.nonce,
             pkce_verifier: started.pkce_verifier,
-            return_to: safe_return(&q.return_to),
+            return_to: safe_return_with_default(&q.return_to, root),
             replaces,
         },
     );
     if !stored {
-        return error_redirect("busy", secure);
+        return error_redirect(root, "busy", secure);
     }
     redirect(&started.url, &[state_cookie(&st, oidc::PENDING_TTL.as_secs(), secure)])
 }
@@ -509,22 +514,23 @@ async fn resolve_mailbox(state: &AppState, domain: &str, l: &Loaded, v: &Verifie
 /// to the sign-in page's second step, or to the sign-in page with an error.
 pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<CallbackQuery>) -> Response {
     let secure = state.config.cookie_secure;
+    let root = state.app_root();
     let o = security::origin(&headers);
     let ip: std::net::IpAddr = o.ip.parse().unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
     if let Err(retry) = state.limiter.check(ip) {
         let _ = retry;
-        return error_redirect("too_many_attempts", secure);
+        return error_redirect(root, "too_many_attempts", secure);
     }
     // The state must be the one this browser started (login CSRF) and unused (replay).
     let bound = cookie_value(&headers, STATE_COOKIE).unwrap_or("");
     if q.state.is_empty() || !crypto::digest_eq(bound, &q.state) {
         state.limiter.record_failure(ip);
         security::record(&state, "sso", "auth.sso_login", "unknown", "state_mismatch", &o.ip);
-        return error_redirect("state_mismatch", secure);
+        return error_redirect(root, "state_mismatch", secure);
     }
     let Some(p) = state.sso.pending.take(&q.state) else {
         security::record(&state, "sso", "auth.sso_login", "unknown", "state_expired", &o.ip);
-        return error_redirect("expired", secure);
+        return error_redirect(root, "expired", secure);
     };
     let fail = |target: &str, email: Option<&str>, code: &'static str, detail: &str| {
         tracing::info!(provider = p.kind.id(), domain = %p.domain, code, detail, "single sign-on refused");
@@ -532,7 +538,7 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
         if let Some(e) = email {
             let _ = state.db.add_signin(db::now(), e, &o.ip, &o.agent, &format!("sso_{code}"));
         }
-        error_redirect(code, secure)
+        error_redirect(root, code, secure)
     };
     let hint = format!("{} ({})", p.email_hint, p.domain);
     if !q.error.is_empty() {
@@ -616,7 +622,7 @@ pub async fn callback(State(state): State<AppState>, headers: HeaderMap, Query(q
         let id = state.sso.handoffs.put(&binding, body);
         let _ = state.db.add_signin(db::now(), &email, &o.ip, &o.agent, "password_ok");
         security::record(&state, &email, "auth.sso_login", &target, "second_step", &o.ip);
-        return redirect(&format!("/#sso={id}"), &[state_cookie(&binding, HANDOFF_TTL.as_secs(), secure)]);
+        return redirect(&format!("{root}#sso={id}"), &[state_cookie(&binding, HANDOFF_TTL.as_secs(), secure)]);
     }
     // Confirm the master login works for this mailbox before handing out a session.
     if let Err(e) = crate::auth::jmap_session(&state, &creds).await {

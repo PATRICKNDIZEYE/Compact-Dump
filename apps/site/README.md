@@ -13,7 +13,7 @@ node qa/shots.mjs <outDir>   # full-page screenshots of every page, 1440 and 390
 ```
 
 ## The brand, in one place
-The product is **Compact** (runcompact.com). All brand facts live in `src/brand.ts`: name, domain, site and app URLs, contact emails, legal entity, tagline, the outlined wordmark and symbol, the favicon cut, and the optional slot used by the hero animation.
+The product is **Compact** (`mail.runcompact.com`, with `@runcompact.com` addresses). All brand facts live in `src/brand.ts`: name, domain, site and app URLs, contact emails, legal entity, tagline, the outlined wordmark and symbol, the favicon cut, and the Dispatch arrow used by the animations.
 
 The mark is temporary (the wordmark "compact" in Hanken Grotesk 800 and a rounded square with its c). To swap in the final mark:
 

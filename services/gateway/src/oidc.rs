@@ -92,7 +92,7 @@ impl std::fmt::Debug for ProviderApp {
 #[derive(Clone, Debug, Default)]
 pub struct SsoSettings {
     /// Public origin the identity providers redirect back to
-    /// (`FLLARE_OIDC_REDIRECT_BASE`, e.g. `https://app.runcompact.com`). The callback is
+    /// (`FLLARE_OIDC_REDIRECT_BASE`, e.g. `https://mail.runcompact.com`). The callback is
     /// `{base}/api/v1/auth/sso/callback`. Without it no provider is offered.
     pub redirect_base: Option<String>,
     pub google: Option<ProviderApp>,

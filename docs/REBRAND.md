@@ -1,7 +1,7 @@
 # Rebrand: Fllare → Compact
 
-The product is **Compact** (runcompact.com; the web app at `https://app.runcompact.com`; system mail from
-`noreply@runcompact.com`, support from `support@runcompact.com`). This pass (branch `release/compact`) changed every
+The product is **Compact** (`mail.runcompact.com` for landing site, web app at `/app`, API/JMAP/SCIM, and SMTP/IMAP; system mail from
+`noreply@runcompact.com`, support from `support@runcompact.com`; apex `runcompact.com` reserved). This pass (branch `release/compact`) changed every
 **user-facing** surface. Internal identifiers were deliberately left as they are, so running deployments, saved
 browser state, existing cookies, DNS records customers already published and operators' env files keep working.
 This document lists what was kept and how to move it later.

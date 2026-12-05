@@ -6,6 +6,7 @@
 import { ArrowLeft, Check, ExternalLink, Globe, Loader2, Lock, Mail, RotateCw, ShieldCheck } from "lucide-react"
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react"
 
+import { APP_PATH } from "@/appPath"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -93,7 +94,7 @@ export function SignupPage({ theme, onToggleTheme, onCreated }: Props) {
   return (
     <AssistantRoot who="visitor" surface="signup" step={step}>
     <AuthLayout theme={theme} onToggleTheme={onToggleTheme} side={side} wide assist={<AssistantLauncher />}
-      topRight={<span className="text-sm text-muted-foreground" data-signin-link><span className="max-sm:sr-only">Have an account? </span><a href="/" className="font-medium text-brand underline-offset-4 hover:underline">Sign in</a></span>}>
+      topRight={<span className="text-sm text-muted-foreground" data-signin-link><span className="max-sm:sr-only">Have an account? </span><a href={APP_PATH} className="font-medium text-brand underline-offset-4 hover:underline">Sign in</a></span>}>
       <div className="flex flex-col gap-8" data-signup data-step={step}>
         {config?.mode !== "closed" && <StepBar steps={SIGNUP_STEPS} current={bar} />}
         {body}
@@ -120,7 +121,7 @@ function Closed() {
   return (
     <div className="flex flex-col gap-6" data-signup-closed>
       <Heading title="Signups are paused" text="New workspaces can’t be created here right now. If your company already uses Compact, ask your admin for an invitation." />
-      <Button asChild variant="outline" className="h-10 self-start"><a href="/">Back to sign in</a></Button>
+      <Button asChild variant="outline" className="h-10 self-start"><a href={APP_PATH}>Back to sign in</a></Button>
     </div>
   )
 }

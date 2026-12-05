@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ErrorBoundary } from './ErrorBoundary';
+import { APP_PATH } from './appPath';
 import { BootScreen } from './brand/BrandMark';
 import { Login } from './Login';
 import { JmapClient, logoutSession, restoreSession, type Credentials, type Session } from './jmap';
@@ -45,7 +46,7 @@ export function App() {
   const [pending, setPending] = useState<PendingSignIn | null>(null);
   const booted = useRef(false);
   const [page, setPage] = useState<Page>(() => pageOf(window.location.pathname));
-  const toApp = useCallback(() => { history.replaceState(null, '', '/'); setPage('app'); }, []);
+  const toApp = useCallback(() => { history.replaceState(null, '', APP_PATH); setPage('app'); }, []);
 
   useEffect(() => {
     localStorage.setItem(THEME_KEY, theme);

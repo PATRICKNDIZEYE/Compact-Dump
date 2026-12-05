@@ -1,0 +1,58 @@
+# Compact single-domain edge router for mail.runcompact.com.
+# Serves the 109-page Astro marketing site from /srv/site and proxies the web app (/app, /signup, /join),
+# REST API (/api/*), JMAP (/.well-known/jmap, /jmap/*), SCIM (/scim/*) and health checks to gateway:4000.
+# The apex domain runcompact.com is intentionally untouched so it stays free for future launches.
+{
+	email {$ACME_EMAIL:ops@runcompact.com}
+	acme_ca https://acme-v02.api.letsencrypt.org/directory
+}
+
+# Container-internal liveness probe (not published to the host).
+:8888 {
+	handle /healthz {
+		respond "ok" 200
+	}
+}
+
+{$COMPACT_DOMAIN:mail.runcompact.com} {
+	encode zstd gzip
+
+	# Gateway API, JMAP, SCIM, web-app entry routes (/app, /signup, /join), and Vite/auth static assets.
+	# Note: /brand and /brand/compact-* belong to the Astro marketing site; /brand/mark_* and /brand/wordmark_*
+	# belong to the React web app. Zero path collisions.
+	@gateway {
+		path /api/* /jmap /jmap/* /.well-known/jmap /scim/* /health /assets/* /auth/* /app /app/* /signup /signup/* /join /join/* /sw.js /manifest.webmanifest /icon-maskable-192.png /icon-maskable-512.png /brand/mark_dark.svg /brand/mark_light.svg /brand/wordmark_dark.svg /brand/wordmark_light.svg /brand/favicon.svg /brand/icon_any.svg /brand/icon_maskable.svg
+	}
+
+	handle @gateway {
+		reverse_proxy gateway:4000 {
+			# Event streams (JMAP push and support assistant SSE) must never be buffered.
+			flush_interval -1
+		}
+	}
+
+	# Static 109-page Astro marketing site (built with build.format = "file", trailingSlash = "never").
+	handle {
+		root * /srv/site
+		header {
+			Strict-Transport-Security "max-age=63072000; includeSubDomains"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		}
+		@immutable path /_astro/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+
+	handle_errors {
+		@notfound expression `{http.error.status_code} == 404`
+		handle @notfound {
+			root * /srv/site
+			rewrite * /404.html
+			file_server
+		}
+	}
+}

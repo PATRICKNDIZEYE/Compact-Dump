@@ -133,6 +133,23 @@ pub fn parse_admins(raw: &str) -> Vec<String> {
     raw.split(',').map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect()
 }
 
+/// Optional base path where the web app is mounted (`FLLARE_APP_PATH`, e.g. `/app`
+/// when the marketing site owns `/` on the same host). Empty string means root `/`.
+pub fn normalize_app_path(raw: &str) -> String {
+    let t = raw.trim().trim_end_matches('/');
+    if t.is_empty() || t == "/" {
+        String::new()
+    } else if t.starts_with('/') {
+        t.to_string()
+    } else {
+        format!("/{t}")
+    }
+}
+
+pub fn app_path_from_env() -> String {
+    std::env::var("FLLARE_APP_PATH").ok().map(|v| normalize_app_path(&v)).unwrap_or_default()
+}
+
 fn default_dist() -> PathBuf {
     let candidates = [
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../apps/web/dist"),
@@ -176,7 +193,7 @@ mod tests {
             ("FLLARE_AUDIT_LOG", "/app/data/audit.log"),
             ("FLLARE_COOKIE_SECURE", "1"),
             ("FLLARE_SYSTEM_FROM", "noreply@runcompact.com"),
-            ("FLLARE_PUBLIC_URL", "https://app.runcompact.com"),
+            ("FLLARE_PUBLIC_URL", "https://mail.runcompact.com"),
             ("FLLARE_ANTHROPIC_KEY_FILE", "/nonexistent/anthropic.key"),
             ("FLLARE_ANTHROPIC_API_KEY", "from-a-secret-manager"),
         ])
@@ -243,10 +260,20 @@ mod tests {
         let mut m = good();
         m.insert("FLLARE_OIDC_GOOGLE_CLIENT_ID", "x");
         assert_eq!(problems(&m).len(), 1);
-        m.insert("FLLARE_OIDC_REDIRECT_BASE", "http://app.runcompact.com");
+        m.insert("FLLARE_OIDC_REDIRECT_BASE", "http://mail.runcompact.com");
         assert_eq!(problems(&m).len(), 1);
-        m.insert("FLLARE_OIDC_REDIRECT_BASE", "https://app.runcompact.com");
+        m.insert("FLLARE_OIDC_REDIRECT_BASE", "https://mail.runcompact.com");
         assert!(problems(&m).is_empty());
+    }
+
+    #[test]
+    fn app_path_normalizes_root_and_subpaths() {
+        assert_eq!(normalize_app_path(""), "");
+        assert_eq!(normalize_app_path("/"), "");
+        assert_eq!(normalize_app_path("  /  "), "");
+        assert_eq!(normalize_app_path("/app"), "/app");
+        assert_eq!(normalize_app_path("/app/"), "/app");
+        assert_eq!(normalize_app_path("app"), "/app");
     }
 
     #[test]

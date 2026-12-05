@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react"
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 
+import { APP_PATH } from "@/appPath"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -42,7 +43,7 @@ export function JoinPage({ theme, onToggleTheme, onJoined }: { theme: string; on
     setBusy(true); setError(null)
     try {
       const r = await join.accept(token, password)
-      history.replaceState(null, "", "/")
+      history.replaceState(null, "", APP_PATH)
       if ("signIn" in r) setSignInAs(String((r as { email: string }).email))
       else onJoined(r as Session)
     } catch (x) { setError(errText(x)); stuck.reportError("password"); setBusy(false) }
@@ -55,12 +56,12 @@ export function JoinPage({ theme, onToggleTheme, onJoined }: { theme: string; on
         {fatal ? (
           <>
             <AuthHeading art={<BrokenLinkIllustration />} title="This link doesn’t work" text={<span role="alert">{fatal} Invitations work once and expire after a while; the person who invited you can send a new one.</span>} />
-            <Button asChild variant="outline" className="h-10 self-start"><a href="/">Go to sign in</a></Button>
+            <Button asChild variant="outline" className="h-10 self-start"><a href={APP_PATH}>Go to sign in</a></Button>
           </>
         ) : signInAs ? (
           <>
             <AuthHeading art={<KeyIllustration />} title="Password saved" text={<>Your workspace asks for two-step sign-in. Sign in as <b className="font-medium text-foreground">{signInAs}</b> to set it up: it takes a minute with an authenticator app.</>} />
-            <Button asChild className="h-10 self-start"><a href="/">Sign in</a></Button>
+            <Button asChild className="h-10 self-start"><a href={APP_PATH}>Sign in</a></Button>
           </>
         ) : !info ? (
           <div className="flex justify-center py-20"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" /></div>

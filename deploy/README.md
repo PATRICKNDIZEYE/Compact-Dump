@@ -1,10 +1,12 @@
 # Deploying Compact
 
-Two containers: `stalwart` (mail engine) and `gateway` (Rust gateway serving the web app). A reverse proxy on the host terminates TLS and forwards to the gateway.
+Three containers: `edge` (Caddy 2 + 109-page Astro marketing site), `gateway` (Rust gateway + React workspace mounted at `/app`, `/signup`, `/join`), and `stalwart` (Stalwart mail engine). Everything is served from **`mail.runcompact.com`** with no extra subdomains, leaving the apex domain `runcompact.com` free for future use.
+
+For the full tonight-ready deployment and email deliverability runbook, see **[`DEPLOY_TONIGHT.md`](./DEPLOY_TONIGHT.md)**.
 
 ```
-internet ─443─▶ Caddy (host) ─▶ 127.0.0.1:4000 gateway ─▶ http://stalwart:8080 (internal)
-internet ─25/465/993──────────────────────────────────▶ stalwart
+internet ─80/443─▶ edge (Caddy + Astro site) ─▶ gateway:4000 (/app, /signup, /api, /jmap, /scim) ─▶ stalwart:8080
+internet ─25/465/993──────────────────────────────────────────────────────────────────────────────▶ stalwart
 ```
 
 ## Build and run
@@ -34,20 +36,8 @@ On first start Stalwart is in bootstrap mode. It prints a temporary admin passwo
 
 Mail TLS (465/993) is Stalwart's job, not Caddy's. Enable ACME in Stalwart for `mail.example.com`, or mount certificates into it.
 
-## TLS with a reverse proxy (Caddy)
-Run Caddy on the host. With DNS for `mail.example.com` pointing at the server and ports 80/443 open, Caddy gets and renews certificates automatically.
-
-`/etc/caddy/Caddyfile`:
-```
-mail.example.com {
-    encode zstd gzip
-    reverse_proxy 127.0.0.1:4000 {
-        # Event streams (JMAP push) must not be buffered.
-        flush_interval -1
-    }
-}
-```
-Then run `sudo systemctl reload caddy`. Do not proxy Stalwart's 8080. Only the gateway faces the web.
+## TLS with the `edge` container (Caddy)
+TLS for `mail.runcompact.com` is handled automatically inside the `edge` container (`deploy/Dockerfile.edge` + `deploy/Caddyfile`) on ports 80/443. Caddy's `/data` volume (`caddy-data`) is mounted read-only into `stalwart` at `/etc/caddy-certs`, so Stalwart can reuse the live Let's Encrypt certificate for SMTPS (465), IMAPS (993) and STARTTLS (25). Do not proxy Stalwart's 8080. Only `edge` faces the web.
 
 ## Backups
 See `BACKUPS.md` for the scripted, encrypted, verified backup and restore. For production settings and what the gateway refuses to start without, see `PRODUCTION.md`. The older manual method:

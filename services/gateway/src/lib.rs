@@ -90,6 +90,15 @@ pub struct AppState {
     pub operator: Arc<operator_api::Runtime>,
     /// The "Need a hand?" assistant: settings, the model provider and limits (tests replace it).
     pub support: Arc<support::Runtime>,
+    /// Optional mount prefix for the web workspace (`FLLARE_APP_PATH`, e.g. `/app`; empty = `/`).
+    pub app_path: String,
+}
+
+impl AppState {
+    /// Root path of the web workspace (`/` by default, or `/app` when mounted beside the marketing site).
+    pub fn app_root(&self) -> &str {
+        if self.app_path.is_empty() { "/" } else { &self.app_path }
+    }
 }
 
 pub type InitError = Box<dyn std::error::Error + Send + Sync>;
@@ -153,6 +162,7 @@ impl AppState {
             tenancy,
             operator,
             support,
+            app_path: config::app_path_from_env(),
         };
         // The workspaces FLLARE_ORG_ADMINS implies (the existing dev data lands in "Meridian").
         workspaces::bootstrap(&state).map_err(|e| format!("cannot create the bootstrap workspaces: {}", e.message))?;

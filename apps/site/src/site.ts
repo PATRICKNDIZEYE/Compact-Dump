@@ -14,13 +14,15 @@ const PRODUCT_EMAIL_DOMAIN = /@(?:fllare\.com|compact\.so|runcompact\.com)\b/g
 /** The DNS record that proves a domain is yours, exactly as the product names it (an internal identifier). */
 export const VERIFY_RECORD = "_fllare-verify"
 
+const emailDomain = brand.email.support.split("@")[1] ?? brand.domain
+
 export const rebrandText = (s: string) =>
-  s.replace(PRODUCT_NAME_IN_SOURCES, brand.name).replace(PRODUCT_EMAIL_DOMAIN, `@${brand.domain}`)
+  s.replace(PRODUCT_NAME_IN_SOURCES, brand.name).replace(PRODUCT_EMAIL_DOMAIN, `@${emailDomain}`)
 
 export const app = {
-  signIn: brand.appUrl + "/",
+  signIn: brand.appUrl,
   /** Self-serve signup exists in the product; in production it asks for an invitation code. */
-  signup: brand.appUrl + "/signup",
+  signup: brand.siteUrl + "/signup",
 }
 
 /** Contact by email, with a subject the team can filter on. There is no lead endpoint in the gateway. */

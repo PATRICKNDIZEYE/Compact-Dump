@@ -1,5 +1,6 @@
 // Single sign-on on the sign-in page: identifier-first discovery, the redirect to the
 // identity provider, and picking up the result when the browser comes back (see CONTRACT.md).
+import { APP_PATH } from "./appPath"
 import type { PendingSignIn } from "./settings/TwoStep"
 
 export type ProviderId = "google" | "microsoft" | "oidc"
@@ -14,7 +15,7 @@ export async function discover(email: string): Promise<SignInMethods> {
 }
 
 /** Where "Continue with …" goes: a full-page navigation to the gateway, which redirects to the provider. */
-export function startUrl(provider: ProviderId, email: string, returnTo = "/"): string {
+export function startUrl(provider: ProviderId, email: string, returnTo = APP_PATH): string {
   const q = new URLSearchParams({ provider, email, return: returnTo })
   return `/api/v1/auth/sso/start?${q.toString()}`
 }
@@ -66,5 +67,5 @@ export const SETTINGS_REOPEN_KEY = "fllare.settings.reopen"
 /** Leave for the provider to confirm it's you, then come back to the same settings page. */
 export function confirmWithProvider(provider: ProviderId, email: string, section: string) {
   sessionStorage.setItem(SETTINGS_REOPEN_KEY, section)
-  window.location.assign(startUrl(provider, email, "/"))
+  window.location.assign(startUrl(provider, email, APP_PATH))
 }

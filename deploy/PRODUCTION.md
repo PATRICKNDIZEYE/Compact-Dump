@@ -9,7 +9,7 @@ Nothing here deploys anything. It is what to have in place before real people us
 - [ ] `FLLARE_ORG_ADMINS` the admins of the server's own workspace (created at start-up). Required (*) only when signup is closed.
 - [ ] `FLLARE_SIGNUP_MODE` `invite` unless set (`open` lets any company with its own domain sign up; `closed` stops signup). Invite codes: the Operator API (`POST /op/v1/invites`, from the admin application) or `fllare-gateway invite-code`. Operators can override the mode in the Operator API.
 - [ ] `FLLARE_SYSTEM_FROM` * (unless signup is closed) the `noreply@` address signup codes and invitations come from (Compact's is `noreply@runcompact.com`; mail shows it as "Compact (no reply)"), on a domain this Stalwart sends for with SPF/DKIM in place. The gateway creates the mailbox if missing.
-- [ ] `FLLARE_PUBLIC_URL` * (unless signup is closed) the public `https://` address of the web app, used in invitation and signup resume links (Compact's is `https://app.runcompact.com`; the marketing site is `https://runcompact.com`).
+- [ ] `FLLARE_PUBLIC_URL` * (unless signup is closed) the public `https://` origin of Compact, used in invitation and signup resume links (`https://mail.runcompact.com`; with `FLLARE_APP_PATH=/app`, the landing site lives at `/` and the workspace lives at `/app`, `/signup`, `/join`).
 - [ ] Signup without a business email: owners may sign up with any address they read (Gmail, Outlook…). Companies with a domain but no email get a **pending** workspace: usable inside, but adding people, app passwords and mail outside the workspace stay locked until the `_fllare-verify` TXT record is found, and the claim lapses after 14 days (the hourly maintenance job closes the workspace; publishing the record reopens it). The lock on direct IMAP/SMTP relies on `FLLARE_GATEWAY_EGRESS` (the mailbox password works only through the gateway while pending). The system mailbox must be able to deliver to consumer providers (SPF/DKIM/DMARC aligned for `FLLARE_SYSTEM_FROM`), since codes now go to Gmail and Outlook addresses.
 - [ ] `FLLARE_OPERATORS` the mailboxes of the first **Owners** of the **Operator API** (platform administration, used by the separate Compact admin application). They are seeded into the staff table only while no active Owner exists (a fresh install); after that, staff and roles (Owner, Operations, Support, Read-only) are managed in the Operator API and this variable is ignored. **Have at least two Owners**: deleting an organization and transferring its ownership need a second Owner's approval. **Each staff member must turn on two-step sign-in first** (Compact › Settings › Security): the Operator API refuses a password alone (403 `two_factor_enrolment_required`) and accepts only TOTP codes. Removing someone from the staff, or turning their two-step sign-in off, ends their sessions at once.
 - [ ] `FLLARE_ENGINE_EVENTS_SECRET` (32 characters or more, `openssl rand -hex 32`) signs the delivery events the engine posts to `/internal/engine/events`; then connect the engine once from the admin application (`PUT /op/v1/engine/delivery-events` with `http://gateway:4000/internal/engine/events`). Without it, bounce rates are shown as unavailable and hard bounces are not suppressed. **The public reverse proxy must not forward `/internal/`** (the route checks the signature, but it has no business on the internet).
@@ -77,7 +77,7 @@ Not verified here: the compose file is validated with `docker compose config`; I
 Buttons appear only after the settings below are in place and a workspace admin turns the provider on in Admin › Security › Single sign-on. Until then there are no dead buttons.
 
 **Settings (`deploy/.env`):**
-- [ ] `FLLARE_OIDC_REDIRECT_BASE=https://app.runcompact.com` * (the public origin people open Compact at; required in production once either provider is configured). The redirect URI to register everywhere is `https://app.runcompact.com/api/v1/auth/sso/callback`.
+- [ ] `FLLARE_OIDC_REDIRECT_BASE=https://mail.runcompact.com` * (the public origin people open Compact at; required in production once either provider is configured). The redirect URI to register everywhere is `https://mail.runcompact.com/api/v1/auth/sso/callback`.
 - [ ] `FLLARE_OIDC_MICROSOFT_CLIENT_ID`, `FLLARE_OIDC_MICROSOFT_CLIENT_SECRET`.
 - [ ] `FLLARE_OIDC_GOOGLE_CLIENT_ID`, `FLLARE_OIDC_GOOGLE_CLIENT_SECRET`.
 - Leave `FLLARE_OIDC_GOOGLE_ISSUER` and `FLLARE_OIDC_MICROSOFT_AUTHORITY` unset (they exist for tests).
@@ -85,7 +85,7 @@ Buttons appear only after the settings below are in place and a workspace admin 
 
 **Microsoft (Entra multi-tenant app):**
 1. Sign in to https://entra.microsoft.com with an account in Compact's own Entra tenant (create a free tenant if you have none).
-2. Identity › Applications › App registrations › New registration. Name "Compact". Supported account types: **Accounts in any organizational directory (Any Microsoft Entra ID tenant – Multitenant)** — not personal accounts. Redirect URI: platform **Web**, `https://app.runcompact.com/api/v1/auth/sso/callback`.
+2. Identity › Applications › App registrations › New registration. Name "Compact". Supported account types: **Accounts in any organizational directory (Any Microsoft Entra ID tenant – Multitenant)** — not personal accounts. Redirect URI: platform **Web**, `https://mail.runcompact.com/api/v1/auth/sso/callback`.
 3. Copy the Application (client) ID → `FLLARE_OIDC_MICROSOFT_CLIENT_ID`.
 4. Certificates & secrets › New client secret → copy the value once → `FLLARE_OIDC_MICROSOFT_CLIENT_SECRET`. Note its expiry date and rotate before it (the maximum is 24 months).
 5. API permissions: Microsoft Graph delegated `openid`, `email`, `profile` (default `User.Read` can stay). No admin-only permissions are needed.
@@ -96,12 +96,12 @@ Buttons appear only after the settings below are in place and a workspace admin 
 
 **Google (OAuth client):**
 1. https://console.cloud.google.com › create project "Compact".
-2. Google Auth Platform (OAuth consent screen): user type **External**; app name "Compact", support email, logo; authorised domain `runcompact.com`; links to the public home page, privacy policy and terms on runcompact.com (must exist first). Scopes: `openid`, `email`, `profile` only (non-sensitive: no security assessment).
-3. Clients › Create client › **Web application**; authorised redirect URI `https://app.runcompact.com/api/v1/auth/sso/callback`. Copy the client ID and secret into the env.
+2. Google Auth Platform (OAuth consent screen): user type **External**; app name "Compact", support email, logo; authorised domain `runcompact.com`; links to the public home page, privacy policy and terms on `mail.runcompact.com` (must exist first). Scopes: `openid`, `email`, `profile` only (non-sensitive: no security assessment).
+3. Clients › Create client › **Web application**; authorised redirect URI `https://mail.runcompact.com/api/v1/auth/sso/callback`. Copy the client ID and secret into the env.
 4. Verify `runcompact.com` in Google Search Console with the same Google account, then **Publish app** and submit **brand verification** (a few days) so the Compact name and logo show on the consent screen.
 5. Compact accepts only Google Workspace accounts whose `hd` matches the workspace's Google Workspace domain; consumer Gmail never signs in.
 
-**Company SSO and SCIM** need no founder setup: each workspace admin creates an app in Okta / Entra / Google Workspace / JumpCloud / Ping with the redirect URI above, pastes issuer, client ID and secret (Test connection does a real discovery fetch), and generates a SCIM token for provisioning (tenant URL `https://runcompact.com/scim/v2`).
+**Company SSO and SCIM** need no founder setup: each workspace admin creates an app in Okta / Entra / Google Workspace / JumpCloud / Ping with the redirect URI above, pastes issuer, client ID and secret (Test connection does a real discovery fetch), and generates a SCIM token for provisioning (tenant URL `https://mail.runcompact.com/scim/v2`).
 
 **Known limits:** no SAML (use WorkOS when a deal needs it); no OAuth for IMAP/SMTP (mail apps use app passwords); a domain stays verified once proven; pending SSO sign-ins live in memory (a restart asks people to start again).
 

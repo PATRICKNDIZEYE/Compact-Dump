@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react"
 import { ArrowRight, ChevronDown, Link2, Moon, Printer, Sun } from "lucide-react"
 
+import { APP_PATH } from "@/appPath"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Wordmark } from "@/Wordmark"
@@ -86,7 +87,7 @@ function Header({ theme, onToggleTheme }: { theme: string; onToggleTheme: () => 
         <a href="/" aria-label="Compact home" className="flex items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"><Wordmark height={20} /></a>
         <a href="/legal" className="hidden font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase hover:text-foreground sm:inline">Legal</a>
         <div className="ms-auto flex items-center gap-1 print:hidden">
-          <Button asChild variant="ghost" size="sm"><a href="/">Sign in</a></Button>
+          <Button asChild variant="ghost" size="sm"><a href={APP_PATH}>Sign in</a></Button>
           <Button variant="ghost" size="icon" onClick={onToggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>{dark ? <Sun /> : <Moon />}</Button>
         </div>
       </div>

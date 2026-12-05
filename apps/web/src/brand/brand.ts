@@ -8,7 +8,7 @@ export interface BrandMotionProps { size: number; loop?: boolean; className?: st
 
 export const BRAND = {
   name: "Compact",
-  domain: "runcompact.com",
+  domain: "mail.runcompact.com",
   /** Full custom wordmark for light and dark backgrounds. */
   wordmark: { light: "/brand/wordmark_light.svg", dark: "/brand/wordmark_dark.svg" },
   /** The standalone Dispatch mark (top bar, favicons). */
