@@ -27,7 +27,7 @@ export const LEGAL_VERSIONS: Record<LegalDocId, string> = {
 }
 
 /** Where people write to. The founder confirms these mailboxes exist before launch. */
-export const SUPPORT_EMAIL = "support@compact.so"
-export const PRIVACY_EMAIL = "privacy@compact.so"
-export const LEGAL_EMAIL = "legal@compact.so"
-export const SECURITY_EMAIL = "security@compact.so"
+export const SUPPORT_EMAIL = "support@runcompact.com"
+export const PRIVACY_EMAIL = "privacy@runcompact.com"
+export const LEGAL_EMAIL = "legal@runcompact.com"
+export const SECURITY_EMAIL = "security@runcompact.com"

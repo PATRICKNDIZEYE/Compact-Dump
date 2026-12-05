@@ -237,7 +237,7 @@ const aup: LegalDoc = {
       { p: "We may limit sending, suspend a mailbox or suspend a workspace when we see a breach or a real risk of harm. Where we can, we tell the workspace owner first and explain how to fix it. Serious or repeated breaches can end the agreement under the [Terms](/legal/terms#suspension)." },
     ] },
     { id: "reporting", title: "Reporting abuse", blocks: [
-      { p: `Report abuse coming from a Compact workspace to [ABUSE MAILBOX, e.g. abuse@compact.so] with the full message headers. Report security issues to ${SECURITY_EMAIL}.` },
+      { p: `Report abuse coming from a Compact workspace to [ABUSE MAILBOX, e.g. abuse@runcompact.com] with the full message headers. Report security issues to ${SECURITY_EMAIL}.` },
     ] },
   ],
 }

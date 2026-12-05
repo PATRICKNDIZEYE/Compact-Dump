@@ -1,22 +1,18 @@
-// THE BRAND, IN ONE PLACE (web app). The mark is not final: every logo in the app renders through
-// <Wordmark/> and <BrandMark/> (./BrandMark.tsx), which read the files listed here from public/brand/.
-// To swap the mark: replace the files in public/brand/ (same names), re-render the PNG icons, and, if the new
-// mark has a motion, set `motion` (see ./BrandMark.tsx › BrandMotion). The marketing site's equivalent is
-// apps/site/src/brand.ts. (The gateway sends plain-text mail and draws no mark.)
+// THE BRAND, IN ONE PLACE (web app). Every logo in the app renders through <Wordmark/>, <BrandMark/> and
+// <BrandMotion/> (./BrandMark.tsx), which read the files and motion component listed here.
+// Locked identity: Compact — "Dispatch" (Round 2, Shortlist A).
 import type { ComponentType } from "react"
+import { DispatchMotion } from "./DispatchMotion"
 
 export interface BrandMotionProps { size: number; loop?: boolean; className?: string }
 
 export const BRAND = {
   name: "Compact",
-  domain: "compact.so",
-  /** Full wordmark for light and dark backgrounds. */
+  domain: "runcompact.com",
+  /** Full custom wordmark for light and dark backgrounds. */
   wordmark: { light: "/brand/wordmark_light.svg", dark: "/brand/wordmark_dark.svg" },
-  /** The small square mark (top bar, favicons). */
+  /** The standalone Dispatch mark (top bar, favicons). */
   mark: { light: "/brand/mark_light.svg", dark: "/brand/mark_dark.svg" },
-  /**
-   * Hook for the final mark's motion (loading screen, sign-in success). null = no brand motion: the loading
-   * screen stays a plain surface. Set it to a component that draws the mark animated (respecting reduced motion).
-   */
-  motion: null as ComponentType<BrandMotionProps> | null,
+  /** Flat "Send through" Dispatch animation (boot screen, sign-in success); honours prefers-reduced-motion. */
+  motion: DispatchMotion as ComponentType<BrandMotionProps> | null,
 }

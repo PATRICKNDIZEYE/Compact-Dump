@@ -16,7 +16,7 @@ import { getPref, setPref } from "@/mail/editor/templatesStore"
 
 const SignatureDialog = lazy(() => import("@/mail/editor/SignatureDialog").then((m) => ({ default: m.SignatureDialog })))
 
-export const SUPPORT_EMAIL = "support@compact.so"
+export const SUPPORT_EMAIL = "support@runcompact.com"
 const VISITED_KEY = "help.visited"
 
 interface Props {

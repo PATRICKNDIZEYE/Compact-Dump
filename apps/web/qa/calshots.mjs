@@ -60,7 +60,7 @@ for (const theme of themes) {
     for (const q of ['sofia', 'priya', 'amara']) {
       await page.fill('[data-cal=editor] [data-cal=guest-input]', q); await page.waitForSelector('[data-cal=guest-option]'); await page.keyboard.press('Enter');
     }
-    await page.fill('#ev-video', 'https://meet.compact.so/q1-planning');
+    await page.fill('#ev-video', 'https://meet.runcompact.com/q1-planning');
     await page.fill('#ev-loc', 'Boardroom, 4th floor');
     await page.waitForTimeout(900);
     await shot('07_editor_guests');
