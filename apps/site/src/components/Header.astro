@@ -46,7 +46,7 @@ const PROTO: Record<string, string> = {
     </nav>
 
     <div class="ms-auto flex items-center gap-1">
-      <button type="button" data-theme-toggle class="btn btn-ghost btn-sm size-9 px-0" aria-label="Dark mode" aria-pressed="false">
+      <button type="button" data-theme-toggle class="btn btn-ghost btn-sm size-9 px-0" aria-label="Toggle dark mode" aria-pressed="false">
         <Icon name="moon" class="size-[18px] [html.dark_&]:hidden" />
         <Icon name="sun" class="hidden size-[18px] [html.dark_&]:block" />
       </button>
@@ -145,20 +145,63 @@ const PROTO: Record<string, string> = {
   const root = document.documentElement
   const k = root.dataset.brand || "site"
 
-  /* ---------- Theme ---------- */
+  /* ---------- Theme (with View Transition aperture reveal from toggle) ---------- */
   const toggle = header.querySelector<HTMLButtonElement>("[data-theme-toggle]")
-  const syncTheme = () => toggle?.setAttribute("aria-pressed", String(root.classList.contains("dark")))
+  const syncTheme = () => {
+    const isDark = root.classList.contains("dark")
+    toggle?.setAttribute("aria-pressed", String(isDark))
+    window.dispatchEvent(new CustomEvent("site:theme-synced", { detail: isDark ? "dark" : "light" }))
+  }
   const prefsAllowed = () => { try { return JSON.parse(localStorage.getItem(k + ".consent") || "null")?.preferences === true } catch { return false } }
-  syncTheme()
-  toggle?.addEventListener("click", () => {
-    const dark = !root.classList.contains("dark")
-    root.classList.toggle("dark", dark); syncTheme()
+  let themeAnimRunning = false
+  const applyTheme = (dark: boolean, userInitiated: boolean) => {
+    root.classList.toggle("dark", dark)
+    syncTheme()
+    if (!userInitiated) return
     if (prefsAllowed()) { try { localStorage.setItem(k + ".theme", dark ? "dark" : "light") } catch {} }
     else window.dispatchEvent(new CustomEvent("site:theme-chosen", { detail: dark ? "dark" : "light" }))
+  }
+  const transitionTheme = (dark: boolean, originEl?: HTMLElement | null) => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (toggle && !reduce) {
+      toggle.dataset.spinning = ""
+      window.setTimeout(() => { delete toggle.dataset.spinning }, 440)
+    }
+    const startVT = (document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } }).startViewTransition
+    if (!startVT || reduce || themeAnimRunning) {
+      applyTheme(dark, true)
+      return
+    }
+    const anchor = originEl ?? toggle
+    const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth - 48, top: 28, width: 0, height: 0 }
+    const cx = Math.round(rect.left + rect.width / 2)
+    const cy = Math.round(rect.top + rect.height / 2)
+    const maxR = Math.ceil(Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)))
+    themeAnimRunning = true
+    root.dataset.themeTransition = ""
+    const vt = startVT.call(document, () => {
+      applyTheme(dark, true)
+    })
+    vt.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${maxR}px at ${cx}px ${cy}px)`] },
+        { duration: 650, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
+      )
+    }).catch(() => {})
+    vt.finished.finally(() => {
+      delete root.dataset.themeTransition
+      themeAnimRunning = false
+    })
+  }
+  syncTheme()
+  toggle?.addEventListener("click", () => transitionTheme(!root.classList.contains("dark"), toggle))
+  window.addEventListener("site:request-theme", (e) => {
+    const detail = (e as CustomEvent<{ dark: boolean; origin?: HTMLElement | null }>).detail
+    if (detail && detail.dark !== root.classList.contains("dark")) transitionTheme(detail.dark, detail.origin)
   })
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
     let stored = null; try { stored = prefsAllowed() ? localStorage.getItem(k + ".theme") : null } catch {}
-    if (!stored) { root.classList.toggle("dark", e.matches); syncTheme() }
+    if (!stored) applyTheme(e.matches, false)
   })
 
   /* ---------- Compact on scroll ---------- */
