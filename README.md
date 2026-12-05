@@ -75,7 +75,7 @@ Where the app leans on behaviour the file describes only in prose: sign-in is on
 ## Architecture
 
 ```
- operator's browser ──VPN / internal network──▶ admin.internal.compact.so
+ operator's browser ──VPN / internal network──▶ admin.internal.runcompact.com
                                                    │  Caddy: static app, strict CSP, security headers
                                                    │  /operator-api/*  (same origin, no CORS)
                                                    ▼
@@ -94,7 +94,7 @@ Where the app leans on behaviour the file describes only in prose: sign-in is on
 ## Security model
 
 1. **Network.** The admin app and the Operator API are never exposed on the public customer domain. The operator listener is bound to an internal interface; the admin container is published on the VPN or internal network only (or behind an IP allow-list at your edge). The app contains no secrets and is safe to serve, but it should not be reachable from the internet.
-2. **Operator identity.** Password plus mandatory TOTP, enforced by the gateway, not by this app. The session lives in an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-fllare_op` cookie, 30 minutes idle and 12 hours at most. Writes carry the `x-fllare-op: 1` header and the gateway checks `Origin` against `FLLARE_OPERATOR_ORIGIN`, which must be the admin app's own origin (for example `https://admin.internal.compact.so`). The app stores no credentials and no token anywhere.
+2. **Operator identity.** Password plus mandatory TOTP, enforced by the gateway, not by this app. The session lives in an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-fllare_op` cookie, 30 minutes idle and 12 hours at most. Writes carry the `x-fllare-op: 1` header and the gateway checks `Origin` against `FLLARE_OPERATOR_ORIGIN`, which must be the admin app's own origin (for example `https://admin.internal.runcompact.com`). The app stores no credentials and no token anywhere.
 3. **Browser hardening.** A strict CSP (`default-src 'none'`, `script-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`; the one runtime `<style>` that Radix injects carries a per-request nonce), plus `nosniff`, `no-referrer`, `X-Frame-Options: DENY`, a locked-down Permissions-Policy, COOP/CORP and HSTS. `noindex` everywhere. Responses to the app shell are never cached.
 4. **Container.** Non-root user, read-only root filesystem, no capabilities, `no-new-privileges`, tmpfs for the little that Caddy writes.
 5. **Accountability.** Every action goes through the Operator API, which writes the platform audit log. The app has no way to act without it.
@@ -102,16 +102,16 @@ Where the app leans on behaviour the file describes only in prose: sign-in is on
 
 ## Deploy
 
-Example at `admin.internal.compact.so`, behind the VPN.
+Example at `admin.internal.runcompact.com`, behind the VPN.
 
 1. Build and publish the image (from CI):
    ```
    docker build -t registry.example/compact-admin:0.1.0 .
    ```
 2. On a host that is on the VPN and can reach the gateway's operator listener, adapt [docker-compose.yml](docker-compose.yml): set `OPERATOR_UPSTREAM` to the listener's internal address, set `FLLARE_ENVIRONMENT`, and bind the published port to the VPN interface address (not `0.0.0.0`).
-3. Set `FLLARE_OPERATOR_ORIGIN` on the gateway to the admin app's public origin (for example `https://admin.internal.compact.so`) and `FLLARE_OPERATOR_BIND` to an internal address the container can reach. Put TLS in front. Either terminate it on the same host (your internal reverse proxy or Caddy with an internal CA) or use a certificate for `admin.internal.compact.so` from your internal PKI. The `__Host-` session cookie requires HTTPS.
-4. Point internal DNS for `admin.internal.compact.so` at that host. Do not create a public DNS record.
-5. Check `https://admin.internal.compact.so/healthz` returns 200, then sign in. The band should read the right environment.
+3. Set `FLLARE_OPERATOR_ORIGIN` on the gateway to the admin app's public origin (for example `https://admin.internal.runcompact.com`) and `FLLARE_OPERATOR_BIND` to an internal address the container can reach. Put TLS in front. Either terminate it on the same host (your internal reverse proxy or Caddy with an internal CA) or use a certificate for `admin.internal.runcompact.com` from your internal PKI. The `__Host-` session cookie requires HTTPS.
+4. Point internal DNS for `admin.internal.runcompact.com` at that host. Do not create a public DNS record.
+5. Check `https://admin.internal.runcompact.com/healthz` returns 200, then sign in. The band should read the right environment.
 
 The cookie name (`__Host-fllare_op`), the `x-fllare-op` and `x-fllare-confirm` headers and the `FLLARE_*` variables are the gateway's wire contract and keep their names through the rebrand; renaming them is a gateway change, not an admin change.
 
