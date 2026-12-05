@@ -46,9 +46,16 @@ const PROTO: Record<string, string> = {
     </nav>
 
     <div class="ms-auto flex items-center gap-1">
-      <button type="button" data-theme-toggle class="btn btn-ghost btn-sm size-9 px-0" aria-label="Toggle dark mode" aria-pressed="false">
-        <Icon name="moon" class="size-[18px] [html.dark_&]:hidden" />
-        <Icon name="sun" class="hidden size-[18px] [html.dark_&]:block" />
+      <button
+        type="button"
+        data-theme-toggle
+        class="relative inline-flex h-8 w-[54px] cursor-pointer items-center justify-between rounded-md border border-line-strong/80 bg-muted/40 px-1.5 text-foreground transition-colors hover:border-foreground/60"
+        aria-label="Toggle dark mode"
+        aria-pressed="false"
+      >
+        <span aria-hidden="true" class="pointer-events-none absolute top-0.5 left-0.5 size-[26px] rounded-[5px] border border-line-strong bg-background transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [html.dark_&]:translate-x-[22px]"></span>
+        <Icon name="sun" class="relative z-10 size-3.5 transition-opacity [html.dark_&]:opacity-50" />
+        <Icon name="moon" class="relative z-10 size-3.5 opacity-50 transition-opacity [html.dark_&]:opacity-100" />
       </button>
       <a href={app.signIn} class="btn btn-ghost btn-sm hidden md:inline-flex">Sign in</a>
       <a href="/contact" class="btn btn-outline btn-sm hidden xl:inline-flex">Talk to us</a>
@@ -145,7 +152,7 @@ const PROTO: Record<string, string> = {
   const root = document.documentElement
   const k = root.dataset.brand || "site"
 
-  /* ---------- Theme (with View Transition aperture reveal from toggle) ---------- */
+  /* ---------- Theme: Lithographic Halftone Dot-Matrix Wave + Two-Plate Registration ---------- */
   const toggle = header.querySelector<HTMLButtonElement>("[data-theme-toggle]")
   const syncTheme = () => {
     const isDark = root.classList.contains("dark")
@@ -154,6 +161,75 @@ const PROTO: Record<string, string> = {
   }
   const prefsAllowed = () => { try { return JSON.parse(localStorage.getItem(k + ".consent") || "null")?.preferences === true } catch { return false } }
   let themeAnimRunning = false
+
+  // Generate an exact 1:1-pixel orthogonal halftone dot-matrix mask strip for the current viewport.
+  // Mirrors Compact's own Halftone.astro dot-growth curve (r^1.35) along a crisp slanted wavefront:
+  // - toLight: solid left -> halftone dot ramp -> transparent right (sweeps Left -> Right along Dispatch vector)
+  // - toDark: transparent left -> halftone dot ramp -> solid right (sweeps Right -> Left)
+  const buildHalftoneMask = (toLight: boolean) => {
+    const vw = Math.max(320, Math.round(innerWidth))
+    const vh = Math.max(480, Math.round(innerHeight))
+    const pitch = vw >= 768 ? 16 : 12
+    const rampW = Math.round(Math.min(620, Math.max(220, vw * 0.42)))
+    // 14-degree architectural wavefront slant so the halftone screen cuts dynamically across the horizon
+    const slant = Math.round(vh * 0.24)
+    const pad = pitch * 2
+    const stripW = vw * 2 + rampW + slant + pad * 2
+    // sqrt(2)/2 = 0.7071 -> 0.80 guarantees fused 100% solid coverage at u = 0 with zero pinholes
+    const maxR = pitch * 0.80
+    const parts: string[] = []
+
+    if (toLight) {
+      // Solid opaque left bay (covers full viewport at end of sweep)
+      const solidEnd = vw + pad
+      parts.push(`<rect x="0" y="0" width="${solidEnd}" height="${vh}" fill="#fff"/>`)
+      // Slanted solid wedge extending +pitch into the ramp start so the seam is 100% pinhole-free
+      parts.push(`<polygon points="${solidEnd - 2},0 ${solidEnd + slant + pitch},0 ${solidEnd + pitch},${vh} ${solidEnd - 2},${vh}" fill="#fff"/>`)
+      const colStart = Math.floor(solidEnd / pitch)
+      const colEnd = Math.ceil((solidEnd + slant + rampW + pitch) / pitch)
+      const rows = Math.ceil(vh / pitch)
+      for (let r = 0; r < rows; r++) {
+        const y = r * pitch + pitch / 2
+        const edgeX = solidEnd + slant * (1 - y / vh)
+        for (let c = colStart; c <= colEnd; c++) {
+          const x = c * pitch + pitch / 2
+          const u = (x - edgeX) / rampW
+          if (u < -0.04 || u >= 1) continue
+          const rad = maxR * Math.pow(1 - Math.max(0, u), 1.32)
+          if (rad >= 0.75) parts.push(`<circle cx="${x}" cy="${y}" r="${rad.toFixed(1)}"/>`)
+        }
+      }
+    } else {
+      // Solid opaque right bay (covers full viewport at end of sweep)
+      const solidStart = stripW - vw - pad
+      parts.push(`<rect x="${solidStart}" y="0" width="${vw + pad}" height="${vh}" fill="#fff"/>`)
+      parts.push(`<polygon points="${solidStart + 2},0 ${solidStart - slant - pitch},0 ${solidStart - pitch},${vh} ${solidStart + 2},${vh}" fill="#fff"/>`)
+      const colStart = Math.floor((solidStart - slant - rampW - pitch) / pitch)
+      const colEnd = Math.ceil(solidStart / pitch)
+      const rows = Math.ceil(vh / pitch)
+      for (let r = 0; r < rows; r++) {
+        const y = r * pitch + pitch / 2
+        const edgeX = solidStart - slant * (1 - y / vh)
+        for (let c = colStart; c <= colEnd; c++) {
+          const x = c * pitch + pitch / 2
+          const u = (edgeX - x) / rampW
+          if (u < -0.04 || u >= 1) continue
+          const rad = maxR * Math.pow(1 - Math.max(0, u), 1.32)
+          if (rad >= 0.75) parts.push(`<circle cx="${x}" cy="${y}" r="${rad.toFixed(1)}"/>`)
+        }
+      }
+    }
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${stripW}" height="${vh}" viewBox="0 0 ${stripW} ${vh}"><g fill="#fff">${parts.join("")}</g></svg>`
+    const travel = stripW - vw
+    return {
+      url: `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`,
+      size: `${stripW}px ${vh}px`,
+      from: toLight ? `-${travel}px 0px` : `0px 0px`,
+      to: toLight ? `0px 0px` : `-${travel}px 0px`,
+    }
+  }
+
   const applyTheme = (dark: boolean, userInitiated: boolean) => {
     root.classList.toggle("dark", dark)
     syncTheme()
@@ -161,43 +237,58 @@ const PROTO: Record<string, string> = {
     if (prefsAllowed()) { try { localStorage.setItem(k + ".theme", dark ? "dark" : "light") } catch {} }
     else window.dispatchEvent(new CustomEvent("site:theme-chosen", { detail: dark ? "dark" : "light" }))
   }
-  const transitionTheme = (dark: boolean, originEl?: HTMLElement | null) => {
+
+  const transitionTheme = (dark: boolean) => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
-    if (toggle && !reduce) {
-      toggle.dataset.spinning = ""
-      window.setTimeout(() => { delete toggle.dataset.spinning }, 440)
-    }
     const startVT = (document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } }).startViewTransition
     if (!startVT || reduce || themeAnimRunning) {
       applyTheme(dark, true)
       return
     }
-    const anchor = originEl ?? toggle
-    const rect = anchor ? anchor.getBoundingClientRect() : { left: innerWidth - 48, top: 28, width: 0, height: 0 }
-    const cx = Math.round(rect.left + rect.width / 2)
-    const cy = Math.round(rect.top + rect.height / 2)
-    const maxR = Math.ceil(Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)))
+    const toLight = !dark
     themeAnimRunning = true
-    root.dataset.themeTransition = ""
+    const mask = buildHalftoneMask(toLight)
+    root.style.setProperty("--vt-mask", mask.url)
+    root.style.setProperty("--vt-mask-size", mask.size)
+    root.style.setProperty("--vt-mask-from", mask.from)
+    root.style.setProperty("--vt-mask-to", mask.to)
+    root.dataset.themeTransition = toLight ? "to-light" : "to-dark"
+
+    // Assign unique View Transition planes to the header, active viewport halftone horizon, and open consent stage.
+    const tracked: HTMLElement[] = [header]
+    header.style.viewTransitionName = "site-header"
+    const activeHt = [...document.querySelectorAll<HTMLElement>(".halftone")].find((el) => {
+      const r = el.getBoundingClientRect()
+      return r.height > 0 && r.bottom > 0 && r.top < innerHeight
+    })
+    if (activeHt) {
+      activeHt.style.viewTransitionName = "active-halftone"
+      tracked.push(activeHt)
+    }
+    const consentEl = document.getElementById("consent")
+    if (consentEl && !consentEl.hidden) {
+      consentEl.style.viewTransitionName = "site-consent"
+      tracked.push(consentEl)
+    }
+
     const vt = startVT.call(document, () => {
       applyTheme(dark, true)
     })
-    vt.ready.then(() => {
-      root.animate(
-        { clipPath: [`circle(0px at ${cx}px ${cy}px)`, `circle(${maxR}px at ${cx}px ${cy}px)`] },
-        { duration: 650, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
-      )
-    }).catch(() => {})
     vt.finished.finally(() => {
       delete root.dataset.themeTransition
+      root.style.removeProperty("--vt-mask")
+      root.style.removeProperty("--vt-mask-size")
+      root.style.removeProperty("--vt-mask-from")
+      root.style.removeProperty("--vt-mask-to")
+      tracked.forEach((el) => { el.style.viewTransitionName = "" })
       themeAnimRunning = false
     })
   }
   syncTheme()
-  toggle?.addEventListener("click", () => transitionTheme(!root.classList.contains("dark"), toggle))
+  toggle?.addEventListener("click", () => transitionTheme(!root.classList.contains("dark")))
   window.addEventListener("site:request-theme", (e) => {
-    const detail = (e as CustomEvent<{ dark: boolean; origin?: HTMLElement | null }>).detail
-    if (detail && detail.dark !== root.classList.contains("dark")) transitionTheme(detail.dark, detail.origin)
+    const detail = (e as CustomEvent<{ dark: boolean }>).detail
+    if (detail && detail.dark !== root.classList.contains("dark")) transitionTheme(detail.dark)
   })
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
     let stored = null; try { stored = prefsAllowed() ? localStorage.getItem(k + ".theme") : null } catch {}
