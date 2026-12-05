@@ -17,8 +17,10 @@ interface Props {
   headerTone?: "dark"
   /** The header joins the hero in background variant B. */
   bgHostHeader?: boolean
+  /** Editorial Signature Blue (light) / Ink (dark) hero surface. */
+  heroSurface?: boolean
 }
-const { meta, ld = [], crumbs, headerTone, bgHostHeader = false } = Astro.props
+const { meta, ld = [], crumbs, headerTone, bgHostHeader = false, heroSurface = false } = Astro.props
 const site = brand.siteUrl
 const canonical = new URL(meta.path, site).toString().replace(/\/$/, meta.path === "/" ? "/" : "")
 const ogImage = new URL(`/og/${meta.og}.png`, site).toString()
@@ -82,7 +84,7 @@ const themeScript = `(()=>{var k=${JSON.stringify(brand.key)},d=document.documen
   </head>
   <body class="min-h-svh bg-background text-foreground">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[80] focus:rounded-md focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:text-background">Skip to content</a>
-    <Header tone={headerTone} bgHost={bgHostHeader} />
+    <Header tone={headerTone} bgHost={bgHostHeader} heroSurface={heroSurface} />
     <main id="main" tabindex="-1" class="outline-none">
       <slot />
     </main>

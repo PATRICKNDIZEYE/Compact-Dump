@@ -19,8 +19,20 @@ export const changelog: ChangeMonth[] = [
     month: "2026-12",
     label: "December 2026",
     summary:
-      "Teams can now sign up on their own, invite colleagues and get set up in a guided first run, even when their domain has no email on it yet. Sign-in and sign-up got a new look, and platform administration moved out of the product entirely.",
+      "Teams can now sign up on their own, invite colleagues, get instant help from the in-app Compact assistant, and finish setup in a guided first run—even when their domain has no email on it yet. Sign-in and sign-up got a new look, and platform administration moved out of the product entirely.",
     entries: [
+      {
+        date: "2026-12-03",
+        area: "Platform",
+        title: "“Need a hand?” assistant in the app and on sign-up, with handoff to a person",
+        body: "Open “Need a hand?” from the workspace header—or click “Ask Compact” when you pause on a sign-up step—to check authoritative DNS status, account setup and help articles on the spot, or hand the conversation straight to a person on our team.",
+        points: [
+          "Zero access to your mailboxes, calendar, contacts or files",
+          "Answers cite exact help articles and link directly to the relevant settings screen",
+          "Strict server-side output guard strips unknown links, images and identifiers",
+        ],
+        commits: ["97cb2ff", "bd1876c", "f2fead0", "f22cc32"],
+      },
       {
         date: "2026-12-01",
         area: "Sign-up",

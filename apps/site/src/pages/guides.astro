@@ -3,11 +3,20 @@
 import Base from "../layouts/Base.astro"
 import Icon from "../components/Icon.astro"
 import Backdrop from "../components/Backdrop.astro"
+import Halftone from "../components/Halftone.astro"
+import Letterbox from "../components/Letterbox.astro"
 import DnsFlow from "../components/diagrams/DnsFlow.astro"
 import Migration from "../components/diagrams/Migration.astro"
 import { brand } from "../brand.ts"
+import { cta } from "../site.ts"
 import { articles } from "../help.ts"
-const meta = { title: `Setup guides · ${brand.name}`, description: `Step-by-step setup for ${brand.name}: DNS records at your registrar, mail apps like Apple Mail, Outlook and Thunderbird, and moving in from Google Workspace or Microsoft 365.`, path: "/guides", og: "home" }
+
+const meta = {
+  title: `Setup guides · ${brand.name}`,
+  description: `Step-by-step setup for ${brand.name}: DNS records at your registrar, mail apps like Apple Mail, Outlook and Thunderbird, and moving in from Google Workspace or Microsoft 365.`,
+  path: "/guides",
+  og: "home",
+}
 const of = (c: string) => articles.filter((a) => a.category === c)
 const dns = of("DNS by registrar")
 const domain = of("Your domain")
@@ -18,72 +27,111 @@ const name = (t: string) => t.replace(/\s*DNS$/, "")
 <Base meta={meta} crumbs={[{ name: "Setup guides", path: "/guides" }]}>
   <section class="relative overflow-hidden border-b">
     <Backdrop variant="grid" />
-    <div class="wrap relative grid gap-10 py-16 md:py-24 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-end">
-      <div class="flex flex-col gap-6">
-        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Setup guides</p>
-        <h1 class="t-display max-w-[13ch]">From a domain to a working inbox.</h1>
+    <div class="wrap relative flex flex-col gap-12 py-16 md:py-24">
+      <div class="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-end">
+        <div class="flex flex-col gap-6">
+          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Operational setup guides</p>
+          <h1 class="t-display max-w-[13ch]">From a domain to a working inbox.</h1>
+        </div>
+        <p class="t-lede">Three jobs, in the order you’ll run them: publish the DNS records at your authoritative host, bring existing mailboxes across over IMAP, and connect the mail apps people already use.</p>
       </div>
-      <div class="flex flex-col gap-4">
-        <p class="t-lede">Three jobs, in the order you’ll do them: publish the DNS records at your host, bring your mail across, and connect the apps people already use.</p>
-        <nav aria-label="On this page" class="flex flex-wrap gap-2 text-sm">
-          <a href="#dns" class="rounded-full border border-line-strong bg-background px-3 py-1 hover:bg-muted">1 · DNS by registrar</a>
-          <a href="#moving" class="rounded-full border border-line-strong bg-background px-3 py-1 hover:bg-muted">2 · Moving in</a>
-          <a href="#apps" class="rounded-full border border-line-strong bg-background px-3 py-1 hover:bg-muted">3 · Mail apps</a>
-        </nav>
-      </div>
+      <nav aria-label="Setup phases" class="grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong sm:grid-cols-3">
+        {[
+          ["#dns", "PHASE 01 · DNS", "Publish records at your registrar", `${dns.length + domain.length} guides`],
+          ["#moving", "PHASE 02 · CUTOVER", "Import mail & switch MX with zero gap", `${moving.length} guides`],
+          ["#apps", "PHASE 03 · CLIENTS", "Connect desktop & mobile mail apps", `${apps.length} guides`],
+        ].map(([href, code, title, count]) => (
+          <a href={href} class="group flex flex-col gap-2 bg-background p-5 hover:bg-muted">
+            <span class="flex items-center justify-between font-mono text-[11px] tracking-[0.08em] text-brand"><span>{code}</span><span class="text-muted-foreground">{count}</span></span>
+            <span class="flex items-center justify-between gap-2 text-[15px] font-medium tracking-[-0.01em]">{title}<Icon name="arrow" class="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
+          </a>
+        ))}
+      </nav>
     </div>
   </section>
 
   <section id="dns" aria-labelledby="dns-h" class="scroll-mt-20 border-b">
     <div class="wrap flex flex-col gap-12 py-20 md:py-28">
       <div class="grid gap-6 md:grid-cols-2 md:items-end">
-        <div class="flex flex-col gap-5"><p class="t-eyebrow"><span class="text-foreground">01</span>&ensp;Your domain</p><h2 id="dns-h" class="t-h2 max-w-[16ch]">Find your DNS host. Follow its steps.</h2></div>
-        <p class="t-body max-w-[34rem]">The records go wherever your domain’s nameservers point, which isn’t always where you bought it. {brand.name} reads the nameservers and tells you which host it is; pick the same one here.</p>
+        <div class="flex flex-col gap-3">
+          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>01 &middot; Your domain</p>
+          <h2 id="dns-h" class="t-h2 max-w-[16ch]">Find your DNS host. Follow its steps.</h2>
+        </div>
+        <p class="t-body max-w-[34rem]">Records belong wherever your domain’s nameservers point—not always where you registered it. {brand.name} queries the nameservers directly and names the exact host; pick the matching guide below.</p>
       </div>
-      <ul class="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
-        {dns.map((a) => (
-          <li class="bg-background"><a href={`/help/${a.id}`} class="group flex h-full min-h-24 flex-col justify-between gap-3 p-4 hover:bg-muted">
-            <span class="text-[15px] tracking-[-0.01em]">{name(a.title)}</span>
-            <Icon name="arrow" class="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      <ul class="grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong sm:grid-cols-3 lg:grid-cols-6">
+        {dns.map((a, i) => (
+          <li class="bg-background"><a href={`/help/${a.id}`} class="group flex h-full min-h-28 flex-col justify-between gap-3 p-4 hover:bg-muted">
+            <span class="font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground">HOST 0{i + 1}</span>
+            <span class="flex items-center justify-between gap-2 text-[15px] font-medium tracking-[-0.01em]">{name(a.title)}<Icon name="arrow" class="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
           </a></li>
         ))}
       </ul>
-      <DnsFlow />
-      <ul class="grid gap-x-8 border-t sm:grid-cols-2 lg:grid-cols-3">
-        {domain.map((a) => <li class="border-b"><a href={`/help/${a.id}`} class="flex flex-col gap-1 py-4 hover:text-foreground"><span class="text-[15px]">{a.title}</span><span class="text-[13px] leading-5 text-muted-foreground">{a.summary}</span></a></li>)}
+      <div class="stage">
+        <div class="stage-bar"><span>[ fig. 01 &middot; authoritative dns verification sequence ]</span><span>spf &middot; dkim &middot; dmarc &middot; mx</span></div>
+        <div class="rounded-lg border border-line-strong bg-background p-4 md:p-6">
+          <DnsFlow />
+        </div>
+      </div>
+      <ul class="grid gap-x-8 border-t border-line-strong sm:grid-cols-2 lg:grid-cols-3">
+        {domain.map((a) => <li class="border-b border-line-strong"><a href={`/help/${a.id}`} class="group flex flex-col gap-1 py-4 hover:text-foreground"><span class="flex items-center justify-between gap-2 text-[15px] font-medium tracking-[-0.01em]">{a.title}<Icon name="arrow" class="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span><span class="text-[13px] leading-5 text-muted-foreground">{a.summary}</span></a></li>)}
       </ul>
     </div>
   </section>
 
-  <section id="moving" aria-labelledby="moving-h" class="scroll-mt-20 border-b bg-panel">
-    <div class="wrap grid gap-12 py-20 md:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+  <section id="moving" aria-labelledby="moving-h" class="scroll-mt-20 border-b bg-panel/60">
+    <div class="wrap grid gap-12 py-20 md:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
       <div class="flex flex-col gap-6">
-        <p class="t-eyebrow"><span class="text-foreground">02</span>&ensp;Moving in</p>
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>02 &middot; Moving in</p>
         <h2 id="moving-h" class="t-h2 max-w-[14ch]">Bring the mail across, then switch.</h2>
-        <p class="t-body">Import reads your old mailbox over IMAP. Microsoft 365 work accounts and many Google Workspace accounts no longer allow that with a password; their guides say what to do instead.</p>
-        <ul class="flex flex-col border-t">
-          {moving.map((a) => <li class="border-b"><a href={`/help/${a.id}`} class="group flex items-center justify-between gap-4 py-4"><span class="flex flex-col gap-0.5"><span class="text-[15px]">{a.title}</span><span class="text-[13px] leading-5 text-muted-foreground">{a.summary}</span></span><Icon name="arrow" class="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></a></li>)}
+        <p class="t-body">Import copies folders, flags and dates over IMAP while your existing MX stays untouched. Microsoft 365 work accounts and many Google Workspace tenants disable password IMAP; each provider guide spells out the exact sequence.</p>
+        <ul class="flex flex-col border-t border-line-strong">
+          {moving.map((a) => <li class="border-b border-line-strong"><a href={`/help/${a.id}`} class="group flex items-center justify-between gap-4 py-4"><span class="flex flex-col gap-0.5"><span class="text-[15px] font-medium tracking-[-0.01em]">{a.title}</span><span class="text-[13px] leading-5 text-muted-foreground">{a.summary}</span></span><Icon name="arrow" class="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></a></li>)}
         </ul>
       </div>
-      <Migration />
+      <div class="stage">
+        <div class="stage-bar"><span>[ fig. 02 &middot; parallel imap copy &amp; zero-gap cutover ]</span><span>zero dropped mail</span></div>
+        <div class="rounded-lg border border-line-strong bg-background p-4 md:p-6">
+          <Migration />
+        </div>
+      </div>
     </div>
   </section>
 
-  <section id="apps" aria-labelledby="apps-h" class="scroll-mt-20">
+  <section id="apps" aria-labelledby="apps-h" class="scroll-mt-20 border-b">
     <div class="wrap flex flex-col gap-12 py-20 md:py-28">
       <div class="grid gap-6 md:grid-cols-2 md:items-end">
-        <div class="flex flex-col gap-5"><p class="t-eyebrow"><span class="text-foreground">03</span>&ensp;Mail apps</p><h2 id="apps-h" class="t-h2 max-w-[16ch]">Keep the apps people already use.</h2></div>
-        <p class="t-body max-w-[34rem]">Any app that speaks IMAP and SMTP works. With two-step sign-in on, each app gets its own app password, which you can revoke on its own.</p>
+        <div class="flex flex-col gap-3">
+          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>03 &middot; Mail apps</p>
+          <h2 id="apps-h" class="t-h2 max-w-[16ch]">Keep the apps people already use.</h2>
+        </div>
+        <p class="t-body max-w-[34rem]">Any client that speaks IMAPS (993) and SMTPS (465) connects directly. With two-step sign-in enabled, each device gets its own revocable app password.</p>
       </div>
-      <ul class="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-4">
+      <ul class="grid gap-px overflow-hidden rounded-xl border border-line-strong bg-line-strong sm:grid-cols-2 lg:grid-cols-4">
         {apps.map((a) => (
-          <li class="bg-background"><a href={`/help/${a.id}`} class="group flex h-full flex-col gap-2 p-6 hover:bg-muted">
-            <span class="text-[17px] tracking-[-0.015em]">{a.title}</span>
+          <li class="bg-background"><a href={`/help/${a.id}`} class="group flex h-full flex-col gap-2.5 p-6 hover:bg-muted">
+            <span class="font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground">IMAPS 993 &middot; SMTPS 465</span>
+            <span class="text-[17px] font-medium tracking-[-0.015em]">{a.title}</span>
             <span class="text-[13px] leading-5 text-muted-foreground">{a.summary}</span>
-            <span class="mt-auto flex items-center gap-1 pt-3 text-[13px] text-brand">Open guide<Icon name="arrow" class="size-3.5" /></span>
+            <span class="mt-auto flex items-center gap-1.5 pt-3 text-[13px] font-medium text-brand">Open guide<Icon name="arrow" class="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
           </a></li>
         ))}
       </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="guides-close" class="hero-surface relative overflow-hidden">
+    <Halftone />
+    <div class="wrap relative grid gap-12 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:items-center md:py-32">
+      <div class="flex flex-col gap-7">
+        <h2 id="guides-close" class="t-display max-w-[15ch]">Moving a whole company over?</h2>
+        <p class="t-lede max-w-[34rem]">Tell us your domain, headcount and current provider—we’ll plan the cutover window with you before you touch a single DNS record.</p>
+        <div class="flex flex-wrap gap-2.5">
+          <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}<Icon name="arrow" class="size-4" /></a>
+          <a href="/switch" class="btn btn-outline">How switching works</a>
+        </div>
+      </div>
+      <div class="hidden md:block"><Letterbox onView class="w-full text-foreground" /></div>
     </div>
   </section>
 </Base>

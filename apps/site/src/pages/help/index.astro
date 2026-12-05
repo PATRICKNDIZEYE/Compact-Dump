@@ -3,54 +3,69 @@ import Base from "../../layouts/Base.astro"
 import Icon from "../../components/Icon.astro"
 import Backdrop from "../../components/Backdrop.astro"
 import { brand } from "../../brand.ts"
+import { app } from "../../site.ts"
 import { articles, byCategory, CATEGORY_NOTE } from "../../help.ts"
-const meta = { title: `Help center · ${brand.name}`, description: `Answers for ${brand.name}: getting started, your domain and DNS by registrar, mail apps, moving in, mail and calendar, security, admin and delivery.`, path: "/help", og: "home" }
+
+const meta = {
+  title: `Help center · ${brand.name}`,
+  description: `Answers for ${brand.name}: getting started, your domain and DNS by registrar, mail apps, moving in, mail and calendar, security, admin and delivery.`,
+  path: "/help",
+  og: "home",
+}
 const index = articles.map((a) => ({ id: a.id, t: a.title, s: a.summary, k: a.keywords, c: a.category }))
 const popular = ["getting-started", "domain-overview", "mx-switch", "import-mail", "app-passwords", "two-step"].map((id) => articles.find((a) => a.id === id)).filter(Boolean)
 ---
 <Base meta={meta} crumbs={[{ name: "Help center", path: "/help" }]}>
   <section class="relative overflow-hidden border-b">
-    <Backdrop variant="section" />
+    <Backdrop variant="grid" />
     <div class="wrap relative flex flex-col gap-8 py-16 md:py-24">
-      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Help center</p>
-      <h1 class="t-display max-w-[14ch]">How can we help?</h1>
-      <div class="relative max-w-2xl" role="search">
-        <label for="help-q" class="sr-only">Search help articles</label>
-        <Icon name="search" class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
-        <input id="help-q" type="search" autocomplete="off" placeholder={`Search ${articles.length} articles: DNS, Outlook, SPF, two-step…`} aria-controls="help-results"
-          class="h-14 w-full rounded-lg border border-line-strong bg-background ps-12 pe-4 text-[17px] placeholder:text-ink-4 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring" />
+      <div class="flex flex-col gap-4">
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Help center &middot; {articles.length} verified articles</p>
+        <h1 class="t-display max-w-[14ch]">How can we help?</h1>
+      </div>
+      <div class="stage max-w-2xl">
+        <div class="stage-bar"><span>[ instant documentation search ]</span><span>press / to focus</span></div>
+        <div class="relative" role="search">
+          <label for="help-q" class="sr-only">Search help articles</label>
+          <Icon name="search" class="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
+          <input id="help-q" type="search" autocomplete="off" placeholder={`Search ${articles.length} articles: DNS, Outlook, SPF, two-step, assistant…`} aria-controls="help-results"
+            class="min-h-13 w-full rounded-lg border border-line-strong bg-background py-3 ps-12 pe-12 text-[16px] placeholder:text-ink-4 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring" />
+          <kbd aria-hidden="true" class="kbd pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2">/</kbd>
+        </div>
       </div>
       <div id="help-results" aria-live="polite" class="max-w-2xl"></div>
       <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span class="text-muted-foreground">Popular:</span>
-        {popular.map((a) => <a href={`/help/${a!.id}`} class="rounded-full border border-line-strong bg-background px-3 py-1 hover:bg-muted">{a!.title}</a>)}
+        <span class="font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase">Popular:</span>
+        {popular.map((a) => <a href={`/help/${a!.id}`} class="rounded-md border border-line-strong bg-background px-3 py-1 text-[13px] hover:bg-muted">{a!.title}</a>)}
       </div>
     </div>
   </section>
 
-  <section aria-label="Categories" class="border-b">
-    <ul class="wrap grid border-s sm:grid-cols-2 lg:grid-cols-5 [&>li]:border-e [&>li]:border-b">
-      {byCategory.map((g) => (
-        <li><a href={`#${g.slug}`} class="flex h-full flex-col gap-2 p-5 hover:bg-muted">
-          <span class="flex items-baseline justify-between gap-2"><span class="text-[15px] font-medium tracking-[-0.01em]">{g.category}</span><span class="t-num">{g.items.length}</span></span>
-          <span class="text-[13px] leading-5 text-muted-foreground">{CATEGORY_NOTE[g.category]}</span>
+  <section aria-label="Categories" class="border-b bg-panel/40">
+    <ul class="wrap grid border-s border-line-strong sm:grid-cols-2 lg:grid-cols-5 [&>li]:border-e [&>li]:border-b [&>li]:border-line-strong">
+      {byCategory.map((g, i) => (
+        <li><a href={`#${g.slug}`} class="group flex h-full flex-col gap-2 bg-background p-5 hover:bg-muted">
+          <span class="flex items-center justify-between font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground"><span>CAT {String(i + 1).padStart(2, "0")}</span><span class="text-brand">{g.items.length}</span></span>
+          <span class="text-[15px] font-medium tracking-[-0.01em] group-hover:text-foreground">{g.category}</span>
+          <span class="text-[12.5px] leading-5 text-muted-foreground">{CATEGORY_NOTE[g.category]}</span>
         </a></li>
       ))}
     </ul>
   </section>
 
   <div class="wrap flex flex-col gap-16 py-16 md:py-24">
-    {byCategory.map((g) => (
+    {byCategory.map((g, i) => (
       <section id={g.slug} aria-labelledby={`${g.slug}-h`} class="grid scroll-mt-24 gap-8 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <div class="flex flex-col gap-2">
-          <h2 id={`${g.slug}-h`} class="text-2xl tracking-[-0.03em]">{g.category}</h2>
+        <div class="flex flex-col gap-2 lg:sticky lg:top-24 lg:self-start">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">{String(i + 1).padStart(2, "0")} &middot; {g.items.length} ARTICLES</span>
+          <h2 id={`${g.slug}-h`} class="text-2xl font-[450] tracking-[-0.03em]">{g.category}</h2>
           <p class="text-sm leading-6 text-muted-foreground">{CATEGORY_NOTE[g.category]}</p>
         </div>
-        <ul class="grid border-t sm:grid-cols-2">
+        <ul class="grid overflow-hidden rounded-xl border border-line-strong bg-background sm:grid-cols-2">
           {g.items.map((a) => (
-            <li class="border-b sm:odd:border-e">
-              <a href={`/help/${a.id}`} class="group flex h-full flex-col gap-1 py-4 sm:px-4 hover:bg-muted">
-                <span class="flex items-center justify-between gap-3 text-[15px] tracking-[-0.01em]">{a.title}<Icon name="arrow" class="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
+            <li class="border-b border-line-strong sm:odd:border-e">
+              <a href={`/help/${a.id}`} class="group flex h-full flex-col gap-1 p-4 hover:bg-muted">
+                <span class="flex items-center justify-between gap-3 text-[15px] font-medium tracking-[-0.01em]">{a.title}<Icon name="arrow" class="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></span>
                 <span class="text-[13px] leading-5 text-muted-foreground">{a.summary}</span>
               </a>
             </li>
@@ -58,9 +73,17 @@ const popular = ["getting-started", "domain-overview", "mx-switch", "import-mail
         </ul>
       </section>
     ))}
-    <section class="flex flex-col gap-4 rounded-xl border bg-panel p-8 md:flex-row md:items-center md:justify-between">
-      <div class="flex flex-col gap-1"><h2 class="text-xl tracking-[-0.02em]">Still stuck?</h2><p class="text-sm text-muted-foreground">If you use {brand.name} at work, your admin can fix most account problems fastest. Otherwise, a person will answer.</p></div>
-      <a href={`mailto:${brand.email.support}`} class="btn btn-primary w-fit">Write to {brand.email.support}</a>
+
+    <section aria-labelledby="stuck-h" class="grid gap-6 rounded-xl border-2 border-line-strong bg-panel p-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-8">
+      <div class="flex flex-col gap-2">
+        <span class="font-mono text-[11px] tracking-[0.08em] text-brand uppercase">In-app assistant + human support</span>
+        <h2 id="stuck-h" class="text-xl font-[450] tracking-[-0.02em]">Still stuck? Ask {brand.name} or reach a person.</h2>
+        <p class="text-sm leading-6 text-muted-foreground">Signed-in workspaces can open <b>Need a hand?</b> in the header to check live DNS and setup state—or hand off to a person on our team. You can also write directly to <a class="link" href={`mailto:${brand.email.support}`}>{brand.email.support}</a>.</p>
+      </div>
+      <div class="flex flex-wrap gap-2.5">
+        <a href={`mailto:${brand.email.support}`} class="btn btn-primary">Write to {brand.email.support}</a>
+        <a href={app.signIn} class="btn btn-outline">Sign in</a>
+      </div>
     </section>
   </div>
   <script type="application/json" id="help-index" set:html={JSON.stringify(index)} />
@@ -78,7 +101,14 @@ const popular = ["getting-started", "domain-overview", "mx-switch", "import-mail
     if (!words.length) { out.innerHTML = ""; return }
     const hits = data.map((a) => ({ a, n: score(a, words) })).filter((x) => x.n > 0 && words.every((w) => (x.a.t + " " + x.a.k + " " + x.a.s).toLowerCase().includes(w))).sort((x, y) => y.n - x.n).slice(0, 8)
     out.innerHTML = hits.length
-      ? `<p class="t-eyebrow mb-2">${hits.length} result${hits.length > 1 ? "s" : ""}</p><ul class="flex flex-col divide-y rounded-lg border border-line-strong bg-background">${hits.map(({ a }) => `<li><a class="flex flex-col gap-0.5 px-4 py-3 hover:bg-muted" href="/help/${a.id}"><span class="text-[15px]">${esc(a.t)}</span><span class="text-[13px] text-muted-foreground">${esc(a.c)} · ${esc(a.s)}</span></a></li>`).join("")}</ul>`
+      ? `<p class="t-eyebrow mb-2">${hits.length} result${hits.length > 1 ? "s" : ""}</p><ul class="flex flex-col divide-y rounded-lg border border-line-strong bg-background">${hits.map(({ a }) => `<li><a class="flex flex-col gap-0.5 px-4 py-3 hover:bg-muted" href="/help/${a.id}"><span class="text-[15px] font-medium">${esc(a.t)}</span><span class="text-[13px] text-muted-foreground">${esc(a.c)} · ${esc(a.s)}</span></a></li>`).join("")}</ul>`
       : `<p class="text-sm text-muted-foreground">No articles match “${esc(input.value)}”. Try fewer words, or write to support.</p>`
+  })
+  document.addEventListener("keydown", (e) => {
+    const t = e.target as HTMLElement | null
+    if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && t && !["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) && !t.isContentEditable) {
+      e.preventDefault()
+      input.focus()
+    }
   })
 </script>

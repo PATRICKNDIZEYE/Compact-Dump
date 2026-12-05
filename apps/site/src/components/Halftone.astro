@@ -1,17 +1,49 @@
 ---
-// Background variant B (?bg=halftone), after the founder's reference: a two-ink halftone field, a saturated
-// sky with cream dots that grow toward the bottom edge. It stays flat: every dot is a solid disc and the "ramp"
-// is only dot size. Bands are 36 px tall (4 rows of the 9 px grid) and stack up from the bottom, so the dot grid
-// stays continuous. Hidden unless <html data-bg="halftone"> and the section is a [data-bg-host].
-interface Props { to?: number; reach?: number; class?: string }
-/** to: dot radius at the bottom edge (px). reach: how many 36 px bands the dots climb. */
-const { to = 4.4, reach = 16, class: cls = "" } = Astro.props
-const bands = Array.from({ length: reach }, (_, i) => {
-  const k = 1 - i / reach
-  const r = to * k * k
-  return r < 0.5 ? "" : `background-image:radial-gradient(circle,var(--ht-ink) ${r.toFixed(2)}px,transparent ${(r + 0.6).toFixed(2)}px);background-size:9px 9px;background-position:center 0`
-})
+// Two-ink flat duotone halftone horizon (inspired by @kail_designs, adapted with zero geographic landmarks):
+// An orthogonal grid of solid dots (`var(--ht-ink)`) whose radii grow smoothly toward the bottom-right horizon,
+// masked away from the upper-left headline & CTA column so text keeps full 11.1:1 contrast.
+// Optional `withSymbol` anchors an architectural crop of the Compact Dispatch mark at the horizon edge.
+import { brand } from "../brand.ts"
+interface Props { to?: number; reach?: number; withSymbol?: boolean; anchorTop?: boolean; class?: string }
+const { withSymbol = false, anchorTop = false, class: cls = "" } = Astro.props
+
+const W = 1440
+const H = anchorTop ? 660 : 420
+const pitch = 12
+const cols = Math.floor(W / pitch)
+const rows = Math.floor(H / pitch)
+const circles: string[] = []
+
+for (let r = 0; r < rows; r++) {
+  const y = r * pitch + pitch / 2
+  const vy = Math.max(0, (y / H - (anchorTop ? 0.26 : 0.15)) / (anchorTop ? 0.74 : 0.85))
+  if (vy <= 0) continue
+  for (let c = 0; c < cols; c++) {
+    const x = c * pitch + pitch / 2
+    // Keep left copy & buttons column clean (dots grow across the right horizon)
+    const vx = anchorTop ? Math.max(0, (x / W - 0.44) / 0.56) : Math.max(0, (x / W - 0.38) / 0.62)
+    const floor = Math.max(0, (y / H - (anchorTop ? 0.92 : 0.94)) / (anchorTop ? 0.08 : 0.06)) * (anchorTop ? 0.38 : 0.30)
+    const t = Math.max(vy * Math.pow(vx, 0.85), floor)
+    if (t <= 0.06) continue
+    const rad = Math.min(pitch * 0.44, Math.pow(t, 1.45) * pitch * 0.48)
+    if (rad >= 0.65) circles.push(`<circle cx="${x}" cy="${y}" r="${rad.toFixed(2)}"/>`)
+  }
+}
+const symSize = 360
+const sx = W - symSize - 48
+const sy = H - symSize + 48
 ---
-<div aria-hidden="true" class:list={["halftone pointer-events-none absolute inset-x-0 bottom-0 hidden flex-col-reverse", cls]}>
-  {bands.map((style) => <div class="h-9 shrink-0" style={style || undefined}></div>)}
+<div aria-hidden="true" class:list={[
+  "halftone pointer-events-none absolute inset-x-0 hidden overflow-hidden",
+  anchorTop ? "top-0 h-[620px] md:h-[680px]" : "bottom-0 h-[360px]",
+  cls,
+]}>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice" class="h-full w-full">
+    <g style="fill:var(--ht-ink, #FAF9F6)" set:html={circles.join("")} />
+    {withSymbol && (
+      <g transform={`translate(${sx} ${sy}) scale(${(symSize / 1000).toFixed(4)}) scale(1 -1) translate(0 -1000)`} style="fill:var(--ht-ink, #FAF9F6)" class=" hidden md:block">
+        {brand.symbol.paths.map((d) => <path d={d} />)}
+      </g>
+    )}
+  </svg>
 </div>

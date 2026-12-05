@@ -1,25 +1,33 @@
 ---
 import Base from "../../layouts/Base.astro"
 import Icon from "../../components/Icon.astro"
+import Backdrop from "../../components/Backdrop.astro"
 import { pages, rebrandText } from "../../site.ts"
-import { LEGAL_DOCS } from "../../legal.ts"
+import { LEGAL_DOCS, LEGAL_UPDATED, LEGAL_VERSIONS } from "../../legal.ts"
 import { brand } from "../../brand.ts"
 ---
 <Base meta={pages.legal} crumbs={[{ name: "Legal", path: "/legal" }]}>
-  <div class="wrap flex flex-col gap-12 py-16 md:py-24">
-    <div class="flex flex-col gap-5">
-      <p class="t-eyebrow">Legal</p>
+  <section class="relative overflow-hidden border-b">
+    <Backdrop variant="grid" />
+    <div class="wrap relative flex flex-col gap-6 py-16 md:py-24">
+      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Legal &amp; privacy policies &middot; updated {LEGAL_UPDATED}</p>
       <h1 class="t-display max-w-[16ch]">Policies, in plain language.</h1>
-      <p class="t-lede max-w-[40rem]">How {brand.name} works with your company and its data. These are drafts under review: every page says so, and each one carries its version and date. They are the same texts the product shows.</p>
+      <p class="t-lede max-w-[42rem]">How {brand.name} works with your company and its data. These texts are structured drafts under counsel review: every page says so up front, carries its exact version and date, and renders from the same source files as the product web app.</p>
     </div>
-    <ul class="grid border-t sm:grid-cols-2 lg:grid-cols-4">
+  </section>
+
+  <div class="wrap py-16 md:py-24">
+    <ul class="grid overflow-hidden rounded-xl border border-line-strong bg-background sm:grid-cols-2 lg:grid-cols-4">
       {LEGAL_DOCS.map((d, i) => (
-        <li class="border-b sm:odd:border-e lg:border-e lg:[&:nth-child(4n)]:border-e-0">
-          <a href={`/legal/${d.id}`} class="group flex h-full flex-col gap-3 p-5 hover:bg-muted">
-            <span class="t-num">{String(i + 1).padStart(2, "0")}</span>
-            <span class="text-base font-medium tracking-[-0.01em]">{d.title}</span>
+        <li class="border-b border-line-strong sm:odd:border-e lg:border-e lg:[&:nth-child(4n)]:border-e-0">
+          <a href={`/legal/${d.id}`} class="group flex h-full flex-col gap-3 p-6 hover:bg-muted">
+            <span class="flex items-center justify-between font-mono text-[11px] tracking-[0.06em] text-muted-foreground">
+              <span>DOC {String(i + 1).padStart(2, "0")}</span>
+              <span>v{LEGAL_VERSIONS[d.id]}</span>
+            </span>
+            <span class="text-[17px] font-medium tracking-[-0.015em]">{d.title}</span>
             <span class="text-[13px] leading-5 text-muted-foreground">{rebrandText(d.summary)}</span>
-            <span class="mt-auto flex items-center gap-1 pt-2 text-[13px] text-brand">Read<Icon name="arrow" class="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+            <span class="mt-auto flex items-center gap-1.5 pt-3 text-[13px] font-medium text-brand">Read policy<Icon name="arrow" class="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
           </a>
         </li>
       ))}

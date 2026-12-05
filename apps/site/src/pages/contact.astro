@@ -3,15 +3,17 @@
 // write a clear email, which opens in the visitor's own mail app, addressed to sales, ready to send.
 import Base from "../layouts/Base.astro"
 import Icon from "../components/Icon.astro"
+import Backdrop from "../components/Backdrop.astro"
 import { brand } from "../brand.ts"
 import { app, mailto, pages } from "../site.ts"
+
 const subject = `Early access: ${brand.name}`
 const template = "Company:\nDomain:\nPeople who need a mailbox:\nWhere our mail is today (Google Workspace, Microsoft 365, other):\nAnything we should know:\n"
 const routes = [
-  { k: "Early access and sales", v: brand.email.sales, s: subject },
-  { k: "Help with a workspace", v: brand.email.support, s: "Help with my workspace" },
-  { k: "Security reports", v: brand.email.security, s: "Security report" },
-  { k: "Privacy and data requests", v: brand.email.privacy, s: "Privacy request" },
+  { code: "01 · ACCESS", k: "Early access & sales", v: brand.email.sales, s: subject },
+  { code: "02 · SUPPORT", k: "Help with a workspace", v: brand.email.support, s: "Help with my workspace" },
+  { code: "03 · SECURITY", k: "Vulnerability reports", v: brand.email.security, s: "Security report" },
+  { code: "04 · PRIVACY", k: "Privacy & data requests", v: brand.email.privacy, s: "Privacy request" },
 ]
 const fields = [
   { id: "company", label: "Company", auto: "organization", ph: "Northwind Ltd" },
@@ -20,78 +22,114 @@ const fields = [
 ]
 ---
 <Base meta={pages.contact} crumbs={[{ name: "Get early access", path: "/contact" }]}>
-  <div class="wrap grid gap-16 py-16 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:gap-24">
-    <div class="flex flex-col gap-8">
-      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Early access</p>
-      <h1 class="t-display max-w-[12ch]">Bring your company in early.</h1>
-      <p class="t-lede max-w-[34rem]">{brand.name} is opening to companies by invitation while we grow carefully. Tell us about your domain, your team and where your mail lives today. A person reads every message and replies with next steps and an invitation code.</p>
-      <ol class="flex flex-col border-t">
-        {["You write to us with the basics.", "We reply, usually with an invitation code and a short call if your move is large.", "You create the workspace yourself, connect the domain and bring your mail."].map((t, i) => (
-          <li class="flex gap-4 border-b py-4 text-[15px] text-ink-2"><span class="t-num w-6 shrink-0 pt-0.5">{String(i + 1).padStart(2, "0")}</span>{t}</li>
-        ))}
-      </ol>
-      <p class="text-sm text-muted-foreground">Already have an invitation code? <a class="link" href={app.signup}>Create your workspace</a>.</p>
-    </div>
-
-    <div class="flex flex-col gap-6">
-      <form data-compose class="flex flex-col gap-5 rounded-xl border border-line-strong bg-card p-6 md:p-8" aria-describedby="compose-note">
-        <div class="flex flex-col gap-1">
-          <h2 class="text-xl tracking-[-0.02em]">Write to us</h2>
-          <p id="compose-note" class="text-sm leading-6 text-muted-foreground">This opens an email to <span class="text-foreground">{brand.email.sales}</span> in your mail app, filled in from the fields below. Nothing is sent or stored by this page.</p>
+  <section class="relative overflow-hidden">
+    <Backdrop variant="grid" />
+    <div class="wrap relative grid gap-16 py-16 md:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-20">
+      <div class="flex flex-col gap-10">
+        <div class="flex flex-col gap-6">
+          <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Early access &middot; by invitation</p>
+          <h1 class="t-display max-w-[12ch]">Bring your company in early.</h1>
+          <p class="t-lede max-w-[34rem]">{brand.name} is opening to companies by invitation while we onboard carefully. Tell us about your domain, your team and where your mail lives today. An engineer or founder reads every message and replies with next steps and an invitation code.</p>
         </div>
-        {fields.map((f) => (
-          <div class="flex flex-col gap-1.5">
-            <label for={f.id} class="text-sm font-medium">{f.label} <span class="font-normal text-muted-foreground">(optional)</span></label>
-            <input id={f.id} name={f.id} autocomplete={f.auto} inputmode={f.inputmode as any} placeholder={f.ph}
-              class="h-10 rounded-md border border-input bg-background px-3 text-[15px] placeholder:text-ink-4 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring" />
-          </div>
-        ))}
-        <fieldset class="flex flex-col gap-2">
-          <legend class="mb-1.5 text-sm font-medium">Where your mail is today <span class="font-normal text-muted-foreground">(optional)</span></legend>
-          <div class="grid grid-cols-2 gap-2">
-            {["Google Workspace", "Microsoft 365", "Another provider", "No email yet"].map((p) => (
-              <label class="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-input px-3 text-sm has-[:checked]:border-brand has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring">
-                <input type="radio" name="provider" value={p} class="accent-[var(--brand)]" />{p}
-              </label>
+
+        <ol class="flex flex-col overflow-hidden rounded-xl border border-line-strong bg-background">
+          {[
+            ["STEP 01", "Write to us with the basics", "Share your domain, headcount and whether you’re moving from Google Workspace, Microsoft 365 or starting fresh."],
+            ["STEP 02", "Receive your invitation code", "We reply directly—usually with an invitation code right away, plus a short cutover plan if you’re moving 25+ mailboxes."],
+            ["STEP 03", "Create your workspace & cut over", "Redeem your code at sign-up, verify your domain at your own nameservers, import history and flip MX when ready."],
+          ].map(([step, title, desc]) => (
+            <li class="flex flex-col gap-1.5 border-b border-line-strong p-5 last:border-b-0">
+              <span class="font-mono text-[10.5px] tracking-[0.08em] text-brand">{step}</span>
+              <span class="text-[15px] font-medium tracking-[-0.01em]">{title}</span>
+              <span class="text-sm leading-6 text-muted-foreground">{desc}</span>
+            </li>
+          ))}
+        </ol>
+
+        <p class="text-sm text-muted-foreground">Already have an invitation code? <a class="link font-medium" href={app.signup}>Redeem it at {brand.appUrl.replace(/^https?:\/\//, "")}/signup</a>.</p>
+
+        <div class="flex flex-col gap-3">
+          <p class="t-eyebrow">Direct mailboxes</p>
+          <dl class="grid overflow-hidden rounded-xl border border-line-strong bg-background sm:grid-cols-2">
+            {routes.map((r) => (
+              <div class="flex flex-col gap-1 border-b border-line-strong p-4 sm:odd:border-e">
+                <dt class="flex items-center justify-between gap-2"><span class="text-xs text-muted-foreground">{r.k}</span><span class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground">{r.code}</span></dt>
+                <dd><a class="link-quiet font-mono text-xs text-foreground underline" href={mailto(r.s).replace(brand.email.sales, r.v)}>{r.v}</a></dd>
+              </div>
             ))}
-          </div>
-        </fieldset>
-        <div class="flex flex-col gap-1.5">
-          <label for="note" class="text-sm font-medium">Anything we should know <span class="font-normal text-muted-foreground">(optional)</span></label>
-          <textarea id="note" name="note" rows="3" class="rounded-md border border-input bg-background px-3 py-2 text-[15px] focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"></textarea>
+          </dl>
         </div>
-        <a href={mailto(subject, template)} data-compose-link class="btn btn-primary w-full">Open the email<Icon name="arrowUpRight" class="size-4" /></a>
-        <p class="text-xs text-muted-foreground">No mail app? Copy <button type="button" data-copy={brand.email.sales} class="link cursor-pointer">{brand.email.sales}</button> and write from anywhere.<span data-copied class="sr-only" aria-live="polite"></span></p>
-      </form>
+      </div>
 
-      <dl class="flex flex-col border-t">
-        {routes.map((r) => (
-          <div class="flex flex-col gap-0.5 border-b py-3 sm:flex-row sm:items-baseline sm:justify-between">
-            <dt class="text-sm text-muted-foreground">{r.k}</dt>
-            <dd><a class="link-quiet text-sm text-foreground underline" href={mailto(r.s).replace(brand.email.sales, r.v)}>{r.v}</a></dd>
-          </div>
-        ))}
-      </dl>
+      <div class="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
+        <div class="stage">
+          <div class="stage-bar"><span>[ draft envelope &middot; opens in your mail app ]</span><span>zero server tracking</span></div>
+          <form data-compose class="flex flex-col gap-5 rounded-lg border border-line-strong bg-background p-6 md:p-7" aria-describedby="compose-note">
+            <div class="flex flex-col gap-1.5">
+              <h2 class="text-xl font-[450] tracking-[-0.02em]">Compose your note</h2>
+              <p id="compose-note" class="text-sm leading-6 text-muted-foreground">Opens an email to <span class="font-mono text-xs text-foreground">{brand.email.sales}</span> in your own mail client, prefilled from the optional fields below. Nothing is transmitted or stored by this page.</p>
+            </div>
+
+            <div aria-label="Live envelope header preview" class="flex flex-col gap-1 rounded-md border border-line-strong bg-panel/70 px-3.5 py-2.5 font-mono text-xs">
+              <div class="flex gap-2"><span class="w-16 shrink-0 text-muted-foreground">TO</span><span class="text-foreground">{brand.email.sales}</span></div>
+              <div class="flex gap-2"><span class="w-16 shrink-0 text-muted-foreground">SUBJECT</span><span data-preview-subject class="truncate text-foreground">{subject}</span></div>
+            </div>
+
+            {fields.map((f) => (
+              <div class="flex flex-col gap-1.5">
+                <label for={f.id} class="text-sm font-medium">{f.label} <span class="font-normal text-muted-foreground">(optional)</span></label>
+                <input id={f.id} name={f.id} autocomplete={f.auto} inputmode={f.inputmode as any} placeholder={f.ph}
+                  class="min-h-10 rounded-md border border-input bg-background px-3 py-2 text-[15px] placeholder:text-ink-4 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring" />
+              </div>
+            ))}
+            <fieldset class="flex flex-col gap-2">
+              <legend class="mb-1.5 text-sm font-medium">Where your mail is today <span class="font-normal text-muted-foreground">(optional)</span></legend>
+              <div class="grid grid-cols-2 gap-2">
+                {["Google Workspace", "Microsoft 365", "Another provider", "No email yet"].map((p) => (
+                  <label class="flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-1.5 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-tint has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring">
+                    <input type="radio" name="provider" value={p} class="accent-[var(--brand)]" />{p}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div class="flex flex-col gap-1.5">
+              <label for="note" class="text-sm font-medium">Anything we should know <span class="font-normal text-muted-foreground">(optional)</span></label>
+              <textarea id="note" name="note" rows="3" class="rounded-md border border-input bg-background px-3 py-2 text-[15px] focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"></textarea>
+            </div>
+            <a href={mailto(subject, template)} data-compose-link class="btn btn-primary w-full">Open the email<Icon name="arrowUpRight" class="size-4" /></a>
+            <p class="text-xs text-muted-foreground">No default mail app? Copy <button type="button" data-copy={brand.email.sales} class="link cursor-pointer font-mono">{brand.email.sales}</button> and write from any webmail.<span data-copied class="sr-only" aria-live="polite"></span></p>
+          </form>
+        </div>
+      </div>
     </div>
-  </div>
+  </section>
 </Base>
 
 <script>
   const form = document.querySelector<HTMLFormElement>("[data-compose]")
   const link = form?.querySelector<HTMLAnchorElement>("[data-compose-link]")
+  const subjPreview = form?.querySelector<HTMLElement>("[data-preview-subject]")
+  const baseSubject = subjPreview?.textContent ?? "Early access: Compact"
   const update = () => {
     if (!form || !link) return
     const v = (n: string) => (form.elements.namedItem(n) as HTMLInputElement | null)?.value.trim() ?? ""
     const provider = (form.querySelector("input[name=provider]:checked") as HTMLInputElement | null)?.value ?? ""
-    const body = `Company: ${v("company")}\nDomain: ${v("domain")}\nPeople who need a mailbox: ${v("people")}\nWhere our mail is today: ${provider}\nAnything we should know: ${v("note")}\n`
+    const comp = v("company")
+    const fullSubj = comp ? `${baseSubject} (${comp})` : baseSubject
+    if (subjPreview) subjPreview.textContent = fullSubj
+    const body = `Company: ${comp}\nDomain: ${v("domain")}\nPeople who need a mailbox: ${v("people")}\nWhere our mail is today: ${provider}\nAnything we should know: ${v("note")}\n`
     const url = new URL(link.href)
-    link.href = `mailto:${url.pathname}?subject=${encodeURIComponent(new URLSearchParams(url.search).get("subject") ?? "")}${v("company") ? encodeURIComponent(` (${v("company")})`) : ""}&body=${encodeURIComponent(body)}`
+    link.href = `mailto:${url.pathname}?subject=${encodeURIComponent(fullSubj)}&body=${encodeURIComponent(body)}`
   }
   form?.addEventListener("input", update)
   form?.addEventListener("change", update)
   form?.addEventListener("submit", (e) => { e.preventDefault(); link?.click() })
   form?.querySelector<HTMLButtonElement>("[data-copy]")?.addEventListener("click", async (e) => {
     const b = e.currentTarget as HTMLButtonElement
-    try { await navigator.clipboard.writeText(b.dataset.copy ?? ""); const s = form.querySelector("[data-copied]"); if (s) s.textContent = "Address copied" } catch { /* clipboard blocked: the address is visible */ }
+    try {
+      await navigator.clipboard.writeText(b.dataset.copy ?? "")
+      const s = form.querySelector("[data-copied]")
+      if (s) s.textContent = "Address copied"
+    } catch { /* clipboard blocked: the address is visible */ }
   })
 </script>

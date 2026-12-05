@@ -3,7 +3,7 @@ import { brand } from "./brand.ts"
 
 /** The product's earlier working name, in case a source text still carries it. */
 const PRODUCT_NAME_IN_SOURCES = /\bFllare\b/g
-const PRODUCT_EMAIL_DOMAIN = /@(?:fllare\.com|compact\.so)\b/g
+const PRODUCT_EMAIL_DOMAIN = /@(?:fllare\.com|compact\.so|runcompact\.com)\b/g
 
 /**
  * The legal pages are rendered from the product's own documents (apps/web/src/legal), so the site and the app

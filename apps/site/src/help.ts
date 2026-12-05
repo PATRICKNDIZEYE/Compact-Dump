@@ -16,7 +16,7 @@ export const CATEGORY_NOTE: Record<string, string> = {
   "Security and sign-in": "Two-step, SSO, SCIM and sign-in trouble.",
   "Admin": "Roles, suspension, storage and the audit log.",
   "Delivery": "Bounces, spam folders and deliverability.",
-  "Assistant": "The assistant that’s coming, and your data.",
+  "Assistant": "How the in-product assistant answers from our docs, checks DNS and keeps your mail private.",
 }
 export const slugOf = (c: string) => c.toLowerCase().replace(/[^a-z]+/g, "-").replace(/(^-|-$)/g, "")
 

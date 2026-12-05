@@ -9,14 +9,25 @@ import { app, cta } from "../site.ts"
 import { menus } from "../nav.ts"
 import Logo from "./Logo.astro"
 import Icon from "./Icon.astro"
-const { tone, bgHost = false } = Astro.props as { tone?: "dark"; bgHost?: boolean }
+const { tone, bgHost = false, heroSurface = false } = Astro.props as { tone?: "dark"; bgHost?: boolean; heroSurface?: boolean }
 const path = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
 const inMenu = (id: string) => menus.find((m) => m.id === id)!.groups.some((g) => g.items.some((i) => path === i.href || (i.href !== "/" && path.startsWith(i.href + "/"))))
+const PROTO: Record<string, string> = {
+  "/product/mail": "JMAP · Sieve",
+  "/product/calendar": "iCalendar",
+  "/product/contacts": "vCard · Dir",
+  "/product/files": "15 GB · Preview",
+  "/product/admin": "Policy · Audit",
+  "/product/assistant": "Docs · Live DNS",
+  "/security": "Overview",
+  "/security/identity": "OIDC · SCIM 2.0",
+  "/developers": "RFCs · Ports",
+}
 ---
-<header data-site-header data-bg-host={bgHost ? "" : undefined} class:list={["group/header sticky top-0 z-50 border-b bg-background text-foreground", tone === "dark" && "dark"]}>
+<header data-site-header data-bg-host={bgHost ? "" : undefined} class:list={["group/header sticky top-0 z-50 border-b bg-background text-foreground", tone === "dark" && "dark", heroSurface && "hero-surface"]}>
   <div class="wrap flex h-16 items-center gap-8 transition-[height] duration-200 group-data-[scrolled]/header:h-[52px]">
     <a href="/" class="flex shrink-0 items-center rounded-sm py-2" aria-label={`${brand.name} home`}>
-      <Logo class="h-[19px] w-auto" />
+      <Logo class="h-[22px] w-auto" />
     </a>
 
     <nav aria-label="Main" class="hidden h-full lg:block">
@@ -61,12 +72,15 @@ const inMenu = (id: string) => menus.find((m) => m.id === id)!.groups.some((g) =
                 {g.items.map((i) => (
                   <li>
                     <a href={i.href} data-menu-link aria-current={path === i.href ? "page" : undefined}
-                      class="group/i flex gap-3.5 rounded-lg p-3 hover:bg-muted focus-visible:bg-muted aria-[current=page]:bg-muted">
-                      <span class="flex size-9 shrink-0 items-center justify-center rounded-md border border-line-strong bg-background text-foreground group-hover/i:border-foreground/40">
+                      class="group/i flex gap-3.5 rounded-lg border border-transparent p-3 transition-colors hover:border-line-strong hover:bg-muted focus-visible:bg-muted aria-[current=page]:border-line-strong aria-[current=page]:bg-muted">
+                      <span class="flex size-9 shrink-0 items-center justify-center rounded-md border border-line-strong bg-background text-foreground transition-colors group-hover/i:border-foreground/50">
                         <Icon name={i.icon} class="size-[18px]" />
                       </span>
-                      <span class="flex min-w-0 flex-col gap-0.5">
-                        <span class="flex items-center gap-2 text-[14px] font-medium tracking-[-0.01em]">{i.label}{i.coming && <span class="rounded-sm border border-brand/40 px-1 font-mono text-[9.5px] tracking-[0.08em] text-brand uppercase">Coming</span>}</span>
+                      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span class="flex items-center justify-between gap-2 text-[14px] font-medium tracking-[-0.01em]">
+                          <span class="flex items-center gap-2">{i.label}{i.coming && <span class="rounded-sm border border-brand/40 px-1 font-mono text-[9.5px] tracking-[0.08em] text-brand uppercase">Coming</span>}</span>
+                          {PROTO[i.href] && <span class="hidden font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase xl:inline">{PROTO[i.href]}</span>}
+                        </span>
                         <span class="text-[13px] leading-[1.15rem] text-muted-foreground">{i.desc}</span>
                       </span>
                     </a>

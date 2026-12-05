@@ -5,144 +5,248 @@
 import Base from "../layouts/Base.astro"
 import Icon from "../components/Icon.astro"
 import Backdrop from "../components/Backdrop.astro"
+import Halftone from "../components/Halftone.astro"
+import Letterbox from "../components/Letterbox.astro"
 import Platform from "../components/Platform.astro"
 import { brand } from "../brand.ts"
-const meta = { title: `Open standards and developer settings · ${brand.name}`, description: `The protocols ${brand.name} speaks, the ports and authentication for mail apps, the DNS records it publishes, and the SSO and SCIM endpoints for identity providers.`, path: "/developers", og: "home" }
+import { cta, VERIFY_RECORD } from "../site.ts"
+
+const meta = {
+  title: `Open standards and developer settings · ${brand.name}`,
+  description: `The protocols ${brand.name} speaks, the ports and authentication for mail apps, the DNS records it publishes, and the SSO and SCIM endpoints for identity providers.`,
+  path: "/developers",
+  og: "home",
+}
 const app = brand.appUrl
+const rfcs = [
+  ["IMAP4rev1", "RFC 3501"],
+  ["SMTP", "RFC 5321"],
+  ["JMAP", "RFC 8620"],
+  ["Sieve", "RFC 5228"],
+  ["JMAP Sieve", "RFC 9661"],
+  ["iCalendar", "RFC 5545"],
+  ["vCard", "RFC 6350"],
+  ["DKIM", "RFC 6376"],
+  ["SPF", "RFC 7208"],
+  ["DMARC", "RFC 7489"],
+  ["MTA-STS", "RFC 8461"],
+  ["TLS-RPT", "RFC 8460"],
+  ["OIDC", "PKCE S256"],
+  ["SCIM 2.0", "RFC 7644"],
+]
 const protocols = [
-  { p: "IMAP", port: "993", tls: "Implicit TLS", use: "Read mail in any mail app. Folders, flags and dates as the web app sees them." },
-  { p: "SMTP submission", port: "465", tls: "Implicit TLS", use: "Send from mail apps. Mail is DKIM-signed on the way out." },
-  { p: "SMTP (inbound)", port: "25", tls: "STARTTLS", use: "Where other servers deliver your mail, via your MX record." },
-  { p: "HTTPS", port: "443", tls: "TLS + HSTS", use: "The web app, the admin console, single sign-on callbacks and SCIM." },
+  { p: "IMAP", rfc: "RFC 3501", port: "993", tls: "Implicit TLS", use: "Read mail in any mail app. Folders, flags and dates match the web app." },
+  { p: "SMTP submission", rfc: "RFC 6409", port: "465", tls: "Implicit TLS", use: "Send from mail apps. Outbound mail is DKIM-signed (Ed25519 + RSA)." },
+  { p: "SMTP (inbound)", rfc: "RFC 5321", port: "25", tls: "STARTTLS", use: "Where external servers deliver mail via your domain’s MX record." },
+  { p: "HTTPS", rfc: "TLS 1.3 + HSTS", port: "443", tls: "TLS + HSTS", use: "The web app, workspace admin console, OIDC callbacks and SCIM 2.0." },
 ]
 const auth = [
-  ["Username", "The full email address."],
-  ["Password", "The account password, or an app password. With two-step sign-in on, only app passwords work in mail apps."],
-  ["SSO-only workspaces", "Mail apps use app passwords; creating one asks for a fresh confirmation with your identity provider (within 10 minutes)."],
-  ["Revocation", "Each app password is revoked on its own, in Settings › App passwords. Suspension stops all of them at once."],
+  ["Username", "The full email address on your verified workspace domain."],
+  ["Password", "The account password, or a dedicated app password. With two-step sign-in enabled, only app passwords work in external mail apps."],
+  ["SSO-only workspaces", "Mail apps authenticate with app passwords; minting one requires a fresh confirmation with your identity provider (within 10 minutes)."],
+  ["Revocation", "Every app password is revoked independently in Settings › App passwords. Suspending an account cuts sessions and all app passwords at once."],
 ]
 const records = [
-  ["TXT", `_${brand.key}-verify`, "Ownership proof", "Required"],
-  ["MX", "@", "Delivers mail to the workspace", "Required"],
-  ["TXT", "@", "SPF, merged into any existing record", "Required"],
-  ["TXT", "<selector>._domainkey", "DKIM, Ed25519 and RSA keys", "Required"],
-  ["TXT", "_dmarc", "DMARC p=none, aggregate reports to dmarc@yourdomain", "Required"],
-  ["CNAME + TXT", "mta-sts, _mta-sts", "MTA-STS policy (served in testing mode)", "Recommended"],
-  ["TXT", "_smtp._tls", "TLS reporting", "Recommended"],
-  ["CNAME / SRV", "autoconfig, autodiscover, _imaps._tcp, _submissions._tcp", "Mail apps find their servers", "Recommended"],
+  ["TXT", VERIFY_RECORD, "Ownership proof (fllare-verification=<token>)", "Required"],
+  ["MX", "@", "Delivers inbound mail to the workspace", "Required"],
+  ["TXT", "@", "SPF policy, merged cleanly into any existing record", "Required"],
+  ["TXT", "<selector>._domainkey", "Dual DKIM keys (Ed25519 + 2048-bit RSA)", "Required"],
+  ["TXT", "_dmarc", "DMARC p=none, aggregate reports routed to dmarc@yourdomain", "Required"],
+  ["CNAME + TXT", "mta-sts, _mta-sts", "MTA-STS policy (published in testing mode)", "Recommended"],
+  ["TXT", "_smtp._tls", "SMTP TLS reporting (RFC 8460)", "Recommended"],
+  ["CNAME / SRV", "autoconfig, autodiscover, _imaps._tcp, _submissions._tcp", "Zero-guess client server discovery", "Recommended"],
 ]
 const scim = [
-  ["GET", "/scim/v2/ServiceProviderConfig", "Capabilities"],
-  ["GET", "/scim/v2/ResourceTypes · /Schemas", "Discovery"],
-  ["POST", "/scim/v2/Users", "Create a mailbox (userName = address on a verified domain)"],
-  ["GET", "/scim/v2/Users?filter=userName eq \"…\"", "Find; also externalId eq; paging up to 200"],
-  ["PUT · PATCH", "/scim/v2/Users/{id}", "Update; active:false suspends"],
-  ["DELETE", "/scim/v2/Users/{id}", "Suspend and hide; mail is kept"],
-  ["POST · PATCH · DELETE", "/scim/v2/Groups", "Groups created by SCIM become shared mailboxes"],
+  ["GET", "/scim/v2/ServiceProviderConfig", "Advertised SCIM 2.0 capabilities & auth schemes"],
+  ["GET", "/scim/v2/ResourceTypes · /Schemas", "Resource & schema discovery"],
+  ["POST", "/scim/v2/Users", "Provision a mailbox (userName = address on a verified domain)"],
+  ["GET", "/scim/v2/Users?filter=userName eq \"…\"", "Query users; also supports externalId eq and paging up to 200"],
+  ["PUT · PATCH", "/scim/v2/Users/{id}", "Update profile or active state (active:false suspends immediately)"],
+  ["DELETE", "/scim/v2/Users/{id}", "Suspend and hide account; existing mail archive is preserved"],
+  ["POST · PATCH · DELETE", "/scim/v2/Groups", "Provisioned SCIM groups map directly to shared mailboxes"],
 ]
 const notYet = [
-  ["CalDAV and CardDAV", "Calendars and contacts live in the web app. Move them with .ics and .vcf files."],
-  ["A public JMAP endpoint", "JMAP powers the web app through the gateway’s session, but isn’t offered to third-party clients."],
-  ["An admin REST API with keys, and webhooks", "Administration is in the console and through SCIM."],
-  ["SAML", "Single sign-on uses OpenID Connect."],
+  ["CalDAV and CardDAV", "Calendars and contacts live in the web app today. Move them in and out with standard .ics and .vcf files."],
+  ["A public third-party JMAP endpoint", "JMAP powers the web app over the gateway’s authenticated session, rather than an external bearer-token endpoint."],
+  ["A general admin REST API and webhooks", "Workspace automation runs through the admin console and SCIM 2.0 provisioning."],
+  ["SAML 2.0", "Single sign-on speaks OpenID Connect (supported natively by Microsoft Entra ID, Google Workspace, Okta, JumpCloud and Ping)."],
+]
+const toc = [
+  ["protocols", "Protocols & ports"],
+  ["auth", "Mail app sign-in"],
+  ["records", "DNS records"],
+  ["sso", "OpenID Connect"],
+  ["scim", "SCIM 2.0"],
+  ["mail-rules", "Rules & Sieve"],
+  ["not-yet", "Not exposed yet"],
+  ["stack", "The stack"],
 ]
 const th = "px-4 py-2.5 font-mono text-[11px] font-normal tracking-[0.06em] text-muted-foreground uppercase"
 ---
 <Base meta={meta} crumbs={[{ name: "Open standards", path: "/developers" }]} headerTone="dark">
   <section class="dark relative overflow-hidden border-b bg-background text-foreground">
     <Backdrop variant="dark" />
-    <div class="wrap relative flex flex-col gap-8 pt-16 pb-20 md:pt-28 md:pb-28">
-      <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Open standards</p>
-      <h1 class="t-mega max-w-[12ch]">No proprietary anything.</h1>
-      <p class="t-lede max-w-[42rem]">{brand.name} speaks the protocols mail has always spoken, so any client can read it and any provider can import it. Here is every port, record and endpoint, and what isn’t exposed yet.</p>
-      <ul class="flex flex-wrap gap-2 font-mono text-xs">
-        {["IMAP", "SMTP", "JMAP", "Sieve", "iCalendar", "vCard", "DKIM", "SPF", "DMARC", "MTA-STS", "TLS-RPT", "OIDC", "SCIM 2.0"].map((s) => <li class="rounded-sm border border-line-strong px-2 py-1">{s}</li>)}
+    <div class="wrap relative flex flex-col gap-10 pt-16 pb-20 md:pt-28 md:pb-24">
+      <div class="flex flex-col gap-6">
+        <p class="t-eyebrow flex items-center gap-3"><span class="slot slot-accent" aria-hidden="true"></span>Open standards &amp; developer reference</p>
+        <h1 class="t-mega max-w-[12ch]">No proprietary anything.</h1>
+        <p class="t-lede max-w-[42rem]">{brand.name} speaks the published IETF protocols mail and identity already run on—so any standard client can read it and any provider can import it. Every port, DNS record and endpoint is documented below, alongside what isn’t exposed yet.</p>
+      </div>
+      <ul aria-label="Supported open specifications" class="flex flex-wrap gap-2 font-mono text-xs">
+        {rfcs.map(([name, spec]) => (
+          <li class="flex items-center gap-2 rounded-md border border-line-strong bg-card px-2.5 py-1.5">
+            <span class="text-foreground">{name}</span>
+            <span class="text-[10.5px] text-muted-foreground">{spec}</span>
+          </li>
+        ))}
       </ul>
     </div>
   </section>
 
-  <div class="wrap grid gap-16 py-16 md:py-24 lg:grid-cols-[13rem_minmax(0,1fr)]">
+  <div class="wrap grid gap-12 py-16 md:py-24 lg:grid-cols-[228px_minmax(0,1fr)] lg:gap-16">
     <nav aria-label="On this page" class="hidden lg:block">
-      <ol class="sticky top-24 flex flex-col gap-1 text-[13px]">
-        {[["protocols", "Protocols and ports"], ["auth", "Mail app sign-in"], ["records", "DNS records"], ["sso", "Single sign-on"], ["scim", "SCIM 2.0"], ["mail-rules", "Rules and Sieve"], ["not-yet", "Not exposed yet"], ["stack", "The stack"]].map(([id, t], i) => (
-          <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href={`#${id}`}><span class="t-num w-5">{String(i + 1).padStart(2, "0")}</span>{t}</a></li>
-        ))}
-      </ol>
+      <div class="sticky top-24 flex flex-col gap-3 rounded-xl border bg-panel/50 p-4">
+        <p class="t-eyebrow">Specification index</p>
+        <ol class="flex flex-col gap-1 text-[13px]">
+          {toc.map(([id, t], i) => (
+            <li><a class="link-quiet flex gap-3 py-1 text-muted-foreground" href={`#${id}`}><span class="t-num w-5">{String(i + 1).padStart(2, "0")}</span>{t}</a></li>
+          ))}
+        </ol>
+      </div>
     </nav>
+
     <div class="flex min-w-0 flex-col gap-20">
-      <section id="protocols" aria-labelledby="protocols-h" class="flex scroll-mt-24 flex-col gap-6">
-        <h2 id="protocols-h" class="t-h2">Protocols and ports</h2>
-        <p class="t-body max-w-[42rem]">Server names are the ones your domain’s autoconfig and SRV records point to, and the ones your admin gives you. Every connection is encrypted; nothing is offered in plain text.</p>
-        <div class="overflow-x-auto rounded-xl border" role="region" aria-label="Protocols and ports" tabindex="0">
-          <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
-            <thead class="bg-panel"><tr class="border-b"><th scope="col" class={th}>Protocol</th><th scope="col" class={th}>Port</th><th scope="col" class={th}>Security</th><th scope="col" class={th}>Used for</th></tr></thead>
-            <tbody>{protocols.map((r) => <tr class="border-b last:border-b-0"><th scope="row" class="px-4 py-3 font-normal text-foreground">{r.p}</th><td class="px-4 py-3 font-mono">{r.port}</td><td class="px-4 py-3">{r.tls}</td><td class="px-4 py-3 text-muted-foreground">{r.use}</td></tr>)}</tbody>
-          </table>
+      <section id="protocols" aria-labelledby="protocols-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">01 &middot; TRANSPORT &amp; PORTS</span>
+          <h2 id="protocols-h" class="t-h2">Protocols and ports</h2>
+          <p class="t-body max-w-[42rem]">Server hostnames are published in your domain’s autoconfig and SRV records and shown in Settings. Every listener requires TLS; plain-text authentication does not exist.</p>
+        </div>
+        <div class="stage">
+          <div class="stage-bar"><span>[ fig. 01 &middot; encrypted listener matrix ]</span><span>tls required</span></div>
+          <div class="overflow-x-auto rounded-lg border border-line-strong bg-background" role="region" aria-label="Protocols and ports" tabindex="0">
+            <table class="w-full min-w-[42rem] border-collapse text-left text-sm">
+              <thead class="bg-panel/70"><tr class="border-b border-line-strong"><th scope="col" class={th}>Protocol</th><th scope="col" class={th}>Spec</th><th scope="col" class={th}>Port</th><th scope="col" class={th}>Security</th><th scope="col" class={th}>Used for</th></tr></thead>
+              <tbody>{protocols.map((r) => <tr class="border-b border-line-strong last:border-b-0"><th scope="row" class="px-4 py-3 font-medium text-foreground">{r.p}</th><td class="px-4 py-3 font-mono text-xs text-muted-foreground">{r.rfc}</td><td class="px-4 py-3 font-mono text-foreground">{r.port}</td><td class="px-4 py-3 font-mono text-xs">{r.tls}</td><td class="px-4 py-3 text-muted-foreground">{r.use}</td></tr>)}</tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section id="auth" aria-labelledby="auth-h" class="flex scroll-mt-24 flex-col gap-6">
-        <h2 id="auth-h" class="t-h2">Mail app sign-in</h2>
-        <dl class="grid border-t sm:grid-cols-2">
-          {auth.map(([k, v]) => <div class="flex flex-col gap-1.5 border-b py-5 sm:odd:pe-8 sm:even:border-s sm:even:ps-8"><dt class="text-[15px] font-medium">{k}</dt><dd class="text-sm leading-6 text-muted-foreground">{v}</dd></div>)}
+      <section id="auth" aria-labelledby="auth-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">02 &middot; CLIENT CREDENTIALS</span>
+          <h2 id="auth-h" class="t-h2">Mail app sign-in</h2>
+        </div>
+        <dl class="grid overflow-hidden rounded-xl border border-line-strong bg-background sm:grid-cols-2">
+          {auth.map(([k, v]) => <div class="flex flex-col gap-2 border-b border-line-strong p-6 sm:odd:border-e"><dt class="text-[15px] font-medium tracking-[-0.01em]">{k}</dt><dd class="text-sm leading-6 text-muted-foreground">{v}</dd></div>)}
         </dl>
-        <p class="text-sm text-muted-foreground">Guides for <a class="link" href="/help/mail-apple-mail">Apple Mail</a>, <a class="link" href="/help/mail-outlook">Outlook</a>, <a class="link" href="/help/mail-thunderbird">Thunderbird</a>, <a class="link" href="/help/mail-iphone-ipad">iPhone and iPad</a> and <a class="link" href="/help/mail-android">Android</a>.</p>
+        <p class="text-sm text-muted-foreground">Client guides: <a class="link" href="/help/mail-apple-mail">Apple Mail</a>, <a class="link" href="/help/mail-outlook">Outlook</a>, <a class="link" href="/help/mail-thunderbird">Thunderbird</a>, <a class="link" href="/help/mail-iphone-ipad">iPhone and iPad</a> and <a class="link" href="/help/mail-android">Android</a>.</p>
       </section>
 
-      <section id="records" aria-labelledby="records-h" class="flex scroll-mt-24 flex-col gap-6">
-        <h2 id="records-h" class="t-h2">The DNS records we publish</h2>
-        <p class="t-body max-w-[42rem]">The admin console shows each record’s exact value for your domain, and checks it at your domain’s own nameservers: found, missing or in conflict.</p>
-        <div class="overflow-x-auto rounded-xl border" role="region" aria-label="DNS records" tabindex="0">
-          <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
-            <thead class="bg-panel"><tr class="border-b"><th scope="col" class={th}>Type</th><th scope="col" class={th}>Name</th><th scope="col" class={th}>Purpose</th><th scope="col" class={th}>Status</th></tr></thead>
-            <tbody>{records.map(([t, n, p, s]) => <tr class="border-b last:border-b-0"><th scope="row" class="px-4 py-3 font-mono text-xs font-normal text-foreground">{t}</th><td class="px-4 py-3 font-mono text-xs">{n}</td><td class="px-4 py-3 text-muted-foreground">{p}</td><td class:list={["px-4 py-3", s === "Required" ? "text-foreground" : "text-muted-foreground"]}>{s}</td></tr>)}</tbody>
-          </table>
+      <section id="records" aria-labelledby="records-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">03 &middot; AUTHORITATIVE DNS</span>
+          <h2 id="records-h" class="t-h2">The DNS records we publish</h2>
+          <p class="t-body max-w-[42rem]">The admin console generates exact values for your domain and queries your authoritative nameservers directly—reporting found, missing or conflicting records without waiting on stale caches.</p>
         </div>
-        <a class="link w-fit text-sm" href="/help/dns-records-reference">Every record, explained</a>
+        <div class="stage">
+          <div class="stage-bar"><span>[ fig. 02 &middot; domain record specification ]</span><span>checked at source</span></div>
+          <div class="overflow-x-auto rounded-lg border border-line-strong bg-background" role="region" aria-label="DNS records" tabindex="0">
+            <table class="w-full min-w-[44rem] border-collapse text-left text-sm">
+              <thead class="bg-panel/70"><tr class="border-b border-line-strong"><th scope="col" class={th}>Type</th><th scope="col" class={th}>Name</th><th scope="col" class={th}>Purpose</th><th scope="col" class={th}>Requirement</th></tr></thead>
+              <tbody>{records.map(([t, n, p, s]) => <tr class="border-b border-line-strong last:border-b-0"><th scope="row" class="px-4 py-3 font-mono text-xs font-normal text-foreground">{t}</th><td class="px-4 py-3 font-mono text-xs">{n}</td><td class="px-4 py-3 text-muted-foreground">{p}</td><td class="px-4 py-3"><span class:list={["inline-flex rounded-sm border px-2 py-0.5 font-mono text-[11px]", s === "Required" ? "border-brand/40 bg-brand-tint text-foreground" : "border-line-strong text-muted-foreground"]}>{s}</span></td></tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+        <a class="link w-fit text-sm" href="/help/dns-records-reference">Every DNS record, explained</a>
       </section>
 
-      <section id="sso" aria-labelledby="sso-h" class="flex scroll-mt-24 flex-col gap-6">
-        <h2 id="sso-h" class="t-h2">Single sign-on (OpenID Connect)</h2>
-        <dl class="flex flex-col rounded-xl border text-sm">
+      <section id="sso" aria-labelledby="sso-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">04 &middot; FEDERATED IDENTITY</span>
+          <h2 id="sso-h" class="t-h2">Single sign-on (OpenID Connect)</h2>
+        </div>
+        <dl class="flex flex-col overflow-hidden rounded-xl border border-line-strong bg-background text-sm">
           {[
             ["Redirect URI", `${app}/api/v1/auth/sso/callback`],
-            ["Flow", "Authorization code with PKCE (S256), single-use state bound to the browser, nonce"],
-            ["Checks", "Signature against the provider’s JWKS, issuer, audience, authorized party, expiry, nonce"],
-            ["Microsoft", "Multi-tenant app; the workspace pins its tenant ID; personal accounts refused"],
-            ["Google", "email_verified must be true and hd must match your Workspace domain"],
-            ["Any OIDC provider", "Issuer URL, client ID and secret (sealed, never shown again); email and name claims configurable"],
-          ].map(([k, v]) => <div class="grid gap-1 border-b px-5 py-3.5 last:border-b-0 sm:grid-cols-[11rem_minmax(0,1fr)]"><dt class="font-medium">{k}</dt><dd class={k === "Redirect URI" ? "font-mono text-xs break-all" : "text-muted-foreground"}>{v}</dd></div>)}
+            ["Grant & PKCE", "Authorization Code with PKCE (S256), single-use browser-bound state, cryptographic nonce"],
+            ["Token checks", "JWKS signature verification, issuer, audience, authorized party (azp), expiry and nonce"],
+            ["Microsoft Entra ID", "Multi-tenant app support; workspace pins its exact tenant ID; personal Microsoft accounts refused"],
+            ["Google Workspace", "email_verified must be true and hd claim must match your verified Workspace domain"],
+            ["Custom OIDC", "Issuer discovery URL, client ID and ChaCha20-Poly1305 sealed secret; email and name claims configurable"],
+          ].map(([k, v]) => <div class="grid gap-1 border-b border-line-strong px-5 py-4 last:border-b-0 sm:grid-cols-[12rem_minmax(0,1fr)]"><dt class="font-medium">{k}</dt><dd class={k === "Redirect URI" ? "font-mono text-xs break-all text-foreground" : "text-muted-foreground"}>{v}</dd></div>)}
         </dl>
-        <p class="text-sm text-muted-foreground">Setup guides: <a class="link" href="/help/sso-entra">Microsoft Entra ID</a>, <a class="link" href="/help/sso-google">Google</a>, <a class="link" href="/help/sso-oidc">any OpenID Connect provider</a>.</p>
+        <p class="text-sm text-muted-foreground">Setup guides: <a class="link" href="/help/sso-entra">Microsoft Entra ID</a>, <a class="link" href="/help/sso-google">Google Workspace</a>, <a class="link" href="/help/sso-oidc">any OpenID Connect provider</a>.</p>
       </section>
 
-      <section id="scim" aria-labelledby="scim-h" class="flex scroll-mt-24 flex-col gap-6">
-        <h2 id="scim-h" class="t-h2">SCIM 2.0</h2>
-        <p class="t-body max-w-[42rem]">Base URL <code class="rounded-sm border bg-muted px-1 font-mono text-[0.85em]">{app}/scim/v2</code>, bearer token from the admin console (shown once, stored as a hash), <code class="rounded-sm border bg-muted px-1 font-mono text-[0.85em]">application/scim+json</code>. Microsoft Entra ID’s and Okta’s request quirks are handled.</p>
-        <div class="overflow-x-auto rounded-xl border" role="region" aria-label="SCIM endpoints" tabindex="0">
-          <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
-            <thead class="bg-panel"><tr class="border-b"><th scope="col" class={th}>Method</th><th scope="col" class={th}>Path</th><th scope="col" class={th}>What it does</th></tr></thead>
-            <tbody>{scim.map(([m, p, d]) => <tr class="border-b last:border-b-0"><th scope="row" class="px-4 py-3 font-mono text-xs font-normal whitespace-nowrap text-foreground">{m}</th><td class="px-4 py-3 font-mono text-xs">{p}</td><td class="px-4 py-3 text-muted-foreground">{d}</td></tr>)}</tbody>
-          </table>
+      <section id="scim" aria-labelledby="scim-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">05 &middot; DIRECTORY PROVISIONING</span>
+          <h2 id="scim-h" class="t-h2">SCIM 2.0</h2>
+          <p class="t-body max-w-[42rem]">Provision and suspend accounts straight from your identity provider. Bearer tokens are minted in Admin › Security, shown once, and stored only as hashes. Microsoft Entra ID and Okta payload quirks are handled natively.</p>
+        </div>
+        <div class="stage">
+          <div class="stage-bar"><span>[ fig. 03 &middot; scim 2.0 endpoint contract ]</span><span>{app}/scim/v2</span></div>
+          <div class="overflow-x-auto rounded-lg border border-line-strong bg-background" role="region" aria-label="SCIM endpoints" tabindex="0">
+            <table class="w-full min-w-[40rem] border-collapse text-left text-sm">
+              <thead class="bg-panel/70"><tr class="border-b border-line-strong"><th scope="col" class={th}>Method</th><th scope="col" class={th}>Path</th><th scope="col" class={th}>Behaviour</th></tr></thead>
+              <tbody>{scim.map(([m, p, d]) => <tr class="border-b border-line-strong last:border-b-0"><th scope="row" class="px-4 py-3 font-mono text-xs font-normal whitespace-nowrap text-brand">{m}</th><td class="px-4 py-3 font-mono text-xs">{p}</td><td class="px-4 py-3 text-muted-foreground">{d}</td></tr>)}</tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section id="mail-rules" aria-labelledby="sieve-h" class="flex scroll-mt-24 flex-col gap-4">
-        <h2 id="sieve-h" class="t-h2">Rules and Sieve</h2>
-        <p class="t-body max-w-[42rem]">Rules made in the web app are compiled to a single Sieve script (RFC 5228) and stored on the server through JMAP for Sieve (RFC 9661), so they run on arrival whatever app you read in. Out-of-office keeps working alongside them.</p>
+      <section id="mail-rules" aria-labelledby="sieve-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">06 &middot; SERVER-SIDE FILTERING</span>
+          <h2 id="sieve-h" class="t-h2">Rules and Sieve</h2>
+          <p class="t-body max-w-[42rem]">Inbox rules authored in the web app compile into a standard Sieve script (RFC 5228) and deploy via JMAP for Sieve (RFC 9661). Because filtering executes at delivery time on the mail server, every IMAP and mobile app sees the sorted result immediately, and vacation replies run alongside rules without conflict.</p>
+        </div>
+        <div class="stage">
+          <div class="stage-bar"><span>[ fig. 04 &middot; compiled rfc 5228 sieve script ]</span><span>runs on arrival</span></div>
+          <pre tabindex="0" role="region" aria-label="Compiled RFC 5228 Sieve script example" class="overflow-x-auto rounded-lg border border-line-strong bg-background p-5 font-mono text-xs leading-6 text-foreground"><code>{`require ["fileinto", "imap4flags"];
+
+# Compiled by Compact Mail — runs before any client connects
+if address :domain :is "from" "billing-partner.example" {
+  fileinto "Finance";
+  addflag "$Important";
+}`}</code></pre>
+        </div>
       </section>
 
-      <section id="not-yet" aria-labelledby="not-yet-h" class="flex scroll-mt-24 flex-col gap-5 rounded-xl border border-dashed border-line-strong p-6 md:p-8">
-        <h2 id="not-yet-h" class="text-2xl tracking-[-0.03em]">Not exposed yet</h2>
-        <ul class="flex flex-col gap-3">
+      <section id="not-yet" aria-labelledby="not-yet-h" class="flex scroll-mt-24 flex-col gap-6 rounded-xl border-2 border-line-strong bg-panel p-6 md:p-9" data-reveal>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pb-4">
+          <h2 id="not-yet-h" class="flex items-baseline gap-4 text-[28px] leading-tight font-[450] tracking-[-0.03em]"><span class="t-num">07</span>Not exposed yet</h2>
+          <span class="font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">explicit boundaries</span>
+        </div>
+        <ul class="flex flex-col gap-3.5">
           {notYet.map(([k, v]) => <li class="flex gap-3 text-sm leading-6"><Icon name="minus" class="mt-1 size-4 shrink-0 text-muted-foreground" /><span><b class="font-medium text-foreground">{k}.</b> <span class="text-muted-foreground">{v}</span></span></li>)}
         </ul>
       </section>
 
-      <section id="stack" aria-labelledby="stack-h" class="flex scroll-mt-24 flex-col gap-6">
-        <h2 id="stack-h" class="t-h2">The stack</h2>
+      <section id="stack" aria-labelledby="stack-h" class="flex scroll-mt-24 flex-col gap-6" data-reveal>
+        <div class="flex flex-col gap-2">
+          <span class="font-mono text-[11px] tracking-[0.08em] text-brand">08 &middot; ARCHITECTURE</span>
+          <h2 id="stack-h" class="t-h2">The stack</h2>
+        </div>
         <Platform />
       </section>
     </div>
   </div>
+
+  <section aria-labelledby="dev-close" class="hero-surface relative overflow-hidden border-t">
+    <Halftone />
+    <div class="wrap relative grid gap-12 py-24 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] md:items-center md:py-32">
+      <div class="flex flex-col gap-7">
+        <h2 id="dev-close" class="t-display max-w-[16ch]">Built so you could leave tomorrow.</h2>
+        <p class="t-lede max-w-[34rem]">Standard IMAP, SMTP, vCard and iCalendar mean your company’s archive is never trapped behind a proprietary API.</p>
+        <div class="flex flex-wrap gap-2.5">
+          <a href={cta.primary.href} class="btn btn-primary">{cta.primary.label}<Icon name="arrow" class="size-4" /></a>
+          <a href="/guides" class="btn btn-outline">Setup guides</a>
+        </div>
+      </div>
+      <div class="hidden md:block"><Letterbox onView class="w-full text-foreground" /></div>
+    </div>
+  </section>
 </Base>

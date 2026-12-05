@@ -19,7 +19,7 @@ export const menus: Menu[] = [
         { label: "Contacts", href: "/product/contacts", icon: "users", desc: "Everyone you write to, grouped by company." },
         { label: "Files", href: "/product/files", icon: "folder", desc: "Attachments saved, previewed and attached again." },
         { label: "Admin console", href: "/product/admin", icon: "building", desc: "People, domains, policy and an audit log that can't be edited." },
-        { label: "Assistant", href: "/product/assistant", icon: "sparkle", desc: "Answers about your workspace, with sources. Never reads mail.", coming: true },
+        { label: "Assistant", href: "/product/assistant", icon: "sparkle", desc: "Answers about your workspace, with sources. Never reads mail." },
       ],
     }],
     spotlight: [

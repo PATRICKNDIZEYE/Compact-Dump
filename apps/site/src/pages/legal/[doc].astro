@@ -14,17 +14,17 @@ const num = (i: number) => String(i + 1).padStart(2, "0")
 const isTechnical = (c: string) => /^fllare[._]/.test(c)
 ---
 <Base meta={meta} crumbs={[{ name: "Legal", path: "/legal" }, { name: doc.title, path: `/legal/${doc.id}` }]}>
-  <div class="wrap grid gap-10 py-12 md:py-20 lg:grid-cols-[230px_minmax(0,720px)] lg:gap-16" data-legal={doc.id}>
+  <div class="wrap grid gap-10 py-12 md:py-20 lg:grid-cols-[236px_minmax(0,720px)] lg:gap-16" data-legal={doc.id}>
     <nav aria-label="On this page" class="hidden lg:block">
-      <div class="sticky top-24 flex flex-col gap-8">
-        <div class="flex flex-col gap-3">
-          <p class="t-eyebrow">On this page</p>
+      <div class="sticky top-24 flex flex-col gap-6 rounded-xl border bg-panel/50 p-4">
+        <div class="flex flex-col gap-2.5">
+          <p class="t-eyebrow flex items-center gap-2"><span class="slot slot-accent !h-1.5 !w-2.5" aria-hidden="true"></span>On this page</p>
           <ol class="flex flex-col gap-0.5 text-[13px]">
             {doc.sections.map((s, i) => <li><a href={`#${s.id}`} class="link-quiet flex gap-3 py-1 text-muted-foreground"><span class="t-num w-5 shrink-0">{num(i)}</span>{s.title}</a></li>)}
           </ol>
         </div>
-        <div class="flex flex-col gap-3 border-t pt-6">
-          <p class="t-eyebrow">Policies</p>
+        <div class="flex flex-col gap-2.5 border-t border-line-strong pt-4">
+          <p class="t-eyebrow">All policies</p>
           <ul class="flex flex-col text-[13px]">
             {LEGAL_DOCS.map((d) => <li><a href={`/legal/${d.id}`} aria-current={d.id === doc.id ? "page" : undefined} class="link-quiet inline-flex min-h-6 items-center text-muted-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground">{d.title}</a></li>)}
           </ul>
@@ -33,37 +33,37 @@ const isTechnical = (c: string) => /^fllare[._]/.test(c)
     </nav>
     <article class="flex min-w-0 flex-col gap-10">
       <div class="flex flex-col gap-6">
-        <div role="note" class="flex flex-col gap-1 rounded-md border border-line-strong px-4 py-3 text-sm sm:flex-row sm:items-baseline sm:gap-3">
-          <span class="shrink-0 font-mono text-[11px] tracking-[0.08em] uppercase">Draft · to be reviewed by counsel</span>
-          <span class="text-muted-foreground">This text isn’t final. Details in [brackets] are completed before launch. Version {version}.</span>
+        <div role="note" class="flex flex-col gap-1 rounded-lg border border-line-strong bg-panel/70 px-4 py-3 text-sm sm:flex-row sm:items-baseline sm:gap-3">
+          <span class="shrink-0 font-mono text-[11px] tracking-[0.08em] text-brand uppercase">Draft &middot; counsel review</span>
+          <span class="text-muted-foreground">Details in [brackets] are finalised prior to commercial launch. Version {version}.</span>
         </div>
         <div class="flex flex-col gap-4">
-          <h1 class="text-[44px] leading-[1.02] font-normal tracking-[-0.04em] text-balance md:text-[56px]">{doc.title}</h1>
-          <p class="t-eyebrow">Version {version} · Last updated {LEGAL_UPDATED}</p>
+          <h1 class="text-[44px] leading-[1.02] font-[450] tracking-[-0.04em] text-balance md:text-[56px]">{doc.title}</h1>
+          <p class="t-eyebrow">Version {version} &middot; Last updated {LEGAL_UPDATED}</p>
           <p class="text-lg leading-7 text-pretty text-ink-2">{rebrandText(doc.summary)}</p>
         </div>
-        <details class="rounded-md border lg:hidden">
+        <details class="rounded-lg border border-line-strong bg-panel/40 lg:hidden">
           <summary class="cursor-pointer px-4 py-3 text-sm font-medium">On this page</summary>
-          <ol class="flex flex-col border-t px-2 py-2 text-[13px]">
+          <ol class="flex flex-col border-t border-line-strong px-2 py-2 text-[13px]">
             {doc.sections.map((s, i) => <li><a href={`#${s.id}`} class="link-quiet flex min-h-8 items-center gap-3 px-2 text-muted-foreground"><span class="t-num w-5">{num(i)}</span>{s.title}</a></li>)}
           </ol>
         </details>
       </div>
       {doc.sections.map((s, i) => (
-        <section id={s.id} aria-labelledby={`${s.id}-h`} class="flex scroll-mt-24 flex-col gap-4 border-t pt-8 text-[15px] leading-7 text-ink-2">
+        <section id={s.id} aria-labelledby={`${s.id}-h`} class="flex scroll-mt-24 flex-col gap-4 border-t border-line-strong pt-8 text-[15px] leading-7 text-ink-2">
           <h2 id={`${s.id}-h`} class="flex items-baseline gap-3 text-xl font-medium tracking-[-0.02em] text-foreground"><span class="t-num font-normal">{num(i)}</span>{s.title}</h2>
           {s.blocks.map((b) =>
             "p" in b ? <p set:html={inline(b.p)} /> :
             "ul" in b ? <ul class="flex list-disc flex-col gap-2 ps-5 marker:text-line-strong">{b.ul.map((x) => <li set:html={inline(x)} />)}</ul> :
             "ol" in b ? <ol class="flex list-decimal flex-col gap-2 ps-5">{b.ol.map((x) => <li set:html={inline(x)} />)}</ol> :
-            "callout" in b ? <p class="rounded-md border border-line-strong bg-muted px-4 py-3 text-sm leading-6 text-foreground" set:html={inline(b.callout)} /> :
-            <div class="overflow-x-auto rounded-md border" role="region" aria-label={b.table.caption ?? "Table"} tabindex="0">
+            "callout" in b ? <p class="rounded-md border border-line-strong bg-panel px-4 py-3 text-sm leading-6 text-foreground" set:html={inline(b.callout)} /> :
+            <div class="overflow-x-auto rounded-md border border-line-strong" role="region" aria-label={b.table.caption ?? "Table"} tabindex="0">
               <table class="w-full border-collapse text-left text-sm leading-6">
                 {b.table.caption && <caption class="sr-only">{b.table.caption}</caption>}
-                {!b.table.head.every((h) => !h) && <thead class="bg-muted"><tr>{b.table.head.map((h) => <th scope="col" class="border-b px-3 py-2 font-mono text-[11px] font-normal tracking-[0.06em] text-muted-foreground uppercase">{h}</th>)}</tr></thead>}
+                {!b.table.head.every((h) => !h) && <thead class="bg-panel"><tr>{b.table.head.map((h) => <th scope="col" class="border-b border-line-strong px-3 py-2 font-mono text-[11px] font-normal tracking-[0.06em] text-muted-foreground uppercase">{h}</th>)}</tr></thead>}
                 <tbody>
                   {b.table.rows.map((r) => (
-                    <tr class="border-b align-top last:border-b-0">
+                    <tr class="border-b border-line-strong align-top last:border-b-0">
                       {r.map((c, j) => j === 0
                         ? <th scope="row" class:list={["px-3 py-2.5 font-medium text-foreground", isTechnical(c) && "font-mono text-xs font-normal break-all"]} set:html={inline(c)} />
                         : <td class="px-3 py-2.5" set:html={inline(c)} />)}
