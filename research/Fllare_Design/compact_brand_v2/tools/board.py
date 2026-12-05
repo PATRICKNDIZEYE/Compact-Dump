@@ -101,9 +101,9 @@ def p_research():
     ]
     p = "".join('<div class="card stone" style="padding:15px"><div class="mono" style="color:%s">%02d</div><h3 style="margin-top:4px;font-size:16px">%s</h3><p class="muted" style="font-size:13px">%s</p></div>' % (BLUE, i + 1, a, b) for i, (a, b) in enumerate(pr))
     return """<div class="sheet">
-<div class="eyebrow"><b>Compact v2 · Brand Identity &amp; Site System</b> &nbsp; 3 December 2026 &middot; compact.so</div>
+<div class="eyebrow"><b>Compact v2 · Brand Identity &amp; Site System</b> &nbsp; 5 December 2026 &middot; runcompact.com</div>
 <h1 style="font-size:60px">Own your company's communication.</h1>
-<p style="font-size:18.5px;max-width:1080px">Round 2 identity exploration and marketing-site visual audit for <b>Compact</b> (compact.so). Rebuilt from the founder's hard rules: zero security/key cliches, real OFL font outlines (<span class="mono">fontTools + skia-pathops</span>), published 24-module construction grids, flat geometry, and category-defining ambition.</p>
+<p style="font-size:18.5px;max-width:1080px">Round 2 identity exploration and marketing-site visual audit for <b>Compact</b> (runcompact.com). Rebuilt from the founder's hard rules: zero security/key cliches, real OFL font outlines (<span class="mono">fontTools + skia-pathops</span>), published 24-module construction grids, flat geometry, and category-defining ambition.</p>
 <hr><div class="eyebrow"><b>01</b> &nbsp; research foundation</div><h2>Nineteen benchmarks studied (`RESEARCH.md`)</h2>
 <div class="grid" style="grid-template-columns:repeat(6,1fr);margin-top:18px">%s</div>
 <h2 style="margin-top:36px">Ten governing lessons for Round 2</h2>
@@ -141,7 +141,7 @@ def p_strategy():
 <p style="max-width:1180px">We tested an editorial challenger—<b>Sealing Wax Vermilion (#C82808)</b>, evoking red wax on a signed charter—against <b>Signature Blue (#0007CB)</b>. While Vermilion looks striking on posters, inside a daily mail and admin workspace a red-orange brand colour collides directly with bounce errors, destructive actions, SLA warnings and unread badges. <b>Signature Blue (#0007CB)</b> carries the exact story of wet blue ink on an original signed agreement, hits <b>10.5:1 AAA contrast</b> on Paper, and sits unmistakably deeper than Stripe (#635BFF), Linear (#5E6AD2) and Google (#1A73E8).</p>
 <div class="grid" style="grid-template-columns:repeat(5,1fr);margin-top:14px">%s</div>
 <h2 style="margin-top:32px">Domain &amp; trademark guardrails</h2>
-<p style="max-width:1220px"><b>1. Register <span class="mono">compact.so</span> immediately</b> (unregistered per WHOIS on 3 Dec 2026) alongside defensive domains (<span class="mono">getcompact.com</span>, <span class="mono">compactmail.com</span>, <span class="mono">compact.app</span>) to hedge <span class="mono">@compact.com</span> mistyped mail. &nbsp; <b>2. Pair with descriptors</b> ("Compact Workspace", "Compact Mail") on first/legal mention. &nbsp; <b>3. Zero adjective use:</b> never use the word as a lowercase adjective in our own UI or marketing copy.</p>
+<p style="max-width:1220px"><b>1. Active .com domain (<span class="mono">runcompact.com</span>)</b> paired with defensive domains (<span class="mono">getcompact.com</span>, <span class="mono">compactmail.com</span>, <span class="mono">compact.app</span>) to hedge <span class="mono">@compact.com</span> mistyped mail and remove country-code TLD risk. &nbsp; <b>2. Pair with descriptors</b> ("Compact Workspace", "Compact Mail") on first/legal mention. &nbsp; <b>3. Zero adjective use:</b> never use the word as a lowercase adjective in our own UI or marketing copy.</p>
 </div>""" % (tc, sws)
 
 
@@ -199,7 +199,7 @@ def p_apps():
     q = "".join('<img src="../applications/%s_quick.png" style="width:100%%;display:block;border:1px solid #E4E1DA;border-radius:12px;margin-top:14px">' % n for n in ("dispatch", "accord", "chisel"))
     return """<div class="sheet">
 <div class="eyebrow"><b>05</b> &nbsp; real-world applications</div><h2>In use: A &middot; Dispatch across all 9 touchpoints</h2>
-<p class="muted" style="max-width:1180px">Flat, honest mockups with zero fake links or metrics: compact.so duotone-halftone hero, running product top-left lockup, sign-in, 16 px browser tabs, "Sent with Compact" email footer, 85x55 mm business card, 16:9 investor deck cover, X/LinkedIn profile, and 48-sheet billboard.</p>
+<p class="muted" style="max-width:1180px">Flat, honest mockups with zero fake links or metrics: runcompact.com duotone-halftone hero, running product top-left lockup, sign-in, 16 px browser tabs, "Sent with Compact" email footer, 85x55 mm business card, 16:9 investor deck cover, X/LinkedIn profile, and 48-sheet billboard.</p>
 %s<h2 style="margin-top:40px">All three finalists side by side</h2><p class="muted">Identical context test (hero, 16 px tabs, circular avatars, iOS dock) for Dispatch, Accord and Chisel.</p>%s</div>""" % (im, q)
 
 
@@ -223,7 +223,7 @@ def p_reco():
   <img src="../shortlist/A_dispatch/svg/symbol_light.svg" style="width:164px">
  </div>
 </div>
-<p style="font-size:17px;margin-top:22px;max-width:1320px"><b>Dispatch</b> solves every constraint of the brief in one single contour. At 0.1 seconds it is an unmistakable, architectural <b>C</b>; at 0.5 seconds its counter and 23.8-degree converging jaws snap into a <b>forward dispatch arrow (`->`)</b>—putting Compact in the lineage of the FedEx arrow without a single security key, lock or envelope flap. Put the Signature Blue arrow back into the C and the 20x20 block is whole again, with nothing wasted. It is immune to OS icon masks, indestructible at 16 px, and gives both the product (`BRAND.motion`) and `compact.so` (halftone horizon + directional markers) a native visual signature.</p>
+<p style="font-size:17px;margin-top:22px;max-width:1320px"><b>Dispatch</b> solves every constraint of the brief in one single contour. At 0.1 seconds it is an unmistakable, architectural <b>C</b>; at 0.5 seconds its counter and 23.8-degree converging jaws snap into a <b>forward dispatch arrow (`->`)</b>—putting Compact in the lineage of the FedEx arrow without a single security key, lock or envelope flap. Put the Signature Blue arrow back into the C and the 20x20 block is whole again, with nothing wasted. It is immune to OS icon masks, indestructible at 16 px, and gives both the product (`BRAND.motion`) and `runcompact.com` (halftone horizon + directional markers) a native visual signature.</p>
 <table style="width:100%%;margin-top:22px;border-collapse:collapse;font-size:13.5px">
  <tr style="border-bottom:2px solid #111;text-align:left"><th style="padding:10px">Criterion</th><th style="padding:10px;background:#F5F6FF">A &middot; Dispatch (Rec.)</th><th style="padding:10px">B &middot; Accord</th><th style="padding:10px">C &middot; Chisel</th><th style="padding:10px;color:#6B6862">00 &middot; Full stop</th></tr>
  %s
@@ -243,7 +243,7 @@ def p_reco():
   <div class="mono" style="color:%s;margin-bottom:6px">REQUIRED GATE 2 &middot; TRADEMARK &amp; DOMAIN CLEARANCE</div>
   <h3>Legal clearance required before public launch</h3>
   <ul style="font-size:13px;margin-top:6px">
-   <li><b>Domain:</b> Register <span class="mono">compact.so</span> immediately plus <span class="mono">getcompact.com</span>, <span class="mono">compactmail.com</span> and <span class="mono">compact.app</span>.</li>
+   <li><b>Domain:</b> Active on <span class="mono">runcompact.com</span> (<span class="mono">app.runcompact.com</span>); add defensive domains (<span class="mono">getcompact.com</span>, <span class="mono">compactmail.com</span>, <span class="mono">compact.app</span>) as available.</li>
    <li><b>Trademark search &amp; filing:</b> Commission formal counsel clearance across <b>USPTO, EUIPO and WIPO (Madrid)</b> in <b>Nice Classes 9</b> (workspace client software), <b>38</b> (electronic mail &amp; messaging transmission) and <b>42</b> (SaaS workspace, custom-domain hosting &amp; AI support assistant).</li>
    <li><b>Figurative search:</b> Include Vienna Classification search (24.15 arrows + 27.05 letter C) so the figurative symbol carries primary registrability alongside "Compact Workspace".</li>
   </ul>

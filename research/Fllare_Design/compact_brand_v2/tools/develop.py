@@ -336,7 +336,7 @@ MARK_NOTES = {
         "hierarchy": [
             ("Wordmark", "Running brand headers, press, investor deck covers where the icon already sits in the browser tab or chrome."),
             ("Symbol", "App icon, browser favicon, social avatar, top-left workspace switcher and `BRAND.motion` state. Monochrome Ink by default; arrow fills Signature Blue in motion and icon states."),
-            ("Horizontal lockup", "First-contact surfaces: compact.so header, sign-in screen, business card, OOH billboard."),
+            ("Horizontal lockup", "First-contact surfaces: runcompact.com header, sign-in screen, business card, OOH billboard."),
         ],
         "small": "Because Dispatch is a single closed contour with a 5.9-module open mouth in its favicon cut, there are zero tiny detached dots or thin inner rings to clog at 16 px. Even at 16 x 16 pixels, both the C and the forward arrow remain legible.",
         "icon": "The tile IS the C, and the negative-space arrow runs straight out through its right edge. Under every OS mask (iOS squircle, macOS tile, Android circle, squircle or teardrop), the arrow breaches the right edge so the icon always reads as a C.",

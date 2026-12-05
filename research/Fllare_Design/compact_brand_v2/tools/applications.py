@@ -113,7 +113,7 @@ class Kit:
 def hero(k, w=1600):
     ht = halftone_hero_svg(k.m, w=1520, h=560)
     return """<div style="padding:40px;width:%dpx"><div class="frame">
-<div class="chrome"><span class="dot3"><i></i><i></i><i></i></span><div class="url">%s https://compact.so</div></div>
+<div class="chrome"><span class="dot3"><i></i><i></i><i></i></span><div class="url">%s https://runcompact.com</div></div>
 <div style="position:relative;height:560px;overflow:hidden;color:#FAF9F6">
  %s
  <div style="position:relative;z-index:2;padding:24px 56px;display:flex;flex-direction:column;justify-content:space-between;height:100%%">
@@ -132,7 +132,7 @@ def hero(k, w=1600):
   </div>
  </div>
 </div></div>
-<div class="cap" style="margin-top:10px">01 · compact.so hero — flat two-ink duotone halftone (solid Paper dots on Signature Blue, anchored by the Compact symbol; zero gradients, zero fake nav items)</div></div>""" % (
+<div class="cap" style="margin-top:10px">01 · runcompact.com hero — flat two-ink duotone halftone (solid Paper dots on Signature Blue, anchored by the Compact symbol; zero gradients, zero fake nav items)</div></div>""" % (
         w, k.symbol(px=14, fav=True), ht, k.lockup("mono_white", h=26))
 
 
@@ -169,10 +169,10 @@ def signin(k, w=1600):
  <div style="width:380px"><div class="disp" style="font-size:34px;margin-bottom:8px">Sign in to Compact</div><p class="muted" style="margin-bottom:24px">Enter your work address on your company's domain.</p>
  <div class="input">you@yourcompany.com</div><div class="btn blue" style="width:100%%;margin-top:12px">Continue</div>
  <div class="btn sec" style="width:100%%;margin-top:10px">Continue with Single Sign-On</div></div>
- <div class="mono muted" style="font-size:11px">app.compact.so &middot; Open standards &middot; Privacy</div></div>
+ <div class="mono muted" style="font-size:11px">app.runcompact.com &middot; Open standards &middot; Privacy</div></div>
 <div style="background:%s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;position:relative;border-left:1px solid #222">%s
  <div class="mono" style="color:#8C91FF;font-size:11.5px;letter-spacing:.08em">THE INDEPENDENT WORKSPACE</div></div>
-</div><div class="cap" style="margin-top:10px">03 · Sign-in page (`app.compact.so`) — lockup top-left, Signature Blue action, symbol stage on Ink</div></div>""" % (
+</div><div class="cap" style="margin-top:10px">03 · Sign-in page (`app.runcompact.com`) — lockup top-left, Signature Blue action, symbol stage on Ink</div></div>""" % (
         w, PAPER, k.lockup(h=26), INK,
         k.icon("blue", 250) if isinstance(k.m, Dispatch) else S(svg(k.m.symbol, THEMES["dark"], pad=0, box=(0, 0, ICON, ICON)), width=260, height=260))
 
@@ -184,7 +184,7 @@ def tabs(k, w=1600):
                           % ("background:#262626" if on else "color:#999", k.symbol(theme="dark", px=16, fav=True), t))
     return """<div style="padding:40px;width:%dpx">
 <div class="frame"><div style="background:#E6E3DC;padding:8px 10px 0;display:flex;gap:4px">%s%s<div style="height:36px;min-width:200px;padding:0 14px;display:flex;align-items:center;font-size:13px;color:#55534E">Linear &middot; Issues</div></div>
-<div style="padding:10px 14px;display:flex;gap:10px;border-bottom:1px solid #EEE"><div class="url">app.compact.so/mail/inbox</div></div><div style="height:44px"></div></div>
+<div style="padding:10px 14px;display:flex;gap:10px;border-bottom:1px solid #EEE"><div class="url">app.runcompact.com/mail/inbox</div></div><div style="height:44px"></div></div>
 <div class="frame" style="margin-top:16px;background:#1C1C1C;border-color:#333"><div style="background:#111;padding:8px 10px 0;display:flex;gap:4px">%s%s</div><div style="height:44px;background:#262626"></div></div>
 <div class="cap" style="margin-top:10px">04 · Browser tabs — dedicated 16 px optical favicon cut in light and dark `prefers-color-scheme`</div></div>""" % (
         w, tab("Inbox (12) · Compact Mail", True), tab("Calendar · Compact Workspace", False),
@@ -196,7 +196,7 @@ def signature(k, w=1600):
 <div class="mono muted" style="font-size:12px;margin-bottom:18px">To: daniel@northwind.example &nbsp; &middot; &nbsp; Subject: Executed supplier agreement</div>
 <p>Hi Daniel,</p><p style="margin-top:10px">Countersigned PDF is attached and filed. Thursday at 10:00 UTC is on the calendar.</p>
 <div style="margin-top:22px;border-left:2px solid #DEDBD6;padding-left:14px"><b>Priya Natarajan</b><br><span class="muted">VP Finance, Meridian</span><br><span class="mono muted" style="font-size:12px">priya@meridian.example</span></div>
-<div style="margin-top:28px;padding-top:14px;border-top:1px solid #EEEBE5;display:flex;align-items:center;gap:8px;font-size:12px;color:#6B6862">%s<span>Sent with</span>%s<span class="mono" style="font-size:11px;color:#8A877F">&middot; compact.so</span></div>
+<div style="margin-top:28px;padding-top:14px;border-top:1px solid #EEEBE5;display:flex;align-items:center;gap:8px;font-size:12px;color:#6B6862">%s<span>Sent with</span>%s<span class="mono" style="font-size:11px;color:#8A877F">&middot; runcompact.com</span></div>
 </div><div class="cap" style="margin-top:10px">05 · Email signature — 14 px favicon cut + custom wordmark</div></div>""" % (
         w, k.symbol(px=14, fav=True), k.word(h=13))
 
@@ -211,7 +211,7 @@ def card(k, w=1600):
 <div style="border-radius:8px;overflow:hidden;border:1px solid #D5D1C8">%s</div>
 <div style="width:540px;height:346px;background:%s;border:1px solid #D5D1C8;border-radius:8px;padding:36px 40px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start">%s
 <div><b style="font-size:18px">Priya Natarajan</b><div class="muted" style="font-size:14px">VP Finance &middot; Meridian</div><div class="mono" style="margin-top:14px;color:#33312D;font-size:12.5px">priya@meridian.example<br>meridian.example</div></div>
-<div class="mono muted" style="font-size:10.5px">COMPACT WORKSPACE &middot; COMPACT.SO</div></div>
+<div class="mono muted" style="font-size:10.5px">COMPACT WORKSPACE &middot; RUNCOMPACT.COM</div></div>
 <div style="flex:1;align-self:flex-end" class="cap">06 · Business card (85 x 55 mm): the card itself is the Signature Blue C; the negative-space dispatch arrow shoots off the right edge</div></div>""" % (
         w, front, PAPER, k.lockup(h=24))
 
@@ -225,7 +225,7 @@ def deck(k, w=1600):
  <p style="font-size:24px;color:#A8A49C;margin-top:24px;max-width:660px">Own your company's communication: email, calendar, contacts and files on open standards.</p>
 </div>
 <div class="row" style="width:100%%;justify-content:space-between;border-top:1px solid #262626;padding-top:22px;position:relative;z-index:2">
- <span class="mono" style="color:#8A877F;font-size:12px">COMPACT WORKSPACE &middot; COMPACT.SO</span>
+ <span class="mono" style="color:#8A877F;font-size:12px">COMPACT WORKSPACE &middot; RUNCOMPACT.COM</span>
  <span class="mono" style="color:#8A877F;font-size:12px">DECEMBER 2026</span>
 </div>
 <div style="position:absolute;right:-90px;bottom:-90px;opacity:.95">%s</div>
@@ -242,7 +242,7 @@ def social(k, w=1600):
  <div style="opacity:.22;margin-right:-40px">%s</div>
 </div>
 <div style="padding:0 36px 28px;position:relative;background:%s"><div style="margin-top:-68px;border:5px solid %s;border-radius:50%%;width:144px;height:144px;overflow:hidden;background:%s">%s</div>
-<div style="font-size:22px;font-weight:700;margin-top:10px">Compact</div><div class="muted" style="font-size:14.5px">@compactso &middot; The independent workspace: mail, calendar, contacts and files on your own domain. compact.so</div></div></div>
+<div style="font-size:22px;font-weight:700;margin-top:10px">Compact</div><div class="muted" style="font-size:14.5px">@runcompact &middot; The independent workspace: mail, calendar, contacts and files on your own domain. runcompact.com</div></div></div>
 <div class="row" style="margin-top:20px;gap:24px">%s%s%s%s<span class="cap">08 · X / LinkedIn header &amp; circular avatars at 200, 96, 48, 32 px</span></div></div>""" % (
         w, BLUE, S(svg(k.m.symbol_mono, {"ink": PAPER}, pad=0, box=(0, 0, ICON, ICON)), width=240, height=240),
         PAPER, PAPER, BLUE, k.avatar(134), k.avatar(200), k.avatar(96), k.avatar(48), k.avatar(32))
@@ -258,7 +258,7 @@ def billboard(k, w=1600):
 <div style="margin:24px auto 0;width:1440px;height:600px;background:%s;display:grid;grid-template-columns:840px 600px;overflow:hidden;border:10px solid #262626">
 <div style="padding:58px 68px;display:flex;flex-direction:column;justify-content:space-between">
  <div class="disp" style="font-size:88px;line-height:.94;color:#FAF9F6">Own your<br>company's<br>communication.</div>
- <div class="row" style="justify-content:space-between;width:100%%">%s<span class="mono" style="color:#8C91FF;font-size:18px">compact.so</span></div>
+ <div class="row" style="justify-content:space-between;width:100%%">%s<span class="mono" style="color:#8C91FF;font-size:18px">runcompact.com</span></div>
 </div>%s</div>
 <div style="width:22px;height:96px;background:#262626;margin:0 auto"></div>
 <div class="cap" style="text-align:center">09 · 48-sheet OOH billboard (6 x 3 m) — zero security cliches, readable from five blocks away</div></div>""" % (
@@ -279,7 +279,7 @@ def quick_sheet(k):
 <div class="grid" style="grid-template-columns:1.4fr 1fr;margin-top:18px">
 <div class="card" style="background:%s;display:flex;flex-direction:column;justify-content:space-between">
  <div class="row" style="justify-content:space-between">%s<span class="btn blue" style="height:34px;font-size:13px">Get early access</span></div>
- <div><div class="disp" style="font-size:58px;line-height:.96;margin:48px 0 12px">Own your company's communication.</div><p class="muted">The independent workspace &middot; compact.so</p></div>
+ <div><div class="disp" style="font-size:58px;line-height:.96;margin:48px 0 12px">Own your company's communication.</div><p class="muted">The independent workspace &middot; runcompact.com</p></div>
 </div>
 <div class="grid" style="gap:16px">
 <div class="card stone"><div class="row" style="gap:6px"><div style="background:#fff;border-radius:8px 8px 0 0;padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12.5px">%s Inbox (12) &middot; Compact</div><div style="background:#111;color:#ddd;border-radius:8px 8px 0 0;padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12.5px">%s Inbox &middot; Compact</div></div><div class="cap">browser tabs at 16 px</div></div>
@@ -293,7 +293,7 @@ def quick_sheet(k):
 
 
 FULL = [
-    ("hero", hero, "01 Landing hero at compact.so"),
+    ("hero", hero, "01 Landing hero at runcompact.com"),
     ("product", product, "02 Product top-left lockup"),
     ("signin", signin, "03 Sign-in page"),
     ("tabs", tabs, "04 Browser tabs"),
