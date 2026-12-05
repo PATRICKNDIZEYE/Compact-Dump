@@ -44,12 +44,12 @@ fn zone(d: &str) -> String {
     format!(
         "v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED25519KEY{d}\"\n\
          v1-rsa-20261130._domainkey.{d}. IN TXT (\n  \"v=DKIM1; k=rsa; h=sha256; p=MIIBRSA\"\n  \"KEY{d}\"\n)\n\
-         {d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.compact.so.\n\
+         {d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.runcompact.com.\n\
          _dmarc.{d}. IN TXT \"v=DMARC1; p=reject; rua=mailto:postmaster@{d}\"\n\
-         _imaps._tcp.{d}. IN SRV 0 1 993 mail.compact.so.\n\
-         mta-sts.{d}. IN CNAME mail.compact.so.\n_mta-sts.{d}. IN TXT \"v=STSv1; id=1\"\n\
+         _imaps._tcp.{d}. IN SRV 0 1 993 mail.runcompact.com.\n\
+         mta-sts.{d}. IN CNAME mail.runcompact.com.\n_mta-sts.{d}. IN TXT \"v=STSv1; id=1\"\n\
          _smtp._tls.{d}. IN TXT \"v=TLSRPTv1; rua=mailto:postmaster@{d}\"\n\
-         autoconfig.{d}. IN CNAME mail.compact.so.\nautodiscover.{d}. IN CNAME mail.compact.so.\n"
+         autoconfig.{d}. IN CNAME mail.runcompact.com.\nautodiscover.{d}. IN CNAME mail.runcompact.com.\n"
     )
 }
 
@@ -439,7 +439,7 @@ async fn a_new_domain_with_all_records_goes_live_and_the_admin_is_emailed_once()
     let t = setup().await;
     let (_, v) = t.post("/domains", json!({"domain": "acme.test"})).await;
     publish_all(&t, &v, "acme.test", true);
-    t.dns.put("acme.test", RType::Mx, &["10 mail.compact.so"], 300);
+    t.dns.put("acme.test", RType::Mx, &["10 mail.runcompact.com"], 300);
     let (s, c) = t.post("/domains/acme.test/check", json!({})).await;
     assert_eq!(s, 200);
     assert_eq!(c["status"], "live", "{}", c["records"]);
@@ -534,7 +534,7 @@ async fn send_steps_emails_the_records_from_the_admins_identity() {
     assert_eq!(mails[0]["to"][0]["email"], "it@acme-it.test");
     assert_eq!(mails[0]["subject"], "DNS records to add for acme.test");
     let body = mails[0]["bodyValues"]["1"]["value"].as_str().unwrap();
-    for needle in ["_fllare-verify.acme.test", "fllare-verification=", "v=DMARC1; p=none", "MX  acme.test", "10 mail.compact.so", "Please do this today", "only one SPF"] {
+    for needle in ["_fllare-verify.acme.test", "fllare-verification=", "v=DMARC1; p=none", "MX  acme.test", "10 mail.runcompact.com", "Please do this today", "only one SPF"] {
         assert!(body.contains(needle), "{needle} missing from {body}");
     }
     for bad in [json!({"to": []}), json!({"to": ["nope"]}), json!({"to": ["a@b.test", "c@d.test", "e@f.test", "g@h.test"]}), json!({"to": ["a<script>@b.test"]})] {
@@ -582,7 +582,7 @@ async fn the_cutover_checklist_follows_the_live_facts() {
     t.dns.put("acme.test", RType::Mx, &["1 aspmx.l.google.com"], 300);
     t.post("/domains/acme.test/check", json!({})).await;
     assert_eq!(status(&t.get("/domains/acme.test/cutover").await.1, "ttl"), "done");
-    t.dns.put("acme.test", RType::Mx, &["10 mail.compact.so"], 300);
+    t.dns.put("acme.test", RType::Mx, &["10 mail.runcompact.com"], 300);
     t.post("/domains/acme.test/check", json!({})).await;
     let (_, c) = t.get("/domains/acme.test/cutover").await;
     assert_eq!(status(&c, "mx"), "done");
@@ -711,7 +711,7 @@ async fn cloudflare_one_click_writes_the_records_safely() {
         let recs = records.lock().unwrap();
         let mx: Vec<&Value> = recs.iter().filter(|x| x["type"] == "MX").collect();
         assert_eq!(mx.len(), 1);
-        assert_eq!(mx[0]["content"], "mail.compact.so");
+        assert_eq!(mx[0]["content"], "mail.runcompact.com");
     }
     // The token was used for the requests only: not in the audit trail.
     let audit = std::fs::read_to_string(&t.audit).unwrap_or_default();

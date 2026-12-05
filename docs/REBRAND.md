@@ -1,7 +1,7 @@
 # Rebrand: Fllare → Compact
 
-The product is **Compact** (compact.so; the web app at `https://app.compact.so`; system mail from
-`noreply@compact.so`, support from `support@compact.so`). This pass (branch `release/compact`) changed every
+The product is **Compact** (runcompact.com; the web app at `https://app.runcompact.com`; system mail from
+`noreply@runcompact.com`, support from `support@runcompact.com`). This pass (branch `release/compact`) changed every
 **user-facing** surface. Internal identifiers were deliberately left as they are, so running deployments, saved
 browser state, existing cookies, DNS records customers already published and operators' env files keep working.
 This document lists what was kept and how to move it later.
@@ -9,12 +9,12 @@ This document lists what was kept and how to move it later.
 ## What changed in this pass
 - **Web app**: name in every screen, message, help hint, legal draft, cookie copy and the assistant panel; document
   titles; manifest and theme colours; favicon and app icons; the sign-in brand panel; the recovery-codes file name
-  (`compact-recovery-codes.txt`); contact addresses `support@ / privacy@ / legal@ / security@ / abuse@compact.so`.
+  (`compact-recovery-codes.txt`); contact addresses `support@ / privacy@ / legal@ / security@ / abuse@runcompact.com`.
   The calendar density once labelled "Compact" is now "Dense" (the name is never used as an adjective).
 - **Gateway**: system mail subjects ("123456 is your Compact code"), From display names ("Compact (no reply)",
   "Compact support"), support mail footers and transcripts, the two-step issuer (`otpauth://totp/Compact:…`), API
   messages, DNS record descriptions, the assistant's persona, system prompt, tool descriptions, link allowlist
-  (`compact.so` and subdomains) and its help corpus (`docs/help`). The dev workspace on `fllare.test` is named
+  (`runcompact.com` and subdomains) and its help corpus (`docs/help`). The dev workspace on `fllare.test` is named
   "Meridian" (a neutral demo company).
 - **Marketing site**: `apps/site/src/brand.ts` holds the one `compact` entry; favicons, OG cards, manifest and brand
   downloads are generated from it.
@@ -22,8 +22,9 @@ This document lists what was kept and how to move it later.
   file, the assistant threat model.
 
 ## The brand mark is a single swappable source
-The final mark is not decided. Until it is, Compact uses a temporary wordmark ("compact", Hanken Grotesk 800 with
-plain c's) and a neutral icon (a solid rounded square with the wordmark's c). To swap the mark:
+The locked identity is **Compact — Dispatch** (Round 2, Shortlist A): a 20×20 continuous-corner C block on the
+24-module grid whose negative-space counter and 23.8° converging jaws form a forward dispatch arrow, paired with a
+custom outlined Hanken Grotesk 800 wordmark. Single brand sources:
 
 | Surface | One place |
 |---|---|

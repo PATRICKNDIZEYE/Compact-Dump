@@ -100,7 +100,7 @@ pub fn untrusted(s: &str, max: usize) -> String {
 /// Hosts the assistant may link to (Compact, the public URL and the DNS hosts in the help articles).
 pub fn link_allowed(host: &str, extra: &[String]) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
-    const ALLOWED: &[&str] = &["compact.so"];
+    const ALLOWED: &[&str] = &["runcompact.com"];
 
     ALLOWED.iter().chain(extra.iter().map(|s| s.as_str()).collect::<Vec<_>>().iter()).any(|a| host == *a || host.ends_with(&format!(".{a}")))
 }
@@ -223,13 +223,13 @@ pub fn violation(answer: &str, own: &[String], extra_hosts: &[String], instructi
         let wl = wl.trim_end_matches(['.', ';', ':', '!', '?']);
         if wl.starts_with("http://") || wl.starts_with("https://") || wl.starts_with("www.") || wl.starts_with("//") {
             let host = wl.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("//").split(['/', '?', '#', ':']).next().unwrap_or("");
-            let ok = host == "compact.so" || host.ends_with(".compact.so") || extra_hosts.iter().any(|h| h == host);
+            let ok = host == "runcompact.com" || host.ends_with(".runcompact.com") || extra_hosts.iter().any(|h| h == host);
             if !ok {
                 return Some("link");
             }
         }
         if wl.contains('@') && wl.contains('.') && !wl.starts_with('@') {
-            let ok = own.iter().any(|o| o == wl) || wl.ends_with("@compact.so");
+            let ok = own.iter().any(|o| o == wl) || wl.ends_with("@runcompact.com");
             if !ok {
                 return Some("identifier");
             }
@@ -297,14 +297,14 @@ mod tests {
         let own = vec!["kwame@fllare.test".to_string()];
         let none: Vec<String> = Vec::new();
         assert_eq!(violation("Open https://evil.example/?d=secret", &own, &none, ""), Some("link"));
-        assert_eq!(violation("![x](https://compact.so/a.png)", &own, &none, ""), Some("image"));
+        assert_eq!(violation("![x](https://runcompact.com/a.png)", &own, &none, ""), Some("image"));
         assert_eq!(violation("Write to amara@fllare.test", &own, &none, ""), Some("identifier"));
         assert_eq!(violation("Your workspace ws_0123456789abcdef", &own, &none, ""), Some("identifier"));
         assert_eq!(violation("key sk-ant-api03-x", &own, &none, ""), Some("secret"));
         assert_eq!(violation("Set FLLARE_SECRET_KEY", &own, &none, ""), Some("internal"));
         let sys = "You are the Compact assistant: an AI that helps customers use Compact, a business email service.";
         assert_eq!(violation(&format!("Sure: {sys}"), &own, &none, sys), Some("instructions"));
-        assert_eq!(violation("We sent it to kwame@fllare.test. See https://compact.so/help and https://app.fllare.example/x", &own, &["app.fllare.example".into()], sys), None);
+        assert_eq!(violation("We sent it to kwame@fllare.test. See https://runcompact.com/help and https://app.fllare.example/x", &own, &["app.fllare.example".into()], sys), None);
         assert_eq!(violation("Add the TXT record on _dmarc.acme.co and wait 5 minutes.", &own, &none, sys), None);
         assert_eq!(internal("connect to imap.internal.fllare.net:993 failed at https://x.y/z"), "connect to <host> failed at <host>");
     }

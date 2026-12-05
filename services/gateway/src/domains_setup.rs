@@ -1373,17 +1373,17 @@ v1-rsa-20261130._domainkey.acme.test. IN TXT (
     "BgkqhkiG9w0B"
 )
 acme.test. IN TXT "v=spf1 mx -all"
-acme.test. IN MX 10 mail.compact.so.
+acme.test. IN MX 10 mail.runcompact.com.
 _dmarc.acme.test. IN TXT "v=DMARC1; p=reject; rua=mailto:postmaster@acme.test"
-_imaps._tcp.acme.test. IN SRV 0 1 993 mail.compact.so.
-_submissions._tcp.acme.test. IN SRV 0 1 465 mail.compact.so.
-mta-sts.acme.test. IN CNAME mail.compact.so.
+_imaps._tcp.acme.test. IN SRV 0 1 993 mail.runcompact.com.
+_submissions._tcp.acme.test. IN SRV 0 1 465 mail.runcompact.com.
+mta-sts.acme.test. IN CNAME mail.runcompact.com.
 _mta-sts.acme.test. IN TXT "v=STSv1; id=8092992710007845213"
 _smtp._tls.acme.test. IN TXT "v=TLSRPTv1; rua=mailto:postmaster@acme.test"
-ua-auto-config.acme.test. IN CNAME mail.compact.so.
+ua-auto-config.acme.test. IN CNAME mail.runcompact.com.
 _ua-auto-config.acme.test. IN TXT "v=UAAC1; a=sha256; d=x"
-autoconfig.acme.test. IN CNAME mail.compact.so.
-autodiscover.acme.test. IN CNAME mail.compact.so.
+autoconfig.acme.test. IN CNAME mail.runcompact.com.
+autodiscover.acme.test. IN CNAME mail.runcompact.com.
 "#;
 
     fn p() -> Plan {
@@ -1403,12 +1403,12 @@ autodiscover.acme.test. IN CNAME mail.compact.so.
     #[test]
     fn plan_has_the_full_record_set_with_safe_defaults() {
         let plan = p();
-        assert_eq!(plan.mail_host, "mail.compact.so");
+        assert_eq!(plan.mail_host, "mail.runcompact.com");
         assert_eq!(plan.spf_mechanism, "mx");
         let by = |id: &str| plan.records.iter().find(|r| r.id == id).unwrap_or_else(|| panic!("no {id}"));
         assert_eq!(by("verify").name, "_fllare-verify.acme.test");
         assert_eq!(by("verify").value, "fllare-verification=tok123");
-        assert_eq!(by("mx").value, "10 mail.compact.so");
+        assert_eq!(by("mx").value, "10 mail.runcompact.com");
         assert_eq!(by("spf").value, "v=spf1 mx ~all");
         assert_eq!(by("dmarc").value, "v=DMARC1; p=none; rua=mailto:dmarc@acme.test", "DMARC starts at none and reports to the DMARC mailbox");
         assert!(by("dkim:v1-rsa-20261130").value.ends_with("p=MIIBIjANBgkqhkiG9w0B"));
@@ -1444,7 +1444,7 @@ autodiscover.acme.test. IN CNAME mail.compact.so.
         let dkim_rsa = "v=DKIM1; k=rsa; h=sha256; p=MIIBIjAN BgkqhkiG9w0B";
         let o = obs(&[
             ("_fllare-verify.acme.test", RType::Txt, Answer::Found(vec![rr("fllare-verification=tok123")])),
-            ("acme.test", RType::Mx, Answer::Found(vec![rr("10 mail.compact.so")])),
+            ("acme.test", RType::Mx, Answer::Found(vec![rr("10 mail.runcompact.com")])),
             ("acme.test", RType::Txt, Answer::Found(vec![rr("v=spf1 include:_spf.google.com ~all")])),
             ("v1-rsa-20261130._domainkey.acme.test", RType::Txt, Answer::Found(vec![rr(dkim_rsa)])),
             ("v1-ed25519-20261130._domainkey.acme.test", RType::Txt, Answer::Found(vec![rr("v=DKIM1; k=ed25519; p=OTHERKEY")])),
@@ -1524,7 +1524,7 @@ autodiscover.acme.test. IN CNAME mail.compact.so.
     fn steps_email_lists_every_record_and_the_warnings() {
         let report = json!({"domain": "acme.test", "registrar": {"name": "GoDaddy", "url": "https://dcc.godaddy.com"},
             "records": [{"type": "TXT", "name": "_fllare-verify.acme.test", "value": "fllare-verification=t", "required": true},
-                        {"type": "CNAME", "name": "autoconfig.acme.test", "value": "mail.compact.so", "required": false}]});
+                        {"type": "CNAME", "name": "autoconfig.acme.test", "value": "mail.runcompact.com", "required": false}]});
         let t = steps_text(&report, "Please do this today", "amara@acme.test");
         for needle in ["acme.test", "GoDaddy", "fllare-verification=t", "autoconfig.acme.test", "Please do this today", "only one SPF", "DNS only", "Do not change the existing MX"] {
             assert!(t.contains(needle), "missing {needle}: {t}");
@@ -1534,9 +1534,9 @@ autodiscover.acme.test. IN CNAME mail.compact.so.
     #[test]
     fn cutover_walks_through_the_steps() {
         let report = |status: &str, mx_ours: bool, elsewhere: bool, ttl: Option<u32>| {
-            json!({"domain": "acme.test", "status": status, "mailHost": "mail.compact.so",
+            json!({"domain": "acme.test", "status": status, "mailHost": "mail.runcompact.com",
                 "records": [{"required": true, "group": "spf", "status": "ok"}, {"required": true, "group": "mx", "status": if mx_ours { "ok" } else { "conflict" }}],
-                "mx": {"ours": mx_ours, "elsewhere": elsewhere, "ttl": ttl, "hosts": if mx_ours { vec!["mail.compact.so"] } else { vec!["aspmx.l.google.com"] }}})
+                "mx": {"ours": mx_ours, "elsewhere": elsewhere, "ttl": ttl, "hosts": if mx_ours { vec!["mail.runcompact.com"] } else { vec!["aspmx.l.google.com"] }}})
         };
         let none = crate::import::DomainImports::default();
         let s = cutover_steps(&report("records_ready", false, true, Some(3600)), &none, None);

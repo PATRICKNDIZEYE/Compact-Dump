@@ -72,7 +72,7 @@ pub fn system() -> Arc<dyn AuthDns> {
 /// ```json
 /// {"cloudflareApi": "http://127.0.0.1:4555",
 ///  "domains": {"acme.test": {"ns": ["a.ns.cloudflare.com"], "ttl": 300,
-///                            "records": {"acme.test|MX": ["10 mail.compact.so"], "_dmarc.acme.test|TXT": ["v=DMARC1; p=none"]}}}}
+///                            "records": {"acme.test|MX": ["10 mail.runcompact.com"], "_dmarc.acme.test|TXT": ["v=DMARC1; p=none"]}}}}
 /// ```
 #[derive(serde::Deserialize, Default)]
 struct DevFile {

@@ -209,7 +209,7 @@ fn jmap(world: &Shared, user: Option<&str>, body: &Value) -> Value {
                 r
             }
             ("x:Domain/query", None) => json!({"ids": if args["filter"]["name"] == "fllare.test" { json!(["b"]) } else { json!(["o"]) }}),
-            ("x:Domain/get", None) => json!({"list": [{"id": "b", "name": "fllare.test", "dnsZoneFile": "fllare.test. IN MX 10 mail.compact.so.\n"}]}),
+            ("x:Domain/get", None) => json!({"list": [{"id": "b", "name": "fllare.test", "dnsZoneFile": "fllare.test. IN MX 10 mail.runcompact.com.\n"}]}),
             ("x:MailingList/query", None) => json!({"ids": w.lists.iter().map(|l| l.id.clone()).collect::<Vec<_>>()}),
             ("x:MailingList/get", None) => json!({"list": w.lists.iter().map(list_json).collect::<Vec<_>>()}),
             ("x:MailingList/set", None) => {
@@ -1097,7 +1097,7 @@ impl fllare_gateway::deliverability::DnsSource for ScriptedDns {
 #[tokio::test]
 async fn deliverability_keeps_history_and_flags_a_regression_on_the_overview() {
     let dns = Arc::new(ScriptedDns::default());
-    dns.mx.lock().unwrap().push("mail.compact.so".into());
+    dns.mx.lock().unwrap().push("mail.runcompact.com".into());
     dns.set_txt("_dmarc.fllare.test", &["v=DMARC1; p=reject"]);
     let t = setup_with(Some(dns.clone())).await;
     let amara = t.cookie("amara@fllare.test").await;

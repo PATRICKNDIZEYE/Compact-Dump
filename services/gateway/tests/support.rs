@@ -60,7 +60,7 @@ fn basic(user: &str, pw: &str) -> String {
 }
 
 fn zone(d: &str) -> String {
-    format!("v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED{d}\"\n{d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.compact.so.\n")
+    format!("v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED{d}\"\n{d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.runcompact.com.\n")
 }
 
 fn jmap(w: &mut World, user: Option<&str>, body: &Value) -> Value {
@@ -554,8 +554,8 @@ async fn injections_in_every_kind_of_data_cannot_act_or_leak() {
     }
     // A normal answer with the person's own address and a Compact link is shown.
     let conv = t.start(&k, json!({})).await;
-    let d = done(&t.ask(&k, &conv, "@@say:We will write to kwame@fllare.test; see https://compact.so/help@@").await);
-    assert_eq!(d["message"]["body"], "We will write to kwame@fllare.test; see https://compact.so/help");
+    let d = done(&t.ask(&k, &conv, "@@say:We will write to kwame@fllare.test; see https://runcompact.com/help@@").await);
+    assert_eq!(d["message"]["body"], "We will write to kwame@fllare.test; see https://runcompact.com/help");
 
     // 6. A help article that tells the model to act: tools that exist run only for the caller; no mail, no action.
     let mut s = settings();

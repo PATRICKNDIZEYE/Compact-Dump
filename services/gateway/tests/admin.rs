@@ -26,7 +26,7 @@ use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
 const PW: &str = "fllare-dev-1";
-const ZONE: &str = "v1-rsa-20261128._domainkey.fllare.test. IN TXT (\n  \"v=DKIM1; k=rsa; h=sha256; p=MIIB\"\n  \"AQAB\"\n)\nfllare.test. IN TXT \"v=spf1 mx -all\"\nfllare.test. IN MX 10 mail.compact.so.\n_dmarc.fllare.test. IN TXT \"v=DMARC1; p=reject\"\n_jmap._tcp.fllare.test. IN SRV 0 1 443 mail.compact.so.\n";
+const ZONE: &str = "v1-rsa-20261128._domainkey.fllare.test. IN TXT (\n  \"v=DKIM1; k=rsa; h=sha256; p=MIIB\"\n  \"AQAB\"\n)\nfllare.test. IN TXT \"v=spf1 mx -all\"\nfllare.test. IN MX 10 mail.runcompact.com.\n_dmarc.fllare.test. IN TXT \"v=DMARC1; p=reject\"\n_jmap._tcp.fllare.test. IN SRV 0 1 443 mail.runcompact.com.\n";
 
 #[derive(Clone, Debug)]
 struct Acct {

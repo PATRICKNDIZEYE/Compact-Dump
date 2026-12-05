@@ -59,7 +59,7 @@ fn basic(user: &str, pw: &str) -> String {
 
 fn zone(d: &str) -> String {
     format!(
-        "v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED{d}\"\n{d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.compact.so.\n"
+        "v1-ed25519-20261130._domainkey.{d}. IN TXT \"v=DKIM1; k=ed25519; h=sha256; p=ED{d}\"\n{d}. IN TXT \"v=spf1 mx -all\"\n{d}. IN MX 10 mail.runcompact.com.\n"
     )
 }
 

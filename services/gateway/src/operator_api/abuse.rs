@@ -1,7 +1,7 @@
 //! Abuse reports: cases with a status, an assignee, notes and a linked organization.
 //!
 //! Intake: staff create cases by hand, and the `abuse_mailbox` job reads the
-//! platform's abuse mailbox (`FLLARE_ABUSE_MAILBOX`, e.g. `abuse@compact.so`,
+//! platform's abuse mailbox (`FLLARE_ABUSE_MAILBOX`, e.g. `abuse@runcompact.com`,
 //! a Compact mailbox) every 5 minutes through the engine adapter: each new
 //! message becomes a case (sender, subject, the 256-character preview the mail
 //! server computes; never attachments), linked to the organization whose domain

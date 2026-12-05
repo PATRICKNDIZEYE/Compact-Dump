@@ -627,20 +627,20 @@ mod tests {
 
     fn ok_world() -> (Expected, Gathered) {
         let exp = Expected {
-            mx_host: Some("mail.compact.so".into()),
+            mx_host: Some("mail.runcompact.com".into()),
             spf: Some("v=spf1 mx -all".into()),
             dkim: vec![("v1-rsa._domainkey.x.test".into(), "v=DKIM1; k=rsa; h=sha256; p=MIIBabc".into())],
         };
         let ip: IpAddr = "203.0.113.5".parse().unwrap();
         let g = Gathered {
-            mx: Answer::Found(vec!["mail.compact.so".into()]),
+            mx: Answer::Found(vec!["mail.runcompact.com".into()]),
             spf: Answer::Found(vec!["v=spf1 mx -all".into()]),
             dkim: vec![("v1-rsa._domainkey.x.test".into(), "v=DKIM1; k=rsa; h=sha256; p=MIIBabc".into(), Answer::Found(vec!["v=DKIM1; k=rsa; h=sha256; p=MIIB abc".into()]))],
             dmarc: Answer::Found(vec!["v=DMARC1; p=reject; rua=mailto:d@x.test".into()]),
             mta_sts: Answer::Found(vec!["v=STSv1; id=1".into()]),
             tls_rpt: Answer::Found(vec!["v=TLSRPTv1; rua=mailto:t@x.test".into()]),
-            mail_host: Some("mail.compact.so".into()),
-            ptr: PtrState::Ips(vec![PtrObs { ip, names: Answer::Found(vec!["mail.compact.so".into()]), confirmed: true }]),
+            mail_host: Some("mail.runcompact.com".into()),
+            ptr: PtrState::Ips(vec![PtrObs { ip, names: Answer::Found(vec!["mail.runcompact.com".into()]), confirmed: true }]),
         };
         (exp, g)
     }

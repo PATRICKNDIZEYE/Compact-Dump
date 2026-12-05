@@ -212,11 +212,11 @@ v1-rsa-20261128._domainkey.fllare.test. IN TXT (
     "JE7dvy5/T/wv"
 )
 fllare.test. IN TXT "v=spf1 mx -all"
-fllare.test. IN MX 10 mail.compact.so.
+fllare.test. IN MX 10 mail.runcompact.com.
 _dmarc.fllare.test. IN TXT "v=DMARC1; p=reject; rua=mailto:postmaster@fllare.test"
-_imaps._tcp.fllare.test. IN SRV 0 1 993 mail.compact.so.
+_imaps._tcp.fllare.test. IN SRV 0 1 993 mail.runcompact.com.
 _smtp._tls.fllare.test. IN TXT "v=TLSRPTv1; rua=mailto:postmaster@fllare.test"
-autoconfig.fllare.test. IN CNAME mail.compact.so.
+autoconfig.fllare.test. IN CNAME mail.runcompact.com.
 "#;
 
     #[test]
@@ -235,7 +235,7 @@ autoconfig.fllare.test. IN CNAME mail.compact.so.
         );
         assert_eq!(recs[1].value, "v=DKIM1; k=rsa; h=sha256; p=MIIBIjANJE7dvy5/T/wv");
         assert!(recs[1].purpose.contains("rsa"));
-        assert_eq!(recs[3].value, "10 mail.compact.so");
+        assert_eq!(recs[3].value, "10 mail.runcompact.com");
         assert_eq!(recs[2].value, "v=spf1 mx -all");
         assert!(recs.iter().all(|r| r.status == Status::Unknown));
     }

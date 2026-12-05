@@ -1,6 +1,6 @@
 # Compact
 
-Compact (compact.so) is the independent workspace: email, calendar, contacts and files on a company's own domain. The Rust gateway, the Stalwart mail engine and a React web app run together.
+Compact (runcompact.com) is the independent workspace: email, calendar, contacts and files on a company's own domain. The Rust gateway, the Stalwart mail engine and a React web app run together.
 
 ## Run it locally
 Requirements: Docker Desktop, Rust (stable), Node 20+ and pnpm.
